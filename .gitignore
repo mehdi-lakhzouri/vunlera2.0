@@ -1,0 +1,35 @@
+# Local AI/editor tooling
+.claude/
+/.codex/
+
+# Keep the services and reference material local on this branch.
+/backend/
+/backend-next/
+/ai-service/
+/docs/
+/README.md
+
+# Environment files
+.env
+.env.*
+!.env.example
+
+# Logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.pnpm-debug.log*
+
+# OS/editor files
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+docker/.env
+
+# Local scan/e2e credential material and runtime state — never commit real creds
+scripts/.e2e-credentials.json
+scripts/e2e-scenario-state.json
+**/*.credentials.json
+**/.e2e-credentials.json

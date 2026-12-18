@@ -1,0 +1,865 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+@import "react-phone-number-input/style.css";
+
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
+  --font-heading: var(--font-sans);
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar: var(--sidebar);
+  --color-chart-5: var(--chart-5);
+  --color-chart-4: var(--chart-4);
+  --color-chart-3: var(--chart-3);
+  --color-chart-2: var(--chart-2);
+  --color-chart-1: var(--chart-1);
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-destructive: var(--destructive);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--muted);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-3xl: calc(var(--radius) * 2.2);
+  --radius-4xl: calc(var(--radius) * 2.6);
+  --shadow-2xs: var(--shadow-2xs);
+  --shadow-xs: var(--shadow-xs);
+  --shadow-sm: var(--shadow-sm);
+  --shadow: var(--shadow);
+  --shadow-md: var(--shadow-md);
+  --shadow-lg: var(--shadow-lg);
+  --shadow-xl: var(--shadow-xl);
+  --shadow-2xl: var(--shadow-2xl);
+}
+
+/* ---------------------------------------------------------------------------
+   Design tokens — warm "paper & terracotta" OKLCH system.
+   Severity (--color-critical…info) and chart tokens are consumed directly via
+   var() in the dashboards, so they are kept alongside the shadcn base tokens.
+--------------------------------------------------------------------------- */
+:root {
+  --background: oklch(0.9818 0.0054 95.0986);
+  --foreground: oklch(0.3438 0.0269 95.7226);
+  --card: oklch(0.9818 0.0054 95.0986);
+  --card-foreground: oklch(0.1908 0.002 106.5859);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.2671 0.0196 98.939);
+  --primary: oklch(0.6171 0.1375 39.0427);
+  --primary-foreground: oklch(1 0 0);
+  --secondary: oklch(0.9245 0.0138 92.9892);
+  --secondary-foreground: oklch(0.4334 0.0177 98.6048);
+  --muted: oklch(0.9341 0.0153 90.239);
+  --muted-foreground: oklch(0.6059 0.0075 97.4233);
+  --accent: oklch(0.9245 0.0138 92.9892);
+  --accent-foreground: oklch(0.2671 0.0196 98.939);
+  --destructive: oklch(0.577 0.245 27.325);
+  --destructive-foreground: oklch(1 0 0);
+  --border: oklch(0.8847 0.0069 97.3627);
+  --input: oklch(0.7621 0.0156 98.3528);
+  --ring: oklch(0.6171 0.1375 39.0427);
+  --chart-1: oklch(0.5583 0.1276 42.9956);
+  --chart-2: oklch(0.6898 0.1581 290.4107);
+  --chart-3: oklch(0.8816 0.0276 93.128);
+  --chart-4: oklch(0.8822 0.0403 298.1792);
+  --chart-5: oklch(0.5608 0.1348 42.0584);
+  --color-critical: oklch(0.577 0.245 27.325);
+  --color-high: oklch(0.7 0.2 40);
+  --color-medium: oklch(0.8 0.2 80);
+  --color-low: oklch(0.6 0.15 220);
+  --color-info: oklch(0.6 0 0);
+  --radius: 0.5rem;
+  --sidebar: oklch(0.9663 0.008 98.8792);
+  --sidebar-foreground: oklch(0.359 0.0051 106.6524);
+  --sidebar-primary: oklch(0.6171 0.1375 39.0427);
+  --sidebar-primary-foreground: oklch(0.9881 0 0);
+  --sidebar-accent: oklch(0.9245 0.0138 92.9892);
+  --sidebar-accent-foreground: oklch(0.325 0 0);
+  --sidebar-border: oklch(0.8847 0.0069 97.3627);
+  --sidebar-ring: oklch(0.6171 0.1375 39.0427);
+  --shadow-2xs: 0 1px 3px 0px hsl(0 0% 0% / 0.05);
+  --shadow-xs: 0 1px 3px 0px hsl(0 0% 0% / 0.05);
+  --shadow-sm: 0 1px 3px 0px hsl(0 0% 0% / 0.1), 0 1px 2px -1px hsl(0 0% 0% / 0.1);
+  --shadow: 0 1px 3px 0px hsl(0 0% 0% / 0.1), 0 1px 2px -1px hsl(0 0% 0% / 0.1);
+  --shadow-md: 0 1px 3px 0px hsl(0 0% 0% / 0.1), 0 2px 4px -1px hsl(0 0% 0% / 0.1);
+  --shadow-lg: 0 1px 3px 0px hsl(0 0% 0% / 0.1), 0 4px 6px -1px hsl(0 0% 0% / 0.1);
+  --shadow-xl: 0 1px 3px 0px hsl(0 0% 0% / 0.1), 0 8px 10px -1px hsl(0 0% 0% / 0.1);
+  --shadow-2xl: 0 1px 3px 0px hsl(0 0% 0% / 0.25);
+}
+
+.dark {
+  --background: oklch(0.2679 0.0036 106.6427);
+  --foreground: oklch(0.8074 0.0142 93.0137);
+  --card: oklch(0.2679 0.0036 106.6427);
+  --card-foreground: oklch(0.9818 0.0054 95.0986);
+  --popover: oklch(0.3085 0.0035 106.6039);
+  --popover-foreground: oklch(0.9211 0.004 106.4781);
+  --primary: oklch(0.6724 0.1308 38.7559);
+  --primary-foreground: oklch(1 0 0);
+  --secondary: oklch(0.9818 0.0054 95.0986);
+  --secondary-foreground: oklch(0.3085 0.0035 106.6039);
+  --muted: oklch(0.2213 0.0038 106.707);
+  --muted-foreground: oklch(0.7713 0.0169 99.0657);
+  --accent: oklch(0.213 0.0078 95.4245);
+  --accent-foreground: oklch(0.9663 0.008 98.8792);
+  --destructive: oklch(0.6368 0.2078 25.3313);
+  --destructive-foreground: oklch(1 0 0);
+  --border: oklch(0.3618 0.0101 106.8928);
+  --input: oklch(0.4336 0.0113 100.2195);
+  --ring: oklch(0.6724 0.1308 38.7559);
+  --chart-1: oklch(0.5583 0.1276 42.9956);
+  --chart-2: oklch(0.6898 0.1581 290.4107);
+  --chart-3: oklch(0.213 0.0078 95.4245);
+  --chart-4: oklch(0.3074 0.0516 289.323);
+  --chart-5: oklch(0.5608 0.1348 42.0584);
+  --color-critical: oklch(0.704 0.191 22.216);
+  --color-high: oklch(0.75 0.18 40);
+  --color-medium: oklch(0.85 0.18 80);
+  --color-low: oklch(0.65 0.15 220);
+  --color-info: oklch(0.708 0 0);
+  --sidebar: oklch(0.2357 0.0024 67.7077);
+  --sidebar-foreground: oklch(0.8074 0.0142 93.0137);
+  --sidebar-primary: oklch(0.6724 0.1308 38.7559);
+  --sidebar-primary-foreground: oklch(0.9881 0 0);
+  --sidebar-accent: oklch(0.168 0.002 106.6177);
+  --sidebar-accent-foreground: oklch(0.8074 0.0142 93.0137);
+  --sidebar-border: oklch(0.3618 0.0101 106.8928);
+  --sidebar-ring: oklch(0.6724 0.1308 38.7559);
+  --shadow-2xs: 0 1px 3px 0px hsl(0 0% 0% / 0.05);
+  --shadow-xs: 0 1px 3px 0px hsl(0 0% 0% / 0.05);
+  --shadow-sm: 0 1px 3px 0px hsl(0 0% 0% / 0.1), 0 1px 2px -1px hsl(0 0% 0% / 0.1);
+  --shadow: 0 1px 3px 0px hsl(0 0% 0% / 0.1), 0 1px 2px -1px hsl(0 0% 0% / 0.1);
+  --shadow-md: 0 1px 3px 0px hsl(0 0% 0% / 0.1), 0 2px 4px -1px hsl(0 0% 0% / 0.1);
+  --shadow-lg: 0 1px 3px 0px hsl(0 0% 0% / 0.1), 0 4px 6px -1px hsl(0 0% 0% / 0.1);
+  --shadow-xl: 0 1px 3px 0px hsl(0 0% 0% / 0.1), 0 8px 10px -1px hsl(0 0% 0% / 0.1);
+  --shadow-2xl: 0 1px 3px 0px hsl(0 0% 0% / 0.25);
+}
+
+/* ---------------------------------------------------------------------------
+   "Neutral" color scheme — the original high-contrast gray theme, kept
+   selectable from Settings › Appearance (colorScheme = "default"). Activated by
+   data-palette="default" on <html>; the warm "amber" palette above is the app
+   default. The compound .dark selector outranks the plain .dark warm rules, so
+   it wins in dark mode.
+--------------------------------------------------------------------------- */
+[data-palette="default"] {
+  --background: oklch(1 0 0);
+  --foreground: oklch(0.145 0 0);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.145 0 0);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.145 0 0);
+  --primary: oklch(0.205 0 0);
+  --primary-foreground: oklch(0.985 0 0);
+  --secondary: oklch(0.97 0 0);
+  --secondary-foreground: oklch(0.205 0 0);
+  --muted: oklch(0.97 0 0);
+  --muted-foreground: oklch(0.556 0 0);
+  --accent: oklch(0.97 0 0);
+  --accent-foreground: oklch(0.205 0 0);
+  --destructive: oklch(0.577 0.245 27.325);
+  --destructive-foreground: oklch(0.985 0 0);
+  --border: oklch(0.922 0 0);
+  --input: oklch(0.922 0 0);
+  --ring: oklch(0.708 0 0);
+  --chart-1: oklch(0.646 0.222 41.116);
+  --chart-2: oklch(0.6 0.118 184.704);
+  --chart-3: oklch(0.398 0.07 227.392);
+  --chart-4: oklch(0.828 0.189 84.429);
+  --chart-5: oklch(0.769 0.188 70.08);
+  --color-critical: oklch(0.577 0.245 27.325);
+  --color-high: oklch(0.7 0.2 40);
+  --color-medium: oklch(0.8 0.2 80);
+  --color-low: oklch(0.6 0.15 220);
+  --color-info: oklch(0.6 0 0);
+  --radius: 0.625rem;
+  --sidebar: oklch(0.985 0 0);
+  --sidebar-foreground: oklch(0.145 0 0);
+  --sidebar-primary: oklch(0.205 0 0);
+  --sidebar-primary-foreground: oklch(0.985 0 0);
+  --sidebar-accent: oklch(0.97 0 0);
+  --sidebar-accent-foreground: oklch(0.205 0 0);
+  --sidebar-border: oklch(0.922 0 0);
+  --sidebar-ring: oklch(0.708 0 0);
+}
+
+.dark[data-palette="default"] {
+  --background: oklch(0.145 0 0);
+  --foreground: oklch(0.985 0 0);
+  --card: oklch(0.205 0 0);
+  --card-foreground: oklch(0.985 0 0);
+  --popover: oklch(0.205 0 0);
+  --popover-foreground: oklch(0.985 0 0);
+  --primary: oklch(0.922 0 0);
+  --primary-foreground: oklch(0.205 0 0);
+  --secondary: oklch(0.269 0 0);
+  --secondary-foreground: oklch(0.985 0 0);
+  --muted: oklch(0.269 0 0);
+  --muted-foreground: oklch(0.708 0 0);
+  --accent: oklch(0.269 0 0);
+  --accent-foreground: oklch(0.985 0 0);
+  --destructive: oklch(0.704 0.191 22.216);
+  --destructive-foreground: oklch(0.985 0 0);
+  --border: oklch(1 0 0 / 10%);
+  --input: oklch(1 0 0 / 15%);
+  --ring: oklch(0.556 0 0);
+  --chart-1: oklch(0.488 0.243 264.376);
+  --chart-2: oklch(0.696 0.17 162.48);
+  --chart-3: oklch(0.769 0.188 70.08);
+  --chart-4: oklch(0.627 0.265 303.9);
+  --chart-5: oklch(0.645 0.246 16.439);
+  --color-critical: oklch(0.704 0.191 22.216);
+  --color-high: oklch(0.75 0.18 40);
+  --color-medium: oklch(0.85 0.18 80);
+  --color-low: oklch(0.65 0.15 220);
+  --color-info: oklch(0.708 0 0);
+  --sidebar: oklch(0.205 0 0);
+  --sidebar-foreground: oklch(0.985 0 0);
+  --sidebar-primary: oklch(0.488 0.243 264.376);
+  --sidebar-primary-foreground: oklch(0.985 0 0);
+  --sidebar-accent: oklch(0.269 0 0);
+  --sidebar-accent-foreground: oklch(0.985 0 0);
+  --sidebar-border: oklch(1 0 0 / 10%);
+  --sidebar-ring: oklch(0.556 0 0);
+}
+
+/* ---------------------------------------------------------------------------
+   "Cobalt" color scheme — deep brand blue with a soft porcelain canvas.
+   The light and dark variants intentionally share the same blue identity while
+   keeping text, controls, borders, charts, and status colors readable.
+--------------------------------------------------------------------------- */
+/* Keep the Cobalt palette ahead of the base :root tokens emitted by Tailwind. */
+html[data-palette="cobalt"] {
+  --background: #fffcfb;
+  --foreground: #102044;
+  --card: #ffffff;
+  --card-foreground: #102044;
+  --popover: #ffffff;
+  --popover-foreground: #102044;
+  --primary: #093fb4;
+  --primary-foreground: #fffcfb;
+  --secondary: #e7eeff;
+  --secondary-foreground: #12357f;
+  --muted: #eef3fc;
+  --muted-foreground: #5b6f91;
+  --accent: #dce7ff;
+  --accent-foreground: #0a358f;
+  --destructive: #c62828;
+  --destructive-foreground: #fffcfb;
+  --border: #d7e0ef;
+  --input: #c3d0e5;
+  --ring: #093fb4;
+  --chart-1: #093fb4;
+  --chart-2: #2674d9;
+  --chart-3: #16a4a8;
+  --chart-4: #efaa32;
+  --chart-5: #7b55c7;
+  --color-critical: #c62828;
+  --color-high: #d97706;
+  --color-medium: #b7791f;
+  --color-low: #2674d9;
+  --color-info: #5b6f91;
+  --sidebar: #f2f6fd;
+  --sidebar-foreground: #102044;
+  --sidebar-primary: #093fb4;
+  --sidebar-primary-foreground: #fffcfb;
+  --sidebar-accent: #dce7ff;
+  --sidebar-accent-foreground: #12357f;
+  --sidebar-border: #d7e0ef;
+  --sidebar-ring: #093fb4;
+}
+
+html.dark[data-palette="cobalt"] {
+  --background: #07152f;
+  --foreground: #edf3ff;
+  --card: #0d2246;
+  --card-foreground: #f4f7ff;
+  --popover: #102b57;
+  --popover-foreground: #f4f7ff;
+  --primary: #5b8cff;
+  --primary-foreground: #061432;
+  --secondary: #183561;
+  --secondary-foreground: #dce8ff;
+  --muted: #10294f;
+  --muted-foreground: #a9b9d5;
+  --accent: #173a76;
+  --accent-foreground: #e0eaff;
+  --destructive: #f87171;
+  --destructive-foreground: #240b10;
+  --border: #27446f;
+  --input: #2b4a76;
+  --ring: #5b8cff;
+  --chart-1: #5b8cff;
+  --chart-2: #55b9ff;
+  --chart-3: #43d1c7;
+  --chart-4: #f5bd55;
+  --chart-5: #ad88f2;
+  --color-critical: #ff8585;
+  --color-high: #f5b761;
+  --color-medium: #f5d278;
+  --color-low: #6da5ff;
+  --color-info: #a9b9d5;
+  --sidebar: #06132b;
+  --sidebar-foreground: #edf3ff;
+  --sidebar-primary: #5b8cff;
+  --sidebar-primary-foreground: #061432;
+  --sidebar-accent: #173a76;
+  --sidebar-accent-foreground: #e0eaff;
+  --sidebar-border: #27446f;
+  --sidebar-ring: #5b8cff;
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply bg-background text-foreground;
+  }
+  html {
+    @apply font-sans;
+    overflow-x: hidden;
+  }
+}
+
+@keyframes theme-circle-reveal {
+  from {
+    clip-path: circle(0 at var(--theme-transition-x, 50vw) var(--theme-transition-y, 50vh));
+  }
+  to {
+    clip-path: circle(var(--theme-transition-radius, 150vmax) at var(--theme-transition-x, 50vw) var(--theme-transition-y, 50vh));
+  }
+}
+
+html.theme-transitioning::view-transition-old(root),
+html.theme-transitioning::view-transition-new(root) {
+  mix-blend-mode: normal;
+}
+
+html.theme-transitioning::view-transition-group(root) {
+  animation: none;
+}
+
+html.theme-transitioning::view-transition-image-pair(root) {
+  isolation: isolate;
+}
+
+html.theme-transitioning::view-transition-old(root) {
+  animation: none;
+  z-index: 0;
+}
+
+html.theme-transitioning::view-transition-new(root) {
+  z-index: 1;
+  animation: theme-circle-reveal 650ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.theme-transition-fallback-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 2147483647;
+  overflow: hidden;
+  pointer-events: none;
+  background: var(--background);
+  color: var(--foreground);
+  clip-path: circle(0 at var(--theme-transition-x, 50vw) var(--theme-transition-y, 50vh));
+  contain: layout paint style;
+}
+
+.theme-transition-fallback-overlay,
+.theme-transition-fallback-overlay * {
+  pointer-events: none !important;
+}
+
+/* ---------------------------------------------------------------------------
+   Login page animations
+   - fade-in-up: gentle entrance for the login card
+   - shake: short attention nudge for invalid field labels / server errors
+   All animations are disabled when the user prefers reduced motion.
+--------------------------------------------------------------------------- */
+@layer utilities {
+  @keyframes fade-in-up {
+    from {
+      opacity: 0;
+      transform: translateY(12px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+
+  @keyframes shake {
+    0%,
+    100% {
+      transform: translateX(0);
+    }
+    20% {
+      transform: translateX(-5px);
+    }
+    40% {
+      transform: translateX(5px);
+    }
+    60% {
+      transform: translateX(-3px);
+    }
+    80% {
+      transform: translateX(3px);
+    }
+  }
+
+  @keyframes slide-in-left {
+    from {
+      opacity: 0;
+      transform: translateX(-28px);
+    }
+    to {
+      opacity: 1;
+      transform: translateX(0);
+    }
+  }
+
+  @keyframes slide-in-right {
+    from {
+      opacity: 0;
+      transform: translateX(28px);
+    }
+    to {
+      opacity: 1;
+      transform: translateX(0);
+    }
+  }
+
+  @keyframes pop-in {
+    0% {
+      opacity: 0;
+      transform: scale(0.92);
+    }
+    60% {
+      opacity: 1;
+      transform: scale(1.012);
+    }
+    100% {
+      opacity: 1;
+      transform: scale(1);
+    }
+  }
+
+  @keyframes fade-in-down {
+    from {
+      opacity: 0;
+      transform: translateY(-12px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+
+  @keyframes fade-in {
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+
+  @keyframes scale-in {
+    from {
+      opacity: 0;
+      transform: scale(0.9);
+    }
+    to {
+      opacity: 1;
+      transform: scale(1);
+    }
+  }
+
+  .animate-fade-in-up {
+    animation: fade-in-up 0.5s cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+
+  .animate-fade-in-down {
+    animation: fade-in-down 0.5s cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+
+  .animate-fade-in {
+    animation: fade-in 0.4s ease both;
+  }
+
+  .animate-scale-in {
+    animation: scale-in 0.25s cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+
+  .animate-shake {
+    animation: shake 0.4s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+  }
+
+  /* ── Staggered dashboard entrance ──────────────────────────────────────
+     Direct children animate in sequence. The base sets timing + fill;
+     direction modifiers (.enter-*) swap only the keyframe so each section
+     can fade up, slide in, or pop. nth-child sets the cascade delays. */
+  .dashboard-enter > * {
+    animation-duration: 0.55s;
+    animation-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
+    animation-fill-mode: both;
+    animation-name: fade-in-up;
+  }
+  .dashboard-enter > .enter-up {
+    animation-name: fade-in-up;
+  }
+  .dashboard-enter > .enter-left {
+    animation-name: slide-in-left;
+  }
+  .dashboard-enter > .enter-right {
+    animation-name: slide-in-right;
+  }
+  .dashboard-enter > .enter-pop {
+    animation-name: pop-in;
+  }
+  /* Opt a section out of its own animation (e.g. a grid that staggers
+     its children instead). Still counts toward the sibling cascade. */
+  .dashboard-enter > .enter-none {
+    animation: none;
+  }
+  .dashboard-enter > *:nth-child(1) {
+    animation-delay: 0ms;
+  }
+  .dashboard-enter > *:nth-child(2) {
+    animation-delay: 80ms;
+  }
+  .dashboard-enter > *:nth-child(3) {
+    animation-delay: 160ms;
+  }
+  .dashboard-enter > *:nth-child(4) {
+    animation-delay: 240ms;
+  }
+  .dashboard-enter > *:nth-child(5) {
+    animation-delay: 320ms;
+  }
+  .dashboard-enter > *:nth-child(6) {
+    animation-delay: 400ms;
+  }
+  .dashboard-enter > *:nth-child(n + 7) {
+    animation-delay: 480ms;
+  }
+
+  /* ── KPI cards pop in one by one ───────────────────────────────────── */
+  .stagger-pop > * {
+    animation: pop-in 0.5s cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+  .stagger-pop > *:nth-child(1) {
+    animation-delay: 140ms;
+  }
+  .stagger-pop > *:nth-child(2) {
+    animation-delay: 210ms;
+  }
+  .stagger-pop > *:nth-child(3) {
+    animation-delay: 280ms;
+  }
+  .stagger-pop > *:nth-child(4) {
+    animation-delay: 350ms;
+  }
+  .stagger-pop > *:nth-child(5) {
+    animation-delay: 420ms;
+  }
+  .stagger-pop > *:nth-child(6) {
+    animation-delay: 490ms;
+  }
+  .stagger-pop > *:nth-child(n + 7) {
+    animation-delay: 560ms;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-fade-in-up,
+  .animate-fade-in-down,
+  .animate-fade-in,
+  .animate-scale-in,
+  .animate-shake,
+  .dashboard-enter > *,
+  .stagger-pop > *,
+  html.theme-transitioning::view-transition-group(root),
+  html.theme-transitioning::view-transition-old(root),
+  html.theme-transitioning::view-transition-new(root) {
+    animation: none !important;
+  }
+}
+
+/* ---------------------------------------------------------------------------
+   Landing page ("/") — brand layer
+   The marketing page reads the same semantic tokens as the console, so it
+   follows whichever palette (amber / default / cobalt) and light|dark mode the
+   visitor has stored. `--brand-a/-b/-c` are aliases onto tokens that already
+   exist above — not a fourth palette — so the hero gradient, the glows and the
+   decorative SVG lines stay in tune with the rest of the product.
+--------------------------------------------------------------------------- */
+:root {
+  --brand-a: var(--primary);
+  --brand-b: var(--chart-2);
+  --brand-c: var(--chart-5);
+}
+
+/* The neutral palette's --primary is near-black, which would collapse the hero
+   gradient to grayscale. Borrow the chart ramp so it keeps a colour identity. */
+[data-palette="default"] {
+  --brand-a: var(--chart-1);
+  --brand-b: var(--chart-2);
+  --brand-c: var(--chart-5);
+}
+
+@layer utilities {
+  /* ── Surfaces ───────────────────────────────────────────────────────── */
+
+  /* Frosted glass used by the nav bar, the tab rail and the feature cards. */
+  .brand-glass {
+    background-color: color-mix(in oklch, var(--card) 62%, transparent);
+    backdrop-filter: blur(20px) saturate(155%);
+    -webkit-backdrop-filter: blur(20px) saturate(155%);
+  }
+
+  /* Blueprint grid, faded out towards the edges so it never meets a border. */
+  .brand-grid {
+    background-image:
+      linear-gradient(to right, color-mix(in oklch, var(--foreground) 7%, transparent) 1px, transparent 1px),
+      linear-gradient(to bottom, color-mix(in oklch, var(--foreground) 7%, transparent) 1px, transparent 1px);
+    background-size: 56px 56px;
+    mask-image: radial-gradient(ellipse 80% 60% at 50% 40%, #000 30%, transparent 78%);
+    -webkit-mask-image: radial-gradient(ellipse 80% 60% at 50% 40%, #000 30%, transparent 78%);
+  }
+
+  /* Gradient headline text. Pair with a little bottom padding so descenders
+     are not clipped by the background-clip box. */
+  .brand-text-gradient {
+    background-image: linear-gradient(
+      100deg,
+      var(--brand-a) 0%,
+      var(--brand-c) 42%,
+      var(--brand-b) 100%
+    );
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    padding-block-end: 0.08em;
+  }
+
+  /* 1px gradient hairline border via a masked pseudo element. */
+  .brand-hairline {
+    position: relative;
+  }
+  .brand-hairline::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    padding: 1px;
+    background: linear-gradient(
+      140deg,
+      color-mix(in oklch, var(--brand-a) 55%, transparent),
+      transparent 42%,
+      transparent 60%,
+      color-mix(in oklch, var(--brand-b) 45%, transparent)
+    );
+    mask:
+      linear-gradient(#000 0 0) content-box,
+      linear-gradient(#000 0 0);
+    -webkit-mask:
+      linear-gradient(#000 0 0) content-box,
+      linear-gradient(#000 0 0);
+    mask-composite: exclude;
+    -webkit-mask-composite: xor;
+    pointer-events: none;
+  }
+
+  /* Coloured ambient glow, sized by --brand-glow-size. */
+  .brand-glow {
+    box-shadow:
+      0 0 0 1px color-mix(in oklch, var(--brand-a) 18%, transparent),
+      0 18px 60px -22px color-mix(in oklch, var(--brand-a) 55%, transparent);
+  }
+
+  /* Technology marks in the stack grid: neutral at rest so sixteen logos read as
+     one system, then the brand's own colour on hover. `--logo-color` is set per
+     row from the vendored brand data; dark mode lifts it towards white so the
+     near-black marks (Next.js, Ollama) stay visible. */
+  .tech-row .tech-mark {
+    color: var(--muted-foreground);
+    transition:
+      color 240ms ease,
+      transform 240ms ease;
+  }
+  .tech-row:hover .tech-mark {
+    color: var(--logo-color, var(--foreground));
+    transform: scale(1.12);
+  }
+  .dark .tech-row:hover .tech-mark {
+    color: color-mix(in oklch, var(--logo-color, var(--foreground)) 70%, white);
+  }
+
+  /* ── Keyframes ──────────────────────────────────────────────────────── */
+
+  @keyframes brand-blob {
+    0%,
+    100% {
+      transform: translate3d(0, 0, 0) scale(1);
+    }
+    33% {
+      transform: translate3d(4%, -6%, 0) scale(1.08);
+    }
+    66% {
+      transform: translate3d(-5%, 4%, 0) scale(0.94);
+    }
+  }
+
+  @keyframes brand-float {
+    0%,
+    100% {
+      transform: translateY(0) translateX(0);
+      opacity: 0.35;
+    }
+    50% {
+      transform: translateY(-26px) translateX(10px);
+      opacity: 0.9;
+    }
+  }
+
+  @keyframes brand-shimmer {
+    0% {
+      transform: translateX(-120%) skewX(-18deg);
+    }
+    100% {
+      transform: translateX(320%) skewX(-18deg);
+    }
+  }
+
+  @keyframes brand-ripple {
+    from {
+      transform: scale(0);
+      opacity: 0.45;
+    }
+    to {
+      transform: scale(2.6);
+      opacity: 0;
+    }
+  }
+
+  @keyframes brand-caret {
+    0%,
+    45% {
+      opacity: 1;
+    }
+    50%,
+    95% {
+      opacity: 0;
+    }
+    100% {
+      opacity: 1;
+    }
+  }
+
+  @keyframes brand-spin-slow {
+    to {
+      transform: rotate(360deg);
+    }
+  }
+
+  @keyframes brand-pulse-ring {
+    0% {
+      transform: scale(0.85);
+      opacity: 0.7;
+    }
+    70% {
+      transform: scale(1.5);
+      opacity: 0;
+    }
+    100% {
+      transform: scale(1.5);
+      opacity: 0;
+    }
+  }
+
+  @keyframes brand-scan-sweep {
+    0% {
+      transform: translateY(-110%);
+    }
+    100% {
+      transform: translateY(320%);
+    }
+  }
+
+  /* ── Animation utilities ────────────────────────────────────────────── */
+
+  .animate-brand-blob {
+    animation: brand-blob 22s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+  }
+  .animate-brand-float {
+    animation: brand-float 9s ease-in-out infinite;
+  }
+  .animate-brand-shimmer {
+    animation: brand-shimmer 1.15s cubic-bezier(0.4, 0, 0.2, 1);
+  }
+  .animate-brand-ripple {
+    animation: brand-ripple 620ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  }
+  .animate-brand-caret {
+    animation: brand-caret 1.05s steps(1, end) infinite;
+  }
+  .animate-brand-spin-slow {
+    animation: brand-spin-slow 26s linear infinite;
+  }
+  .animate-brand-pulse-ring {
+    animation: brand-pulse-ring 2.6s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+  }
+  .animate-brand-scan-sweep {
+    animation: brand-scan-sweep 4.5s cubic-bezier(0.65, 0, 0.35, 1) infinite;
+  }
+}
+
+/* Every decorative loop above is ornamental: drop it entirely when the visitor
+   asks for reduced motion. Framer Motion is muted separately, in
+   `components/landing/motion-primitives.tsx`. */
+@media (prefers-reduced-motion: reduce) {
+  .animate-brand-blob,
+  .animate-brand-float,
+  .animate-brand-shimmer,
+  .animate-brand-ripple,
+  .animate-brand-caret,
+  .animate-brand-spin-slow,
+  .animate-brand-pulse-ring,
+  .animate-brand-scan-sweep {
+    animation: none !important;
+  }
+
+  /* The logo hover keeps its colour change, but drops the scale. */
+  .tech-row .tech-mark,
+  .tech-row:hover .tech-mark {
+    transition: color 240ms ease;
+    transform: none;
+  }
+}
