@@ -1,0 +1,3 @@
+# Prisma checks the checksum of applied migrations, so line endings must not
+# depend on the machine.
+* text=auto eol=lf

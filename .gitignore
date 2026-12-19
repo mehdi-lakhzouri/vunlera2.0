@@ -4,7 +4,6 @@
 
 # Keep the services and reference material local on this branch.
 /backend/
-/backend-next/
 /ai-service/
 /docs/
 /README.md

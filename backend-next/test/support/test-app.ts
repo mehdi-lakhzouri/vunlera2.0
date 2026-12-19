@@ -1,0 +1,140 @@
+import { createHmac, randomUUID } from 'node:crypto';
+import type { NestExpressApplication } from '@nestjs/platform-express';
+import { Test } from '@nestjs/testing';
+import request from 'supertest';
+import { configureApp } from '../../src/app.setup';
+import { hashPassword } from '../../src/core/auth/password-hasher';
+import { AuthService } from '../../src/core/auth/auth.service';
+import { type Mail, MailService } from '../../src/core/mail/mail.service';
+import { PrismaService } from '../../src/core/prisma/prisma.service';
+import type {
+  GlobalRole,
+  Prisma,
+  User,
+} from '../../src/generated/prisma/client';
+import { ORIGIN, testEnv } from './test-env';
+
+export const PASSWORD = 'Correct-Horse-Battery-1';
+
+type Agent = ReturnType<typeof request.agent>;
+
+/** Keeps messages instead of sending them. The only replaced component. */
+class CapturingMailService {
+  readonly sent: Mail[] = [];
+  sendInBackground(mail: Mail): void {
+    this.sent.push(mail);
+  }
+}
+
+/** RFC 6238 code for the secret of an otpauth:// URI. */
+export function totpFrom(uri: string): string {
+  const secret = new URL(uri).searchParams.get('secret') ?? '';
+  const bits = [...secret.replace(/=+$/, '')]
+    .map((c) => 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'.indexOf(c))
+    .map((n) => n.toString(2).padStart(5, '0'))
+    .join('');
+  const key = Buffer.from(
+    (bits.match(/.{8}/g) ?? []).map((byte) => parseInt(byte, 2)),
+  );
+  const counter = Buffer.alloc(8);
+  counter.writeBigUInt64BE(BigInt(Math.floor(Date.now() / 30_000)));
+  const digest = createHmac('sha1', key).update(counter).digest();
+  const offset = digest[digest.length - 1] & 0xf;
+  const value = (digest.readUInt32BE(offset) & 0x7fffffff) % 1_000_000;
+  return value.toString().padStart(6, '0');
+}
+
+export class TestApp {
+  readonly mails: Mail[];
+  readonly prisma: PrismaService;
+  readonly auth: AuthService;
+
+  private constructor(readonly nest: NestExpressApplication) {
+    this.prisma = nest.get(PrismaService);
+    this.auth = nest.get(AuthService);
+    this.mails = nest.get<CapturingMailService>(MailService).sent;
+  }
+
+  /** Once per test file: the environment is read a single time. */
+  static async start(overrides: Record<string, string> = {}): Promise<TestApp> {
+    Object.assign(process.env, testEnv, overrides);
+    // Imported late: ConfigModule reads the environment when it is loaded.
+    const { AppModule } = jest.requireActual<
+      typeof import('../../src/app.module')
+    >('../../src/app.module');
+    const module = await Test.createTestingModule({ imports: [AppModule] })
+      .overrideProvider(MailService)
+      .useValue(new CapturingMailService())
+      .compile();
+    const nest = module.createNestApplication<NestExpressApplication>({
+      bodyParser: false,
+    });
+    configureApp(nest);
+    await nest.init();
+    return new TestApp(nest);
+  }
+
+  stop(): Promise<void> {
+    return this.nest.close();
+  }
+
+  /** A browser: keeps cookies and sends the frontend's Origin. */
+  browser(): Agent {
+    return request.agent(this.nest.getHttpServer()).set('Origin', ORIGIN);
+  }
+
+  async createUser(
+    role: GlobalRole,
+    data: Partial<Prisma.UserUncheckedCreateInput> = {},
+  ): Promise<User> {
+    const user = await this.prisma.unscoped.user.create({
+      data: {
+        name: `Test ${role}`,
+        email: `${role.toLowerCase()}-${randomUUID()}@vunlera.test`,
+        emailVerified: true,
+        role,
+        ...data,
+      },
+    });
+    await this.prisma.unscoped.account.create({
+      data: {
+        userId: user.id,
+        accountId: user.id,
+        providerId: 'credential',
+        password: await hashPassword(PASSWORD),
+      },
+    });
+    return user;
+  }
+
+  signIn(browser: Agent, email: string, password = PASSWORD) {
+    return browser.post('/api/v1/auth/sign-in/email').send({ email, password });
+  }
+
+  /** Signs in and enrols TOTP, as a first login has to. */
+  async signInWithMfa(
+    user: User,
+  ): Promise<{ browser: Agent; totpURI: string }> {
+    const browser = this.browser();
+    await this.signIn(browser, user.email).expect(200);
+    const enrolment = await browser
+      .post('/api/v1/auth/two-factor/enable')
+      .send({ password: PASSWORD })
+      .expect(200);
+    const { totpURI } = enrolment.body as { totpURI: string };
+    await browser
+      .post('/api/v1/auth/two-factor/verify-totp')
+      .send({ code: totpFrom(totpURI) })
+      .expect(200);
+    return { browser, totpURI };
+  }
+
+  auditActions(userId: string): Promise<string[]> {
+    return this.prisma.unscoped.auditLog
+      .findMany({
+        where: { OR: [{ actorId: userId }, { targetUserId: userId }] },
+        orderBy: { createdAt: 'asc' },
+      })
+      .then((logs) => logs.map((log) => log.action));
+  }
+}

@@ -1,0 +1,34 @@
+/// Append-only: triggers in the migration reject UPDATE, DELETE and TRUNCATE.
+///
+/// User and project references are deliberately plain UUIDs without foreign
+/// keys. The trail must survive the permanent deletion of what it describes,
+/// and ON DELETE SET NULL would rewrite history. actor_email and actor_role are
+/// snapshots taken when the event happened.
+model AuditLog {
+  id           String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  action       String       @db.VarChar(100)
+  outcome      AuditOutcome @default(SUCCESS)
+  resourceType String       @map("resource_type") @db.VarChar(50)
+  resourceId   String?      @map("resource_id") @db.Text
+
+  actorId      String?     @map("actor_id") @db.Uuid
+  actorEmail   String?     @map("actor_email") @db.VarChar(255)
+  actorRole    GlobalRole? @map("actor_role")
+  targetUserId String?     @map("target_user_id") @db.Uuid
+  projectId    String?     @map("project_id") @db.Uuid
+
+  ipAddress     String?  @map("ip_address") @db.VarChar(64)
+  userAgent     String?  @map("user_agent") @db.Text
+  requestId     String?  @map("request_id") @db.VarChar(64)
+  correlationId String?  @map("correlation_id") @db.VarChar(64)
+  metadata      Json?    @db.JsonB
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@index([createdAt])
+  @@index([action, createdAt])
+  @@index([actorId, createdAt])
+  @@index([targetUserId, createdAt])
+  @@index([projectId, createdAt])
+  @@index([requestId])
+  @@map("audit_logs")
+}

@@ -1,0 +1,65 @@
+model Project {
+  id          String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name        String            @db.VarChar(150)
+  slug        String            @db.VarChar(180)
+  description String?           @db.Text
+  status      ProjectStatus     @default(DRAFT)
+  visibility  ProjectVisibility @default(PRIVATE)
+  priority    ProjectPriority   @default(MEDIUM)
+  tags        String[]          @default([])
+
+  /// Restrict: ownership must be transferred before the owner can be
+  /// permanently deleted.
+  ownerId     String    @map("owner_id") @db.Uuid
+  createdById String?   @map("created_by") @db.Uuid
+  updatedById String?   @map("updated_by") @db.Uuid
+  archivedAt  DateTime? @map("archived_at") @db.Timestamptz(6)
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+  deletedAt   DateTime? @map("deleted_at") @db.Timestamptz(6)
+  deletedById String?   @map("deleted_by") @db.Uuid
+
+  owner     User  @relation("ProjectOwner", fields: [ownerId], references: [id], onDelete: Restrict)
+  createdBy User? @relation("ProjectCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  updatedBy User? @relation("ProjectUpdatedBy", fields: [updatedById], references: [id], onDelete: SetNull)
+  deletedBy User? @relation("ProjectDeletedBy", fields: [deletedById], references: [id], onDelete: SetNull)
+
+  members       ProjectMember[]
+  invitations   UserInvitation[]
+  notifications Notification[]
+
+  // Migration SQL: slug unique among non-deleted projects (partial unique index
+  // projects_slug_active_key).
+  @@index([ownerId])
+  @@index([status])
+  @@index([visibility])
+  @@index([createdAt])
+  @@index([tags], type: Gin)
+  @@map("projects")
+}
+
+/// Project-level access. Removing a member is a soft delete, which keeps the
+/// membership history and allows the same user to be added again later.
+model ProjectMember {
+  id        String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  projectId String      @map("project_id") @db.Uuid
+  userId    String      @map("user_id") @db.Uuid
+  role      ProjectRole @default(VIEWER)
+
+  addedById   String?   @map("added_by") @db.Uuid
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+  deletedAt   DateTime? @map("deleted_at") @db.Timestamptz(6)
+  deletedById String?   @map("deleted_by") @db.Uuid
+
+  project   Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  user      User    @relation("ProjectMemberUser", fields: [userId], references: [id], onDelete: Cascade)
+  addedBy   User?   @relation("ProjectMemberAddedBy", fields: [addedById], references: [id], onDelete: SetNull)
+  deletedBy User?   @relation("ProjectMemberDeletedBy", fields: [deletedById], references: [id], onDelete: SetNull)
+
+  // Migration SQL: one active membership per user and project (partial unique
+  // index project_members_active_key).
+  @@index([projectId, role])
+  @@index([userId])
+  @@map("project_members")
+}

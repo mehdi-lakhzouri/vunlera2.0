@@ -1,0 +1,67 @@
+/// The three platform-wide roles. Mirrored in src/core/auth/access-control.ts.
+enum GlobalRole {
+  ADMIN
+  PENTESTER
+  VIEWER
+
+  @@map("global_role")
+}
+
+/// What a member may do inside one project.
+enum ProjectRole {
+  PENTESTER
+  VIEWER
+
+  @@map("project_role")
+}
+
+enum InvitationStatus {
+  PENDING
+  ACCEPTED
+  EXPIRED
+  REVOKED
+
+  @@map("invitation_status")
+}
+
+/// Deletion is not a status: it is expressed by deleted_at alone.
+enum ProjectStatus {
+  DRAFT
+  ACTIVE
+  ARCHIVED
+
+  @@map("project_status")
+}
+
+enum ProjectVisibility {
+  PRIVATE
+  INTERNAL
+
+  @@map("project_visibility")
+}
+
+enum ProjectPriority {
+  LOW
+  MEDIUM
+  HIGH
+  CRITICAL
+
+  @@map("project_priority")
+}
+
+enum NotificationSeverity {
+  INFO
+  SUCCESS
+  WARNING
+  ERROR
+
+  @@map("notification_severity")
+}
+
+enum AuditOutcome {
+  SUCCESS
+  FAILURE
+  DENIED
+
+  @@map("audit_outcome")
+}

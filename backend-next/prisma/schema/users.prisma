@@ -1,0 +1,64 @@
+/// Identity record, owned by Better Auth and extended with Vunlera fields.
+model User {
+  id            String  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name          String  @db.VarChar(200)
+  /// Unique across deleted accounts too: Better Auth resolves users by e-mail,
+  /// so a deleted address stays reserved until restored or permanently deleted.
+  email         String  @unique @db.VarChar(255)
+  emailVerified Boolean @default(false) @map("email_verified")
+  image         String? @db.Text
+
+  firstName String? @map("first_name") @db.VarChar(100)
+  lastName  String? @map("last_name") @db.VarChar(100)
+  phone     String? @db.VarChar(30)
+
+  role             GlobalRole @default(VIEWER)
+  twoFactorEnabled Boolean    @default(false) @map("two_factor_enabled")
+  lastLoginMethod  String?    @map("last_login_method") @db.VarChar(50)
+  lastLoginAt      DateTime?  @map("last_login_at") @db.Timestamptz(6)
+
+  /// Suspension. `banned*` belongs to the Better Auth Admin plugin; a null
+  /// ban_expires means the suspension is permanent.
+  banned        Boolean   @default(false)
+  banReason     String?   @map("ban_reason") @db.Text
+  banExpires    DateTime? @map("ban_expires") @db.Timestamptz(6)
+  suspendedAt   DateTime? @map("suspended_at") @db.Timestamptz(6)
+  suspendedById String?   @map("suspended_by") @db.Uuid
+
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+  deletedAt   DateTime? @map("deleted_at") @db.Timestamptz(6)
+  deletedById String?   @map("deleted_by") @db.Uuid
+
+  suspendedBy    User?  @relation("UserSuspendedBy", fields: [suspendedById], references: [id], onDelete: SetNull)
+  suspendedUsers User[] @relation("UserSuspendedBy")
+  deletedBy      User?  @relation("UserDeletedBy", fields: [deletedById], references: [id], onDelete: SetNull)
+  deletedUsers   User[] @relation("UserDeletedBy")
+
+  accounts   Account[]
+  sessions   Session[]
+  twoFactors TwoFactor[]
+  passkeys   Passkey[]
+
+  invitationsSent     UserInvitation[] @relation("InvitationInvitedBy")
+  invitationsAccepted UserInvitation[] @relation("InvitationAcceptedBy")
+  invitationsDeleted  UserInvitation[] @relation("InvitationDeletedBy")
+
+  ownedProjects   Project[] @relation("ProjectOwner")
+  createdProjects Project[] @relation("ProjectCreatedBy")
+  updatedProjects Project[] @relation("ProjectUpdatedBy")
+  deletedProjects Project[] @relation("ProjectDeletedBy")
+
+  projectMemberships ProjectMember[] @relation("ProjectMemberUser")
+  addedMembers       ProjectMember[] @relation("ProjectMemberAddedBy")
+  removedMembers     ProjectMember[] @relation("ProjectMemberDeletedBy")
+
+  notifications          Notification[]         @relation("NotificationRecipient")
+  triggeredNotifications Notification[]         @relation("NotificationActor")
+  updatedPolicies        AuthenticationPolicy[]
+
+  @@index([role])
+  @@index([deletedAt])
+  @@index([createdAt])
+  @@map("users")
+}

@@ -1,0 +1,38 @@
+/// ADMIN-issued invitation. May pre-assign the invitee to one project; the
+/// membership is created when the invitation is accepted.
+model UserInvitation {
+  id          String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  email       String           @db.VarChar(255)
+  role        GlobalRole       @default(VIEWER)
+  /// SHA-256 of the single-use activation token. The token is never stored.
+  tokenHash   String           @unique @map("token_hash") @db.VarChar(64)
+  status      InvitationStatus @default(PENDING)
+  /// Both set or both null (CHECK user_invitations_project_pair_check).
+  projectId   String?          @map("project_id") @db.Uuid
+  projectRole ProjectRole?     @map("project_role")
+
+  expiresAt    DateTime  @map("expires_at") @db.Timestamptz(6)
+  lastSentAt   DateTime? @map("last_sent_at") @db.Timestamptz(6)
+  sendCount    Int       @default(0) @map("send_count")
+  acceptedAt   DateTime? @map("accepted_at") @db.Timestamptz(6)
+  acceptedById String?   @map("accepted_by") @db.Uuid
+  revokedAt    DateTime? @map("revoked_at") @db.Timestamptz(6)
+
+  invitedById String?   @map("invited_by") @db.Uuid
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+  deletedAt   DateTime? @map("deleted_at") @db.Timestamptz(6)
+  deletedById String?   @map("deleted_by") @db.Uuid
+
+  project    Project? @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  invitedBy  User?    @relation("InvitationInvitedBy", fields: [invitedById], references: [id], onDelete: SetNull)
+  acceptedBy User?    @relation("InvitationAcceptedBy", fields: [acceptedById], references: [id], onDelete: SetNull)
+  deletedBy  User?    @relation("InvitationDeletedBy", fields: [deletedById], references: [id], onDelete: SetNull)
+
+  // Migration SQL: one live PENDING invitation per e-mail (partial unique index
+  // user_invitations_pending_email_key).
+  @@index([email])
+  @@index([status, expiresAt])
+  @@index([projectId])
+  @@map("user_invitations")
+}

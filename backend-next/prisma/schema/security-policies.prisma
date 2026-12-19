@@ -1,0 +1,17 @@
+/// Session and MFA rules, one row per global role. Every column is enforced by
+/// SessionPolicyService; ranges are guarded by CHECK constraints.
+model AuthenticationPolicy {
+  role               GlobalRole @id
+  mfaRequired        Boolean    @map("mfa_required")
+  /// Sign-out after this much inactivity.
+  idleTimeoutMinutes Int        @map("idle_timeout_minutes")
+  /// Hard limit counted from sign-in, whatever the activity.
+  sessionMaxMinutes  Int        @map("session_max_minutes")
+  createdAt          DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt          DateTime   @updatedAt @map("updated_at") @db.Timestamptz(6)
+  updatedById        String?    @map("updated_by") @db.Uuid
+
+  updatedBy User? @relation(fields: [updatedById], references: [id], onDelete: SetNull)
+
+  @@map("authentication_policies")
+}

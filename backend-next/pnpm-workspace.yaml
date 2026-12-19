@@ -1,0 +1,9 @@
+# Install scripts stay blocked: every package below works without them
+# (prebuilt binaries ship in the tarball or in an optional platform package).
+allowBuilds:
+  '@parcel/watcher@2.6.0': false
+  '@prisma/engines': false
+  '@scarf/scarf': false
+  argon2: false
+  esbuild: false
+  prisma: false
