@@ -22,7 +22,7 @@ describe('Authentication (e2e)', () => {
         .browser()
         .post(`${AUTH}/sign-up/email`)
         .send({ email, password: PASSWORD, name: 'Intruder' });
-      expect(res.status).toBe(400);
+      expect(res.status).toBe(404);
       const found = await app.prisma.unscoped.user.count({ where: { email } });
       expect(found).toBe(0);
     });
@@ -124,7 +124,13 @@ describe('Authentication (e2e)', () => {
           error: { code: 'MFA_ENROLLMENT_REQUIRED' },
         });
         // Better Auth's own routes do not go through the Nest guards.
-        const native = await browser.get(`${AUTH}/list-sessions`).expect(403);
+        const native = await browser
+          .post(`${AUTH}/change-password`)
+          .send({
+            currentPassword: PASSWORD,
+            newPassword: 'Another-Password-2',
+          })
+          .expect(403);
         expect(native.body).toMatchObject({ code: 'MFA_ENROLLMENT_REQUIRED' });
       },
     );

@@ -16,6 +16,7 @@ import {
   getRequestContext,
 } from '../../common/context/request-context';
 import type { AppConfig } from '../../config/app-config';
+import type { User } from '../../generated/prisma/client';
 import { GlobalRole } from '../../generated/prisma/enums';
 import { AuditAction } from '../../modules/audit/audit.constants';
 import type { MailService } from '../mail/mail.service';
@@ -62,6 +63,18 @@ function provesSecondFactor(path: string, twoFactorEnabled: boolean): boolean {
   return getRequestContext()?.principal?.mfaVerified === true;
 }
 
+/**
+ * The address that a /verify-email link has just replaced, or null when the link
+ * only confirmed an address. Better Auth has already verified the token.
+ */
+function replacedEmail(token: unknown): string | null {
+  if (typeof token !== 'string') return null;
+  const payload = JSON.parse(
+    Buffer.from(token.split('.')[1], 'base64url').toString(),
+  ) as { email?: string; updateTo?: string };
+  return payload.updateTo && payload.email ? payload.email : null;
+}
+
 export function createAuth(deps: AuthDeps) {
   const { config, prisma, redis, mail, audit, policies } = deps;
   const logger = new Logger('BetterAuth');
@@ -70,15 +83,6 @@ export function createAuth(deps: AuthDeps) {
   const cookieDomain = config.get('COOKIE_DOMAIN', { infer: true });
   const turnstileSecret = config.get('TURNSTILE_SECRET_KEY', { infer: true });
   const secure = baseURL.startsWith('https://');
-
-  // Kept for its user and session columns, and for refusing suspended users.
-  const adminPlugin = admin({
-    ac: accessControl,
-    roles,
-    defaultRole: GlobalRole.VIEWER,
-    adminRoles: [GlobalRole.ADMIN],
-    bannedUserMessage: 'This account is suspended.',
-  });
 
   return betterAuth({
     appName: APP_NAME,
@@ -162,6 +166,25 @@ export function createAuth(deps: AuthDeps) {
     },
 
     user: {
+      // Two links: the current address approves, then the new one proves that it
+      // exists. A taken address gets the same answer and no e-mail.
+      changeEmail: {
+        enabled: true,
+        sendChangeEmailConfirmation: ({ user, newEmail, url }) => {
+          mail.sendInBackground({
+            kind: 'email-change-verify',
+            to: user.email,
+            subject: `${APP_NAME}: confirm your new e-mail address`,
+            text: [
+              `Hello ${user.name},`,
+              `You asked to replace this address with ${newEmail}. Confirm with this link:`,
+              url,
+              'We will then write to the new address to verify it. If this was not you, do not use the link and change your password.',
+            ].join('\n\n'),
+          });
+          return Promise.resolve();
+        },
+      },
       additionalFields: {
         firstName: { type: 'string', required: false },
         lastName: { type: 'string', required: false },
@@ -215,14 +238,6 @@ export function createAuth(deps: AuthDeps) {
       ipAddress: { ipAddressHeaders: [CLIENT_IP_HEADER] },
     },
 
-    // Replaced by InvitationsController and UsersController, whose changes
-    // share a transaction with their audit entry. Impersonation and choosing
-    // someone else's password are not offered at all.
-    disabledPaths: [
-      '/update-user',
-      ...Object.values(adminPlugin.endpoints).map(({ path }) => path),
-    ],
-
     databaseHooks: {
       session: {
         create: {
@@ -268,12 +283,42 @@ export function createAuth(deps: AuthDeps) {
               },
             });
           },
+          after: async (user, ctx) => {
+            if (ctx?.path !== '/verify-email') return;
+            const previousEmail = replacedEmail(
+              (ctx.query as { token?: unknown } | undefined)?.token,
+            );
+            if (!previousEmail) return;
+            await ctx.context.internalAdapter.deleteUserSessions(user.id);
+            await audit.observe({
+              action: AuditAction.EMAIL_CHANGED,
+              resourceType: 'user',
+              resourceId: user.id,
+              targetUserId: user.id,
+              actor: {
+                userId: user.id,
+                email: previousEmail,
+                role: (user as unknown as User).role,
+              },
+              metadata: {
+                changes: { email: { from: previousEmail, to: user.email } },
+              },
+            });
+          },
         },
       },
     },
 
     plugins: [
-      adminPlugin,
+      // For its user and session columns, and to refuse suspended users. None of
+      // its routes is offered, see securityPlugin.
+      admin({
+        ac: accessControl,
+        roles,
+        defaultRole: GlobalRole.VIEWER,
+        adminRoles: [GlobalRole.ADMIN],
+        bannedUserMessage: 'This account is suspended.',
+      }),
       twoFactor({
         issuer: APP_NAME,
         trustDeviceMaxAge: TRUSTED_DEVICE_SECONDS,

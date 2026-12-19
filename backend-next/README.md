@@ -34,6 +34,7 @@ them. The seed never changes an existing ADMIN or policy.
 | `/api/docs`           | Swagger UI (off in production)     |
 | `/api/v1/auth/*`      | Better Auth, native responses      |
 | `/api/v1/users`       | Own profile, account management    |
+| `/api/v1/sessions`    | Own sessions                       |
 | `/api/v1/invitations` | Invite, resend, revoke, accept     |
 | `/api/v1/projects`    | Projects, ownership, members       |
 | `/api/v1/audit-logs`  | Audit trail, ADMIN only            |
@@ -46,8 +47,8 @@ prisma/migrations/ tables, then integrity rules Prisma cannot express
 src/config/        validated environment
 src/common/        request context, errors, response envelope, pagination
 src/core/          Prisma, Redis, logging, health, mail, auth
-src/modules/       audit, security policies, users, invitations, notifications,
-                   projects, project access
+src/modules/       audit, security policies, users, sessions, invitations,
+                   notifications, projects, project access
 test/              end-to-end tests
 ```
 
@@ -93,6 +94,24 @@ Accepting an invitation is the only way to get an account. Better Auth's
 Resending replaces the token, at most once a minute. An invitation stops working
 if the ADMIN who issued it is suspended, demoted or deleted; another ADMIN can
 resend it. `lastSentAt` is null when the mail server refused the message.
+
+## Authentication and sessions
+
+Better Auth serves sign-in, passwords, e-mail verification and second factors
+under `/api/v1/auth`. Its routes are closed by default too: only those listed in
+`security.plugin.ts` answer, the others give 404.
+
+- PostgreSQL decides whether a session is valid, on every request. Redis only
+  saves the lookup: revoking, suspending or changing a policy applies at once.
+- A session ends after `idleTimeoutMinutes` without activity, and in any case
+  `sessionMaxMinutes` after the sign-in.
+- `/sessions` lists and ends one's own sessions, `/users/:id/sessions` those of
+  anyone for an ADMIN.
+- `POST /auth/change-email` needs a sign-in of less than 15 minutes, then a link
+  opened from the current address and one from the new address. The change ends
+  every session.
+- `POST /users/:id/password-reset` sends the usual reset link to the user. The
+  frontend receives the token at `/reset-password?token=…`.
 
 ## Users
 

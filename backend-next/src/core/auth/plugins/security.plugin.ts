@@ -18,7 +18,10 @@ import type {
   SessionSnapshot,
 } from '../../../modules/security-policies/session-policy.service';
 import type { PrismaService } from '../../prisma/prisma.service';
-import { ACTIVITY_WRITE_INTERVAL_MS } from '../auth.constants';
+import {
+  ACTIVITY_WRITE_INTERVAL_MS,
+  FRESH_SESSION_SECONDS,
+} from '../auth.constants';
 import type { LoginLockoutService } from '../login-lockout.service';
 
 export interface SecurityPluginDeps {
@@ -63,15 +66,37 @@ const ENROLMENT_PATHS: ReadonlySet<string> = new Set([
   '/passkey/list-user-passkeys',
 ]);
 
+/** Also usable once signed in. Their own rules are in `before`. */
+const SIGNED_IN_PATHS: ReadonlySet<string> = new Set([
+  '/change-password',
+  '/change-email',
+  '/two-factor/disable',
+  '/two-factor/generate-backup-codes',
+  '/passkey/update-passkey',
+  '/passkey/delete-passkey',
+]);
+
+/**
+ * Better Auth's routes are closed by default, like Nest's: an endpoint that an
+ * upgrade or a plugin adds answers 404 until it is listed above. Accounts,
+ * roles and sessions have their own controllers, which audit in the same
+ * transaction.
+ */
+const isOffered = (path: string): boolean =>
+  OPEN_PATHS.has(path) ||
+  ENROLMENT_PATHS.has(path) ||
+  SIGNED_IN_PATHS.has(path);
+
+/** Critical: the sign-in must be recent. */
+const FRESH_SESSION_PATHS: ReadonlySet<string> = new Set(['/change-email']);
+
 const isFactorManagement = (path: string): boolean =>
   path.startsWith('/two-factor/') || path.startsWith('/passkey/');
 
 const SELF_EVENTS: Readonly<Partial<Record<string, AuditAction>>> = {
   '/sign-out': AuditAction.LOGOUT,
-  '/revoke-session': AuditAction.SESSION_REVOKED,
-  '/revoke-sessions': AuditAction.SESSION_REVOKED,
-  '/revoke-other-sessions': AuditAction.SESSION_REVOKED,
   '/change-password': AuditAction.PASSWORD_CHANGED,
+  '/change-email': AuditAction.EMAIL_CHANGE_REQUESTED,
   '/two-factor/disable': AuditAction.MFA_DISABLED,
   '/two-factor/generate-backup-codes': AuditAction.MFA_BACKUP_CODES_REGENERATED,
   '/passkey/verify-registration': AuditAction.PASSKEY_ADDED,
@@ -131,6 +156,15 @@ export const securityPlugin = ({
     });
   };
 
+  const assertFresh = ({ sessionCreatedAt }: Principal): void => {
+    const ageMs = Date.now() - sessionCreatedAt.getTime();
+    if (ageMs <= FRESH_SESSION_SECONDS * 1000) return;
+    throw new APIError('FORBIDDEN', {
+      code: ErrorCode.SESSION_NOT_FRESH,
+      message: 'Sign in again to confirm this action.',
+    });
+  };
+
   const assertNotLocked = async (email: string): Promise<void> => {
     if (!(await lockout.isLocked(email))) return;
     await audit.observe({
@@ -148,6 +182,12 @@ export const securityPlugin = ({
   const before = createAuthMiddleware(async (ctx) => {
     const path = ctx.path;
     const body = asDict(ctx.body);
+    if (!isOffered(path)) {
+      throw new APIError('NOT_FOUND', {
+        code: ErrorCode.NOT_FOUND,
+        message: 'Route not found.',
+      });
+    }
 
     for (const id of [body.userId, body.id, asDict(ctx.query).id]) {
       // The columns are uuid: anything else would surface as a database error.
@@ -196,6 +236,7 @@ export const securityPlugin = ({
     }
 
     assertMfa(path, principal, hasSecondFactor);
+    if (FRESH_SESSION_PATHS.has(path)) assertFresh(principal);
     if (path === '/change-password') {
       // A changed password always ends the user's other sessions.
       return { context: { body: { ...body, revokeOtherSessions: true } } };
@@ -274,6 +315,8 @@ export const securityPlugin = ({
     }
 
     if (path === '/request-password-reset') {
+      // Asked for by an ADMIN through UsersService, which records it.
+      if (!ctx.request) return;
       await audit.observe({
         action: AuditAction.PASSWORD_RESET_REQUESTED,
         resourceType: 'auth',

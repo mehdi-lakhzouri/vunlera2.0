@@ -22,3 +22,6 @@ export const LOCKOUT_SECONDS = 15 * 60;
 export const EMAIL_VERIFICATION_SECONDS = 24 * 60 * 60;
 export const PASSWORD_RESET_SECONDS = 30 * 60;
 export const TRUSTED_DEVICE_SECONDS = 7 * 24 * 60 * 60;
+
+/** Frontend page that receives the token of a password reset link. */
+export const RESET_PASSWORD_PATH = '/reset-password';

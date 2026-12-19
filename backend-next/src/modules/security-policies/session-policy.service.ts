@@ -15,7 +15,12 @@ export interface SessionSnapshot {
 }
 
 export type SessionEndReason =
-  'ACCOUNT_MISSING' | 'ACCOUNT_DELETED' | 'ACCOUNT_SUSPENDED' | 'IDLE_TIMEOUT';
+  | 'ACCOUNT_MISSING'
+  | 'ACCOUNT_DELETED'
+  | 'ACCOUNT_SUSPENDED'
+  | 'SESSION_REVOKED'
+  | 'IDLE_TIMEOUT'
+  | 'ABSOLUTE_TIMEOUT';
 
 export type SessionVerdict =
   | { active: true; principal: Principal; hasSecondFactor: boolean }
@@ -23,8 +28,8 @@ export type SessionVerdict =
 
 /**
  * Decides whether a session may still be used, from the live database row. The
- * user copy cached in Redis beside the session is never trusted for role,
- * suspension or deletion, so those changes apply to the very next request.
+ * copy cached in Redis is never trusted for role, suspension, deletion or
+ * revocation, so those changes apply to the very next request.
  */
 @Injectable()
 export class SessionPolicyService {
@@ -53,6 +58,7 @@ export class SessionPolicyService {
         deletedAt: true,
         twoFactorEnabled: true,
         _count: { select: { passkeys: true } },
+        sessions: { where: { id: session.id }, select: { id: true } },
       },
     });
     if (!user) return { active: false, reason: 'ACCOUNT_MISSING' };
@@ -61,10 +67,20 @@ export class SessionPolicyService {
       return { active: false, reason: 'ACCOUNT_SUSPENDED' };
     }
 
+    // A concurrent activity update may write a revoked session back to Redis.
+    if (user.sessions.length === 0) {
+      return { active: false, reason: 'SESSION_REVOKED' };
+    }
+
     const policy = await this.forRole(user.role);
     const idleMs = now.getTime() - session.lastActiveAt.getTime();
     if (idleMs > policy.idleTimeoutMinutes * 60_000) {
       return { active: false, reason: 'IDLE_TIMEOUT' };
+    }
+    // Already in expires_at, but the policy may have been tightened since.
+    const ageMs = now.getTime() - session.createdAt.getTime();
+    if (ageMs > policy.sessionMaxMinutes * 60_000) {
+      return { active: false, reason: 'ABSOLUTE_TIMEOUT' };
     }
 
     const hasSecondFactor = user.twoFactorEnabled || user._count.passkeys > 0;

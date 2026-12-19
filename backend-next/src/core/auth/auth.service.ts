@@ -11,6 +11,7 @@ import { MailService } from '../mail/mail.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { RedisService } from '../redis/redis.service';
 import { type Auth, createAuth } from './auth.config';
+import { RESET_PASSWORD_PATH } from './auth.constants';
 import { LoginLockoutService } from './login-lockout.service';
 
 export interface NewUser {
@@ -42,6 +43,7 @@ type InternalAdapter = Awaited<Auth['$context']>['internalAdapter'];
 export class AuthService {
   readonly auth: Auth;
   readonly handler: (req: Request, res: Response) => Promise<void>;
+  private readonly resetPasswordUrl: string;
 
   constructor(
     config: AppConfig,
@@ -62,6 +64,8 @@ export class AuthService {
       lockout,
     });
     this.handler = toNodeHandler(this.auth);
+    this.resetPasswordUrl =
+      config.get('FRONTEND_URL', { infer: true }) + RESET_PASSWORD_PATH;
   }
 
   /**
@@ -118,6 +122,23 @@ export class AuthService {
   ): Promise<void> {
     await this.withinTransaction(tx, (internalAdapter) =>
       internalAdapter.updateUser(userId, data),
+    );
+  }
+
+  /** E-mails a reset link. Nobody else ever sees or chooses the password. */
+  async sendPasswordReset(email: string): Promise<void> {
+    await this.auth.api.requestPasswordReset({
+      body: { email, redirectTo: this.resetPasswordUrl },
+    });
+  }
+
+  /** Ends one session, inside the caller's transaction. */
+  async revokeSession(
+    tx: Prisma.TransactionClient,
+    token: string,
+  ): Promise<void> {
+    await this.withinTransaction(tx, (internalAdapter) =>
+      internalAdapter.deleteSession(token),
     );
   }
 

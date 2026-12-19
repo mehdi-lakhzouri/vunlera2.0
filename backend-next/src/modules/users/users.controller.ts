@@ -168,6 +168,21 @@ export class UsersController {
     return this.users.reactivate(actor, id);
   }
 
+  @Post(':id/password-reset')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermissions({ user: ['set-password'] })
+  @ApiOperation({
+    summary: 'E-mail a password reset link to the user.',
+    description: 'The password itself is never seen or chosen by someone else.',
+  })
+  @ApiEmptyEnvelope()
+  @ApiErrors({ 404: 'USER_NOT_FOUND', 409: 'USER_ALREADY_SUSPENDED' })
+  async sendPasswordReset(
+    @Param('id', ParseUUIDPipe) id: string,
+  ): Promise<void> {
+    await this.users.sendPasswordReset(id);
+  }
+
   @Delete(':id')
   @HttpCode(HttpStatus.OK)
   @RequirePermissions({ user: ['delete'] })

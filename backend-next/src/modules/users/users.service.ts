@@ -186,6 +186,19 @@ export class UsersService {
     return this.get(id);
   }
 
+  /** Account recovery: the link goes to the owner of the account only. */
+  async sendPasswordReset(id: string): Promise<void> {
+    const user = await this.prisma.db.user.findUnique({ where: { id } });
+    if (!user) throw userNotFound();
+    if (isSuspended(user)) throw userAlreadySuspended();
+    await this.record(
+      this.prisma.unscoped,
+      AuditAction.PASSWORD_RESET_REQUESTED,
+      id,
+    );
+    await this.auth.sendPasswordReset(user.email);
+  }
+
   /**
    * A global VIEWER owns no project and is never PENTESTER in one. Their
    * memberships follow; ownership is for an ADMIN to reassign.
@@ -243,7 +256,7 @@ export class UsersService {
   }
 
   private record(
-    tx: Tx,
+    tx: Pick<Tx, 'auditLog'>,
     action: AuditAction,
     userId: string,
     metadata?: Record<string, unknown>,
