@@ -1,7 +1,7 @@
 import { HttpStatus } from '@nestjs/common';
 import { AppError } from '../../common/errors/app-error';
 import { ErrorCode } from '../../common/errors/error-codes';
-import { InvitationStatus, Prisma } from '../../generated/prisma/client';
+import { InvitationStatus } from '../../generated/prisma/enums';
 
 export const invitationNotFound = () =>
   new AppError(
@@ -24,19 +24,6 @@ export const userAlreadyExists = (deleted = false) =>
       ? 'A deleted account still holds this address. Restore it or delete it permanently.'
       : 'An account already exists for this address.',
     HttpStatus.CONFLICT,
-  );
-
-export const projectNotFound = () =>
-  new AppError(
-    ErrorCode.PROJECT_NOT_FOUND,
-    'Project not found.',
-    HttpStatus.NOT_FOUND,
-  );
-
-export const projectRoleTooHigh = () =>
-  new AppError(
-    ErrorCode.PROJECT_ROLE_EXCEEDS_GLOBAL_ROLE,
-    'A VIEWER cannot be a PENTESTER in a project.',
   );
 
 /** The invitation no longer has an active ADMIN or a live project behind it. */
@@ -70,7 +57,3 @@ export function invitationClosed(status: InvitationStatus): AppError {
       );
   }
 }
-
-export const isUniqueViolation = (error: unknown): boolean =>
-  error instanceof Prisma.PrismaClientKnownRequestError &&
-  error.code === 'P2002';

@@ -7,7 +7,10 @@ import {
   GlobalRole,
   type Project,
   ProjectRole,
+  ProjectStatus,
+  ProjectVisibility,
 } from '../../generated/prisma/client';
+import { projectArchived, projectNotFound } from '../projects/projects.errors';
 
 export interface ProjectAccess {
   project: Project;
@@ -19,10 +22,12 @@ export interface ProjectAccess {
  * The single place that decides who can reach a project and its resources.
  *
  * Read:  ADMIN, the owner, or any active member.
- * Write: ADMIN, the owner, or an active member with the PENTESTER role.
+ * Write: ADMIN, the owner, or an active member with the PENTESTER role. Never a
+ *        global VIEWER, and never in an archived project.
  *
  * As in the legacy backend, INTERNAL visibility does not open a project to
- * non-members. The caller's global permissions are checked separately.
+ * non-members: it only lets them know that it exists. For a PRIVATE project
+ * they get the same 404 as for an unknown identifier.
  */
 @Injectable()
 export class ProjectAccessService {
@@ -34,7 +39,7 @@ export class ProjectAccessService {
   ): Promise<ProjectAccess> {
     const { access, privileged } = await this.resolve(principal, projectId);
     if (privileged || access.memberRole) return access;
-    throw this.denied();
+    throw this.denied(access.project);
   }
 
   async assertCanWrite(
@@ -42,10 +47,16 @@ export class ProjectAccessService {
     projectId: string,
   ): Promise<ProjectAccess> {
     const { access, privileged } = await this.resolve(principal, projectId);
-    if (privileged || access.memberRole === ProjectRole.PENTESTER) {
-      return access;
+    const { project, memberRole } = access;
+    if (!privileged && !memberRole) throw this.denied(project);
+    if (
+      principal.role === GlobalRole.VIEWER ||
+      (!privileged && memberRole !== ProjectRole.PENTESTER)
+    ) {
+      throw this.forbidden();
     }
-    throw this.denied();
+    if (project.status === ProjectStatus.ARCHIVED) throw projectArchived();
+    return access;
   }
 
   private async resolve(
@@ -58,13 +69,7 @@ export class ProjectAccessService {
         members: { where: { userId, deletedAt: null }, select: { role: true } },
       },
     });
-    if (!found) {
-      throw new AppError(
-        ErrorCode.PROJECT_NOT_FOUND,
-        'Project not found.',
-        HttpStatus.NOT_FOUND,
-      );
-    }
+    if (!found) throw projectNotFound();
     const { members, ...project } = found;
     return {
       access: { project, memberRole: members[0]?.role ?? null },
@@ -72,7 +77,13 @@ export class ProjectAccessService {
     };
   }
 
-  private denied(): AppError {
+  private denied({ visibility }: Project): AppError {
+    return visibility === ProjectVisibility.INTERNAL
+      ? this.forbidden()
+      : projectNotFound();
+  }
+
+  private forbidden(): AppError {
     return new AppError(
       ErrorCode.PROJECT_ACCESS_DENIED,
       'You do not have access to this project.',

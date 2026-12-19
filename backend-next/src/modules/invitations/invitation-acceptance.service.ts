@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { AppError } from '../../common/errors/app-error';
 import { AuthService } from '../../core/auth/auth.service';
+import { isUniqueViolation } from '../../core/prisma/errors';
 import { PrismaService } from '../../core/prisma/prisma.service';
 import {
   AuditOutcome,
@@ -14,6 +15,7 @@ import {
   NotificationsService,
   NotificationType,
 } from '../notifications/notifications.service';
+import { ProjectMembersService } from '../projects/project-members.service';
 import { SessionPolicyService } from '../security-policies/session-policy.service';
 import type { AcceptInvitationDto } from './dto/invitation.requests';
 import type {
@@ -26,7 +28,6 @@ import {
   invitationClosed,
   invitationNotFound,
   invitationNotHonoured,
-  isUniqueViolation,
   userAlreadyExists,
 } from './invitations.errors';
 
@@ -68,6 +69,7 @@ export class InvitationAcceptanceService {
     private readonly auth: AuthService,
     private readonly audit: AuditService,
     private readonly notifications: NotificationsService,
+    private readonly members: ProjectMembersService,
     private readonly policies: SessionPolicyService,
   ) {}
 
@@ -177,35 +179,13 @@ export class InvitationAcceptanceService {
         );
 
         if (project && projectRole) {
-          await tx.projectMember.create({
-            data: {
-              projectId: project.id,
-              userId: user.id,
-              role: projectRole,
-              addedById: issuer.id,
-            },
-            select: { id: true },
+          await this.members.insert(tx, {
+            project,
+            userId: user.id,
+            role: projectRole,
+            addedById: issuer.id,
+            auditActor: { userId: user.id, email, role },
           });
-          await record({
-            action: AuditAction.PROJECT_MEMBER_ADDED,
-            resourceType: 'project',
-            resourceId: project.id,
-            projectId: project.id,
-            metadata: { projectRole, invitedBy: issuer.id },
-          });
-          await this.notifications.create(
-            {
-              type: NotificationType.PROJECT_MEMBER_ADDED,
-              recipientId: user.id,
-              actorId: issuer.id,
-              projectId: project.id,
-              title: 'Added to a project',
-              message: `You joined "${project.name}" as ${projectRole}.`,
-              entityType: 'project',
-              entityId: project.id,
-            },
-            tx,
-          );
         }
         return user.id;
       });

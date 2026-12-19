@@ -1,5 +1,6 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { ErrorCode } from '../../../common/errors/error-codes';
+import { USER_REF, UserRef } from '../../../common/http/user-ref';
 import type { Prisma } from '../../../generated/prisma/client';
 import {
   GlobalRole,
@@ -11,10 +12,6 @@ import { effectiveStatus } from '../invitation-status';
 class ProjectRef {
   @ApiProperty({ format: 'uuid' }) id!: string;
   @ApiProperty() name!: string;
-}
-
-class UserRef extends ProjectRef {
-  @ApiProperty({ format: 'email' }) email!: string;
 }
 
 /** Everything InvitationDto shows. The token hash is never selected. */
@@ -31,7 +28,7 @@ export const INVITATION_VIEW = {
   revokedAt: true,
   createdAt: true,
   project: { select: { id: true, name: true } },
-  invitedBy: { select: { id: true, name: true, email: true } },
+  invitedBy: { select: USER_REF },
 } satisfies Prisma.UserInvitationSelect;
 
 export type InvitationRow = Prisma.UserInvitationGetPayload<{

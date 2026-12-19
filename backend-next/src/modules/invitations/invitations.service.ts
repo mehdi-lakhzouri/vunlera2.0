@@ -5,13 +5,12 @@ import { ErrorCode } from '../../common/errors/error-codes';
 import { Paginated, toSkipTake } from '../../common/http/pagination';
 import { AppConfig } from '../../config/app-config';
 import { MailService } from '../../core/mail/mail.service';
+import { isUniqueViolation } from '../../core/prisma/errors';
 import { PrismaService } from '../../core/prisma/prisma.service';
 import {
   AuditOutcome,
-  GlobalRole,
   InvitationStatus,
   type Prisma,
-  ProjectRole,
 } from '../../generated/prisma/client';
 import { AuditAction } from '../audit/audit.constants';
 import { AuditService } from '../audit/audit.service';
@@ -31,6 +30,10 @@ import {
   type InvitationRow,
   toInvitationDto,
 } from './dto/invitation.responses';
+import {
+  assertProjectRoleFits,
+  projectNotFound,
+} from '../projects/projects.errors';
 import { whereStatus } from './invitation-status';
 import { createInvitationToken } from './invitation-token';
 import {
@@ -42,9 +45,6 @@ import {
   invitationAlreadyPending,
   invitationClosed,
   invitationNotFound,
-  isUniqueViolation,
-  projectNotFound,
-  projectRoleTooHigh,
   userAlreadyExists,
 } from './invitations.errors';
 
@@ -107,9 +107,7 @@ export class InvitationsService {
     actor: Actor,
     { email, role, projectId, projectRole }: CreateInvitationDto,
   ): Promise<InvitationDto> {
-    if (role === GlobalRole.VIEWER && projectRole === ProjectRole.PENTESTER) {
-      throw projectRoleTooHigh();
-    }
+    assertProjectRoleFits(role, projectRole);
     await this.assertNoAccount(email);
     if (projectId) await this.assertProjectExists(projectId);
 

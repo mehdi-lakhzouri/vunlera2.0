@@ -37,6 +37,12 @@ class CapturingMailService {
   }
 }
 
+export const dataOf = <T = unknown>(body: unknown) =>
+  (body as { data: T }).data;
+
+export const codeOf = (body: unknown) =>
+  (body as { error: { code: string } | null }).error?.code;
+
 /** RFC 6238 code for the secret of an otpauth:// URI. */
 export function totpFrom(uri: string): string {
   const secret = new URL(uri).searchParams.get('secret') ?? '';
@@ -158,6 +164,14 @@ export class TestApp {
       .send({ code: totpFrom(totpURI) })
       .expect(200);
     return { browser, totpURI };
+  }
+
+  /** Signed in and past MFA, whatever the role. */
+  async signedInBrowser(user: User): Promise<Agent> {
+    if (user.role !== 'VIEWER') return (await this.signInWithMfa(user)).browser;
+    const browser = this.browser();
+    await this.signIn(browser, user.email).expect(200);
+    return browser;
   }
 
   auditActions(userId: string): Promise<string[]> {

@@ -8,6 +8,13 @@ model Project {
   priority    ProjectPriority   @default(MEDIUM)
   tags        String[]          @default([])
 
+  /// Period during which testing is authorised. Both set or both null, end
+  /// after start (CHECK projects_engagement_window_check).
+  engagementStartsAt     DateTime? @map("engagement_starts_at") @db.Timestamptz(6)
+  engagementEndsAt       DateTime? @map("engagement_ends_at") @db.Timestamptz(6)
+  /// Document that authorises the tests, e.g. a contract or order number.
+  authorizationReference String?   @map("authorization_reference") @db.VarChar(255)
+
   /// Restrict: ownership must be transferred before the owner can be
   /// permanently deleted.
   ownerId     String    @map("owner_id") @db.Uuid

@@ -18,7 +18,7 @@ import { RedisModule } from './core/redis/redis.module';
 import { RedisService } from './core/redis/redis.service';
 import { AuditModule } from './modules/audit/audit.module';
 import { InvitationsModule } from './modules/invitations/invitations.module';
-import { ProjectAccessModule } from './modules/project-access/project-access.module';
+import { ProjectsModule } from './modules/projects/projects.module';
 import { UsersModule } from './modules/users/users.module';
 
 @Module({
@@ -48,7 +48,7 @@ import { UsersModule } from './modules/users/users.module';
     HealthModule,
     UsersModule,
     InvitationsModule,
-    ProjectAccessModule,
+    ProjectsModule,
   ],
   providers: [
     // Guards run in this order.

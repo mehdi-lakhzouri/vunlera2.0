@@ -5,23 +5,35 @@ export const NotificationType = {
   INVITATION_ACCEPTED: 'INVITATION_ACCEPTED',
   INVITATION_DELIVERY_FAILED: 'INVITATION_DELIVERY_FAILED',
   PROJECT_MEMBER_ADDED: 'PROJECT_MEMBER_ADDED',
+  PROJECT_MEMBER_ROLE_CHANGED: 'PROJECT_MEMBER_ROLE_CHANGED',
+  PROJECT_MEMBER_REMOVED: 'PROJECT_MEMBER_REMOVED',
+  PROJECT_OWNERSHIP_RECEIVED: 'PROJECT_OWNERSHIP_RECEIVED',
+  PROJECT_ARCHIVED: 'PROJECT_ARCHIVED',
+  PROJECT_UNARCHIVED: 'PROJECT_UNARCHIVED',
 } as const;
 
 export type NotificationType =
   (typeof NotificationType)[keyof typeof NotificationType];
 
+type NotificationWriter = Pick<Prisma.TransactionClient, 'notification'>;
+
 export type NewNotification = Omit<
-  Prisma.NotificationUncheckedCreateInput,
+  Prisma.NotificationCreateManyInput,
   'type'
 > & { type: NotificationType };
 
 /** Writes in-app notifications in the transaction of what they announce. */
 @Injectable()
 export class NotificationsService {
-  async create(
-    notification: NewNotification,
-    tx: Pick<Prisma.TransactionClient, 'notification'>,
+  create(notification: NewNotification, tx: NotificationWriter): Promise<void> {
+    return this.createMany([notification], tx);
+  }
+
+  async createMany(
+    notifications: NewNotification[],
+    tx: NotificationWriter,
   ): Promise<void> {
-    await tx.notification.create({ data: notification, select: { id: true } });
+    if (notifications.length === 0) return;
+    await tx.notification.createMany({ data: notifications });
   }
 }

@@ -35,6 +35,7 @@ them. The seed never changes an existing ADMIN or policy.
 | `/api/v1/auth/*`      | Better Auth, native responses        |
 | `/api/v1/users`       | Current user, delete, restore, purge |
 | `/api/v1/invitations` | Invite, resend, revoke, accept       |
+| `/api/v1/projects`    | Projects, ownership, members         |
 | `/api/v1/audit-logs`  | Audit trail, ADMIN only              |
 
 ## Structure
@@ -46,7 +47,7 @@ src/config/        validated environment
 src/common/        request context, errors, response envelope, pagination
 src/core/          Prisma, Redis, logging, health, mail, auth
 src/modules/       audit, security policies, users, invitations, notifications,
-                   project access
+                   projects, project access
 test/              end-to-end tests
 ```
 
@@ -92,6 +93,22 @@ Accepting an invitation is the only way to get an account. Better Auth's
 Resending replaces the token, at most once a minute. An invitation stops working
 if the ADMIN who issued it is suspended, demoted or deleted; another ADMIN can
 resend it. `lastSentAt` is null when the mail server refused the message.
+
+## Projects
+
+ADMIN manages projects, owners and members. The owner and the members read them.
+
+| Visibility | Owner and members | Everyone else                       |
+| ---------- | ----------------- | ----------------------------------- |
+| `PRIVATE`  | Full view         | Answers 404, as if it did not exist |
+| `INTERNAL` | Full view         | Summary in the list, 403 on details |
+
+- A global VIEWER can own no project and can only be a project VIEWER.
+- `engagementStartsAt` and `engagementEndsAt` go together. `engagementStatus` is
+  computed from them: `NOT_SET`, `UPCOMING`, `OPEN` or `CLOSED`.
+- An archived project is read-only until it is unarchived.
+- `DELETE /projects/:id` can be undone with `/restore`. `/permanent` cannot: it
+  needs a project that is already deleted and a recent sign-in.
 
 ## Migrations
 

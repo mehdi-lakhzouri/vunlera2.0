@@ -31,6 +31,24 @@ export const ApiEnvelope = (
   );
 };
 
+/** Documents a success response without data. */
+export const ApiEmptyEnvelope = () =>
+  applyDecorators(
+    ApiExtraModels(ResponseMeta),
+    ApiResponse({
+      status: 200,
+      description: '',
+      schema: {
+        required: ['data', 'meta', 'error'],
+        properties: {
+          data: { type: 'object', nullable: true, example: null },
+          meta: { $ref: getSchemaPath(ResponseMeta) },
+          error: { type: 'object', nullable: true, example: null },
+        },
+      },
+    }),
+  );
+
 /** Documents failures: status to the error codes it can carry. */
 export const ApiErrors = (errors: Record<number, string>) =>
   applyDecorators(
