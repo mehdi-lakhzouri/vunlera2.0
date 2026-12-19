@@ -2,9 +2,9 @@
 
 NestJS 11, TypeScript, PostgreSQL, Prisma 7, Redis and Better Auth 1.7.
 
-This is the foundation: configuration, database schema, logging, API
-conventions, authentication and authorization. ZAP scanning, AI pipelines and
-the business modules are not here yet.
+It covers identity and access: accounts, invitations, sessions, second factors,
+projects and their members, notifications and the audit trail. ZAP scanning and
+the AI pipelines are not here yet.
 
 ## Setup
 
@@ -126,7 +126,8 @@ Authenticator app, recovery codes and passkeys are Better Auth's, under
 - Critical actions need an identity proven less than 15 minutes ago: changing
   factors or the e-mail address, roles, MFA resets, permanent deletions.
   `SESSION_NOT_FRESH` is answered by `POST /sessions/current/reauthenticate`.
-  Its failures count towards the sign-in lockout.
+  Its failures count towards the sign-in lockout, like those of every route that
+  asks for the password.
 - Trusted devices are forgotten when the password changes or a factor is reset.
 - `POST /users/:id/mfa/reset` is for a user who lost every factor.
 - New passwords are looked up on Have I Been Pwned, which only receives the first

@@ -31,7 +31,10 @@ import {
   PASSWORD_COMPROMISED_MESSAGE,
 } from '../breached-password.service';
 import { isFresh } from '../freshness';
-import type { LoginLockoutService } from '../login-lockout.service';
+import type {
+  LoginLockoutService,
+  PasswordAttempt,
+} from '../login-lockout.service';
 import { revokeVerifications } from '../trusted-devices';
 
 export interface SecurityPluginDeps {
@@ -117,6 +120,15 @@ const FRESH_SESSION_PATHS: ReadonlySet<string> = new Set([
 const FACTOR_REMOVAL_PATHS: ReadonlySet<string> = new Set([
   '/two-factor/disable',
   '/passkey/delete-passkey',
+]);
+
+/** Check the password of the signed-in user, so they could serve to guess it. */
+const PASSWORD_CHECK_PATHS: ReadonlySet<string> = new Set([
+  '/change-password',
+  '/two-factor/enable',
+  '/two-factor/disable',
+  '/two-factor/get-totp-uri',
+  '/two-factor/generate-backup-codes',
 ]);
 
 const isFactorManagement = (path: string): boolean =>
@@ -246,8 +258,19 @@ export const securityPlugin = ({
     );
   };
 
-  const assertNotLocked = async (email: string): Promise<void> => {
-    if (!(await lockout.isLocked(email))) return;
+  /** From `before` to `after`, for requests that check a password. */
+  const attempts = new WeakMap<Request, PasswordAttempt>();
+
+  const beginAttempt = async (
+    request: Request | undefined,
+    email: string,
+  ): Promise<void> => {
+    if (!request) return;
+    const attempt = await lockout.begin(email);
+    if (attempt) {
+      attempts.set(request, attempt);
+      return;
+    }
     await audit.observe({
       action: AuditAction.LOGIN_FAILED,
       outcome: AuditOutcome.DENIED,
@@ -281,7 +304,7 @@ export const securityPlugin = ({
 
     if (path === '/sign-in/email') {
       const email = asString(body.email);
-      if (email) await assertNotLocked(email);
+      if (email) await beginAttempt(ctx.request, email);
       return;
     }
 
@@ -329,17 +352,39 @@ export const securityPlugin = ({
     assertMfa(path, verdict);
     if (FRESH_SESSION_PATHS.has(path)) assertFresh(principal);
     if (FACTOR_REMOVAL_PATHS.has(path)) assertNotLastFactor(verdict);
+    if (path === '/change-password' && newPassword) {
+      await assertNotBreached(newPassword);
+    }
+    // Last: `after` does not run when a check above refuses the request.
+    if (PASSWORD_CHECK_PATHS.has(path)) {
+      await beginAttempt(ctx.request, principal.email);
+    }
     if (path === '/change-password') {
-      if (newPassword) await assertNotBreached(newPassword);
       // A changed password always ends the user's other sessions.
       return { context: { body: { ...body, revokeOtherSessions: true } } };
     }
   });
 
+  const onWrongPassword = async ({
+    email,
+    last,
+  }: PasswordAttempt): Promise<void> => {
+    if (!last) return;
+    await audit.observe({
+      action: AuditAction.ACCOUNT_LOCKED,
+      outcome: AuditOutcome.DENIED,
+      resourceType: 'auth',
+      metadata: { email },
+    });
+    // Not awaited: response time must not reveal whether the account exists.
+    void alerts.raise({ email }, securityAlerts.accountLocked);
+  };
+
   const onSignInFailed = async (
     path: string,
     email: string | undefined,
     error: APIError,
+    attempt: PasswordAttempt | undefined,
   ): Promise<void> => {
     await audit.observe({
       action: SECOND_FACTOR_PATHS.has(path)
@@ -351,17 +396,34 @@ export const securityPlugin = ({
     });
     // 401 is a wrong password or an unknown address. Other refusals
     // (unverified, suspended) only happen after a correct password.
-    if (!email || error.statusCode !== 401) return;
-    if (await lockout.recordFailure(email)) {
-      await audit.observe({
-        action: AuditAction.ACCOUNT_LOCKED,
-        outcome: AuditOutcome.DENIED,
-        resourceType: 'auth',
-        metadata: { email },
-      });
-      // Not awaited: response time must not reveal whether the account exists.
-      void alerts.raise({ email }, securityAlerts.accountLocked);
+    if (!attempt) return;
+    if (error.statusCode === 401) await onWrongPassword(attempt);
+    else await lockout.cancel(attempt);
+  };
+
+  /** The same for a password asked during a session. */
+  const onPasswordChecked = async (
+    path: string,
+    error: APIError | null,
+    attempt: PasswordAttempt,
+  ): Promise<void> => {
+    if (!error) {
+      await lockout.reset(attempt.email);
+      return;
     }
+    if (error.body?.code !== 'INVALID_PASSWORD') {
+      await lockout.cancel(attempt);
+      return;
+    }
+    const sessionId = getRequestContext()?.principal?.sessionId;
+    await audit.observe({
+      action: AuditAction.REAUTHENTICATION_FAILED,
+      outcome: AuditOutcome.FAILURE,
+      resourceType: 'session',
+      resourceId: sessionId,
+      metadata: { method: path },
+    });
+    await onWrongPassword(attempt);
   };
 
   const onSignedIn = async (path: string, userId: string): Promise<void> => {
@@ -394,25 +456,28 @@ export const securityPlugin = ({
     const error = isAPIError(returned) ? returned : null;
     const body = asDict(ctx.body);
     const result = asDict(returned);
+    const attempt = ctx.request && attempts.get(ctx.request);
 
     if (SIGN_IN_PATHS.has(path)) {
       // A reauthentication: AccountSecurityService counts and records it.
       if (!ctx.request) return;
       if (error) {
-        await onSignInFailed(path, asString(body.email), error);
+        await onSignInFailed(path, asString(body.email), error, attempt);
         return;
       }
       // Password accepted, second factor still to come: not a sign-in yet.
-      if (result.twoFactorRedirect) return;
+      if (result.twoFactorRedirect) {
+        if (attempt) await lockout.cancel(attempt);
+        return;
+      }
       const userId =
         ctx.context.newSession?.user.id ?? asString(asDict(result.user).id);
       if (userId) await onSignedIn(path, userId);
       return;
     }
 
-    if (error) {
-      return;
-    }
+    if (attempt) await onPasswordChecked(path, error, attempt);
+    if (error) return;
 
     if (path === '/request-password-reset') {
       // Asked for by an ADMIN through UsersService, which records it.

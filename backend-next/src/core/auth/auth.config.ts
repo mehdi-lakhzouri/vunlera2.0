@@ -76,7 +76,8 @@ function replacedEmail(token: unknown): string | null {
 }
 
 export function createAuth(deps: AuthDeps) {
-  const { config, prisma, redis, mail, audit, policies, alerts } = deps;
+  const { config, prisma, redis, mail, audit, policies, lockout, alerts } =
+    deps;
   const logger = new Logger('BetterAuth');
   const baseURL = config.get('BETTER_AUTH_URL', { infer: true });
   const trustedOrigins = config.get('TRUSTED_ORIGINS', { infer: true });
@@ -138,6 +139,8 @@ export function createAuth(deps: AuthDeps) {
           targetUserId: user.id,
         });
         await alerts.raise({ id: user.id }, securityAlerts.passwordReset);
+        // Lets the owner back in while someone else keeps guessing.
+        await lockout.reset(user.email);
       },
     },
 
@@ -233,6 +236,10 @@ export function createAuth(deps: AuthDeps) {
     },
 
     advanced: {
+      // Explicit: Better Auth turns both checks off when it finds NODE_ENV=test
+      // or a TEST variable.
+      disableOriginCheck: false,
+      disableCSRFCheck: false,
       cookiePrefix: 'vunlera',
       useSecureCookies: secure,
       defaultCookieAttributes: { httpOnly: true, sameSite: 'lax', secure },

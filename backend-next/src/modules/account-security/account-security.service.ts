@@ -5,7 +5,10 @@ import { AppError } from '../../common/errors/app-error';
 import { ErrorCode } from '../../common/errors/error-codes';
 import { AuthService } from '../../core/auth/auth.service';
 import { freshUntil } from '../../core/auth/freshness';
-import { LoginLockoutService } from '../../core/auth/login-lockout.service';
+import {
+  LoginLockoutService,
+  type PasswordAttempt,
+} from '../../core/auth/login-lockout.service';
 import { verifyPassword } from '../../core/auth/password-hasher';
 import { lockRow } from '../../core/prisma/lock';
 import { PrismaService } from '../../core/prisma/prisma.service';
@@ -69,13 +72,6 @@ export class AccountSecurityService {
     { password, code }: ReauthenticateDto,
   ): Promise<Date> {
     const { userId, email, sessionId } = principal;
-    if (await this.lockout.isLocked(email)) {
-      throw new AppError(
-        ErrorCode.ACCOUNT_TEMPORARILY_LOCKED,
-        'Too many failed attempts. Try again later.',
-        HttpStatus.TOO_MANY_REQUESTS,
-      );
-    }
     const user = await this.prisma.db.user.findUniqueOrThrow({
       where: { id: userId },
       select: {
@@ -101,6 +97,14 @@ export class AccountSecurityService {
       );
     }
 
+    const attempt = await this.lockout.begin(email);
+    if (!attempt) {
+      throw new AppError(
+        ErrorCode.ACCOUNT_TEMPORARILY_LOCKED,
+        'Too many failed attempts. Try again later.',
+        HttpStatus.TOO_MANY_REQUESTS,
+      );
+    }
     const hash = user.accounts[0]?.password;
     const proven =
       !!hash &&
@@ -108,7 +112,7 @@ export class AccountSecurityService {
       (!code ||
         !user.twoFactorEnabled ||
         (await this.auth.verifyTotp(req, code)));
-    if (!proven) await this.refuse(principal);
+    if (!proven) await this.refuse(principal, attempt);
 
     await this.lockout.reset(email);
     const now = new Date();
@@ -172,12 +176,10 @@ export class AccountSecurityService {
     await this.auth.revokeUserSessions(userId);
   }
 
-  private async refuse({
-    email,
-    userId,
-    sessionId,
-  }: Principal): Promise<never> {
-    const locked = await this.lockout.recordFailure(email);
+  private async refuse(
+    { userId, sessionId }: Principal,
+    { last }: PasswordAttempt,
+  ): Promise<never> {
     const event = {
       outcome: AuditOutcome.FAILURE,
       resourceType: 'session' as const,
@@ -188,7 +190,7 @@ export class AccountSecurityService {
       ...event,
       action: AuditAction.REAUTHENTICATION_FAILED,
     });
-    if (locked) {
+    if (last) {
       await this.audit.observe({
         ...event,
         outcome: AuditOutcome.DENIED,
