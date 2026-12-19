@@ -1,22 +1,15 @@
-import { Injectable } from '@nestjs/common';
+import { HttpStatus, Injectable } from '@nestjs/common';
+import { AppError } from '../../common/errors/app-error';
+import { ErrorCode } from '../../common/errors/error-codes';
+import { Paginated, toSkipTake } from '../../common/http/pagination';
+import { PrismaService } from '../../core/prisma/prisma.service';
 import type { Prisma } from '../../generated/prisma/client';
-
-export const NotificationType = {
-  ROLE_CHANGED: 'ROLE_CHANGED',
-  ACCOUNT_REACTIVATED: 'ACCOUNT_REACTIVATED',
-  SECURITY_POLICY_UPDATED: 'SECURITY_POLICY_UPDATED',
-  INVITATION_ACCEPTED: 'INVITATION_ACCEPTED',
-  INVITATION_DELIVERY_FAILED: 'INVITATION_DELIVERY_FAILED',
-  PROJECT_MEMBER_ADDED: 'PROJECT_MEMBER_ADDED',
-  PROJECT_MEMBER_ROLE_CHANGED: 'PROJECT_MEMBER_ROLE_CHANGED',
-  PROJECT_MEMBER_REMOVED: 'PROJECT_MEMBER_REMOVED',
-  PROJECT_OWNERSHIP_RECEIVED: 'PROJECT_OWNERSHIP_RECEIVED',
-  PROJECT_ARCHIVED: 'PROJECT_ARCHIVED',
-  PROJECT_UNARCHIVED: 'PROJECT_UNARCHIVED',
-} as const;
-
-export type NotificationType =
-  (typeof NotificationType)[keyof typeof NotificationType];
+import {
+  type ListNotificationsQueryDto,
+  NOTIFICATION_VIEW,
+  type NotificationDto,
+} from './dto/notification.dto';
+import type { NotificationType } from './notification-types';
 
 type NotificationWriter = Pick<Prisma.TransactionClient, 'notification'>;
 
@@ -25,9 +18,14 @@ export type NewNotification = Omit<
   'type'
 > & { type: NotificationType };
 
-/** Writes in-app notifications in the transaction of what they announce. */
+/**
+ * Writes in-app notifications in the transaction of what they announce, and
+ * lets their recipient, and nobody else, read them.
+ */
 @Injectable()
 export class NotificationsService {
+  constructor(private readonly prisma: PrismaService) {}
+
   create(notification: NewNotification, tx: NotificationWriter): Promise<void> {
     return this.createMany([notification], tx);
   }
@@ -38,5 +36,63 @@ export class NotificationsService {
   ): Promise<void> {
     if (notifications.length === 0) return;
     await tx.notification.createMany({ data: notifications });
+  }
+
+  async list(
+    recipientId: string,
+    query: ListNotificationsQueryDto,
+  ): Promise<Paginated<NotificationDto>> {
+    const where: Prisma.NotificationWhereInput = {
+      recipientId,
+      type: query.type,
+      severity: query.severity,
+    };
+    if (query.unread !== undefined) {
+      where.readAt = query.unread ? null : { not: null };
+    }
+    const [items, total] = await Promise.all([
+      this.prisma.db.notification.findMany({
+        where,
+        select: NOTIFICATION_VIEW,
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+        ...toSkipTake(query),
+      }),
+      this.prisma.db.notification.count({ where }),
+    ]);
+    return new Paginated(items, total, query);
+  }
+
+  countUnread(recipientId: string): Promise<number> {
+    return this.prisma.db.notification.count({
+      where: { recipientId, readAt: null },
+    });
+  }
+
+  /** Marking twice keeps the first date. */
+  async markRead(recipientId: string, id: string): Promise<NotificationDto> {
+    await this.prisma.db.notification.updateMany({
+      where: { id, recipientId, readAt: null },
+      data: { readAt: new Date() },
+    });
+    const notification = await this.prisma.db.notification.findFirst({
+      where: { id, recipientId },
+      select: NOTIFICATION_VIEW,
+    });
+    if (!notification) {
+      throw new AppError(
+        ErrorCode.NOTIFICATION_NOT_FOUND,
+        'Notification not found.',
+        HttpStatus.NOT_FOUND,
+      );
+    }
+    return notification;
+  }
+
+  async markAllRead(recipientId: string): Promise<number> {
+    const { count } = await this.prisma.db.notification.updateMany({
+      where: { recipientId, readAt: null },
+      data: { readAt: new Date() },
+    });
+    return count;
   }
 }

@@ -14,9 +14,9 @@ import { AuditAction } from '../audit/audit.constants';
 import { AuditService } from '../audit/audit.service';
 import { changesBetween } from '../audit/changes';
 import {
-  NotificationsService,
-  NotificationType,
-} from '../notifications/notifications.service';
+  securityAlerts,
+  SecurityAlertsService,
+} from '../notifications/security-alerts.service';
 import type {
   ListUsersQueryDto,
   SuspendUserDto,
@@ -44,10 +44,12 @@ import {
 } from './users.errors';
 
 type Tx = Prisma.TransactionClient;
+type AfterCommit = () => Promise<void> | void;
 
 /**
  * Reads and reversible changes. Each change, its audit entry and its
- * notification share one transaction; sessions end once it is committed.
+ * notification share one transaction; sessions end, and the e-mail leaves, once
+ * it is committed.
  * Deletion is in UserLifecycleService.
  */
 @Injectable()
@@ -56,7 +58,7 @@ export class UsersService {
     private readonly prisma: PrismaService,
     private readonly auth: AuthService,
     private readonly audit: AuditService,
-    private readonly notifications: NotificationsService,
+    private readonly alerts: SecurityAlertsService,
   ) {}
 
   async list(query: ListUsersQueryDto): Promise<Paginated<UserSummaryDto>> {
@@ -136,12 +138,12 @@ export class UsersService {
       await this.record(tx, AuditAction.ROLE_CHANGED, id, {
         changes: { role: { from: user.role, to: role } },
       });
-      await this.notify(tx, actor, id, {
-        type: NotificationType.ROLE_CHANGED,
-        title: 'Your role changed',
-        message: `You are now ${role}. Sign in again to continue.`,
-      });
-      return () => this.auth.revokeUserSessions(id);
+      const alert = securityAlerts.roleChanged(role);
+      await this.alerts.record(tx, id, alert, actor.userId);
+      return async () => {
+        this.alerts.mail(user, alert);
+        await this.auth.revokeUserSessions(id);
+      };
     });
     return this.get(id);
   }
@@ -163,7 +165,12 @@ export class UsersService {
         reason,
         expiresAt,
       });
-      return () => this.auth.revokeUserSessions(id);
+      const alert = securityAlerts.accountSuspended;
+      await this.alerts.record(tx, id, alert, actor.userId);
+      return async () => {
+        this.alerts.mail(user, alert);
+        await this.auth.revokeUserSessions(id);
+      };
     });
     return this.get(id);
   }
@@ -177,11 +184,9 @@ export class UsersService {
         banExpires: null,
       });
       await this.record(tx, AuditAction.ACCOUNT_REACTIVATED, id);
-      await this.notify(tx, actor, id, {
-        type: NotificationType.ACCOUNT_REACTIVATED,
-        title: 'Account active again',
-        message: 'Your account is no longer suspended.',
-      });
+      const alert = securityAlerts.accountReactivated;
+      await this.alerts.record(tx, id, alert, actor.userId);
+      return () => this.alerts.mail(user, alert);
     });
     return this.get(id);
   }
@@ -237,9 +242,9 @@ export class UsersService {
   /** `work` may return what is left to do once the change is committed. */
   private async mutate(
     id: string,
-    work: (tx: Tx, user: User) => Promise<(() => Promise<void>) | void>,
+    work: (tx: Tx, user: User) => Promise<AfterCommit | void>,
   ): Promise<void> {
-    let committed: (() => Promise<void>) | void;
+    let committed: AfterCommit | void;
     try {
       committed = await this.prisma.unscoped.$transaction(async (tx) => {
         await lockRow(tx, 'users', id);
@@ -268,24 +273,6 @@ export class UsersService {
         resourceId: userId,
         targetUserId: userId,
         metadata,
-      },
-      tx,
-    );
-  }
-
-  private notify(
-    tx: Tx,
-    actor: Principal,
-    recipientId: string,
-    content: { type: NotificationType; title: string; message: string },
-  ): Promise<void> {
-    return this.notifications.create(
-      {
-        ...content,
-        recipientId,
-        actorId: actor.userId,
-        entityType: 'user',
-        entityId: recipientId,
       },
       tx,
     );

@@ -154,9 +154,9 @@ describe('User management (e2e)', () => {
       expect(await app.auditActions(user.id)).toContain('ROLE_CHANGED');
       const notification =
         await app.prisma.unscoped.notification.findFirstOrThrow({
-          where: { recipientId: user.id },
+          where: { recipientId: user.id, type: 'ROLE_CHANGED' },
         });
-      expect(notification.type).toBe('ROLE_CHANGED');
+      expect(notification.actorId).toBe(adminUser.id);
     });
 
     it('keeps projects consistent with a VIEWER', async () => {

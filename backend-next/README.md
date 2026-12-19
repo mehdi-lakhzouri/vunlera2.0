@@ -37,6 +37,7 @@ them. The seed never changes an existing ADMIN or policy.
 | `/api/v1/sessions`          | Own sessions                       |
 | `/api/v1/invitations`       | Invite, resend, revoke, accept     |
 | `/api/v1/projects`          | Projects, ownership, members       |
+| `/api/v1/notifications`     | Own notifications                  |
 | `/api/v1/security-policies` | Session and MFA rules, ADMIN only  |
 | `/api/v1/audit-logs`        | Audit trail, ADMIN only            |
 
@@ -139,6 +140,17 @@ One row per role: `mfaRequired`, `idleTimeoutMinutes` and `sessionMaxMinutes`
 (5 to 1440, idle at most the maximum). `PATCH /security-policies/:role` takes
 effect on the next request of every open session, is audited with the old and new
 values, and notifies the other ADMINs. MFA cannot be turned off for ADMIN.
+
+## Notifications
+
+`GET /notifications` lists one's own, newest first, with the `unread`, `type` and
+`severity` filters. `/unread-count`, `POST /:id/read` and `POST /read-all` complete
+it. Nobody reads someone else's, ADMIN included.
+
+The owner of an account is also told by e-mail when its password, address, role or
+second factors change, and when it is locked, suspended or active again
+(`SecurityAlertsService`). An address change is announced to the previous address.
+The e-mail gives the IP address and device, except for what an ADMIN did.
 
 ## Users
 

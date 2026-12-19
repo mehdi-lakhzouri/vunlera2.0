@@ -12,6 +12,10 @@ import { PrismaService } from '../../core/prisma/prisma.service';
 import { AuditOutcome } from '../../generated/prisma/enums';
 import { AuditAction } from '../audit/audit.constants';
 import { AuditService } from '../audit/audit.service';
+import {
+  securityAlerts,
+  SecurityAlertsService,
+} from '../notifications/security-alerts.service';
 import { SessionPolicyService } from '../security-policies/session-policy.service';
 import { cannotModifySelf, userNotFound } from '../users/users.errors';
 import type {
@@ -27,6 +31,7 @@ export class AccountSecurityService {
     private readonly lockout: LoginLockoutService,
     private readonly audit: AuditService,
     private readonly policies: SessionPolicyService,
+    private readonly alerts: SecurityAlertsService,
   ) {}
 
   async overview(principal: Principal): Promise<AccountSecurityDto> {
@@ -131,11 +136,11 @@ export class AccountSecurityService {
    */
   async resetMfa(actor: Principal, userId: string): Promise<void> {
     if (actor.userId === userId) throw cannotModifySelf();
-    await this.prisma.unscoped.$transaction(async (tx) => {
+    const owner = await this.prisma.unscoped.$transaction(async (tx) => {
       await lockRow(tx, 'users', userId);
       const user = await tx.user.findFirst({
         where: { id: userId, deletedAt: null },
-        select: { twoFactorEnabled: true },
+        select: { twoFactorEnabled: true, name: true, email: true },
       });
       if (!user) throw userNotFound();
       await tx.twoFactor.deleteMany({ where: { userId } });
@@ -154,7 +159,15 @@ export class AccountSecurityService {
         },
         tx,
       );
+      await this.alerts.record(
+        tx,
+        userId,
+        securityAlerts.mfaReset,
+        actor.userId,
+      );
+      return user;
     });
+    this.alerts.mail(owner, securityAlerts.mfaReset);
     await this.auth.revokeVerifications(userId);
     await this.auth.revokeUserSessions(userId);
   }
@@ -181,6 +194,7 @@ export class AccountSecurityService {
         outcome: AuditOutcome.DENIED,
         action: AuditAction.ACCOUNT_LOCKED,
       });
+      await this.alerts.raise({ id: userId }, securityAlerts.accountLocked);
     }
     throw new AppError(
       ErrorCode.REAUTHENTICATION_FAILED,

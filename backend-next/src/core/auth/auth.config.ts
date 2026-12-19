@@ -18,6 +18,7 @@ import type { AppConfig } from '../../config/app-config';
 import type { User } from '../../generated/prisma/client';
 import { GlobalRole } from '../../generated/prisma/enums';
 import { AuditAction } from '../../modules/audit/audit.constants';
+import { securityAlerts } from '../../modules/notifications/security-alerts.service';
 import type { MailService } from '../mail/mail.service';
 import { accessControl, roles } from './access-control';
 import {
@@ -75,7 +76,7 @@ function replacedEmail(token: unknown): string | null {
 }
 
 export function createAuth(deps: AuthDeps) {
-  const { config, prisma, redis, mail, audit, policies } = deps;
+  const { config, prisma, redis, mail, audit, policies, alerts } = deps;
   const logger = new Logger('BetterAuth');
   const baseURL = config.get('BETTER_AUTH_URL', { infer: true });
   const trustedOrigins = config.get('TRUSTED_ORIGINS', { infer: true });
@@ -136,6 +137,7 @@ export function createAuth(deps: AuthDeps) {
           resourceId: user.id,
           targetUserId: user.id,
         });
+        await alerts.raise({ id: user.id }, securityAlerts.passwordReset);
       },
     },
 
@@ -306,6 +308,9 @@ export function createAuth(deps: AuthDeps) {
               metadata: {
                 changes: { email: { from: previousEmail, to: user.email } },
               },
+            });
+            await alerts.raise({ id: user.id }, securityAlerts.emailChanged, {
+              sendTo: previousEmail,
             });
           },
         },

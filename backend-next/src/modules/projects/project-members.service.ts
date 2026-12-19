@@ -13,10 +13,8 @@ import {
 } from '../../generated/prisma/client';
 import { AuditAction } from '../audit/audit.constants';
 import { type AuditEvent, AuditService } from '../audit/audit.service';
-import {
-  NotificationsService,
-  NotificationType,
-} from '../notifications/notifications.service';
+import { NotificationType } from '../notifications/notification-types';
+import { NotificationsService } from '../notifications/notifications.service';
 import { ProjectAccessService } from '../project-access/project-access.service';
 import type { ListMembersQueryDto, NewMemberDto } from './dto/project.requests';
 import { MEMBER_VIEW, type ProjectMemberDto } from './dto/project.responses';

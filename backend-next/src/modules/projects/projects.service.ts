@@ -17,10 +17,8 @@ import {
 import { AuditAction } from '../audit/audit.constants';
 import { AuditService } from '../audit/audit.service';
 import { changesBetween } from '../audit/changes';
-import {
-  NotificationsService,
-  NotificationType,
-} from '../notifications/notifications.service';
+import { NotificationType } from '../notifications/notification-types';
+import { NotificationsService } from '../notifications/notifications.service';
 import { ProjectAccessService } from '../project-access/project-access.service';
 import type {
   CreateProjectDto,

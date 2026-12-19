@@ -14,6 +14,11 @@ import { ErrorCode } from '../../../common/errors/error-codes';
 import { AuditOutcome } from '../../../generated/prisma/enums';
 import { AuditAction } from '../../../modules/audit/audit.constants';
 import type { AuditService } from '../../../modules/audit/audit.service';
+import {
+  type SecurityAlert,
+  securityAlerts,
+  type SecurityAlertsService,
+} from '../../../modules/notifications/security-alerts.service';
 import type {
   SessionPolicyService,
   SessionSnapshot,
@@ -36,6 +41,7 @@ export interface SecurityPluginDeps {
   policies: SessionPolicyService;
   lockout: LoginLockoutService;
   breached: BreachedPasswordService;
+  alerts: SecurityAlertsService;
 }
 
 type ActiveSession = Extract<SessionVerdict, { active: true }>;
@@ -126,6 +132,14 @@ const SELF_EVENTS: Readonly<Partial<Record<string, AuditAction>>> = {
   '/passkey/delete-passkey': AuditAction.PASSKEY_REMOVED,
 };
 
+const SELF_ALERTS: Readonly<Partial<Record<string, SecurityAlert>>> = {
+  '/change-password': securityAlerts.passwordChanged,
+  '/two-factor/disable': securityAlerts.mfaDisabled,
+  '/two-factor/generate-backup-codes': securityAlerts.backupCodesRegenerated,
+  '/passkey/verify-registration': securityAlerts.passkeyAdded,
+  '/passkey/delete-passkey': securityAlerts.passkeyRemoved,
+};
+
 const UUID = /^[\da-f]{8}(-[\da-f]{4}){3}-[\da-f]{12}$/i;
 
 type Dict = Record<string, unknown>;
@@ -156,6 +170,7 @@ export const securityPlugin = ({
   policies,
   lockout,
   breached,
+  alerts,
 }: SecurityPluginDeps) => {
   /**
    * A password-only session must not be able to add or remove factors once the
@@ -344,6 +359,8 @@ export const securityPlugin = ({
         resourceType: 'auth',
         metadata: { email },
       });
+      // Not awaited: response time must not reveal whether the account exists.
+      void alerts.raise({ email }, securityAlerts.accountLocked);
     }
   };
 
@@ -366,6 +383,9 @@ export const securityPlugin = ({
       actor: { userId: user.id, email: user.email, role: user.role },
       metadata: { method: path },
     });
+    if (enrolment) {
+      await alerts.raise({ id: user.id }, securityAlerts.mfaEnabled);
+    }
   };
 
   const after = createAuthMiddleware(async (ctx) => {
@@ -425,6 +445,8 @@ export const securityPlugin = ({
       resourceType: 'user',
       resourceId: principal.userId,
     });
+    const alert = SELF_ALERTS[path];
+    if (alert) await alerts.raise({ id: principal.userId }, alert);
   });
 
   return {

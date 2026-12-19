@@ -14,10 +14,8 @@ import {
 } from '../../generated/prisma/client';
 import { AuditAction } from '../audit/audit.constants';
 import { AuditService } from '../audit/audit.service';
-import {
-  NotificationsService,
-  NotificationType,
-} from '../notifications/notifications.service';
+import { NotificationType } from '../notifications/notification-types';
+import { NotificationsService } from '../notifications/notifications.service';
 import type {
   CreateInvitationDto,
   ListInvitationsQueryDto,

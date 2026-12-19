@@ -9,6 +9,7 @@ import { ErrorCode } from '../../common/errors/error-codes';
 import { AppConfig } from '../../config/app-config';
 import type { GlobalRole, Prisma, User } from '../../generated/prisma/client';
 import { AuditService } from '../../modules/audit/audit.service';
+import { SecurityAlertsService } from '../../modules/notifications/security-alerts.service';
 import { SessionPolicyService } from '../../modules/security-policies/session-policy.service';
 import { MailService } from '../mail/mail.service';
 import { PrismaService } from '../prisma/prisma.service';
@@ -63,6 +64,7 @@ export class AuthService {
     policies: SessionPolicyService,
     lockout: LoginLockoutService,
     private readonly breached: BreachedPasswordService,
+    alerts: SecurityAlertsService,
   ) {
     this.auth = createAuth({
       config,
@@ -73,6 +75,7 @@ export class AuthService {
       policies,
       lockout,
       breached,
+      alerts,
     });
     this.handler = toNodeHandler(this.auth);
     this.resetPasswordUrl =

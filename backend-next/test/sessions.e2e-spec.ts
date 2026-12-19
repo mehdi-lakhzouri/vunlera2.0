@@ -200,6 +200,9 @@ describe('Sessions and account recovery (e2e)', () => {
       expect(log.metadata).toEqual({
         changes: { email: { from: user.email, to: newEmail } },
       });
+      // The previous address learns it, not only the new one.
+      const notice = await mailTo(user.email, 'security-alert');
+      expect(notice.subject).toContain('your e-mail address was changed');
     });
 
     it('does not reveal that an address is taken', async () => {
