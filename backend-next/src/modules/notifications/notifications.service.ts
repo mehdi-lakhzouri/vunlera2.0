@@ -2,6 +2,8 @@ import { Injectable } from '@nestjs/common';
 import type { Prisma } from '../../generated/prisma/client';
 
 export const NotificationType = {
+  ROLE_CHANGED: 'ROLE_CHANGED',
+  ACCOUNT_REACTIVATED: 'ACCOUNT_REACTIVATED',
   INVITATION_ACCEPTED: 'INVITATION_ACCEPTED',
   INVITATION_DELIVERY_FAILED: 'INVITATION_DELIVERY_FAILED',
   PROJECT_MEMBER_ADDED: 'PROJECT_MEMBER_ADDED',

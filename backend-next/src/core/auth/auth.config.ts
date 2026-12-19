@@ -71,6 +71,15 @@ export function createAuth(deps: AuthDeps) {
   const turnstileSecret = config.get('TURNSTILE_SECRET_KEY', { infer: true });
   const secure = baseURL.startsWith('https://');
 
+  // Kept for its user and session columns, and for refusing suspended users.
+  const adminPlugin = admin({
+    ac: accessControl,
+    roles,
+    defaultRole: GlobalRole.VIEWER,
+    adminRoles: [GlobalRole.ADMIN],
+    bannedUserMessage: 'This account is suspended.',
+  });
+
   return betterAuth({
     appName: APP_NAME,
     baseURL,
@@ -206,13 +215,12 @@ export function createAuth(deps: AuthDeps) {
       ipAddress: { ipAddressHeaders: [CLIENT_IP_HEADER] },
     },
 
-    // Replaced by InvitationsController and UsersController, or not offered.
-    // create-user would let an ADMIN choose someone else's password.
+    // Replaced by InvitationsController and UsersController, whose changes
+    // share a transaction with their audit entry. Impersonation and choosing
+    // someone else's password are not offered at all.
     disabledPaths: [
-      '/admin/create-user',
-      '/admin/remove-user',
-      '/admin/impersonate-user',
-      '/admin/stop-impersonating',
+      '/update-user',
+      ...Object.values(adminPlugin.endpoints).map(({ path }) => path),
     ],
 
     databaseHooks: {
@@ -265,13 +273,7 @@ export function createAuth(deps: AuthDeps) {
     },
 
     plugins: [
-      admin({
-        ac: accessControl,
-        roles,
-        defaultRole: GlobalRole.VIEWER,
-        adminRoles: [GlobalRole.ADMIN],
-        bannedUserMessage: 'This account is suspended.',
-      }),
+      adminPlugin,
       twoFactor({
         issuer: APP_NAME,
         trustDeviceMaxAge: TRUSTED_DEVICE_SECONDS,

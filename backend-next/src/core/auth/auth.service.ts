@@ -4,7 +4,7 @@ import { prismaAdapter } from 'better-auth/adapters/prisma';
 import { fromNodeHeaders, toNodeHandler } from 'better-auth/node';
 import type { Request, Response } from 'express';
 import { AppConfig } from '../../config/app-config';
-import type { GlobalRole, Prisma } from '../../generated/prisma/client';
+import type { GlobalRole, Prisma, User } from '../../generated/prisma/client';
 import { AuditService } from '../../modules/audit/audit.service';
 import { SessionPolicyService } from '../../modules/security-policies/session-policy.service';
 import { MailService } from '../mail/mail.service';
@@ -20,6 +20,22 @@ export interface NewUser {
   role: GlobalRole;
   passwordHash: string;
 }
+
+export type UserUpdate = Partial<
+  Pick<
+    User,
+    | 'name'
+    | 'firstName'
+    | 'lastName'
+    | 'phone'
+    | 'role'
+    | 'banned'
+    | 'banReason'
+    | 'banExpires'
+  >
+>;
+
+type InternalAdapter = Awaited<Auth['$context']>['internalAdapter'];
 
 /** Owns the Better Auth instance and the few operations Nest code needs. */
 @Injectable()
@@ -72,9 +88,7 @@ export class AuthService {
     tx: Prisma.TransactionClient,
     { passwordHash, ...profile }: NewUser,
   ): Promise<{ id: string }> {
-    const { internalAdapter, options } = await this.auth.$context;
-    const adapter = prismaAdapter(tx, { provider: 'postgresql' })(options);
-    return runWithAdapter(adapter, async () => {
+    return this.withinTransaction(tx, async (internalAdapter) => {
       const user = await internalAdapter.createUser(
         {
           ...profile,
@@ -93,9 +107,32 @@ export class AuthService {
     });
   }
 
+  /**
+   * Updates an account through Better Auth, inside the caller's transaction, so
+   * that its hooks run and the user copy cached beside the sessions follows.
+   */
+  async updateUser(
+    tx: Prisma.TransactionClient,
+    userId: string,
+    data: UserUpdate,
+  ): Promise<void> {
+    await this.withinTransaction(tx, (internalAdapter) =>
+      internalAdapter.updateUser(userId, data),
+    );
+  }
+
   /** Ends every session of a user, in Redis and in PostgreSQL. */
   async revokeUserSessions(userId: string): Promise<void> {
     const { internalAdapter } = await this.auth.$context;
     await internalAdapter.deleteUserSessions(userId);
+  }
+
+  private async withinTransaction<T>(
+    tx: Prisma.TransactionClient,
+    work: (internalAdapter: InternalAdapter) => Promise<T>,
+  ): Promise<T> {
+    const { internalAdapter, options } = await this.auth.$context;
+    const adapter = prismaAdapter(tx, { provider: 'postgresql' })(options);
+    return runWithAdapter(adapter, () => work(internalAdapter));
   }
 }

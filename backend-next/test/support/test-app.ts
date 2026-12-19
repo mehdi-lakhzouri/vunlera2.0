@@ -174,6 +174,22 @@ export class TestApp {
     return browser;
   }
 
+  /** Makes the sessions of a user look as if they were opened earlier. */
+  async ageSessions(userId: string, minutes: number): Promise<void> {
+    const { internalAdapter } = await this.auth.auth.$context;
+    const sessions = await this.prisma.unscoped.session.findMany({
+      where: { userId },
+    });
+    for (const session of sessions) {
+      // Clears Redis as well: the next request reads PostgreSQL.
+      await internalAdapter.deleteSession(session.token);
+      const createdAt = new Date(Date.now() - minutes * 60_000);
+      await this.prisma.unscoped.session.create({
+        data: { ...session, createdAt },
+      });
+    }
+  }
+
   auditActions(userId: string): Promise<string[]> {
     return this.prisma.unscoped.auditLog
       .findMany({

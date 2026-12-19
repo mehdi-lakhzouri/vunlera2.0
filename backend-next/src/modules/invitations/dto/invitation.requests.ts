@@ -17,6 +17,11 @@ import {
 } from 'class-validator';
 import { PaginationQueryDto } from '../../../common/http/pagination';
 import {
+  IsPersonName,
+  PERSON_NAME_MAX_LENGTH,
+  Trim,
+} from '../../../common/http/validators';
+import {
   PASSWORD_MAX_LENGTH,
   PASSWORD_MIN_LENGTH,
 } from '../../../core/auth/auth.constants';
@@ -27,9 +32,6 @@ import {
 } from '../../../generated/prisma/enums';
 import { INVITATION_TOKEN_FORMAT } from '../invitation-token';
 import { MAX_BULK_INVITATIONS } from '../invitations.constants';
-
-const trim = ({ value }: { value: unknown }): unknown =>
-  typeof value === 'string' ? value.trim() : value;
 
 const normalizeEmail = ({ value }: { value: unknown }): unknown =>
   typeof value === 'string' ? value.trim().toLowerCase() : value;
@@ -110,7 +112,7 @@ export class RevokeInvitationDto {
     description: 'Kept in the audit log.',
   })
   @IsOptional()
-  @Transform(trim)
+  @Trim()
   @IsString()
   @MaxLength(500)
   reason?: string;
@@ -123,27 +125,17 @@ export class InvitationTokenDto {
   token!: string;
 }
 
-/** No control characters or markup: names end up in e-mails. */
-const PERSON_NAME = /^[^\p{Cc}<>]+$/u;
-const PERSON_NAME_MAX_LENGTH = 80;
-
 /**
  * Role, e-mail and project are absent on purpose: they come from the stored
  * invitation, and unknown properties are rejected.
  */
 export class AcceptInvitationDto extends InvitationTokenDto {
   @ApiProperty({ maxLength: PERSON_NAME_MAX_LENGTH })
-  @Transform(trim)
-  @IsString()
-  @MaxLength(PERSON_NAME_MAX_LENGTH)
-  @Matches(PERSON_NAME, { message: 'firstName is empty or malformed' })
+  @IsPersonName()
   firstName!: string;
 
   @ApiProperty({ maxLength: PERSON_NAME_MAX_LENGTH })
-  @Transform(trim)
-  @IsString()
-  @MaxLength(PERSON_NAME_MAX_LENGTH)
-  @Matches(PERSON_NAME, { message: 'lastName is empty or malformed' })
+  @IsPersonName()
   lastName!: string;
 
   @ApiProperty({

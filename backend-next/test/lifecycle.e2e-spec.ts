@@ -79,15 +79,7 @@ describe('Data lifecycle and integrity (e2e)', () => {
     it('requires a recent sign-in for permanent deletion', async () => {
       const second = await app.createUser('ADMIN');
       const { browser } = await app.signInWithMfa(second);
-      const session = await app.prisma.unscoped.session.findFirstOrThrow({
-        where: { userId: second.id },
-      });
-      const { internalAdapter } = await app.auth.auth.$context;
-      await internalAdapter.deleteSession(session.token);
-      const createdAt = new Date(Date.now() - 20 * 60_000);
-      await app.prisma.unscoped.session.create({
-        data: { ...session, createdAt },
-      });
+      await app.ageSessions(second.id, 20);
       const res = await browser
         .delete(`/api/v1/users/${randomUUID()}/permanent`)
         .expect(403);
@@ -121,14 +113,6 @@ describe('Data lifecycle and integrity (e2e)', () => {
         where: { role: 'ADMIN', id: { not: adminUser.id } },
         data: { role: 'VIEWER' },
       });
-    });
-
-    it('cannot be demoted or suspended through the API', async () => {
-      const res = await admin
-        .post('/api/v1/auth/admin/set-role')
-        .send({ userId: adminUser.id, role: 'VIEWER' })
-        .expect(409);
-      expect(res.body).toMatchObject({ code: 'LAST_ADMIN_PROTECTED' });
     });
 
     it('survives two administrators removing each other at once', async () => {

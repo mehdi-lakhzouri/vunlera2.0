@@ -1,20 +1,14 @@
 import { randomUUID } from 'node:crypto';
 import { RedisService } from '../src/core/redis/redis.service';
-import type { User } from '../src/generated/prisma/client';
 import { PASSWORD, TestApp, totpFrom } from './support/test-app';
 
 const AUTH = '/api/v1/auth';
 
 describe('Authentication (e2e)', () => {
   let app: TestApp;
-  /** Keeps the platform administrable while other admins come and go. */
-  let admin: Awaited<ReturnType<TestApp['signInWithMfa']>>['browser'];
-  let adminUser: User;
 
   beforeAll(async () => {
     app = await TestApp.start();
-    adminUser = await app.createUser('ADMIN');
-    admin = (await app.signInWithMfa(adminUser)).browser;
   });
   afterAll(() => app.stop());
 
@@ -130,9 +124,7 @@ describe('Authentication (e2e)', () => {
           error: { code: 'MFA_ENROLLMENT_REQUIRED' },
         });
         // Better Auth's own routes do not go through the Nest guards.
-        const native = await browser
-          .get(`${AUTH}/admin/list-users`)
-          .expect(403);
+        const native = await browser.get(`${AUTH}/list-sessions`).expect(403);
         expect(native.body).toMatchObject({ code: 'MFA_ENROLLMENT_REQUIRED' });
       },
     );
@@ -217,7 +209,9 @@ describe('Authentication (e2e)', () => {
           where: { role: 'ADMIN' },
         },
       );
-      const [session] = await sessionsOf(adminUser.id);
+      const user = await app.createUser('ADMIN');
+      await app.signIn(app.browser(), user.email).expect(200);
+      const [session] = await sessionsOf(user.id);
       const minutes =
         (session.expiresAt.getTime() - session.createdAt.getTime()) / 60_000;
       expect(minutes).toBeCloseTo(policy.sessionMaxMinutes, 0);
@@ -285,92 +279,6 @@ describe('Authentication (e2e)', () => {
       const unknown = await ask(`${randomUUID()}@vunlera.test`);
       expect(unknown.status).toBe(known.status);
       expect(unknown.body).toEqual(known.body);
-    });
-  });
-
-  describe('administration', () => {
-    const post = (path: string, body: object) =>
-      admin.post(`${AUTH}/admin/${path}`).send(body);
-
-    it('suspends at once, records who did it, and reactivates', async () => {
-      const user = await app.createUser('VIEWER');
-      const browser = app.browser();
-      await app.signIn(browser, user.email).expect(200);
-      await post('ban-user', { userId: user.id, banReason: 'Left' }).expect(
-        200,
-      );
-      await browser.get('/api/v1/users/me').expect(401);
-      await app.signIn(browser, user.email).expect(403);
-
-      const find = () =>
-        app.prisma.db.user.findUniqueOrThrow({ where: { id: user.id } });
-      expect(await find()).toMatchObject({
-        banned: true,
-        banReason: 'Left',
-        suspendedById: adminUser.id,
-        suspendedAt: expect.any(Date) as Date,
-      });
-      await post('unban-user', { userId: user.id }).expect(200);
-      expect(await find()).toMatchObject({
-        banned: false,
-        suspendedAt: null,
-        suspendedById: null,
-      });
-      expect(await app.auditActions(user.id)).toEqual(
-        expect.arrayContaining(['ACCOUNT_SUSPENDED', 'ACCOUNT_REACTIVATED']),
-      );
-    });
-
-    it('ends the sessions of a user whose role changes', async () => {
-      const user = await app.createUser('PENTESTER');
-      const { browser } = await app.signInWithMfa(user);
-      await post('set-role', { userId: user.id, role: 'VIEWER' }).expect(200);
-      await browser.get('/api/v1/users/me').expect(401);
-      expect(await sessionsOf(user.id)).toHaveLength(0);
-      expect(await app.auditActions(user.id)).toContain('ROLE_CHANGED');
-    });
-
-    it.each([
-      ['an unknown role', 'set-role', { role: 'OWNER' }],
-      ['two roles', 'set-role', { role: ['ADMIN', 'VIEWER'] }],
-      ['an MFA override', 'update-user', { data: { twoFactorEnabled: false } }],
-      [
-        'a role through update-user',
-        'update-user',
-        { data: { role: 'ADMIN' } },
-      ],
-    ])('refuses %s', async (_label, path, body) => {
-      const user = await app.createUser('VIEWER');
-      await post(path, { userId: user.id, ...body }).expect(400);
-      const after = await app.prisma.db.user.findUniqueOrThrow({
-        where: { id: user.id },
-      });
-      expect(after.role).toBe('VIEWER');
-    });
-
-    it('answers 400 to a malformed identifier', async () => {
-      await post('set-role', { userId: 'nope', role: 'VIEWER' }).expect(400);
-    });
-
-    it('does not expose removal or impersonation', async () => {
-      const user = await app.createUser('VIEWER');
-      await post('remove-user', { userId: user.id }).expect(404);
-      await post('impersonate-user', { userId: user.id }).expect(404);
-    });
-
-    it('refuses other roles and audits the attempt', async () => {
-      const user = await app.createUser('VIEWER');
-      const browser = app.browser();
-      await app.signIn(browser, user.email).expect(200);
-      await browser
-        .post(`${AUTH}/admin/set-role`)
-        .send({ userId: user.id, role: 'ADMIN' })
-        .expect(403);
-      await browser.get('/api/v1/audit-logs').expect(403);
-      const denied = (await app.auditActions(user.id)).filter(
-        (action) => action === 'ACCESS_DENIED',
-      );
-      expect(denied).toHaveLength(2);
     });
   });
 });

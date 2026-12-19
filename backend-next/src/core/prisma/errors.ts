@@ -8,3 +8,6 @@ export const isUniqueViolation = (error: unknown): boolean =>
 
 export const isForeignKeyViolation = (error: unknown): boolean =>
   hasCode(error, 'P2003');
+
+export const isRecordNotFound = (error: unknown): boolean =>
+  hasCode(error, 'P2025');

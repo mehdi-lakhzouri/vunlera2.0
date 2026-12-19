@@ -27,16 +27,16 @@ Public registration is disabled. To create the first ADMIN, set
 `SEED_ADMIN_EMAIL` and `SEED_ADMIN_PASSWORD` before `pnpm db:seed`, then remove
 them. The seed never changes an existing ADMIN or policy.
 
-| URL                   | Content                              |
-| --------------------- | ------------------------------------ |
-| `/health/live`        | Process is up                        |
-| `/health/ready`       | PostgreSQL and Redis are reachable   |
-| `/api/docs`           | Swagger UI (off in production)       |
-| `/api/v1/auth/*`      | Better Auth, native responses        |
-| `/api/v1/users`       | Current user, delete, restore, purge |
-| `/api/v1/invitations` | Invite, resend, revoke, accept       |
-| `/api/v1/projects`    | Projects, ownership, members         |
-| `/api/v1/audit-logs`  | Audit trail, ADMIN only              |
+| URL                   | Content                            |
+| --------------------- | ---------------------------------- |
+| `/health/live`        | Process is up                      |
+| `/health/ready`       | PostgreSQL and Redis are reachable |
+| `/api/docs`           | Swagger UI (off in production)     |
+| `/api/v1/auth/*`      | Better Auth, native responses      |
+| `/api/v1/users`       | Own profile, account management    |
+| `/api/v1/invitations` | Invite, resend, revoke, accept     |
+| `/api/v1/projects`    | Projects, ownership, members       |
+| `/api/v1/audit-logs`  | Audit trail, ADMIN only            |
 
 ## Structure
 
@@ -93,6 +93,20 @@ Accepting an invitation is the only way to get an account. Better Auth's
 Resending replaces the token, at most once a minute. An invitation stops working
 if the ADMIN who issued it is suspended, demoted or deleted; another ADMIN can
 resend it. `lastSentAt` is null when the mail server refused the message.
+
+## Users
+
+ADMIN lists and manages accounts; everyone reads and edits their own profile at
+`/users/me/profile`. These routes replace Better Auth's `/admin/*` and
+`/update-user`, which are disabled: here a change and its audit entry share one
+transaction.
+
+- Changing a role or suspending someone ends their sessions. Nobody can do it to
+  themselves, and the last active ADMIN is protected by the database.
+- Becoming VIEWER lowers the user's project roles to VIEWER, and is refused while
+  they own projects.
+- A suspension has a reason, shown to ADMIN only, and may have an end date.
+- Deletion works as for projects: `DELETE`, `/restore`, then `/permanent`.
 
 ## Projects
 
