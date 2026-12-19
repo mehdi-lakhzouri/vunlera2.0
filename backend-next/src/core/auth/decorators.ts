@@ -25,7 +25,7 @@ export const AnyRole = () => SetMetadata(PERMISSIONS, {});
 /** Reachable before MFA enrolment or step-up is complete. */
 export const AllowPendingMfa = () => SetMetadata(ALLOW_PENDING_MFA, true);
 
-/** Critical action: the user must have signed in within the last minutes. */
+/** Critical action: identity proven within the last minutes. */
 export const RequireFreshSession = () => SetMetadata(FRESH_SESSION, true);
 
 export const CurrentUser = createParamDecorator(

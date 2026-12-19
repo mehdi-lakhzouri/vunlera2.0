@@ -18,4 +18,5 @@ export const testEnv = {
   SMTP_FROM: 'Vunlera <no-reply@vunlera.test>',
   SWAGGER_ENABLED: 'true',
   RATE_LIMIT_ENABLED: 'false',
+  BREACHED_PASSWORD_CHECK_ENABLED: 'false',
 };

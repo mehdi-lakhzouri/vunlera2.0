@@ -10,7 +10,6 @@ import {
   lastLoginMethod,
   twoFactor,
 } from 'better-auth/plugins';
-import type { Redis } from 'ioredis';
 import {
   CLIENT_IP_HEADER,
   getRequestContext,
@@ -23,8 +22,8 @@ import type { MailService } from '../mail/mail.service';
 import { accessControl, roles } from './access-control';
 import {
   AUTH_BASE_PATH,
+  AUTH_REDIS_PREFIX,
   EMAIL_VERIFICATION_SECONDS,
-  FRESH_SESSION_SECONDS,
   PASSWORD_MAX_LENGTH,
   PASSWORD_MIN_LENGTH,
   PASSWORD_RESET_SECONDS,
@@ -36,10 +35,10 @@ import {
   securityPlugin,
   type SecurityPluginDeps,
 } from './plugins/security.plugin';
+import { revokeVerifications } from './trusted-devices';
 
 export interface AuthDeps extends SecurityPluginDeps {
   config: AppConfig;
-  redis: Redis;
   mail: MailService;
 }
 
@@ -98,7 +97,7 @@ export function createAuth(deps: AuthDeps) {
     }),
     secondaryStorage: redisStorage({
       client: redis,
-      keyPrefix: 'vunlera:auth:',
+      keyPrefix: AUTH_REDIS_PREFIX,
     }),
 
     emailAndPassword: {
@@ -129,13 +128,15 @@ export function createAuth(deps: AuthDeps) {
           ].join('\n\n'),
         });
       },
-      onPasswordReset: ({ user }) =>
-        audit.observe({
+      onPasswordReset: async ({ user }) => {
+        await revokeVerifications(deps, user.id);
+        await audit.observe({
           action: AuditAction.PASSWORD_RESET,
           resourceType: 'user',
           resourceId: user.id,
           targetUserId: user.id,
-        }),
+        });
+      },
     },
 
     emailVerification: {
@@ -208,7 +209,9 @@ export function createAuth(deps: AuthDeps) {
       // idle timeout is applied by the security plugin from last_active_at.
       expiresIn: SESSION_ABSOLUTE_MAX_SECONDS,
       disableSessionRefresh: true,
-      freshAge: FRESH_SESSION_SECONDS,
+      // Off: Better Auth only looks at the creation date. The security plugin
+      // also accepts a reauthentication.
+      freshAge: 0,
       additionalFields: {
         lastActiveAt: { type: 'date', required: false, input: false },
         mfaVerified: {

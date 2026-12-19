@@ -1,0 +1,191 @@
+import { HttpStatus, Injectable } from '@nestjs/common';
+import type { Request } from 'express';
+import type { Principal } from '../../common/context/request-context';
+import { AppError } from '../../common/errors/app-error';
+import { ErrorCode } from '../../common/errors/error-codes';
+import { AuthService } from '../../core/auth/auth.service';
+import { freshUntil } from '../../core/auth/freshness';
+import { LoginLockoutService } from '../../core/auth/login-lockout.service';
+import { verifyPassword } from '../../core/auth/password-hasher';
+import { lockRow } from '../../core/prisma/lock';
+import { PrismaService } from '../../core/prisma/prisma.service';
+import { AuditOutcome } from '../../generated/prisma/enums';
+import { AuditAction } from '../audit/audit.constants';
+import { AuditService } from '../audit/audit.service';
+import { SessionPolicyService } from '../security-policies/session-policy.service';
+import { cannotModifySelf, userNotFound } from '../users/users.errors';
+import type {
+  AccountSecurityDto,
+  ReauthenticateDto,
+} from './dto/account-security.dto';
+
+@Injectable()
+export class AccountSecurityService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly auth: AuthService,
+    private readonly lockout: LoginLockoutService,
+    private readonly audit: AuditService,
+    private readonly policies: SessionPolicyService,
+  ) {}
+
+  async overview(principal: Principal): Promise<AccountSecurityDto> {
+    const { userId, role, authenticatedAt } = principal;
+    const { twoFactorEnabled, passkeys } =
+      await this.prisma.db.user.findUniqueOrThrow({
+        where: { id: userId },
+        select: {
+          twoFactorEnabled: true,
+          passkeys: {
+            select: { id: true, name: true, createdAt: true },
+            orderBy: { createdAt: 'asc' },
+          },
+        },
+      });
+    const { mfaRequired } = await this.policies.forRole(role);
+    return {
+      mfaRequired,
+      totpEnabled: twoFactorEnabled,
+      recoveryCodesLeft: twoFactorEnabled
+        ? await this.auth.recoveryCodesLeft(userId)
+        : null,
+      passkeys,
+      freshUntil: freshUntil(authenticatedAt),
+    };
+  }
+
+  /**
+   * Confirms who is behind an open session, with every factor a sign-in would
+   * ask for. Failures count towards the same lockout as sign-ins.
+   */
+  async reauthenticate(
+    req: Request,
+    principal: Principal,
+    { password, code }: ReauthenticateDto,
+  ): Promise<Date> {
+    const { userId, email, sessionId } = principal;
+    if (await this.lockout.isLocked(email)) {
+      throw new AppError(
+        ErrorCode.ACCOUNT_TEMPORARILY_LOCKED,
+        'Too many failed attempts. Try again later.',
+        HttpStatus.TOO_MANY_REQUESTS,
+      );
+    }
+    const user = await this.prisma.db.user.findUniqueOrThrow({
+      where: { id: userId },
+      select: {
+        twoFactorEnabled: true,
+        accounts: {
+          where: { providerId: 'credential' },
+          select: { password: true },
+        },
+        _count: { select: { passkeys: true } },
+      },
+    });
+    if (user.twoFactorEnabled && !code) {
+      throw new AppError(
+        ErrorCode.MFA_CODE_REQUIRED,
+        'Enter the code of your authenticator app.',
+      );
+    }
+    if (!user.twoFactorEnabled && user._count.passkeys > 0) {
+      throw new AppError(
+        ErrorCode.PASSKEY_REQUIRED,
+        'Sign in again with your passkey.',
+        HttpStatus.CONFLICT,
+      );
+    }
+
+    const hash = user.accounts[0]?.password;
+    const proven =
+      !!hash &&
+      (await verifyPassword({ hash, password })) &&
+      (!code ||
+        !user.twoFactorEnabled ||
+        (await this.auth.verifyTotp(req, code)));
+    if (!proven) await this.refuse(principal);
+
+    await this.lockout.reset(email);
+    const now = new Date();
+    await this.prisma.unscoped.$transaction(async (tx) => {
+      await tx.session.update({
+        where: { id: sessionId },
+        data: { reauthenticatedAt: now },
+        select: { id: true },
+      });
+      await this.audit.record(
+        {
+          action: AuditAction.REAUTHENTICATED,
+          resourceType: 'session',
+          resourceId: sessionId,
+        },
+        tx,
+      );
+    });
+    return freshUntil(now);
+  }
+
+  /**
+   * For someone who lost every factor. The password stays; with a role that
+   * requires MFA, the next sign-in leads straight to a new enrolment.
+   */
+  async resetMfa(actor: Principal, userId: string): Promise<void> {
+    if (actor.userId === userId) throw cannotModifySelf();
+    await this.prisma.unscoped.$transaction(async (tx) => {
+      await lockRow(tx, 'users', userId);
+      const user = await tx.user.findFirst({
+        where: { id: userId, deletedAt: null },
+        select: { twoFactorEnabled: true },
+      });
+      if (!user) throw userNotFound();
+      await tx.twoFactor.deleteMany({ where: { userId } });
+      const passkeys = await tx.passkey.deleteMany({ where: { userId } });
+      await this.auth.updateUser(tx, userId, { twoFactorEnabled: false });
+      await this.audit.record(
+        {
+          action: AuditAction.MFA_RESET,
+          resourceType: 'user',
+          resourceId: userId,
+          targetUserId: userId,
+          metadata: {
+            authenticatorApp: user.twoFactorEnabled,
+            passkeys: passkeys.count,
+          },
+        },
+        tx,
+      );
+    });
+    await this.auth.revokeVerifications(userId);
+    await this.auth.revokeUserSessions(userId);
+  }
+
+  private async refuse({
+    email,
+    userId,
+    sessionId,
+  }: Principal): Promise<never> {
+    const locked = await this.lockout.recordFailure(email);
+    const event = {
+      outcome: AuditOutcome.FAILURE,
+      resourceType: 'session' as const,
+      resourceId: sessionId,
+      targetUserId: userId,
+    };
+    await this.audit.observe({
+      ...event,
+      action: AuditAction.REAUTHENTICATION_FAILED,
+    });
+    if (locked) {
+      await this.audit.observe({
+        ...event,
+        outcome: AuditOutcome.DENIED,
+        action: AuditAction.ACCOUNT_LOCKED,
+      });
+    }
+    throw new AppError(
+      ErrorCode.REAUTHENTICATION_FAILED,
+      'The password or the code is wrong.',
+      HttpStatus.FORBIDDEN,
+    );
+  }
+}

@@ -47,7 +47,7 @@ prisma/migrations/ tables, then integrity rules Prisma cannot express
 src/config/        validated environment
 src/common/        request context, errors, response envelope, pagination
 src/core/          Prisma, Redis, logging, health, mail, auth
-src/modules/       audit, security policies, users, sessions, invitations,
+src/modules/       audit, security policies, users, sessions, account security, invitations,
                    notifications, projects, project access
 test/              end-to-end tests
 ```
@@ -112,6 +112,25 @@ under `/api/v1/auth`. Its routes are closed by default too: only those listed in
   every session.
 - `POST /users/:id/password-reset` sends the usual reset link to the user. The
   frontend receives the token at `/reset-password?token=…`.
+
+## Second factors and critical actions
+
+Authenticator app, recovery codes and passkeys are Better Auth's, under
+`/auth/two-factor/*` and `/auth/passkey/*`. A passkey counts as two factors.
+`GET /users/me/security` shows what is set up and how many codes are left.
+
+- When the policy of the role requires MFA, a session without it can only enrol,
+  and the last factor cannot be removed.
+- Critical actions need an identity proven less than 15 minutes ago: changing
+  factors or the e-mail address, roles, MFA resets, permanent deletions.
+  `SESSION_NOT_FRESH` is answered by `POST /sessions/current/reauthenticate`.
+  Its failures count towards the sign-in lockout.
+- Trusted devices are forgotten when the password changes or a factor is reset.
+- `POST /users/:id/mfa/reset` is for a user who lost every factor.
+- New passwords are looked up on Have I Been Pwned, which only receives the first
+  five characters of their SHA-1. If it does not answer within 3 seconds the
+  password is accepted and a warning is logged. Set
+  `BREACHED_PASSWORD_CHECK_ENABLED=false` without internet access.
 
 ## Users
 

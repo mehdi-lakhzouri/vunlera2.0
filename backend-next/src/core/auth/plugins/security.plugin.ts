@@ -5,6 +5,7 @@ import {
   getSessionFromCtx,
   isAPIError,
 } from 'better-auth/api';
+import type { Redis } from 'ioredis';
 import {
   getRequestContext,
   type Principal,
@@ -16,20 +17,28 @@ import type { AuditService } from '../../../modules/audit/audit.service';
 import type {
   SessionPolicyService,
   SessionSnapshot,
+  SessionVerdict,
 } from '../../../modules/security-policies/session-policy.service';
 import type { PrismaService } from '../../prisma/prisma.service';
+import { ACTIVITY_WRITE_INTERVAL_MS } from '../auth.constants';
 import {
-  ACTIVITY_WRITE_INTERVAL_MS,
-  FRESH_SESSION_SECONDS,
-} from '../auth.constants';
+  type BreachedPasswordService,
+  PASSWORD_COMPROMISED_MESSAGE,
+} from '../breached-password.service';
+import { isFresh } from '../freshness';
 import type { LoginLockoutService } from '../login-lockout.service';
+import { revokeVerifications } from '../trusted-devices';
 
 export interface SecurityPluginDeps {
   prisma: PrismaService;
+  redis: Redis;
   audit: AuditService;
   policies: SessionPolicyService;
   lockout: LoginLockoutService;
+  breached: BreachedPasswordService;
 }
+
+type ActiveSession = Extract<SessionVerdict, { active: true }>;
 
 const SECOND_FACTOR_PATHS: ReadonlySet<string> = new Set([
   '/two-factor/verify-totp',
@@ -87,8 +96,22 @@ const isOffered = (path: string): boolean =>
   ENROLMENT_PATHS.has(path) ||
   SIGNED_IN_PATHS.has(path);
 
-/** Critical: the sign-in must be recent. */
-const FRESH_SESSION_PATHS: ReadonlySet<string> = new Set(['/change-email']);
+/** Critical: identity must have been proven recently. */
+const FRESH_SESSION_PATHS: ReadonlySet<string> = new Set([
+  '/change-email',
+  '/two-factor/enable',
+  '/two-factor/disable',
+  '/two-factor/get-totp-uri',
+  '/two-factor/generate-backup-codes',
+  '/passkey/generate-register-options',
+  '/passkey/verify-registration',
+  '/passkey/delete-passkey',
+]);
+
+const FACTOR_REMOVAL_PATHS: ReadonlySet<string> = new Set([
+  '/two-factor/disable',
+  '/passkey/delete-passkey',
+]);
 
 const isFactorManagement = (path: string): boolean =>
   path.startsWith('/two-factor/') || path.startsWith('/passkey/');
@@ -113,8 +136,10 @@ const asDict = (value: unknown): Dict =>
 const asString = (value: unknown): string | undefined =>
   typeof value === 'string' ? value : undefined;
 
-const badRequest = (message: string): APIError =>
-  new APIError('BAD_REQUEST', { code: ErrorCode.VALIDATION_ERROR, message });
+type Status = ConstructorParameters<typeof APIError>[0];
+
+const refusal = (status: Status, code: ErrorCode, message: string): APIError =>
+  new APIError(status, { code, message });
 
 /**
  * Applies Vunlera's rules to every Better Auth endpoint, which Nest guards
@@ -126,9 +151,11 @@ const badRequest = (message: string): APIError =>
  */
 export const securityPlugin = ({
   prisma,
+  redis,
   audit,
   policies,
   lockout,
+  breached,
 }: SecurityPluginDeps) => {
   /**
    * A password-only session must not be able to add or remove factors once the
@@ -137,32 +164,71 @@ export const securityPlugin = ({
    */
   const assertMfa = (
     path: string,
-    principal: Principal,
-    hasSecondFactor: boolean,
+    { principal, factors }: ActiveSession,
   ): void => {
     if (OPEN_PATHS.has(path)) return;
-    if (!hasSecondFactor && ENROLMENT_PATHS.has(path)) return;
+    const hasFactor = factors.totp || factors.passkeys > 0;
+    if (!hasFactor && ENROLMENT_PATHS.has(path)) return;
     const allowed =
       principal.mfaStatus === 'satisfied' &&
-      (principal.mfaVerified || !hasSecondFactor || !isFactorManagement(path));
+      (principal.mfaVerified || !hasFactor || !isFactorManagement(path));
     if (allowed) return;
-    throw new APIError('FORBIDDEN', {
-      code: hasSecondFactor
-        ? ErrorCode.MFA_STEP_UP_REQUIRED
-        : ErrorCode.MFA_ENROLLMENT_REQUIRED,
-      message: hasSecondFactor
-        ? 'Sign in with your second factor to continue.'
-        : 'Set up a second factor to continue.',
-    });
+    throw hasFactor
+      ? refusal(
+          'FORBIDDEN',
+          ErrorCode.MFA_STEP_UP_REQUIRED,
+          'Sign in with your second factor to continue.',
+        )
+      : refusal(
+          'FORBIDDEN',
+          ErrorCode.MFA_ENROLLMENT_REQUIRED,
+          'Set up a second factor to continue.',
+        );
   };
 
-  const assertFresh = ({ sessionCreatedAt }: Principal): void => {
-    const ageMs = Date.now() - sessionCreatedAt.getTime();
-    if (ageMs <= FRESH_SESSION_SECONDS * 1000) return;
-    throw new APIError('FORBIDDEN', {
-      code: ErrorCode.SESSION_NOT_FRESH,
-      message: 'Sign in again to confirm this action.',
-    });
+  const assertFresh = (principal: Principal): void => {
+    if (isFresh(principal)) return;
+    throw refusal(
+      'FORBIDDEN',
+      ErrorCode.SESSION_NOT_FRESH,
+      'Confirm your identity to do this.',
+    );
+  };
+
+  /** Otherwise the account would be left with its password alone. */
+  const assertNotLastFactor = ({
+    mfaRequired,
+    factors,
+  }: ActiveSession): void => {
+    const count = factors.passkeys + (factors.totp ? 1 : 0);
+    if (!mfaRequired || count > 1) return;
+    throw refusal(
+      'CONFLICT',
+      ErrorCode.MFA_REQUIRED_BY_POLICY,
+      'Your role requires a second factor. Add another one first.',
+    );
+  };
+
+  /**
+   * With a session, these endpoints confirm an enrolment. Better Auth would also
+   * check codes of an enrolled factor there, without counting the failures.
+   */
+  const assertEnrolling = (path: string, { factors }: ActiveSession): void => {
+    if (path === '/two-factor/verify-totp' && !factors.totp) return;
+    throw refusal(
+      'CONFLICT',
+      ErrorCode.MFA_ALREADY_VERIFIED,
+      'You are already signed in with this factor.',
+    );
+  };
+
+  const assertNotBreached = async (password: string): Promise<void> => {
+    if (!(await breached.isBreached(password))) return;
+    throw refusal(
+      'BAD_REQUEST',
+      ErrorCode.PASSWORD_COMPROMISED,
+      PASSWORD_COMPROMISED_MESSAGE,
+    );
   };
 
   const assertNotLocked = async (email: string): Promise<void> => {
@@ -182,17 +248,19 @@ export const securityPlugin = ({
   const before = createAuthMiddleware(async (ctx) => {
     const path = ctx.path;
     const body = asDict(ctx.body);
-    if (!isOffered(path)) {
-      throw new APIError('NOT_FOUND', {
-        code: ErrorCode.NOT_FOUND,
-        message: 'Route not found.',
-      });
+    // `request` is absent when Nest code calls an endpoint itself.
+    if (ctx.request && !isOffered(path)) {
+      throw refusal('NOT_FOUND', ErrorCode.NOT_FOUND, 'Route not found.');
     }
 
     for (const id of [body.userId, body.id, asDict(ctx.query).id]) {
       // The columns are uuid: anything else would surface as a database error.
       if (typeof id === 'string' && !UUID.test(id)) {
-        throw badRequest('Malformed identifier.');
+        throw refusal(
+          'BAD_REQUEST',
+          ErrorCode.VALIDATION_ERROR,
+          'Malformed identifier.',
+        );
       }
     }
 
@@ -200,6 +268,11 @@ export const securityPlugin = ({
       const email = asString(body.email);
       if (email) await assertNotLocked(email);
       return;
+    }
+
+    const newPassword = asString(body.newPassword);
+    if (path === '/reset-password' && newPassword) {
+      await assertNotBreached(newPassword);
     }
 
     if (!ctx.headers) return;
@@ -224,7 +297,7 @@ export const securityPlugin = ({
       return;
     }
 
-    const { principal, hasSecondFactor } = verdict;
+    const { principal } = verdict;
     const requestContext = getRequestContext();
     if (requestContext) requestContext.principal = principal;
 
@@ -235,9 +308,14 @@ export const securityPlugin = ({
       });
     }
 
-    assertMfa(path, principal, hasSecondFactor);
+    if (ctx.request && SECOND_FACTOR_PATHS.has(path)) {
+      assertEnrolling(path, verdict);
+    }
+    assertMfa(path, verdict);
     if (FRESH_SESSION_PATHS.has(path)) assertFresh(principal);
+    if (FACTOR_REMOVAL_PATHS.has(path)) assertNotLastFactor(verdict);
     if (path === '/change-password') {
+      if (newPassword) await assertNotBreached(newPassword);
       // A changed password always ends the user's other sessions.
       return { context: { body: { ...body, revokeOtherSessions: true } } };
     }
@@ -298,6 +376,8 @@ export const securityPlugin = ({
     const result = asDict(returned);
 
     if (SIGN_IN_PATHS.has(path)) {
+      // A reauthentication: AccountSecurityService counts and records it.
+      if (!ctx.request) return;
       if (error) {
         await onSignInFailed(path, asString(body.email), error);
         return;
@@ -336,6 +416,9 @@ export const securityPlugin = ({
           mfaVerified: true,
         });
       }
+    }
+    if (path === '/two-factor/disable' || path === '/change-password') {
+      await revokeVerifications({ prisma, redis }, principal.userId);
     }
     await audit.observe({
       action: selfAction,

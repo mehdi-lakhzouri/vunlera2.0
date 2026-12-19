@@ -102,7 +102,7 @@ export class InvitationAcceptanceService {
       assertPending(invitation);
       issuerOf(invitation);
       const { mfaRequired } = await this.policies.forRole(invitation.role);
-      const passwordHash = await this.auth.hashPassword(password);
+      const passwordHash = await this.auth.hashNewPassword(password);
       const userId = await this.activate(invitation, { ...name, passwordHash });
       const { email, role, projectId } = invitation;
       return { userId, email, role, projectId, mfaRequired };

@@ -1,12 +1,14 @@
 export const AUTH_BASE_PATH = '/api/v1/auth';
 
+export const AUTH_REDIS_PREFIX = 'vunlera:auth:';
+
 /**
  * Ceiling for any session. authentication_policies.session_max_minutes can only
  * shorten it (CHECK authentication_policies_durations_check).
  */
 export const SESSION_ABSOLUTE_MAX_SECONDS = 24 * 60 * 60;
 
-/** How recent a sign-in must be for critical actions. */
+/** How recent a sign-in or reauthentication must be for critical actions. */
 export const FRESH_SESSION_SECONDS = 15 * 60;
 
 /** last_active_at is written at most this often. */

@@ -10,7 +10,8 @@ export interface Principal {
   readonly name: string;
   readonly role: GlobalRole;
   readonly sessionId: string;
-  readonly sessionCreatedAt: Date;
+  /** Sign-in, or the latest confirmation of identity since. */
+  readonly authenticatedAt: Date;
   readonly mfaVerified: boolean;
   readonly mfaStatus: MfaStatus;
 }

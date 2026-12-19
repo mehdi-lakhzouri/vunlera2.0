@@ -10,9 +10,9 @@ import type { Principal } from '../../../common/context/request-context';
 import { AppError } from '../../../common/errors/app-error';
 import { ErrorCode } from '../../../common/errors/error-codes';
 import { AppConfig } from '../../../config/app-config';
-import { FRESH_SESSION_SECONDS } from '../auth.constants';
 import { AuthService } from '../auth.service';
 import { ALLOW_PENDING_MFA, FRESH_SESSION, IS_PUBLIC } from '../decorators';
+import { isFresh } from '../freshness';
 
 const SAFE_METHODS: ReadonlySet<string> = new Set(['GET', 'HEAD', 'OPTIONS']);
 
@@ -85,13 +85,11 @@ export class AuthGuard implements CanActivate {
     }
   }
 
-  private assertFresh({ sessionCreatedAt }: Principal): void {
-    const ageMs = Date.now() - sessionCreatedAt.getTime();
-    if (ageMs > FRESH_SESSION_SECONDS * 1000) {
-      throw forbidden(
-        ErrorCode.SESSION_NOT_FRESH,
-        'Sign in again to confirm this action.',
-      );
-    }
+  private assertFresh(principal: Principal): void {
+    if (isFresh(principal)) return;
+    throw forbidden(
+      ErrorCode.SESSION_NOT_FRESH,
+      'Confirm your identity to do this.',
+    );
   }
 }

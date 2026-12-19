@@ -1,8 +1,11 @@
 import { runWithAdapter } from '@better-auth/core/context';
 import { Injectable } from '@nestjs/common';
 import { prismaAdapter } from 'better-auth/adapters/prisma';
+import { isAPIError } from 'better-auth/api';
 import { fromNodeHeaders, toNodeHandler } from 'better-auth/node';
 import type { Request, Response } from 'express';
+import { AppError } from '../../common/errors/app-error';
+import { ErrorCode } from '../../common/errors/error-codes';
 import { AppConfig } from '../../config/app-config';
 import type { GlobalRole, Prisma, User } from '../../generated/prisma/client';
 import { AuditService } from '../../modules/audit/audit.service';
@@ -12,7 +15,12 @@ import { PrismaService } from '../prisma/prisma.service';
 import { RedisService } from '../redis/redis.service';
 import { type Auth, createAuth } from './auth.config';
 import { RESET_PASSWORD_PATH } from './auth.constants';
+import {
+  BreachedPasswordService,
+  PASSWORD_COMPROMISED_MESSAGE,
+} from './breached-password.service';
 import { LoginLockoutService } from './login-lockout.service';
+import { revokeVerifications } from './trusted-devices';
 
 export interface NewUser {
   email: string;
@@ -30,6 +38,7 @@ export type UserUpdate = Partial<
     | 'lastName'
     | 'phone'
     | 'role'
+    | 'twoFactorEnabled'
     | 'banned'
     | 'banReason'
     | 'banExpires'
@@ -47,12 +56,13 @@ export class AuthService {
 
   constructor(
     config: AppConfig,
-    prisma: PrismaService,
-    redis: RedisService,
+    private readonly prisma: PrismaService,
+    private readonly redis: RedisService,
     mail: MailService,
     audit: AuditService,
     policies: SessionPolicyService,
     lockout: LoginLockoutService,
+    private readonly breached: BreachedPasswordService,
   ) {
     this.auth = createAuth({
       config,
@@ -62,6 +72,7 @@ export class AuthService {
       audit,
       policies,
       lockout,
+      breached,
     });
     this.handler = toNodeHandler(this.auth);
     this.resetPasswordUrl =
@@ -79,7 +90,14 @@ export class AuthService {
     return session !== null;
   }
 
-  async hashPassword(password: string): Promise<string> {
+  /** Refuses a password known from a breach, as Better Auth's routes do. */
+  async hashNewPassword(password: string): Promise<string> {
+    if (await this.breached.isBreached(password)) {
+      throw new AppError(
+        ErrorCode.PASSWORD_COMPROMISED,
+        PASSWORD_COMPROMISED_MESSAGE,
+      );
+    }
     const { password: hasher } = await this.auth.$context;
     return hasher.hash(password);
   }
@@ -140,6 +158,33 @@ export class AuthService {
     await this.withinTransaction(tx, (internalAdapter) =>
       internalAdapter.deleteSession(token),
     );
+  }
+
+  /** Trusted devices, reset links and half-done sign-ins of a user. */
+  async revokeVerifications(userId: string): Promise<void> {
+    const { prisma, redis } = this;
+    await revokeVerifications({ prisma, redis: redis.client }, userId);
+  }
+
+  /** Checks a code of the caller's authenticator app. */
+  async verifyTotp(req: Request, code: string): Promise<boolean> {
+    try {
+      await this.auth.api.verifyTOTP({
+        headers: fromNodeHeaders(req.headers),
+        body: { code },
+      });
+      return true;
+    } catch (error) {
+      if (isAPIError(error) && error.statusCode === 401) return false;
+      throw error;
+    }
+  }
+
+  async recoveryCodesLeft(userId: string): Promise<number> {
+    const { backupCodes } = await this.auth.api.viewBackupCodes({
+      body: { userId },
+    });
+    return backupCodes.length;
   }
 
   /** Ends every session of a user, in Redis and in PostgreSQL. */

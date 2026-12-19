@@ -23,7 +23,12 @@ export type SessionEndReason =
   | 'ABSOLUTE_TIMEOUT';
 
 export type SessionVerdict =
-  | { active: true; principal: Principal; hasSecondFactor: boolean }
+  | {
+      active: true;
+      principal: Principal;
+      mfaRequired: boolean;
+      factors: { totp: boolean; passkeys: number };
+    }
   | { active: false; reason: SessionEndReason };
 
 /**
@@ -58,7 +63,10 @@ export class SessionPolicyService {
         deletedAt: true,
         twoFactorEnabled: true,
         _count: { select: { passkeys: true } },
-        sessions: { where: { id: session.id }, select: { id: true } },
+        sessions: {
+          where: { id: session.id },
+          select: { reauthenticatedAt: true },
+        },
       },
     });
     if (!user) return { active: false, reason: 'ACCOUNT_MISSING' };
@@ -83,22 +91,27 @@ export class SessionPolicyService {
       return { active: false, reason: 'ABSOLUTE_TIMEOUT' };
     }
 
-    const hasSecondFactor = user.twoFactorEnabled || user._count.passkeys > 0;
+    const factors = {
+      totp: user.twoFactorEnabled,
+      passkeys: user._count.passkeys,
+    };
     return {
       active: true,
-      hasSecondFactor,
+      mfaRequired: policy.mfaRequired,
+      factors,
       principal: {
         userId: user.id,
         email: user.email,
         name: user.name,
         role: user.role,
         sessionId: session.id,
-        sessionCreatedAt: session.createdAt,
+        authenticatedAt:
+          user.sessions[0].reauthenticatedAt ?? session.createdAt,
         mfaVerified: session.mfaVerified,
         mfaStatus:
           session.mfaVerified || !policy.mfaRequired
             ? 'satisfied'
-            : hasSecondFactor
+            : factors.totp || factors.passkeys > 0
               ? 'step_up_required'
               : 'enrollment_required',
       },

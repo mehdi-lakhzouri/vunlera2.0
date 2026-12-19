@@ -62,7 +62,8 @@ describe('Authentication (e2e)', () => {
 
     it('locks an account after five failures, known or unknown', async () => {
       const user = await app.createUser('VIEWER');
-      for (const email of [user.email, `${randomUUID()}@vunlera.test`]) {
+      const emails = [user.email, `${randomUUID()}@vunlera.test`];
+      for (const email of emails) {
         const browser = app.browser();
         for (let i = 0; i < 5; i++) {
           await app.signIn(browser, email, 'Wrong-Password-123').expect(401);
@@ -74,7 +75,10 @@ describe('Authentication (e2e)', () => {
       const locked = await app.prisma.unscoped.auditLog.findMany({
         where: { action: 'ACCOUNT_LOCKED' },
       });
-      expect(locked).toHaveLength(2);
+      const lockedEmails = locked.map(
+        ({ metadata }) => (metadata as { email?: string } | null)?.email,
+      );
+      expect(lockedEmails).toEqual(expect.arrayContaining(emails));
     });
 
     it('requires a verified e-mail address', async () => {

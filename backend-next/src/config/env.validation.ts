@@ -118,6 +118,11 @@ export class Env {
   @IsNotEmpty()
   TURNSTILE_SECRET_KEY?: string;
 
+  /** Looks new passwords up on api.pwnedpasswords.com. */
+  @Transform(toBoolean)
+  @IsBoolean()
+  BREACHED_PASSWORD_CHECK_ENABLED: boolean = true;
+
   @Transform(toBoolean)
   @IsBoolean()
   RATE_LIMIT_ENABLED: boolean = true;

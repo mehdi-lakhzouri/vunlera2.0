@@ -25,21 +25,23 @@ model Account {
 }
 
 model Session {
-  id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  token          String   @unique @db.Text
-  userId         String   @map("user_id") @db.Uuid
+  id                String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  token             String    @unique @db.Text
+  userId            String    @map("user_id") @db.Uuid
   /// Absolute end of the session, fixed at sign-in from the role's policy.
-  expiresAt      DateTime @map("expires_at") @db.Timestamptz(6)
-  ipAddress      String?  @map("ip_address") @db.VarChar(64)
-  userAgent      String?  @map("user_agent") @db.Text
+  expiresAt         DateTime  @map("expires_at") @db.Timestamptz(6)
+  ipAddress         String?   @map("ip_address") @db.VarChar(64)
+  userAgent         String?   @map("user_agent") @db.Text
   /// Admin plugin column. Impersonation itself is disabled.
-  impersonatedBy String?  @map("impersonated_by") @db.Text
+  impersonatedBy    String?   @map("impersonated_by") @db.Text
   /// Drives the idle timeout; refreshed at most once a minute.
-  lastActiveAt   DateTime @default(now()) @map("last_active_at") @db.Timestamptz(6)
+  lastActiveAt      DateTime  @default(now()) @map("last_active_at") @db.Timestamptz(6)
   /// True when this session was opened (or stepped up) with a second factor.
-  mfaVerified    Boolean  @default(false) @map("mfa_verified")
-  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+  mfaVerified       Boolean   @default(false) @map("mfa_verified")
+  /// Identity confirmed again within the session, for critical actions.
+  reauthenticatedAt DateTime? @map("reauthenticated_at") @db.Timestamptz(6)
+  createdAt         DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
