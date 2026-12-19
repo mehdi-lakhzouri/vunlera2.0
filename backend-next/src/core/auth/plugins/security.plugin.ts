@@ -76,7 +76,6 @@ const ADMIN_EDITABLE_FIELDS: ReadonlySet<string> = new Set([
 ]);
 
 const ADMIN_EVENTS: Readonly<Partial<Record<string, AuditAction>>> = {
-  '/admin/create-user': AuditAction.ACCOUNT_CREATED,
   '/admin/update-user': AuditAction.ACCOUNT_UPDATED,
   '/admin/set-role': AuditAction.ROLE_CHANGED,
   '/admin/ban-user': AuditAction.ACCOUNT_SUSPENDED,

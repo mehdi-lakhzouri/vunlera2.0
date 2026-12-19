@@ -27,14 +27,15 @@ Public registration is disabled. To create the first ADMIN, set
 `SEED_ADMIN_EMAIL` and `SEED_ADMIN_PASSWORD` before `pnpm db:seed`, then remove
 them. The seed never changes an existing ADMIN or policy.
 
-| URL                  | Content                              |
-| -------------------- | ------------------------------------ |
-| `/health/live`       | Process is up                        |
-| `/health/ready`      | PostgreSQL and Redis are reachable   |
-| `/api/docs`          | Swagger UI (off in production)       |
-| `/api/v1/auth/*`     | Better Auth, native responses        |
-| `/api/v1/users`      | Current user, delete, restore, purge |
-| `/api/v1/audit-logs` | Audit trail, ADMIN only              |
+| URL                   | Content                              |
+| --------------------- | ------------------------------------ |
+| `/health/live`        | Process is up                        |
+| `/health/ready`       | PostgreSQL and Redis are reachable   |
+| `/api/docs`           | Swagger UI (off in production)       |
+| `/api/v1/auth/*`      | Better Auth, native responses        |
+| `/api/v1/users`       | Current user, delete, restore, purge |
+| `/api/v1/invitations` | Invite, resend, revoke, accept       |
+| `/api/v1/audit-logs`  | Audit trail, ADMIN only              |
 
 ## Structure
 
@@ -44,7 +45,8 @@ prisma/migrations/ tables, then integrity rules Prisma cannot express
 src/config/        validated environment
 src/common/        request context, errors, response envelope, pagination
 src/core/          Prisma, Redis, logging, health, mail, auth
-src/modules/       audit, security policies, users, project access
+src/modules/       audit, security policies, users, invitations, notifications,
+                   project access
 test/              end-to-end tests
 ```
 
@@ -70,6 +72,26 @@ no log, no change. The database rejects any update or delete on `audit_logs`.
 
 **Logs.** Readable in development, silent in tests, JSON in production. Request
 bodies are never logged and sensitive keys are redacted.
+
+## Invitations
+
+Accepting an invitation is the only way to get an account. Better Auth's
+`/admin/create-user` is disabled, so nobody ever handles someone else's password.
+
+1. An ADMIN calls `POST /api/v1/invitations` (or `/bulk`, up to 50) with an
+   address, a global role and, optionally, a project and a project role.
+2. The invitee receives a link to `FRONTEND_URL/accept-invitation#token=…`,
+   valid for 48 hours. Only the SHA-256 of the token is stored.
+3. The page reads the token after the `#`, calls `POST /invitations/preview`,
+   then `POST /invitations/accept` with a name and a password.
+4. One transaction uses up the token, creates the account with a verified
+   address, joins the project, and writes the audit entries and notifications.
+5. The invitee signs in. If the role requires MFA, everything else stays closed
+   until a second factor is set up.
+
+Resending replaces the token, at most once a minute. An invitation stops working
+if the ADMIN who issued it is suspended, demoted or deleted; another ADMIN can
+resend it. `lastSentAt` is null when the mail server refused the message.
 
 ## Migrations
 

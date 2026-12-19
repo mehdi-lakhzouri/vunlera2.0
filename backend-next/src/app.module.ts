@@ -17,6 +17,7 @@ import { PrismaModule } from './core/prisma/prisma.module';
 import { RedisModule } from './core/redis/redis.module';
 import { RedisService } from './core/redis/redis.service';
 import { AuditModule } from './modules/audit/audit.module';
+import { InvitationsModule } from './modules/invitations/invitations.module';
 import { ProjectAccessModule } from './modules/project-access/project-access.module';
 import { UsersModule } from './modules/users/users.module';
 
@@ -46,6 +47,7 @@ import { UsersModule } from './modules/users/users.module';
     AuthModule,
     HealthModule,
     UsersModule,
+    InvitationsModule,
     ProjectAccessModule,
   ],
   providers: [

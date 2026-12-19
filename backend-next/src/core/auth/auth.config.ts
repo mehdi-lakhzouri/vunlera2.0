@@ -206,8 +206,10 @@ export function createAuth(deps: AuthDeps) {
       ipAddress: { ipAddressHeaders: [CLIENT_IP_HEADER] },
     },
 
-    // Replaced by the audited lifecycle of UsersController, or not offered.
+    // Replaced by InvitationsController and UsersController, or not offered.
+    // create-user would let an ADMIN choose someone else's password.
     disabledPaths: [
+      '/admin/create-user',
       '/admin/remove-user',
       '/admin/impersonate-user',
       '/admin/stop-impersonating',

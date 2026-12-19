@@ -96,6 +96,11 @@ export class Env {
   @IsUrl(ORIGIN_URL, { each: true })
   TRUSTED_ORIGINS!: string[];
 
+  /** Used for links in e-mails. Defaults to the first trusted origin. */
+  @IsOptional()
+  @IsUrl(ORIGIN_URL)
+  FRONTEND_URL!: string;
+
   /** Parent domain, only when frontend and API are on sibling subdomains. */
   @IsOptional()
   @IsString()
@@ -198,6 +203,12 @@ export function validateEnv(raw: Record<string, unknown>): Env {
   const problems = validateSync(env, {
     validationError: { target: false, value: false },
   }).flatMap((error) => Object.values(error.constraints ?? {}));
+  if (problems.length === 0) {
+    env.FRONTEND_URL ??= env.TRUSTED_ORIGINS[0];
+    if (!env.TRUSTED_ORIGINS.includes(env.FRONTEND_URL)) {
+      problems.push('FRONTEND_URL must be one of TRUSTED_ORIGINS');
+    }
+  }
   if (problems.length === 0 && env.NODE_ENV === 'production') {
     problems.push(...productionProblems(env));
   }

@@ -27,6 +27,7 @@
     "db:seed": "prisma db seed"
   },
   "dependencies": {
+    "@better-auth/core": "1.7.30",
     "@better-auth/passkey": "1.7.30",
     "@better-auth/redis-storage": "1.7.30",
     "@nest-lab/throttler-storage-redis": "^1.2.0",

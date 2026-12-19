@@ -21,8 +21,19 @@ type Agent = ReturnType<typeof request.agent>;
 /** Keeps messages instead of sending them. The only replaced component. */
 class CapturingMailService {
   readonly sent: Mail[] = [];
+  failNext = false;
+
   sendInBackground(mail: Mail): void {
     this.sent.push(mail);
+  }
+
+  send(mail: Mail): Promise<boolean> {
+    if (this.failNext) {
+      this.failNext = false;
+      return Promise.resolve(false);
+    }
+    this.sent.push(mail);
+    return Promise.resolve(true);
   }
 }
 
@@ -45,14 +56,32 @@ export function totpFrom(uri: string): string {
 }
 
 export class TestApp {
-  readonly mails: Mail[];
+  private readonly mailbox: CapturingMailService;
   readonly prisma: PrismaService;
   readonly auth: AuthService;
 
   private constructor(readonly nest: NestExpressApplication) {
     this.prisma = nest.get(PrismaService);
     this.auth = nest.get(AuthService);
-    this.mails = nest.get<CapturingMailService>(MailService).sent;
+    this.mailbox = nest.get<CapturingMailService>(MailService);
+  }
+
+  get mails(): Mail[] {
+    return this.mailbox.sent;
+  }
+
+  failNextMail(): void {
+    this.mailbox.failNext = true;
+  }
+
+  /** For work that goes on after the response. */
+  async eventually<T>(read: () => Promise<T | null>): Promise<T> {
+    for (let attempt = 0; attempt < 50; attempt++) {
+      const value = await read();
+      if (value !== null) return value;
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    }
+    throw new Error('Nothing happened within 2.5 seconds');
   }
 
   /** Once per test file: the environment is read a single time. */
@@ -70,7 +99,9 @@ export class TestApp {
       bodyParser: false,
     });
     configureApp(nest);
-    await nest.init();
+    // Listening for good: supertest would otherwise open and close the server
+    // around each request, which breaks simultaneous ones.
+    await nest.listen(0, '127.0.0.1');
     return new TestApp(nest);
   }
 

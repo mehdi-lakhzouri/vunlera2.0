@@ -20,6 +20,15 @@ const production = {
 };
 
 describe('validateEnv', () => {
+  it('links e-mails to a trusted origin only', () => {
+    expect(validateEnv(base).FRONTEND_URL).toBe('http://localhost:3000');
+    const second = { ...base, FRONTEND_URL: 'http://127.0.0.1:3000' };
+    expect(validateEnv(second).FRONTEND_URL).toBe('http://127.0.0.1:3000');
+    expect(() =>
+      validateEnv({ ...base, FRONTEND_URL: 'https://evil.test' }),
+    ).toThrow(/FRONTEND_URL/);
+  });
+
   it('converts types and normalises origins', () => {
     const env = validateEnv({ ...base, PORT: '5000', SMTP_SECURE: 'true' });
     expect(env.PORT).toBe(5000);

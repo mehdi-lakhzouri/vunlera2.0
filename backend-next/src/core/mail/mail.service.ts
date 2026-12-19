@@ -20,6 +20,8 @@ export class MailService implements OnModuleDestroy {
     const user = config.get('SMTP_USER', { infer: true });
     this.from = config.get('SMTP_FROM', { infer: true });
     this.transporter = createTransport({
+      // A bulk invitation must not open one connection per message.
+      pool: true,
       host: config.get('SMTP_HOST', { infer: true }),
       port: config.get('SMTP_PORT', { infer: true }),
       secure: config.get('SMTP_SECURE', { infer: true }),
@@ -36,15 +38,23 @@ export class MailService implements OnModuleDestroy {
    * Sends without making the caller wait: response time must not reveal
    * whether an account exists. Failures are logged.
    */
-  sendInBackground({ kind, ...mail }: Mail): void {
-    this.transporter.sendMail({ from: this.from, ...mail }).then(
-      () => this.logger.log({ eventType: 'mail.sent', kind }, 'E-mail sent'),
-      (err: unknown) =>
-        this.logger.error(
-          { err, eventType: 'mail.failed', kind },
-          'E-mail could not be sent',
-        ),
-    );
+  sendInBackground(mail: Mail): void {
+    void this.send(mail);
+  }
+
+  /** Never rejects. False when the mail server did not take the message. */
+  async send({ kind, ...mail }: Mail): Promise<boolean> {
+    try {
+      await this.transporter.sendMail({ from: this.from, ...mail });
+      this.logger.log({ eventType: 'mail.sent', kind }, 'E-mail sent');
+      return true;
+    } catch (err) {
+      this.logger.error(
+        { err, eventType: 'mail.failed', kind },
+        'E-mail could not be sent',
+      );
+      return false;
+    }
   }
 
   onModuleDestroy(): void {

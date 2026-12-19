@@ -28,8 +28,18 @@ export const AuditAction = {
   ACCOUNT_RESTORED: 'ACCOUNT_RESTORED',
   ACCOUNT_PERMANENTLY_DELETED: 'ACCOUNT_PERMANENTLY_DELETED',
   ROLE_CHANGED: 'ROLE_CHANGED',
+
+  INVITATION_CREATED: 'INVITATION_CREATED',
+  INVITATION_RESENT: 'INVITATION_RESENT',
+  INVITATION_REVOKED: 'INVITATION_REVOKED',
+  INVITATION_ACCEPTED: 'INVITATION_ACCEPTED',
+  INVITATION_REFUSED: 'INVITATION_REFUSED',
+  INVITATION_DELIVERY_FAILED: 'INVITATION_DELIVERY_FAILED',
+
+  PROJECT_MEMBER_ADDED: 'PROJECT_MEMBER_ADDED',
 } as const;
 
 export type AuditAction = (typeof AuditAction)[keyof typeof AuditAction];
 
-export type AuditResource = 'auth' | 'session' | 'user' | 'route';
+export type AuditResource =
+  'auth' | 'session' | 'user' | 'route' | 'invitation' | 'project';

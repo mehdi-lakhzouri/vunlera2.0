@@ -22,6 +22,7 @@ const statements = {
     'delete',
   ],
   session: ['list', 'revoke', 'delete'],
+  invitation: ['create', 'read', 'revoke'],
   project: ['create', 'read', 'update', 'delete', 'manage-members'],
   target: ['read', 'configure'],
   scope: ['read', 'configure'],
@@ -71,6 +72,7 @@ const admin = {
   ...pentester,
   user: [...statements.user],
   session: [...statements.session],
+  invitation: [...statements.invitation],
   project: [...statements.project],
   // An admin may request and approve, but never approve their own request.
   // That rule needs the request itself and belongs to the scan module.

@@ -4,6 +4,9 @@ import { hasPermission, type PermissionRequest } from './access-control';
 /** [permission, ADMIN, PENTESTER, VIEWER] */
 const matrix: [PermissionRequest, boolean, boolean, boolean][] = [
   [{ user: ['create'] }, true, false, false],
+  [{ invitation: ['create'] }, true, false, false],
+  [{ invitation: ['read'] }, true, false, false],
+  [{ invitation: ['revoke'] }, true, false, false],
   [{ project: ['create'] }, true, false, false],
   [{ project: ['manage-members'] }, true, false, false],
   [{ project: ['read'] }, true, true, true],

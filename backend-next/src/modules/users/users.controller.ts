@@ -20,8 +20,9 @@ import {
 import { UserLifecycleService } from './user-lifecycle.service';
 
 /**
- * Only what Better Auth's Admin plugin does not provide. Listing, creation,
- * roles, suspension and session revocation are under /api/v1/auth/admin/*.
+ * Only what Better Auth's Admin plugin does not provide. Listing, roles,
+ * suspension and session revocation are under /api/v1/auth/admin/*. Accounts are
+ * created by accepting an invitation.
  */
 @ApiTags('Users')
 @ApiCookieAuth()
