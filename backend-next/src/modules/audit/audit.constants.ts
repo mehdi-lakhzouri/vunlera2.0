@@ -57,11 +57,14 @@ export const AuditAction = {
 
 export type AuditAction = (typeof AuditAction)[keyof typeof AuditAction];
 
-export type AuditResource =
-  | 'auth'
-  | 'session'
-  | 'user'
-  | 'route'
-  | 'invitation'
-  | 'project'
-  | 'security_policy';
+export const AUDIT_RESOURCES = [
+  'auth',
+  'session',
+  'user',
+  'route',
+  'invitation',
+  'project',
+  'security_policy',
+] as const;
+
+export type AuditResource = (typeof AUDIT_RESOURCES)[number];

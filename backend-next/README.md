@@ -152,6 +152,21 @@ second factors change, and when it is locked, suspended or active again
 (`SecurityAlertsService`). An address change is announced to the previous address.
 The e-mail gives the IP address and device, except for what an ADMIN did.
 
+## Audit
+
+Every change writes its audit entry in its own transaction. `GET /audit-logs` is
+for ADMIN, with filters on action, outcome, resource, user, project, request and
+dates. Three of them give a history:
+
+- `resourceId`: one resource.
+- `userId`: what someone did, and what was done to them.
+- `projectId`: one project and its members.
+
+Entries cannot be changed or deleted: there is no route for it, and the database
+refuses UPDATE, DELETE and TRUNCATE. They stay when the user or project is gone.
+In production, connect with a role that does not own the tables, because an owner
+can drop the triggers.
+
 ## Users
 
 ADMIN lists and manages accounts; everyone reads and edits their own profile at
