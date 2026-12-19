@@ -33,6 +33,8 @@ export const AuditAction = {
   ACCOUNT_PERMANENTLY_DELETED: 'ACCOUNT_PERMANENTLY_DELETED',
   ROLE_CHANGED: 'ROLE_CHANGED',
 
+  SECURITY_POLICY_UPDATED: 'SECURITY_POLICY_UPDATED',
+
   INVITATION_CREATED: 'INVITATION_CREATED',
   INVITATION_RESENT: 'INVITATION_RESENT',
   INVITATION_REVOKED: 'INVITATION_REVOKED',
@@ -56,4 +58,10 @@ export const AuditAction = {
 export type AuditAction = (typeof AuditAction)[keyof typeof AuditAction];
 
 export type AuditResource =
-  'auth' | 'session' | 'user' | 'route' | 'invitation' | 'project';
+  | 'auth'
+  | 'session'
+  | 'user'
+  | 'route'
+  | 'invitation'
+  | 'project'
+  | 'security_policy';

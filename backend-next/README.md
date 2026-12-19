@@ -27,17 +27,18 @@ Public registration is disabled. To create the first ADMIN, set
 `SEED_ADMIN_EMAIL` and `SEED_ADMIN_PASSWORD` before `pnpm db:seed`, then remove
 them. The seed never changes an existing ADMIN or policy.
 
-| URL                   | Content                            |
-| --------------------- | ---------------------------------- |
-| `/health/live`        | Process is up                      |
-| `/health/ready`       | PostgreSQL and Redis are reachable |
-| `/api/docs`           | Swagger UI (off in production)     |
-| `/api/v1/auth/*`      | Better Auth, native responses      |
-| `/api/v1/users`       | Own profile, account management    |
-| `/api/v1/sessions`    | Own sessions                       |
-| `/api/v1/invitations` | Invite, resend, revoke, accept     |
-| `/api/v1/projects`    | Projects, ownership, members       |
-| `/api/v1/audit-logs`  | Audit trail, ADMIN only            |
+| URL                         | Content                            |
+| --------------------------- | ---------------------------------- |
+| `/health/live`              | Process is up                      |
+| `/health/ready`             | PostgreSQL and Redis are reachable |
+| `/api/docs`                 | Swagger UI (off in production)     |
+| `/api/v1/auth/*`            | Better Auth, native responses      |
+| `/api/v1/users`             | Own profile, account management    |
+| `/api/v1/sessions`          | Own sessions                       |
+| `/api/v1/invitations`       | Invite, resend, revoke, accept     |
+| `/api/v1/projects`          | Projects, ownership, members       |
+| `/api/v1/security-policies` | Session and MFA rules, ADMIN only  |
+| `/api/v1/audit-logs`        | Audit trail, ADMIN only            |
 
 ## Structure
 
@@ -131,6 +132,13 @@ Authenticator app, recovery codes and passkeys are Better Auth's, under
   five characters of their SHA-1. If it does not answer within 3 seconds the
   password is accepted and a warning is logged. Set
   `BREACHED_PASSWORD_CHECK_ENABLED=false` without internet access.
+
+## Security policies
+
+One row per role: `mfaRequired`, `idleTimeoutMinutes` and `sessionMaxMinutes`
+(5 to 1440, idle at most the maximum). `PATCH /security-policies/:role` takes
+effect on the next request of every open session, is audited with the old and new
+values, and notifies the other ADMINs. MFA cannot be turned off for ADMIN.
 
 ## Users
 
