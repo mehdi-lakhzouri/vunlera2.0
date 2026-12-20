@@ -1,0 +1,60 @@
+"""The `{ data, meta, error }` envelope of every JSON response."""
+
+from datetime import UTC, datetime
+from typing import Any
+
+from fastapi.responses import JSONResponse
+from pydantic import BaseModel, ConfigDict, Field
+from pydantic.alias_generators import to_camel
+
+from app.core.context import get_context, new_context
+
+
+class ApiModel(BaseModel):
+    """Base of every schema: snake_case in Python, camelCase on the wire."""
+
+    model_config = ConfigDict(
+        alias_generator=to_camel, populate_by_name=True, extra="forbid", frozen=True
+    )
+
+
+def _request_id() -> str:
+    return (get_context() or new_context()).request_id
+
+
+def _timestamp() -> str:
+    return datetime.now(UTC).isoformat(timespec="milliseconds").replace("+00:00", "Z")
+
+
+class ResponseMeta(ApiModel):
+    request_id: str = Field(default_factory=_request_id)
+    timestamp: str = Field(default_factory=_timestamp)
+
+
+class ApiErrorBody(ApiModel):
+    code: str = Field(examples=["VALIDATION_ERROR"])
+    message: str
+    details: Any = None
+
+
+class ApiResponse[T](ApiModel):
+    """Exactly one of `data` and `error` is meaningful."""
+
+    data: T | None = None
+    meta: ResponseMeta = Field(default_factory=ResponseMeta)
+    error: ApiErrorBody | None = None
+
+
+def success[T](data: T) -> ApiResponse[T]:
+    return ApiResponse(data=data)
+
+
+def error_response(
+    status: int,
+    code: str,
+    message: str,
+    details: Any = None,
+    headers: dict[str, str] | None = None,
+) -> JSONResponse:
+    body = ApiResponse[None](error=ApiErrorBody(code=code, message=message, details=details))
+    return JSONResponse(body.model_dump(mode="json", by_alias=True), int(status), headers)
