@@ -53,7 +53,6 @@ const MESSAGES: Record<string, string> = {
     "Too many wrong codes. Enter your password again.",
   REAUTHENTICATION_FAILED:
     "Wrong password or code. A code works only once: wait for the next one.",
-  MFA_CODE_REQUIRED: "Enter the code of your authenticator app.",
   MFA_REQUIRED_BY_POLICY:
     "Your role needs a second factor. Add another one before removing this one.",
   PASSWORD_COMPROMISED:
