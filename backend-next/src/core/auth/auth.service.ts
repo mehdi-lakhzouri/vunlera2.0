@@ -21,6 +21,7 @@ import {
   PASSWORD_COMPROMISED_MESSAGE,
 } from './breached-password.service';
 import { LoginLockoutService } from './login-lockout.service';
+import { claimTotpCode } from './totp-replay';
 import { revokeVerifications } from './trusted-devices';
 
 export interface NewUser {
@@ -169,18 +170,22 @@ export class AuthService {
     await revokeVerifications({ prisma, redis: redis.client }, userId);
   }
 
-  /** Checks a code of the caller's authenticator app. */
-  async verifyTotp(req: Request, code: string): Promise<boolean> {
+  /** Checks a code of the caller's authenticator app. It works once. */
+  async verifyTotp(
+    req: Request,
+    userId: string,
+    code: string,
+  ): Promise<boolean> {
     try {
       await this.auth.api.verifyTOTP({
         headers: fromNodeHeaders(req.headers),
         body: { code },
       });
-      return true;
     } catch (error) {
       if (isAPIError(error) && error.statusCode === 401) return false;
       throw error;
     }
+    return claimTotpCode(this.redis.client, userId, code);
   }
 
   async recoveryCodesLeft(userId: string): Promise<number> {

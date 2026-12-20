@@ -111,7 +111,7 @@ export class AccountSecurityService {
       (await verifyPassword({ hash, password })) &&
       (!code ||
         !user.twoFactorEnabled ||
-        (await this.auth.verifyTotp(req, code)));
+        (await this.auth.verifyTotp(req, userId, code)));
     if (!proven) await this.refuse(principal, attempt);
 
     await this.lockout.reset(email);
@@ -200,7 +200,7 @@ export class AccountSecurityService {
     }
     throw new AppError(
       ErrorCode.REAUTHENTICATION_FAILED,
-      'The password or the code is wrong.',
+      'The password or the code is wrong, or the code was already used.',
       HttpStatus.FORBIDDEN,
     );
   }

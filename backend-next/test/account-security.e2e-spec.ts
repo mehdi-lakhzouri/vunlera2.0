@@ -207,7 +207,7 @@ describe('Account security (e2e)', () => {
     const browser = app.browser();
     await app.signIn(browser, user.email).expect(200);
     await native(browser, 'two-factor/verify-totp', {
-      code: totpFrom(totpURI),
+      code: totpFrom(totpURI, 1),
       trustDevice: true,
     }).expect(200);
     const trusted = await app.signIn(browser, user.email).expect(200);
@@ -253,7 +253,7 @@ describe('Account security (e2e)', () => {
       }
       expect((await critical()).status).toBe(403);
 
-      const code = totpFrom(totpURI);
+      const code = totpFrom(totpURI, 1);
       const res = await confirm(browser, { password: PASSWORD, code });
       expect(res.status).toBe(200);
       const { freshUntil } = dataOf<{ freshUntil: string }>(res.body);
@@ -312,7 +312,7 @@ describe('Account security (e2e)', () => {
       const laptop = app.browser();
       await app.signIn(laptop, user.email).expect(200);
       await native(laptop, 'two-factor/verify-totp', {
-        code: totpFrom(totpURI),
+        code: totpFrom(totpURI, 1),
         trustDevice: true,
       }).expect(200);
 

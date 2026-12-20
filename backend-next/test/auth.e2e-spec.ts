@@ -159,7 +159,7 @@ describe('Authentication (e2e)', () => {
         .expect(401);
       await browser
         .post(`${AUTH}/two-factor/verify-totp`)
-        .send({ code: totpFrom(totpURI) })
+        .send({ code: totpFrom(totpURI, 1) })
         .expect(200);
       const me = await browser.get('/api/v1/users/me').expect(200);
       expect(me.body).toMatchObject({ data: { mfaStatus: 'satisfied' } });

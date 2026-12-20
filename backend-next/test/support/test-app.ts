@@ -54,8 +54,11 @@ export const dataOf = <T = unknown>(body: unknown) =>
 export const codeOf = (body: unknown) =>
   (body as { error: { code: string } | null }).error?.code;
 
-/** RFC 6238 code for the secret of an otpauth:// URI. */
-export function totpFrom(uri: string): string {
+/**
+ * RFC 6238 code for the secret of an otpauth:// URI. A code works once and
+ * enrolment uses the current one: `ahead` gives the next, accepted already.
+ */
+export function totpFrom(uri: string, ahead = 0): string {
   const secret = new URL(uri).searchParams.get('secret') ?? '';
   const bits = [...secret.replace(/=+$/, '')]
     .map((c) => 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'.indexOf(c))
@@ -65,7 +68,7 @@ export function totpFrom(uri: string): string {
     (bits.match(/.{8}/g) ?? []).map((byte) => parseInt(byte, 2)),
   );
   const counter = Buffer.alloc(8);
-  counter.writeBigUInt64BE(BigInt(Math.floor(Date.now() / 30_000)));
+  counter.writeBigUInt64BE(BigInt(Math.floor(Date.now() / 30_000) + ahead));
   const digest = createHmac('sha1', key).update(counter).digest();
   const offset = digest[digest.length - 1] & 0xf;
   const value = (digest.readUInt32BE(offset) & 0x7fffffff) % 1_000_000;

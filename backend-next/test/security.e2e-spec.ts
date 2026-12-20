@@ -565,8 +565,64 @@ describe('Security (e2e)', () => {
       await app.signIn(browser, user.email).expect(200);
       await browser
         .post(`${AUTH}/two-factor/verify-totp`)
-        .send({ code: totpFrom(totpURI) })
+        .send({ code: totpFrom(totpURI, 1) })
         .expect(429);
+    });
+
+    describe('a code of the authenticator app works once', () => {
+      const challenge = async (instance: TestApp, email: string) => {
+        const browser = instance.browser();
+        await instance.signIn(browser, email).expect(200);
+        return (code: string) =>
+          browser.post(`${AUTH}/two-factor/verify-totp`).send({ code });
+      };
+
+      it('at enrolment, sign-in and reauthentication', async () => {
+        const user = await app.createUser('VIEWER');
+        const { browser, totpURI } = await app.signInWithMfa(user);
+        const confirm = (code: string) =>
+          browser
+            .post('/api/v1/sessions/current/reauthenticate')
+            .send({ password: PASSWORD, code });
+        const sent = await app.prisma.unscoped.session.count();
+
+        // The enrolment has used the current code.
+        const replay = await (
+          await challenge(app, user.email)
+        )(totpFrom(totpURI));
+        expect(replay.status).toBe(401);
+        expect(replay.body).toMatchObject({ code: 'TOTP_CODE_ALREADY_USED' });
+        expect(replay.headers['set-cookie'] ?? '').not.toContain('session_');
+        expect(await app.prisma.unscoped.session.count()).toBe(sent);
+        await confirm(totpFrom(totpURI)).expect(403);
+
+        const next = totpFrom(totpURI, 1);
+        await confirm(next).expect(200);
+        await confirm(next).expect(403);
+        await (await challenge(app, user.email))(next).expect(401);
+        expect(await app.auditActions(user.id)).toContain('REAUTHENTICATED');
+      });
+
+      it('when used at the same time on several instances', async () => {
+        const other = await TestApp.start();
+        try {
+          const user = await app.createUser('VIEWER');
+          const { totpURI } = await app.signInWithMfa(user);
+          const challenges = [];
+          for (const instance of [app, other, app, other, app, other]) {
+            challenges.push(await challenge(instance, user.email));
+          }
+          const code = totpFrom(totpURI, 1);
+          const results = await Promise.all(
+            challenges.map((answer) => answer(code)),
+          );
+          const statuses = results.map(({ status }) => status);
+          expect(count(statuses, 200)).toBe(1);
+          expect(count(statuses, 401)).toBe(5);
+        } finally {
+          await other.stop();
+        }
+      });
     });
 
     it('accepts a recovery code once, even twice at once', async () => {

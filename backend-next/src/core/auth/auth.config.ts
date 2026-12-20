@@ -14,6 +14,7 @@ import {
   CLIENT_IP_HEADER,
   getRequestContext,
 } from '../../common/context/request-context';
+import { ErrorCode } from '../../common/errors/error-codes';
 import type { AppConfig } from '../../config/app-config';
 import type { User } from '../../generated/prisma/client';
 import { GlobalRole } from '../../generated/prisma/enums';
@@ -37,6 +38,7 @@ import {
   securityPlugin,
   type SecurityPluginDeps,
 } from './plugins/security.plugin';
+import { claimTotpCode } from './totp-replay';
 import { revokeVerifications } from './trusted-devices';
 
 export interface AuthDeps extends SecurityPluginDeps {
@@ -297,6 +299,16 @@ export function createAuth(deps: AuthDeps) {
                 code: 'INVALID_EMAIL_OR_PASSWORD',
                 message: 'Invalid email or password',
               });
+            }
+            // Better Auth has just validated the code, at sign-in or enrolment.
+            if (ctx?.path === '/two-factor/verify-totp') {
+              const { code } = ctx.body as { code: string };
+              if (!(await claimTotpCode(redis, session.userId, code))) {
+                throw new APIError('UNAUTHORIZED', {
+                  code: ErrorCode.TOTP_CODE_ALREADY_USED,
+                  message: 'This code was already used. Wait for the next one.',
+                });
+              }
             }
             const { sessionMaxMinutes } = await policies.forRole(user.role);
             const now = Date.now();
