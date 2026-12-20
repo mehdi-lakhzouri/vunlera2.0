@@ -2,7 +2,6 @@
 
 import * as React from "react"
 import {
-  flexRender,
   getCoreRowModel,
   useReactTable,
   type ColumnDef,
@@ -89,6 +88,19 @@ export function DataTable<Row, Field extends string = never>({
     React.useState<VisibilityState>({})
 
   const rows = query.data?.data
+  const lastMenu = React.useRef<{ element: HTMLElement; index: number }>(undefined)
+  const body = React.useRef<HTMLTableSectionElement>(null)
+
+  // The focus of a deleted row goes to the one that takes its place.
+  React.useEffect(() => {
+    const last = lastMenu.current
+    if (!last || last.element.isConnected) return
+    lastMenu.current = undefined
+    if (document.activeElement !== document.body) return
+    const menus = rowMenus(body.current)
+    menus[Math.min(last.index, menus.length - 1)]?.focus()
+  }, [rows])
+
   // eslint-disable-next-line react-hooks/incompatible-library -- the table is not memoized
   const table = useReactTable({
     data: rows ?? NO_ROWS,
@@ -131,7 +143,7 @@ export function DataTable<Row, Field extends string = never>({
               <SlidersHorizontal className="size-4" /> Columns
             </Button>
           </DropdownMenuTrigger>
-          <DropdownMenuContent align="end">
+          <DropdownMenuContent align="end" loop>
             {hideable.map((column) => (
               <DropdownMenuCheckboxItem
                 key={column.id}
@@ -163,7 +175,7 @@ export function DataTable<Row, Field extends string = never>({
                 <TableRow key={group.id} className="hover:bg-transparent">
                   {group.headers.map((header) => {
                     const sort = sortProps(header.column.id)
-                    const content = flexRender(
+                    const content = renderPart(
                       header.column.columnDef.header,
                       header.getContext(),
                     )
@@ -194,7 +206,14 @@ export function DataTable<Row, Field extends string = never>({
                 </TableRow>
               ))}
             </TableHeader>
-            <TableBody>
+            <TableBody
+              ref={body}
+              onKeyDownCapture={moveBetweenMenus}
+              onFocusCapture={({ target, currentTarget }) => {
+                const index = rowMenus(currentTarget).indexOf(target)
+                if (index >= 0) lastMenu.current = { element: target, index }
+              }}
+            >
               {query.isPending ? (
                 Array.from({ length: 5 }, (_, row) => (
                   <TableRow key={row}>
@@ -231,7 +250,7 @@ export function DataTable<Row, Field extends string = never>({
                   >
                     {row.getVisibleCells().map((cell) => (
                       <TableCell key={cell.id} className="py-2.5">
-                        {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                        {renderPart(cell.column.columnDef.cell, cell.getContext())}
                       </TableCell>
                     ))}
                   </TableRow>
@@ -249,6 +268,40 @@ export function DataTable<Row, Field extends string = never>({
       />
     </div>
   )
+}
+
+/**
+ * Calls what a column gives, where `flexRender` would make a component of it.
+ * Columns are written in the page: each render would be another component, and
+ * React would replace the cell, with its open menu and its focus.
+ */
+const renderPart = <Context,>(
+  part: React.ReactNode | ((context: Context) => React.ReactNode),
+  context: Context,
+) => (typeof part === "function" ? part(context) : part)
+
+const ROW_MENU = "[aria-haspopup=menu]"
+
+const rowMenus = (body: HTMLElement | null) => [
+  ...(body?.querySelectorAll<HTMLElement>(ROW_MENU) ?? []),
+]
+
+/** The arrows go from the menu of a row to the next one. Enter opens it. */
+function moveBetweenMenus(event: React.KeyboardEvent<HTMLElement>) {
+  // Not the items of an open menu: they are elsewhere in the page.
+  if (!(event.target as HTMLElement).matches(ROW_MENU)) return
+  const menus = rowMenus(event.currentTarget)
+  const index = menus.indexOf(event.target as HTMLElement)
+  const next = {
+    ArrowUp: index - 1,
+    ArrowDown: index + 1,
+    Home: 0,
+    End: menus.length - 1,
+  }[event.key]
+  if (next === undefined) return
+  event.preventDefault()
+  event.stopPropagation()
+  menus[next]?.focus()
 }
 
 const NO_ROWS: never[] = []

@@ -49,6 +49,7 @@ export function useProjectActions({ onGone }: { onGone?: () => void } = {}) {
     const [first] = projects
     const one = projects.length === 1
     confirm({
+      icon: Archive,
       title: `Archive ${one ? first.name : `${projects.length} projects`}?`,
       description:
         "An archived project is read-only. Its team is notified, and you can make it active again later.",
@@ -60,56 +61,66 @@ export function useProjectActions({ onGone }: { onGone?: () => void } = {}) {
     })
   }
 
+  const deleteProject = (id: string) =>
+    remove.mutate(id, { onSuccess: onGone })
+
   const deleteProjects = (projects: ProjectSummary[]) => {
     const [first] = projects
     const one = projects.length === 1
     confirm({
+      icon: Trash2,
       title: `Delete ${one ? first.name : `${projects.length} projects`}?`,
-      description: `Its team loses access at once. You can restore ${one ? "it" : "them"} from the deleted projects.`,
+      description: `${one ? "Its team loses" : "Their teams lose"} access at once. You can restore ${one ? "it" : "them"} from the deleted projects.`,
       confirmLabel: "Delete",
       destructive: true,
       onConfirm: () =>
         one
-          ? remove.mutate(first.id, { onSuccess: onGone })
+          ? deleteProject(first.id)
           : removeAll.mutate(projects.map(({ id }) => id)),
     })
   }
 
   function actionsFor(project: ProjectSummary): Action[] {
     if (!canManage) return []
-    const remove: Action = {
+    const deletion: Action = {
       label: "Delete",
       icon: Trash2,
+      shortcut: "Delete",
       destructive: true,
       onSelect: () => deleteProjects([project]),
+      onHold: () => deleteProject(project.id),
     }
     if (project.status === "ARCHIVED") {
       return [
         {
           label: "Unarchive",
           icon: ArchiveRestore,
+          shortcut: "A",
           onSelect: () => unarchive.mutate(project.id),
         },
-        remove,
+        deletion,
       ]
     }
     return [
       {
         label: "Edit",
         icon: Pencil,
+        shortcut: "E",
         onSelect: () => setForm({ kind: "edit", project }),
       },
       {
         label: "Transfer ownership",
         icon: ArrowRightLeft,
+        shortcut: "T",
         onSelect: () => setForm({ kind: "transfer", project }),
       },
       {
         label: "Archive",
         icon: Archive,
+        shortcut: "A",
         onSelect: () => archiveProjects([project]),
       },
-      remove,
+      deletion,
     ]
   }
 
@@ -118,14 +129,17 @@ export function useProjectActions({ onGone }: { onGone?: () => void } = {}) {
     {
       label: "Restore",
       icon: RotateCcw,
+      shortcut: "R",
       onSelect: () => restore.mutate(id),
     },
     {
       label: "Delete permanently",
       icon: Trash2,
+      shortcut: "Delete",
       destructive: true,
       onSelect: () =>
         confirm({
+          icon: Trash2,
           title: `Permanently delete ${name}?`,
           description:
             "The project and its memberships are erased. The audit log keeps its trace. This cannot be undone.",

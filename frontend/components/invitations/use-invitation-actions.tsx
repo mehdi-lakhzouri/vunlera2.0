@@ -32,8 +32,10 @@ export function useInvitationActions() {
       {
         label: "Resend",
         icon: Send,
+        shortcut: "R",
         onSelect: () =>
           confirm({
+            icon: Send,
             title: `Send a new link to ${email}?`,
             description:
               "The previous link stops working, and the validity period starts again.",
@@ -44,6 +46,7 @@ export function useInvitationActions() {
       {
         label: "Revoke",
         icon: MailX,
+        shortcut: "X",
         destructive: true,
         onSelect: () => setRevoking(invitation),
       },

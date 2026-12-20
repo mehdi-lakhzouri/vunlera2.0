@@ -32,6 +32,12 @@ function List({
       label="People"
       columns={[
         { id: "name", header: "Name", cell: ({ row }) => row.original.name },
+        {
+          id: "actions",
+          cell: ({ row }) => (
+            <button aria-haspopup="menu">Menu of {row.original.name}</button>
+          ),
+        },
       ]}
       getRowId={({ id }) => id}
       query={{
@@ -92,6 +98,31 @@ it("lets the API sort and paginate, from page 1 after a change", () => {
     expect.objectContaining({ page: 1, sort: { by: "name", order: "asc" } }),
   );
   expect(
-    screen.getByRole("columnheader").getAttribute("aria-sort"),
+    screen.getByRole("columnheader", { name: "Name" }).getAttribute("aria-sort"),
   ).toBe("ascending");
+});
+
+it("moves between the menus of the rows, and stays there after a deletion", () => {
+  const ann = { id: "1", name: "Ann" };
+  const bob = { id: "2", name: "Bob" };
+  const cat = { id: "3", name: "Cat" };
+  const menuOf = (name: string) =>
+    screen.getByRole("button", { name: `Menu of ${name}` });
+  const press = (key: string) => fireEvent.keyDown(document.activeElement!, { key });
+
+  const { rerender } = render(<List rows={[ann, bob, cat]} />);
+  menuOf("Ann").focus();
+  press("ArrowDown");
+  expect(document.activeElement).toBe(menuOf("Bob"));
+  press("End");
+  expect(document.activeElement).toBe(menuOf("Cat"));
+  press("ArrowUp");
+
+  // The same cells, or an open menu would close with each new render.
+  const before = menuOf("Bob");
+  rerender(<List rows={[ann, bob, cat]} />);
+  expect(menuOf("Bob")).toBe(before);
+
+  rerender(<List rows={[ann, cat]} />);
+  expect(document.activeElement).toBe(menuOf("Cat"));
 });

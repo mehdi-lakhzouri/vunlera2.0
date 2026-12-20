@@ -75,27 +75,32 @@ export function ProjectMembers({
 
   function actionsFor({ user, role }: ProjectMember): Action[] {
     if (!canManage) return []
+    const removeMember = () =>
+      remove.mutate({ id: project.id, userId: user.id })
     const other: ProjectRole = role === "VIEWER" ? "PENTESTER" : "VIEWER"
     return [
       {
         label: `Make ${other.toLowerCase()}`,
         icon: other === "VIEWER" ? Eye : ShieldCheck,
+        shortcut: "R",
         onSelect: () =>
           changeRole.mutate({ id: project.id, userId: user.id, role: other }),
       },
       {
         label: "Remove",
         icon: UserMinus,
+        shortcut: "Delete",
         destructive: true,
         onSelect: () =>
           confirm({
+            icon: UserMinus,
             title: `Remove ${user.name} from the project?`,
             description: "They lose access at once, and are notified.",
             confirmLabel: "Remove",
             destructive: true,
-            onConfirm: () =>
-              remove.mutate({ id: project.id, userId: user.id }),
+            onConfirm: removeMember,
           }),
+        onHold: removeMember,
       },
     ]
   }

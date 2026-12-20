@@ -102,6 +102,7 @@ export default function InvitationsPage() {
               {
                 label: "View details",
                 icon: Eye,
+                shortcut: "V",
                 onSelect: () => details.show(original.id),
               },
               ...actionsFor(original),

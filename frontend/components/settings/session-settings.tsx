@@ -42,6 +42,7 @@ export function SessionSettings() {
               disabled={revokeOthers.isPending}
               onClick={() =>
                 confirm({
+                  icon: LogOut,
                   title: "Sign out every other device?",
                   description: "This device stays signed in.",
                   confirmLabel: "Sign out others",
