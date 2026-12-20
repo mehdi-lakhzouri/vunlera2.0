@@ -14,6 +14,9 @@ _SENSITIVE_KEY = re.compile(
     re.IGNORECASE,
 )
 
+# Amounts of text, such as `max_output_tokens`: settings, not credentials.
+_TOKEN_COUNT = re.compile(r"(max|input|output|total)[-_]?tokens", re.IGNORECASE)
+
 _TEXT_RULES: tuple[tuple[re.Pattern[str], str], ...] = (
     # scheme://user:password@host
     (re.compile(r"(\b[a-z][\w+.-]*://[^\s:/@]*):[^\s@]+@", re.I), rf"\1:{REDACTED}@"),
@@ -33,6 +36,10 @@ def redact_text(text: str) -> str:
     return text
 
 
+def _is_sensitive(key: str) -> bool:
+    return bool(_SENSITIVE_KEY.search(key)) and not _TOKEN_COUNT.search(key)
+
+
 def redact(value: Any) -> Any:
     """Deep copy without sensitive values."""
     if isinstance(value, SecretStr):
@@ -41,7 +48,7 @@ def redact(value: Any) -> Any:
         return redact_text(value)
     if isinstance(value, Mapping):
         return {
-            key: REDACTED if _SENSITIVE_KEY.search(str(key)) else redact(inner)
+            key: REDACTED if _is_sensitive(str(key)) else redact(inner)
             for key, inner in cast("Mapping[object, Any]", value).items()
         }
     if isinstance(value, (list, tuple, set, frozenset)):

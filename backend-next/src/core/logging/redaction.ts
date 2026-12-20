@@ -42,6 +42,12 @@ export const REDACT_PATHS: string[] = SENSITIVE_KEYS.map(segment).flatMap(
 const SENSITIVE_KEY_PATTERN =
   /pass(word|wd|phrase)|token|secret|cookie|authorization|api[-_]?key|private[-_]?key|credential|backup[-_]?code|captcha|otp/i;
 
+/** Amounts of text, such as `maxTokensPerRequest`: settings, not credentials. */
+const TOKEN_COUNT_PATTERN = /(max|input|output|total)[-_]?tokens/i;
+
+const isSensitive = (key: string): boolean =>
+  SENSITIVE_KEY_PATTERN.test(key) && !TOKEN_COUNT_PATTERN.test(key);
+
 /** Deep copy without sensitive values, for audit metadata of any shape. */
 export function redactObject(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(redactObject);
@@ -50,7 +56,7 @@ export function redactObject(value: unknown): unknown {
   return Object.fromEntries(
     Object.entries(value).map(([key, inner]) => [
       key,
-      SENSITIVE_KEY_PATTERN.test(key) ? REDACTED : redactObject(inner),
+      isSensitive(key) ? REDACTED : redactObject(inner),
     ]),
   );
 }
