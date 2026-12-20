@@ -31,12 +31,13 @@ import {
   ADMIN_NAV,
   isCurrent,
   MAIN_NAV,
+  SCANNING_NAV,
   visibleItems,
   type NavItem,
 } from "@/lib/navigation"
 import { cn } from "@/lib/utils"
 
-function NavGroup({ label, items }: { label: string; items: NavItem[] }) {
+function NavGroup({ label, items }: { label: string; items: readonly NavItem[] }) {
   const pathname = usePathname()
   const { state, isMobile, setOpenMobile } = useSidebar()
 
@@ -114,6 +115,8 @@ export function AppSidebar() {
 
       <SidebarContent className="gap-0">
         <NavGroup label="Main" items={visibleItems(MAIN_NAV, can)} />
+        <SidebarSeparator />
+        <NavGroup label="Scanning" items={SCANNING_NAV} />
         {adminItems.length > 0 ? (
           <>
             <SidebarSeparator />

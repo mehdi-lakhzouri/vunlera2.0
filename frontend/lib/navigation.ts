@@ -1,11 +1,18 @@
 import {
   Activity,
+  BadgeCheck,
   Bell,
+  Bug,
+  FileText,
   FolderOpen,
   LayoutDashboard,
+  ListChecks,
+  ScanLine,
   ScrollText,
   Settings,
+  ShieldAlert,
   ShieldCheck,
+  Target,
   UserPlus,
   Users,
   type LucideIcon,
@@ -49,6 +56,17 @@ export const MAIN_NAV: readonly NavItem[] = [
   },
 ];
 
+/** Screens on sample data: their API does not exist yet. */
+export const SCANNING_NAV: readonly NavItem[] = [
+  { href: "/targets", label: "Targets", icon: Target },
+  { href: "/scans", label: "Scans", icon: ScanLine },
+  { href: "/findings", label: "Findings", icon: Bug },
+  { href: "/reports", label: "Reports", icon: FileText },
+  { href: "/active-scan-policies", label: "Scan Policies", icon: ListChecks },
+  { href: "/active-scan-guardrails", label: "Guardrails", icon: ShieldAlert },
+  { href: "/active-scan-approvals", label: "Approvals", icon: BadgeCheck },
+];
+
 export const ADMIN_NAV: readonly NavItem[] = [
   {
     href: "/admin/users",
@@ -87,7 +105,7 @@ export const ADMIN_NAV: readonly NavItem[] = [
   },
 ];
 
-export const ALL_NAV = [...MAIN_NAV, ...ADMIN_NAV];
+export const ALL_NAV = [...MAIN_NAV, ...SCANNING_NAV, ...ADMIN_NAV];
 
 export const isCurrent = ({ href }: NavItem, pathname: string): boolean =>
   pathname === href || pathname.startsWith(`${href}/`);
