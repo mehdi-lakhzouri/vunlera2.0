@@ -10,6 +10,8 @@ TEST_REDIS_URL = os.environ.get("TEST_REDIS_URL", "redis://127.0.0.1:56379/15")
 RUNTIME_ROLE = "vunlera_ai_test_app"
 MIGRATION_ROLE = "vunlera_ai_test_migrator"
 SERVICE_SECRET = "test-only-service-secret-with-enough-characters"
+# Not a secret: only ever encrypts the fake keys of the tests.
+ENCRYPTION_KEY = "dGVzdC1vbmx5LWVuY3J5cHRpb24ta2V5LTMyLWJ5dGU="
 
 _location = TEST_ADMIN_URL.rsplit("@", 1)[1]
 RUNTIME_URL = f"postgresql://{RUNTIME_ROLE}:runtime-pass@{_location}"
@@ -21,4 +23,5 @@ TEST_ENV = {
     "DATABASE_MIGRATION_URL": MIGRATION_URL,
     "REDIS_URL": TEST_REDIS_URL,
     "SERVICE_AUTH_SECRET": SERVICE_SECRET,
+    "CREDENTIAL_ENCRYPTION_KEY": ENCRYPTION_KEY,
 }

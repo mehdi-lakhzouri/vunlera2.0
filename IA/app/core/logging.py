@@ -40,6 +40,9 @@ _QUIETER = {
     "kombu": logging.WARNING,
     "httpx": logging.WARNING,
     "httpcore": logging.WARNING,
+    # They write prompts and answers below these levels.
+    "openai": logging.WARNING,
+    "LiteLLM": logging.CRITICAL,
 }
 
 

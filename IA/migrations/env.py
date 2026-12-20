@@ -9,10 +9,10 @@ from sqlalchemy import Connection, text
 from sqlalchemy.ext.asyncio import create_async_engine
 from sqlalchemy.pool import NullPool
 
+# Every module that defines tables is imported here, to register them on Base.
+import app.ai.tables  # noqa: F401  # pyright: ignore[reportUnusedImport]
 from app.core.config import load_migration_settings
 from app.core.database import Base, async_url
-
-# Import here the module of each feature that defines tables.
 
 _LOCK_ID = 7_310_442_001
 

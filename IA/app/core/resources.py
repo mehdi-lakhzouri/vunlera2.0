@@ -9,6 +9,7 @@ from fastapi import Depends, Request
 from qdrant_client import AsyncQdrantClient
 from redis.asyncio import Redis
 
+from app.ai.providers import client as llm_client
 from app.core.config import Settings
 from app.core.database import Database
 from app.core.logging import get_logger
@@ -46,7 +47,7 @@ class Resources:
         return dict(zip(probes, results, strict=True))
 
     async def close(self) -> None:
-        closing = [self.redis.aclose(), self.database.close()]
+        closing = [self.redis.aclose(), self.database.close(), llm_client.close()]
         if self.qdrant is not None:
             closing.append(self.qdrant.close())
         for failure in await asyncio.gather(*closing, return_exceptions=True):

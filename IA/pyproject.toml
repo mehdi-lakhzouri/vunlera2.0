@@ -8,7 +8,9 @@ dependencies = [
     "alembic>=1.20.1",
     "asyncpg>=0.32.0",
     "celery[redis]>=5.7.0",
+    "cryptography>=51.0.1",
     "fastapi>=0.168.3",
+    "litellm>=1.114.2",
     "pydantic-settings>=2.16.4",
     "pyjwt>=2.15.1",
     "python-dotenv>=1.2.4",
@@ -40,7 +42,7 @@ line-length = 100
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "N", "UP", "B", "A", "C4", "S", "ASYNC", "SIM", "PT", "RET", "ARG", "TC", "PL", "RUF"]
 ignore = [
-  "PLR0913", # argument count
+  "PLR0913", "PLR0917", # argument count: FastAPI injects them
   "PLR2004", # HTTP statuses are clearer as numbers
   "TC001", "TC002", "TC003", # FastAPI and Pydantic read annotations at run time
   "A005", # app.core.logging is always imported by its full name
@@ -65,4 +67,8 @@ testpaths = ["tests"]
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
 addopts = "--strict-markers --strict-config"
-filterwarnings = ["error"]
+filterwarnings = [
+  "error",
+  # LiteLLM, when it loads its Gemini module.
+  "ignore:Items? .* on TypedDict class:UserWarning",
+]
