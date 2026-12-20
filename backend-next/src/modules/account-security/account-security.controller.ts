@@ -58,11 +58,11 @@ export class AccountSecurityController {
   @ApiOperation({
     summary: 'Confirm one’s identity, after SESSION_NOT_FRESH.',
     description:
-      'Takes the password, and the code of the authenticator app if there is one. With passkeys only, sign in with the passkey instead.',
+      'Takes the password or, when the account has an authenticator app, a code of that app. With passkeys only, sign in with the passkey instead.',
   })
   @ApiEnvelope(ReauthenticatedDto)
   @ApiErrors({
-    400: 'VALIDATION_ERROR, MFA_CODE_REQUIRED',
+    400: 'VALIDATION_ERROR',
     403: 'REAUTHENTICATION_FAILED',
     409: 'PASSKEY_REQUIRED',
     429: 'ACCOUNT_TEMPORARILY_LOCKED, RATE_LIMIT_EXCEEDED',

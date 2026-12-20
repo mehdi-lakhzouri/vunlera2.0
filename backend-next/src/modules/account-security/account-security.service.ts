@@ -63,8 +63,9 @@ export class AccountSecurityService {
   }
 
   /**
-   * Confirms who is behind an open session, with every factor a sign-in would
-   * ask for. Failures count towards the same lockout as sign-ins.
+   * Confirms who is behind an open session, with the password or a code of the
+   * authenticator app: the sign-in has already asked for every factor. Failures
+   * count towards the same lockout as sign-ins.
    */
   async reauthenticate(
     req: Request,
@@ -83,12 +84,6 @@ export class AccountSecurityService {
         _count: { select: { passkeys: true } },
       },
     });
-    if (user.twoFactorEnabled && !code) {
-      throw new AppError(
-        ErrorCode.MFA_CODE_REQUIRED,
-        'Enter the code of your authenticator app.',
-      );
-    }
     if (!user.twoFactorEnabled && user._count.passkeys > 0) {
       throw new AppError(
         ErrorCode.PASSKEY_REQUIRED,
@@ -106,12 +101,13 @@ export class AccountSecurityService {
       );
     }
     const hash = user.accounts[0]?.password;
+    // Validated: there is at least one. Whatever is given has to be right.
     const proven =
-      !!hash &&
-      (await verifyPassword({ hash, password })) &&
-      (!code ||
-        !user.twoFactorEnabled ||
-        (await this.auth.verifyTotp(req, userId, code)));
+      (password == null ||
+        (!!hash && (await verifyPassword({ hash, password })))) &&
+      (code == null ||
+        (user.twoFactorEnabled &&
+          (await this.auth.verifyTotp(req, userId, code))));
     if (!proven) await this.refuse(principal, attempt);
 
     await this.lockout.reset(email);

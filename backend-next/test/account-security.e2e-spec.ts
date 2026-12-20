@@ -298,7 +298,7 @@ describe('Account security (e2e)', () => {
     const confirm = (browser: Browser, body: object) =>
       browser.post(REAUTHENTICATE).send(body);
 
-    it('reopens critical actions, with every factor', async () => {
+    it('reopens critical actions, with a code', async () => {
       const user = await app.createUser('PENTESTER');
       const { browser, totpURI } = await app.signInWithMfa(user);
       await app.ageSessions(user.id, 20);
@@ -313,9 +313,10 @@ describe('Account security (e2e)', () => {
         .get(`${AUTH}/passkey/generate-register-options`)
         .expect(403);
 
-      const noCode = await confirm(browser, { password: PASSWORD }).expect(400);
-      expect(codeOf(noCode.body)).toBe('MFA_CODE_REQUIRED');
+      const nothing = await confirm(browser, {}).expect(400);
+      expect(codeOf(nothing.body)).toBe('VALIDATION_ERROR');
       for (const body of [
+        { code: '000000' },
         { password: PASSWORD, code: '000000' },
         { password: 'Wrong-Password-123', code: totpFrom(totpURI) },
       ]) {
@@ -325,7 +326,7 @@ describe('Account security (e2e)', () => {
       expect((await critical()).status).toBe(403);
 
       const code = totpFrom(totpURI, 1);
-      const res = await confirm(browser, { password: PASSWORD, code });
+      const res = await confirm(browser, { code });
       expect(res.status).toBe(200);
       const { freshUntil } = dataOf<{ freshUntil: string }>(res.body);
       expect(new Date(freshUntil).getTime()).toBeGreaterThan(Date.now());
@@ -339,6 +340,33 @@ describe('Account security (e2e)', () => {
       expect(actions).toEqual(
         expect.arrayContaining(['REAUTHENTICATION_FAILED', 'REAUTHENTICATED']),
       );
+    });
+
+    it('reopens them with the password alone', async () => {
+      const user = await app.createUser('PENTESTER');
+      const { browser } = await app.signInWithMfa(user);
+      await app.ageSessions(user.id, 20);
+      await confirm(browser, { password: PASSWORD }).expect(200);
+      await browser
+        .get(`${AUTH}/passkey/generate-register-options`)
+        .expect(200);
+    });
+
+    it('does not accept a code without an authenticator app', async () => {
+      const user = await app.createUser('VIEWER');
+      const browser = await app.signedInBrowser(user);
+      const res = await confirm(browser, { code: '123456' }).expect(403);
+      expect(codeOf(res.body)).toBe('REAUTHENTICATION_FAILED');
+    });
+
+    it('counts wrong codes towards the lockout', async () => {
+      const user = await app.createUser('VIEWER');
+      const { browser } = await app.signInWithMfa(user);
+      for (let i = 0; i < 5; i++) {
+        await confirm(browser, { code: '000000' }).expect(403);
+      }
+      const res = await confirm(browser, { password: PASSWORD }).expect(429);
+      expect(codeOf(res.body)).toBe('ACCOUNT_TEMPORARILY_LOCKED');
     });
 
     it('locks the account after five failures', async () => {
