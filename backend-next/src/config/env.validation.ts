@@ -123,6 +123,17 @@ export class Env {
   @IsBoolean()
   BREACHED_PASSWORD_CHECK_ENABLED: boolean = true;
 
+  /** Python service in IA/. Its features answer 503 without it. */
+  @IsOptional()
+  @IsUrl(ORIGIN_URL)
+  AI_SERVICE_URL?: string;
+
+  /** Signs the calls to that service: same value as in IA/.env. */
+  @IsOptional()
+  @IsString()
+  @MinLength(32)
+  SERVICE_AUTH_SECRET?: string;
+
   @Transform(toBoolean)
   @IsBoolean()
   RATE_LIMIT_ENABLED: boolean = true;
@@ -172,8 +183,10 @@ function productionProblems(env: Env): string[] {
   if (env.TRUSTED_ORIGINS.some((origin) => !origin.startsWith('https://'))) {
     problems.push('TRUSTED_ORIGINS must all use https in production');
   }
-  if (/change[-_]?me|replace|example/i.test(env.BETTER_AUTH_SECRET)) {
-    problems.push('BETTER_AUTH_SECRET still holds a placeholder');
+  for (const name of ['BETTER_AUTH_SECRET', 'SERVICE_AUTH_SECRET'] as const) {
+    if (/change[-_]?me|replace|example/i.test(env[name] ?? '')) {
+      problems.push(`${name} still holds a placeholder`);
+    }
   }
   if (!env.TURNSTILE_SECRET_KEY) {
     problems.push('TURNSTILE_SECRET_KEY is required in production');
@@ -212,6 +225,9 @@ export function validateEnv(raw: Record<string, unknown>): Env {
     env.FRONTEND_URL ??= env.TRUSTED_ORIGINS[0];
     if (!env.TRUSTED_ORIGINS.includes(env.FRONTEND_URL)) {
       problems.push('FRONTEND_URL must be one of TRUSTED_ORIGINS');
+    }
+    if (Boolean(env.AI_SERVICE_URL) !== Boolean(env.SERVICE_AUTH_SECRET)) {
+      problems.push('AI_SERVICE_URL and SERVICE_AUTH_SECRET go together');
     }
   }
   if (problems.length === 0 && env.NODE_ENV === 'production') {

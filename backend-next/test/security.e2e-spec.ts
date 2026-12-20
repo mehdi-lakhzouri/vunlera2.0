@@ -45,6 +45,7 @@ const EVERYONE = [
   'GET /api/v1/users/me/security',
 ];
 const ADMIN_ONLY = [
+  'GET /api/v1/ai/status',
   'GET /api/v1/audit-logs',
   'GET /api/v1/audit-logs/{id}',
   'GET /api/v1/invitations',

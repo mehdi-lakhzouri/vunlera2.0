@@ -17,6 +17,7 @@ import { PrismaModule } from './core/prisma/prisma.module';
 import { RedisModule } from './core/redis/redis.module';
 import { RedisService } from './core/redis/redis.service';
 import { AccountSecurityModule } from './modules/account-security/account-security.module';
+import { AiModule } from './modules/ai/ai.module';
 import { AuditModule } from './modules/audit/audit.module';
 import { InvitationsModule } from './modules/invitations/invitations.module';
 import { ProjectsModule } from './modules/projects/projects.module';
@@ -53,6 +54,7 @@ import { UsersModule } from './modules/users/users.module';
     AccountSecurityModule,
     InvitationsModule,
     ProjectsModule,
+    AiModule,
   ],
   providers: [
     // Guards run in this order.
