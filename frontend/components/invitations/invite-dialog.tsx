@@ -233,6 +233,11 @@ function Results({
   results: NonNullable<ReturnType<typeof useInvite>["data"]>
   onClose: () => void
 }) {
+  // What needs an answer comes first.
+  const sorted = results.toSorted(
+    (a, b) => Number(!!a.invitation) - Number(!!b.invitation),
+  )
+
   return (
     <Dialog open onOpenChange={onClose}>
       <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto">
@@ -250,8 +255,13 @@ function Results({
               : "You will be notified if an e-mail cannot be delivered."}
           </DialogDescription>
         </DialogHeader>
-        <ItemGroup className="max-h-72 gap-2 overflow-y-auto">
-          {results.map(({ email, invitation, message }) => (
+        {/* Focusable, so that the keyboard can scroll it. */}
+        <ItemGroup
+          tabIndex={0}
+          aria-label="Invitations"
+          className="max-h-72 gap-2 overflow-y-auto rounded-2xl outline-none focus-visible:ring-3 focus-visible:ring-ring/30"
+        >
+          {sorted.map(({ email, invitation, message }) => (
             <Item key={email} role="listitem" variant="outline" size="sm">
               <ItemMedia variant="icon">
                 {invitation ? (
