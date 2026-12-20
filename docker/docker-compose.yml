@@ -5,18 +5,16 @@ services:
     image: postgres:17-alpine
     container_name: vunlera_postgres
     restart: unless-stopped
-    env_file:
-      - .env
     environment:
       POSTGRES_DB: ${POSTGRES_DB}
       POSTGRES_USER: ${POSTGRES_USER}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set it in docker/.env}
     volumes:
       - postgres_data:/var/lib/postgresql/data
     networks:
       - vunlera
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
       interval: 10s
@@ -27,17 +25,20 @@ services:
     image: redis:7.4-alpine
     container_name: vunlera_redis
     restart: unless-stopped
-    env_file:
-      - .env
-    command: ["redis-server", "--appendonly", "yes"]
+    environment:
+      # Read by redis-cli, for the health check.
+      REDISCLI_AUTH: ${REDIS_PASSWORD:?set it in docker/.env}
+    command:
+      ["redis-server", "--appendonly", "yes", "--requirepass", "${REDIS_PASSWORD}"]
     volumes:
       - redis_data:/data
     networks:
       - vunlera
     ports:
-      - "${REDIS_PUBLIC_HOST}:${REDIS_PUBLIC_PORT}:6379"
+      - "${REDIS_PUBLIC_HOST:-127.0.0.1}:${REDIS_PUBLIC_PORT:-6379}:6379"
     healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
+      # redis-cli exits with 0 even when the password is wrong.
+      test: ["CMD-SHELL", "redis-cli ping | grep -q PONG"]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -46,13 +47,21 @@ services:
     image: qdrant/qdrant:v1.18.3
     container_name: vunlera_qdrant
     restart: unless-stopped
+    environment:
+      QDRANT__SERVICE__API_KEY: ${QDRANT_API_KEY:?set it in docker/.env}
     volumes:
       - qdrant_data:/qdrant/storage
     networks:
       - vunlera
     ports:
-      - "6333:6333"
-      - "6334:6334"
+      - "127.0.0.1:6333:6333"
+      - "127.0.0.1:6334:6334"
+    healthcheck:
+      # The image has no HTTP client.
+      test: ["CMD", "bash", "-c", ": > /dev/tcp/127.0.0.1/6333"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
 
 volumes:
   postgres_data:

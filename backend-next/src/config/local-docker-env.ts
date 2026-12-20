@@ -16,8 +16,13 @@ export function withLocalDockerUrls(raw: Record<string, unknown>) {
   const dockerEnv = parseEnv(
     readFileSync(resolve(__dirname, '../../../docker/.env'), 'utf8'),
   );
-  const { POSTGRES_DB, POSTGRES_USER, POSTGRES_PASSWORD, REDIS_PUBLIC_PORT } =
-    dockerEnv;
+  const {
+    POSTGRES_DB,
+    POSTGRES_USER,
+    POSTGRES_PASSWORD,
+    REDIS_PUBLIC_PORT,
+    REDIS_PASSWORD,
+  } = dockerEnv;
 
   let databaseUrl = raw.DATABASE_URL;
   if (!databaseUrl) {
@@ -39,10 +44,14 @@ export function withLocalDockerUrls(raw: Record<string, unknown>) {
     databaseUrl = `postgresql://${user}:${password}@127.0.0.1:5432/${databaseName}`;
   }
 
+  const redisAuth = REDIS_PASSWORD
+    ? `:${encodeURIComponent(REDIS_PASSWORD)}@`
+    : '';
   return {
     ...raw,
     DATABASE_URL: databaseUrl,
     REDIS_URL:
-      raw.REDIS_URL || `redis://127.0.0.1:${REDIS_PUBLIC_PORT || 6379}/1`,
+      raw.REDIS_URL ||
+      `redis://${redisAuth}127.0.0.1:${REDIS_PUBLIC_PORT || 6379}/1`,
   };
 }
