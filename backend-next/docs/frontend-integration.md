@@ -136,14 +136,13 @@ Changing factors, the e-mail address, a role or a security policy, resetting
 someone's MFA and permanent deletions need an identity proven less than 15 minutes
 ago. Otherwise they answer `403 SESSION_NOT_FRESH`:
 
-1. Ask for the password, and for a new code when the account has an authenticator
-   app.
-2. `POST /sessions/current/reauthenticate` with `password` and `code`.
+1. Ask for the password or, when the account has an authenticator app, for a new
+   code of that app.
+2. `POST /sessions/current/reauthenticate` with `password` or `code`.
 3. Repeat the request.
 
 | Code                         | Status | What to do                                   |
 | ---------------------------- | ------ | -------------------------------------------- |
-| `MFA_CODE_REQUIRED`          | 400    | Ask for the code as well                     |
 | `REAUTHENTICATION_FAILED`    | 403    | Wrong password or code, or code already used |
 | `PASSKEY_REQUIRED`           | 409    | Only passkeys: sign in again with one        |
 | `ACCOUNT_TEMPORARILY_LOCKED` | 429    | Failures count towards the sign-in lockout   |

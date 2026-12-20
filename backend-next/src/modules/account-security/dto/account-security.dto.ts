@@ -5,19 +5,27 @@ import {
   IsString,
   Matches,
   MaxLength,
+  ValidateIf,
 } from 'class-validator';
 import { PASSWORD_MAX_LENGTH } from '../../../core/auth/auth.constants';
 
 export class ReauthenticateDto {
-  @ApiProperty({ format: 'password' })
+  @ApiPropertyOptional({
+    format: 'password',
+    description: 'Required without a code.',
+  })
+  @ValidateIf(
+    ({ password, code }: ReauthenticateDto) => password != null || code == null,
+  )
   @IsString()
   @IsNotEmpty()
   @MaxLength(PASSWORD_MAX_LENGTH)
-  password!: string;
+  password?: string;
 
   @ApiPropertyOptional({
     example: '123456',
-    description: 'From the authenticator app, when the account has one.',
+    description:
+      'From the authenticator app, in place of the password when the account has one.',
   })
   @IsOptional()
   @Matches(/^\d{6}$/, { message: 'code must have 6 digits' })
