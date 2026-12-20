@@ -5,7 +5,7 @@ import Link from "next/link"
 import { LogOut, Settings, User } from "lucide-react"
 
 import { RoleBadge } from "@/components/shared/badges"
-import { Avatar, AvatarFallback } from "@/components/ui/avatar"
+import { UserAvatar } from "@/components/shared/user-avatar"
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -16,23 +16,6 @@ import {
 } from "@/components/ui/dropdown-menu"
 import type { CurrentUser } from "@/lib/api/models"
 import { useSignOut } from "@/lib/auth/session"
-import { cn, initials } from "@/lib/utils"
-
-export function UserAvatar({
-  name,
-  className,
-}: {
-  name: string
-  className?: string
-}) {
-  return (
-    <Avatar className={cn("size-8 shrink-0 rounded-lg after:rounded-lg", className)}>
-      <AvatarFallback className="rounded-[inherit] bg-primary text-xs font-bold text-primary-foreground">
-        {initials(name)}
-      </AvatarFallback>
-    </Avatar>
-  )
-}
 
 /** The account menu of the sidebar and of the top bar, around their own trigger. */
 export function UserMenu({

@@ -15,10 +15,10 @@ import {
   TextField,
 } from "@/components/forms/fields";
 import { PhoneField, phoneSchema } from "@/components/forms/phone-field";
-import { UserAvatar } from "@/components/layout/user-menu";
 import { RoleBadge } from "@/components/shared/badges";
 import { LoadError } from "@/components/shared/load-error";
 import { PageHeader } from "@/components/shared/page-header";
+import { UserAvatar } from "@/components/shared/user-avatar";
 import { Badge } from "@/components/ui/badge";
 import {
   Card,
@@ -84,7 +84,8 @@ function AccountCard({ profile }: { profile: Profile }) {
       <CardContent className="flex flex-col gap-5 sm:flex-row sm:items-center">
         <UserAvatar
           name={profile.name}
-          className="size-20 rounded-full after:rounded-full *:data-[slot=avatar-fallback]:bg-primary/10 *:data-[slot=avatar-fallback]:text-lg *:data-[slot=avatar-fallback]:text-primary"
+          tone="soft"
+          className="size-20 rounded-full after:rounded-full *:data-[slot=avatar-fallback]:text-lg"
         />
         <div className="min-w-0 flex-1 space-y-2 text-sm text-muted-foreground">
           <p className="truncate text-base font-medium text-foreground">

@@ -5,7 +5,8 @@ import { usePathname } from "next/navigation"
 import { ChevronDown, ChevronsUpDown } from "lucide-react"
 
 import { DashboardLogo } from "@/components/layout/dashboard-logo"
-import { UserAvatar, UserMenu } from "@/components/layout/user-menu"
+import { UserMenu } from "@/components/layout/user-menu"
+import { UserAvatar } from "@/components/shared/user-avatar"
 import {
   Collapsible,
   CollapsibleContent,

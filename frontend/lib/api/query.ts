@@ -89,3 +89,32 @@ export function useApiMutation<Variables = void, Result = unknown>(
       ),
   });
 }
+
+/** The same change on several resources. One refusal does not stop the others. */
+export function useBulkMutation<Item>(
+  each: (item: Item) => Promise<unknown>,
+  {
+    invalidates,
+    done,
+  }: { invalidates: QueryKey[]; done: (count: number) => string },
+) {
+  return useApiMutation(
+    async (items: Item[]) => {
+      const errors: unknown[] = [];
+      // One after the other: the API limits the rate of requests.
+      for (const item of items) {
+        try {
+          await each(item);
+        } catch (error) {
+          errors.push(error);
+        }
+      }
+      const worked = items.length - errors.length;
+      if (worked > 0) toast.success(done(worked));
+      if (errors.length > 0) {
+        toast.error(`${errors.length} refused. ${errorMessage(errors[0])}`);
+      }
+    },
+    { invalidates },
+  );
+}

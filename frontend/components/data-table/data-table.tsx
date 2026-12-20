@@ -1,322 +1,283 @@
 "use client"
 
 import * as React from "react"
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
+import {
+  flexRender,
+  getCoreRowModel,
+  useReactTable,
+  type ColumnDef,
+  type RowSelectionState,
+  type VisibilityState,
+} from "@tanstack/react-table"
+import { ArrowDown, ArrowUp, ArrowUpDown, SlidersHorizontal } from "lucide-react"
+
+import { ListToolbar } from "@/components/data-table/list-toolbar"
+import { TablePagination } from "@/components/data-table/table-pagination"
+import type { ListState, Sort } from "@/components/data-table/use-list-state"
+import { EmptyState, NoMatch } from "@/components/shared/empty-state"
+import { LoadError } from "@/components/shared/load-error"
 import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
+import { Checkbox } from "@/components/ui/checkbox"
+import {
+  DropdownMenu,
+  DropdownMenuCheckboxItem,
+  DropdownMenuContent,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu"
 import { Skeleton } from "@/components/ui/skeleton"
-import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
-import { ChevronDown, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Search, SlidersHorizontal, ChevronUp } from "lucide-react"
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { EmptyState } from "@/components/shared/empty-state"
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table"
+import type { ResponseMeta } from "@/lib/api/models"
 import { cn } from "@/lib/utils"
 
-export interface RowModel<TData> {
-  original: TData
-  getIsSelected: () => boolean
-  toggleSelected: (v: boolean) => void
-}
+/** A column sorts when its id is one of the fields the API sorts on. */
+export type Column<Row> = ColumnDef<Row, unknown>
 
-export interface TableMeta {
-  getIsAllPageRowsSelected: () => boolean
-  toggleAllPageRowsSelected: (v: boolean) => void
-}
-
-export interface ColumnDef<TData> {
-  id?: string
-  accessorKey?: keyof TData & string
-  header?: string | ((ctx: { table: TableMeta }) => React.ReactNode)
-  cell: (ctx: { row: RowModel<TData>; getValue: () => unknown }) => React.ReactNode
-  enableSorting?: boolean
-  enableHiding?: boolean
-}
-
-interface DataTableProps<TData> {
-  columns: ColumnDef<TData>[]
-  data: TData[]
-  className?: string
-  tableContainerClassName?: string
-  searchKey?: string
-  searchPlaceholder?: string
-  loading?: boolean
-  emptyType?: "projects" | "targets" | "scans" | "findings" | "reports" | "approvals" | "knowledge" | "auditLogs" | "discoveredUrls" | "policies" | "guardrails"
-  onRowClick?: (row: TData) => void
-  toolbar?: React.ReactNode
-  bulkActions?: (selectedRows: TData[]) => React.ReactNode
-  getRowId?: (row: TData, index: number) => string
-}
-
-export function DataTable<TData>({ columns, data, className, tableContainerClassName, searchKey, searchPlaceholder = "Search...", loading = false, emptyType, onRowClick, toolbar, bulkActions, getRowId }: DataTableProps<TData>) {
-  const [search, setSearch] = React.useState("")
-  const [sortKey, setSortKey] = React.useState<string | null>(null)
-  const [sortDir, setSortDir] = React.useState<"asc" | "desc">("asc")
-  const [page, setPage] = React.useState(0)
-  const [pageSize, setPageSize] = React.useState(10)
-  const [selected, setSelected] = React.useState<Set<string>>(new Set())
-  const [hiddenCols, setHiddenCols] = React.useState<Set<string>>(new Set())
-
-  const filtered = React.useMemo(() => {
-    if (!search || !searchKey) return data
-    return data.filter((row) => {
-      const val = (row as Record<string, unknown>)[searchKey]
-      return String(val ?? "")
-        .toLowerCase()
-        .includes(search.toLowerCase())
-    })
-  }, [data, search, searchKey])
-
-  const sorted = React.useMemo(() => {
-    if (!sortKey) return filtered
-    return [...filtered].sort((a, b) => {
-      const av = String((a as Record<string, unknown>)[sortKey] ?? "")
-      const bv = String((b as Record<string, unknown>)[sortKey] ?? "")
-      return sortDir === "asc" ? av.localeCompare(bv) : bv.localeCompare(av)
-    })
-  }, [filtered, sortKey, sortDir])
-
-  const pageCount = Math.max(1, Math.ceil(sorted.length / pageSize))
-  const safePage = Math.min(page, pageCount - 1)
-  const paged = sorted.slice(safePage * pageSize, (safePage + 1) * pageSize)
-
-  const rowId = React.useCallback((row: TData, index: number) => getRowId?.(row, index) ?? String(index), [getRowId])
-
-  const allSelected = paged.length > 0 && paged.every((row, i) => selected.has(rowId(row, safePage * pageSize + i)))
-  const selectedRows = sorted.filter((row, i) => selected.has(rowId(row, i))) as TData[]
-
-  const toggleAll = (v: boolean) => {
-    setSelected((prev) => {
-      const next = new Set(prev)
-      paged.forEach((row, i) => {
-        const idx = safePage * pageSize + i
-        const id = rowId(row, idx)
-        if (v) next.add(id)
-        else next.delete(id)
-      })
-      return next
-    })
+interface DataTableProps<Row, Field extends string> {
+  /** Says what the table lists. */
+  label: string
+  columns: Column<Row>[]
+  getRowId: (row: Row) => string
+  query: {
+    data?: { data: Row[]; meta: ResponseMeta }
+    error: unknown
+    isPending: boolean
+    isPlaceholderData: boolean
+    refetch: () => unknown
   }
-
-  const toggleRow = (id: string, v: boolean) => {
-    setSelected((prev) => {
-      const next = new Set(prev)
-      if (v) next.add(id)
-      else next.delete(id)
-      return next
-    })
+  list: ListState & {
+    sort?: Sort<Field>
+    setSort: (sort: Sort<Field>) => void
   }
+  /** Fields the API sorts on. */
+  sortable?: readonly Field[]
+  searchLabel?: string
+  filters?: React.ReactNode
+  /** Shown when nothing exists yet, without any filter. */
+  empty: React.ComponentProps<typeof EmptyState>
+  /** A shortcut for the mouse: a cell must also offer a button or a link. */
+  onRowClick?: (row: Row) => void
+  canSelect?: (row: Row) => boolean
+  bulkActions?: (rows: Row[]) => React.ReactNode
+}
 
-  const handleSort = (key: string) => {
-    if (sortKey === key) setSortDir((d) => (d === "asc" ? "desc" : "asc"))
-    else {
-      setSortKey(key)
-      setSortDir("asc")
+const INTERACTIVE = "a, button, input, label, [role='checkbox']"
+
+/** A page of a list that the API searches, sorts and paginates. */
+export function DataTable<Row, Field extends string = never>({
+  label,
+  columns,
+  getRowId,
+  query,
+  list,
+  sortable = [],
+  searchLabel,
+  filters,
+  empty,
+  onRowClick,
+  canSelect,
+  bulkActions,
+}: DataTableProps<Row, Field>) {
+  const [rowSelection, setRowSelection] = React.useState<RowSelectionState>({})
+  const [columnVisibility, setColumnVisibility] =
+    React.useState<VisibilityState>({})
+
+  const rows = query.data?.data
+  // eslint-disable-next-line react-hooks/incompatible-library -- the table is not memoized
+  const table = useReactTable({
+    data: rows ?? NO_ROWS,
+    columns: bulkActions ? [selectColumn as Column<Row>, ...columns] : columns,
+    getRowId,
+    getCoreRowModel: getCoreRowModel(),
+    manualPagination: true,
+    manualSorting: true,
+    enableRowSelection: canSelect ? ({ original }) => canSelect(original) : true,
+    state: { rowSelection, columnVisibility },
+    onRowSelectionChange: setRowSelection,
+    onColumnVisibilityChange: setColumnVisibility,
+  })
+
+  // Rows of other pages may be remembered, but actions only apply to visible ones.
+  const selected = table.getSelectedRowModel().rows.map(({ original }) => original)
+  const columnCount = table.getVisibleLeafColumns().length
+  const hideable = table
+    .getAllLeafColumns()
+    .filter(({ columnDef }) => typeof columnDef.header === "string")
+
+  function sortProps(id: string) {
+    const field = sortable.find((name) => name === id)
+    if (!field) return undefined
+    const order = list.sort?.by === field ? list.sort.order : undefined
+    return {
+      order,
+      toggle: () =>
+        list.setSort({ by: field, order: order === "asc" ? "desc" : "asc" }),
     }
   }
 
-  const tableMeta: TableMeta = {
-    getIsAllPageRowsSelected: () => allSelected,
-    toggleAllPageRowsSelected: toggleAll,
-  }
-
-  const visibleColumns = columns.filter((col) => {
-    const key = col.id ?? col.accessorKey ?? ""
-    return !hiddenCols.has(key)
-  })
-
-  const hideableColumns = columns.filter((col) => col.enableHiding !== false && (col.id ?? col.accessorKey))
-
   return (
-    <div className={cn("space-y-3", className)}>
-      <div className="flex items-center gap-2 flex-wrap">
-        {searchKey !== undefined && (
-          <div className="relative flex-1 min-w-[200px] max-w-sm">
-            <Search className="absolute left-2.5 top-2.5 size-4 text-muted-foreground" />
-            <Input
-              placeholder={searchPlaceholder}
-              value={search}
-              onChange={(e) => {
-                setSearch(e.target.value)
-                setPage(0)
-              }}
-              className="pl-8 h-9"
-            />
-          </div>
-        )}
-        {toolbar}
-        <div className="ml-auto flex items-center gap-2">
-          {bulkActions && selectedRows.length > 0 && bulkActions(selectedRows)}
-          {hideableColumns.length > 0 && (
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button variant="outline" size="sm" className="h-9">
-                  <SlidersHorizontal className="size-4 mr-1" />
-                  Columns
-                  <ChevronDown className="size-4 ml-1 opacity-50" />
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
-                {hideableColumns.map((col) => {
-                  const key = col.id ?? col.accessorKey ?? ""
-                  return (
-                    <DropdownMenuCheckboxItem
-                      key={key}
-                      className="capitalize"
-                      checked={!hiddenCols.has(key)}
-                      onCheckedChange={(v) => {
-                        setHiddenCols((prev) => {
-                          const next = new Set(prev)
-                          if (v) next.delete(key)
-                          else next.add(key)
-                          return next
-                        })
-                      }}
-                    >
-                      {key.replace(/_/g, " ")}
-                    </DropdownMenuCheckboxItem>
-                  )
-                })}
-              </DropdownMenuContent>
-            </DropdownMenu>
-          )}
-        </div>
-      </div>
+    <div className="space-y-3">
+      <ListToolbar list={list} searchLabel={searchLabel} filters={filters}>
+        {selected.length > 0 ? bulkActions?.(selected) : null}
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button variant="outline" size="sm" className="h-9">
+              <SlidersHorizontal className="size-4" /> Columns
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end">
+            {hideable.map((column) => (
+              <DropdownMenuCheckboxItem
+                key={column.id}
+                checked={column.getIsVisible()}
+                onCheckedChange={(visible) => column.toggleVisibility(visible)}
+                onSelect={(event) => event.preventDefault()}
+              >
+                {column.columnDef.header as string}
+              </DropdownMenuCheckboxItem>
+            ))}
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </ListToolbar>
 
-      <div className={cn("overflow-x-auto rounded-md border", tableContainerClassName)}>
-        <Table>
-          <TableHeader className="bg-muted/30">
-            <TableRow className="hover:bg-transparent border-b">
-              {visibleColumns.map((col, ci) => {
-                const key = col.id ?? col.accessorKey ?? String(ci)
-                const isSortable = col.enableSorting !== false && col.accessorKey
-                return (
-                  <TableHead
-                    key={key + ci}
-                    className={cn("text-xs font-semibold text-muted-foreground uppercase tracking-wider h-10", isSortable && "cursor-pointer select-none")}
-                    onClick={() => isSortable && handleSort(col.accessorKey as string)}
-                  >
-                    <div className="flex items-center gap-1">
-                      {typeof col.header === "function" ? col.header({ table: tableMeta }) : (col.header ?? "")}
-                      {isSortable && sortKey === col.accessorKey && (sortDir === "asc" ? <ChevronUp className="size-3" /> : <ChevronDown className="size-3" />)}
-                    </div>
-                  </TableHead>
-                )
-              })}
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {loading ? (
-              Array.from({ length: 5 }).map((_, i) => (
-                <TableRow key={i}>
-                  {visibleColumns.map((_, j) => (
-                    <TableCell key={j}>
-                      <Skeleton className="h-4 w-full" />
-                    </TableCell>
-                  ))}
+      {query.error && !rows ? (
+        <LoadError error={query.error} onRetry={() => void query.refetch()} />
+      ) : (
+        <div className="overflow-x-auto rounded-2xl border">
+          <Table
+            aria-label={label}
+            aria-busy={query.isPending || query.isPlaceholderData}
+            className={cn(
+              "transition-opacity",
+              query.isPlaceholderData && "opacity-60",
+            )}
+          >
+            <TableHeader className="bg-muted/30">
+              {table.getHeaderGroups().map((group) => (
+                <TableRow key={group.id} className="hover:bg-transparent">
+                  {group.headers.map((header) => {
+                    const sort = sortProps(header.column.id)
+                    const content = flexRender(
+                      header.column.columnDef.header,
+                      header.getContext(),
+                    )
+                    return (
+                      <TableHead
+                        key={header.id}
+                        aria-sort={
+                          sort?.order &&
+                          (sort.order === "asc" ? "ascending" : "descending")
+                        }
+                        className="h-10 text-xs font-semibold tracking-wider text-muted-foreground uppercase"
+                      >
+                        {sort ? (
+                          <button
+                            type="button"
+                            onClick={sort.toggle}
+                            className="-mx-1 inline-flex items-center gap-1 rounded-md px-1 tracking-wider uppercase outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/30"
+                          >
+                            {content}
+                            <SortIcon order={sort.order} />
+                          </button>
+                        ) : (
+                          content
+                        )}
+                      </TableHead>
+                    )
+                  })}
                 </TableRow>
-              ))
-            ) : paged.length ? (
-              paged.map((row, ri) => {
-                const globalIdx = safePage * pageSize + ri
-                const id = rowId(row, globalIdx)
-                const isSelected = selected.has(id)
-                return (
+              ))}
+            </TableHeader>
+            <TableBody>
+              {query.isPending ? (
+                Array.from({ length: 5 }, (_, row) => (
+                  <TableRow key={row}>
+                    {Array.from({ length: columnCount }, (_, cell) => (
+                      <TableCell key={cell} className="h-14">
+                        <Skeleton className="h-4 w-full" />
+                      </TableCell>
+                    ))}
+                  </TableRow>
+                ))
+              ) : table.getRowModel().rows.length === 0 ? (
+                <TableRow className="hover:bg-transparent">
+                  <TableCell colSpan={columnCount} className="whitespace-normal">
+                    {list.isFiltered ? (
+                      <NoMatch onClear={list.reset} />
+                    ) : (
+                      <EmptyState {...empty} />
+                    )}
+                  </TableCell>
+                </TableRow>
+              ) : (
+                table.getRowModel().rows.map((row) => (
                   <TableRow
-                    key={ri}
-                    data-state={isSelected ? "selected" : undefined}
-                    className={onRowClick ? "cursor-pointer" : ""}
+                    key={row.id}
+                    data-state={row.getIsSelected() ? "selected" : undefined}
+                    className={onRowClick && "cursor-pointer"}
                     onClick={(event) => {
-                      const el = event.target as HTMLElement
-                      // Ignore clicks marked no-row-click, and clicks that come
-                      // from portaled Radix content (dropdown/select/dialog),
-                      // which bubble through the React tree to this row.
-                      if (el.closest("[data-no-row-click]")) return
-                      if (el.closest("[data-radix-popper-content-wrapper]")) return
-                      if (el.closest("[role='menu'],[role='dialog'],[role='listbox']")) return
-                      onRowClick?.(row)
+                      const element = event.target as HTMLElement
+                      // Menus and dialogs opened by the row are elsewhere in the page.
+                      if (!event.currentTarget.contains(element)) return
+                      if (element.closest(INTERACTIVE)) return
+                      onRowClick?.(row.original)
                     }}
                   >
-                    {visibleColumns.map((col, ci) => {
-                      const key = col.id ?? col.accessorKey ?? String(ci)
-                      const value = col.accessorKey ? (row as Record<string, unknown>)[col.accessorKey] : undefined
-                      return (
-                        <TableCell
-                          key={key + ci}
-                          className="py-2.5"
-                          onClick={(e) => {
-                            if ((e.target as HTMLElement).closest("[data-no-row-click]")) e.stopPropagation()
-                          }}
-                        >
-                          {col.cell({
-                            row: {
-                              original: row,
-                              getIsSelected: () => isSelected,
-                              toggleSelected: (v) => toggleRow(id, v),
-                            },
-                            getValue: () => value,
-                          })}
-                        </TableCell>
-                      )
-                    })}
+                    {row.getVisibleCells().map((cell) => (
+                      <TableCell key={cell.id} className="py-2.5">
+                        {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                      </TableCell>
+                    ))}
                   </TableRow>
-                )
-              })
-            ) : (
-              <TableRow>
-                <TableCell colSpan={visibleColumns.length} className="h-48">
-                  {emptyType ? <EmptyState type={emptyType} /> : <p className="text-center text-muted-foreground text-sm">No results found.</p>}
-                </TableCell>
-              </TableRow>
-            )}
-          </TableBody>
-        </Table>
-      </div>
+                ))
+              )}
+            </TableBody>
+          </Table>
+        </div>
+      )}
 
-      <div className="flex items-center justify-between gap-4 flex-wrap">
-        <div className="text-sm text-muted-foreground">
-          {selectedRows.length > 0 && <span>{selectedRows.length} of </span>}
-          {sorted.length} row(s)
-        </div>
-        <div className="flex items-center gap-2">
-          <div className="flex items-center gap-1 text-sm text-muted-foreground">
-            <span>Rows:</span>
-            <Select
-              value={String(pageSize)}
-              onValueChange={(v) => {
-                setPageSize(Number(v))
-                setPage(0)
-              }}
-            >
-              <SelectTrigger className="h-8 w-16">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {[10, 25, 50].map((s) => (
-                  <SelectItem key={s} value={String(s)}>
-                    {s}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-          <span className="text-sm text-muted-foreground">
-            Page {safePage + 1} of {pageCount}
-          </span>
-          <div className="flex items-center gap-1">
-            <Button variant="outline" size="icon-sm" onClick={() => setPage(0)} disabled={safePage === 0}>
-              <ChevronsLeft className="size-4" />
-            </Button>
-            <Button variant="outline" size="icon-sm" onClick={() => setPage((p) => Math.max(0, p - 1))} disabled={safePage === 0}>
-              <ChevronLeft className="size-4" />
-            </Button>
-            <Button variant="outline" size="icon-sm" onClick={() => setPage((p) => Math.min(pageCount - 1, p + 1))} disabled={safePage >= pageCount - 1}>
-              <ChevronRight className="size-4" />
-            </Button>
-            <Button variant="outline" size="icon-sm" onClick={() => setPage(pageCount - 1)} disabled={safePage >= pageCount - 1}>
-              <ChevronsRight className="size-4" />
-            </Button>
-          </div>
-        </div>
-      </div>
+      <TablePagination
+        list={list}
+        total={query.data?.meta.pagination?.total ?? 0}
+        selected={selected.length}
+      />
     </div>
   )
+}
+
+const NO_ROWS: never[] = []
+
+const selectColumn: Column<unknown> = {
+  id: "select",
+  header: ({ table }) => (
+    <Checkbox
+      aria-label="Select all rows of this page"
+      checked={
+        table.getIsAllPageRowsSelected() ||
+        (table.getIsSomePageRowsSelected() && "indeterminate")
+      }
+      onCheckedChange={(checked) =>
+        table.toggleAllPageRowsSelected(checked === true)
+      }
+    />
+  ),
+  cell: ({ row }) => (
+    <Checkbox
+      aria-label="Select row"
+      checked={row.getIsSelected()}
+      disabled={!row.getCanSelect()}
+      onCheckedChange={(checked) => row.toggleSelected(checked === true)}
+    />
+  ),
+}
+
+function SortIcon({ order }: { order?: "asc" | "desc" }) {
+  const Icon = order === "asc" ? ArrowUp : order ? ArrowDown : ArrowUpDown
+  return <Icon aria-hidden className={cn("size-3", !order && "opacity-40")} />
 }

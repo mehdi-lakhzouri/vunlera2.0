@@ -2,7 +2,7 @@ import { keepPreviousData, useQuery } from "@tanstack/react-query";
 
 import { call, callData, http } from "./http";
 import type { BodyOf, GlobalRole, QueryOf } from "./models";
-import { keys, useApiMutation } from "./query";
+import { keys, useApiMutation, useBulkMutation } from "./query";
 
 export type UserFilters = QueryOf<"UsersController_list_v1">;
 
@@ -17,10 +17,11 @@ export const useUsers = (query: UserFilters, enabled = true) =>
 
 const byId = (id: string) => ({ params: { path: { id } } });
 
-export const useUser = (id: string) =>
+export const useUser = (id: string, enabled = true) =>
   useQuery({
     queryKey: [...keys.users, "detail", id],
     queryFn: () => callData(() => http.GET("/api/v1/users/{id}", byId(id))),
+    enabled,
   });
 
 export const useUserSessions = (userId: string) =>
@@ -49,17 +50,25 @@ export const useChangeUserRole = () =>
       callData(() =>
         http.PUT("/api/v1/users/{id}/role", { ...byId(id), body: { role } }),
       ),
-    onUsers("Role changed."),
+    { ...onUsers("Role changed."), inlineError: true },
   );
 
+type Suspension = BodyOf<"UsersController_suspend_v1">;
+
+const suspendUser = ({ id, body }: { id: string; body: Suspension }) =>
+  callData(() => http.POST("/api/v1/users/{id}/suspend", { ...byId(id), body }));
+
 export const useSuspendUser = () =>
-  useApiMutation(
-    ({ id, body }: { id: string; body: BodyOf<"UsersController_suspend_v1"> }) =>
-      callData(() =>
-        http.POST("/api/v1/users/{id}/suspend", { ...byId(id), body }),
-      ),
-    { ...onUsers("User suspended."), inlineError: true },
-  );
+  useApiMutation(suspendUser, {
+    ...onUsers("User suspended."),
+    inlineError: true,
+  });
+
+export const useSuspendUsers = () =>
+  useBulkMutation(suspendUser, {
+    invalidates: [keys.users],
+    done: (count) => `${count} suspended.`,
+  });
 
 export const useReactivateUser = () =>
   useApiMutation(
@@ -82,11 +91,17 @@ export const useResetUserMfa = () =>
     onUsers("Second factors removed."),
   );
 
+const deleteUser = (id: string) =>
+  callData(() => http.DELETE("/api/v1/users/{id}", byId(id)));
+
 export const useDeleteUser = () =>
-  useApiMutation(
-    (id: string) => callData(() => http.DELETE("/api/v1/users/{id}", byId(id))),
-    onUsers("User deleted."),
-  );
+  useApiMutation(deleteUser, onUsers("User deleted."));
+
+export const useDeleteUsers = () =>
+  useBulkMutation(deleteUser, {
+    invalidates: [keys.users],
+    done: (count) => `${count} deleted.`,
+  });
 
 export const useRestoreUser = () =>
   useApiMutation(

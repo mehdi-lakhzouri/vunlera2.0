@@ -33,7 +33,7 @@ export const useResendInvitation = () =>
           params: { path: { id } },
         }),
       ),
-    { invalidates: [keys.invitations] },
+    { invalidates: [keys.invitations], success: "Invitation sent again." },
   );
 
 export const useRevokeInvitation = () =>
@@ -45,7 +45,11 @@ export const useRevokeInvitation = () =>
           body: { reason },
         }),
       ),
-    { invalidates: [keys.invitations], success: "Invitation revoked." },
+    {
+      invalidates: [keys.invitations],
+      success: "Invitation revoked.",
+      inlineError: true,
+    },
   );
 
 /* The recipient has no account yet: these two need no session. */

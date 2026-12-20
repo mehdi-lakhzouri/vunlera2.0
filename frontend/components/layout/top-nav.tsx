@@ -7,7 +7,8 @@ import { ChevronDown, Compass, Moon, Search, Sun } from "lucide-react"
 
 import { CommandMenu } from "@/components/layout/command-menu"
 import { NotificationBell } from "@/components/layout/notification-bell"
-import { UserAvatar, UserMenu } from "@/components/layout/user-menu"
+import { UserMenu } from "@/components/layout/user-menu"
+import { UserAvatar } from "@/components/shared/user-avatar"
 import { useTheme } from "@/components/theme-provider"
 import {
   Breadcrumb,

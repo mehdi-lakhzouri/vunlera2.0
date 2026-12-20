@@ -1,4 +1,4 @@
-import type { GlobalRole } from "@/lib/api/models";
+import type { GlobalRole, ProjectRole } from "@/lib/api/models";
 
 export type Permission =
   | "user:manage"
@@ -32,3 +32,20 @@ export const hasPermission = (
   role: GlobalRole,
   permission: Permission,
 ): boolean => ROLE_PERMISSIONS[role].includes(permission);
+
+export const GLOBAL_ROLES = [
+  "ADMIN",
+  "PENTESTER",
+  "VIEWER",
+] as const satisfies readonly GlobalRole[];
+
+export const PROJECT_ROLES = [
+  "PENTESTER",
+  "VIEWER",
+] as const satisfies readonly ProjectRole[];
+
+export const ROLE_DESCRIPTIONS: Record<GlobalRole, string> = {
+  ADMIN: "manages users, projects and policies",
+  PENTESTER: "works on their projects",
+  VIEWER: "reads their projects",
+};
