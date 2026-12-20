@@ -57,6 +57,15 @@ export const endOfDay = (day: string): string =>
   new Date(`${day}T23:59:59.999`).toISOString()
 
 /**
+ * For `onCloseAutoFocus` of a dialog that has no trigger of its own. Radix would
+ * look for that trigger, and the keyboard would start again from the top.
+ */
+export const returnFocusTo = (element: Element | null) => (event: Event) => {
+  event.preventDefault()
+  if (element instanceof HTMLElement) element.focus()
+}
+
+/**
  * For `onPointerDownOutside` of a dialog or a sheet: only its overlay closes it.
  *
  * Radix waits for the click to end. A second dialog that this click closes is

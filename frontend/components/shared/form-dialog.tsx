@@ -1,3 +1,5 @@
+import * as React from "react"
+
 import { Button } from "@/components/ui/button"
 import {
   Dialog,
@@ -8,7 +10,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog"
 import { FieldGroup } from "@/components/ui/field"
-import { cn } from "@/lib/utils"
+import { cn, returnFocusTo } from "@/lib/utils"
 
 /**
  * An open dialog around one form. Mount it with the form it belongs to: closing
@@ -35,9 +37,12 @@ export function FormDialog({
   className?: string
   children: React.ReactNode
 }) {
+  // Read before a field of the form takes the focus.
+  const [opener] = React.useState(() => document.activeElement)
   return (
     <Dialog open onOpenChange={(open) => !open && onCancel()}>
       <DialogContent
+        onCloseAutoFocus={returnFocusTo(opener)}
         className={cn("max-h-[calc(100dvh-2rem)] overflow-y-auto", className)}
       >
         <DialogHeader>
