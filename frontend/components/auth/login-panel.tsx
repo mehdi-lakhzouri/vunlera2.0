@@ -72,11 +72,10 @@ export function LoginPanel() {
             </h1>
 
             <p className="mt-2.5 max-w-sm text-sm leading-relaxed text-muted-foreground">
-              Sign in to your secure workspace to pick up where the last scan
-              left off.
+              Sign in to your secure workspace to pick up where you left off.
             </p>
 
-            <LoginForm showHeading={false} className="mt-7" />
+            <LoginForm className="mt-7" />
 
             <div className="mt-6 border-t border-border/60 pt-5">
               <Link
@@ -90,8 +89,8 @@ export function LoginPanel() {
           </motion.div>
 
           <p className="mt-4 text-center text-[0.7rem] leading-relaxed text-muted-foreground">
-            Protected by short-lived access tokens and rotating refresh
-            families.
+            Protected by server-side sessions, two-factor authentication and
+            passkeys.
           </p>
         </div>
       </div>

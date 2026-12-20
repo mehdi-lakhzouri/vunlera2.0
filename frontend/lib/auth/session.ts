@@ -1,7 +1,8 @@
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 
 import { meQuery } from "@/lib/api/account";
 import type { CurrentUser } from "@/lib/api/models";
+import { account } from "./auth-client";
 import { hasPermission, type Permission } from "./permissions";
 
 export type SessionStatus =
@@ -31,6 +32,15 @@ export function useSession() {
 export const HOME_PATH = "/dashboard";
 export const LOGIN_PATH = "/login";
 export const MFA_PATH = "/mfa";
+
+/** Reloads the application, so that nothing of the account stays in memory. */
+export function useSignOut() {
+  const { mutate, isPending, isSuccess } = useMutation({
+    mutationFn: account.signOut,
+    onSuccess: () => window.location.assign(LOGIN_PATH),
+  });
+  return { signOut: () => mutate(), isSigningOut: isPending || isSuccess };
+}
 
 /** The page to come back to, if it is one of this application. */
 function requestedPath(): string | null {

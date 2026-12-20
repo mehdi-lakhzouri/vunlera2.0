@@ -1,20 +1,17 @@
 "use client";
 
+import { SessionProvider } from "@/components/auth/session-provider";
 import { ThemeProvider } from "@/components/theme-provider";
-import { TooltipProvider } from "@/components/ui/tooltip";
 import { Toaster } from "@/components/ui/sonner";
-import { AuthProvider } from "@/lib/auth/auth-context";
-import { NotificationsProvider } from "@/lib/notifications/notifications-context";
+import { TooltipProvider } from "@/components/ui/tooltip";
 
 export function Providers({ children }: { children: React.ReactNode }) {
   return (
     <ThemeProvider>
-      <AuthProvider>
-        <NotificationsProvider>
-          <TooltipProvider delayDuration={200}>{children}</TooltipProvider>
-          <Toaster position="top-right" richColors closeButton />
-        </NotificationsProvider>
-      </AuthProvider>
+      <TooltipProvider delayDuration={200}>
+        <SessionProvider>{children}</SessionProvider>
+        <Toaster position="top-right" richColors closeButton />
+      </TooltipProvider>
     </ThemeProvider>
   );
 }

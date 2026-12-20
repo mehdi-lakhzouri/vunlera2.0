@@ -87,7 +87,12 @@ export const account = {
     ),
   /** The authenticator app counts only once `confirmTotp` has succeeded. */
   enableTotp: (password: string) =>
-    withSession(() => unwrap(client.twoFactor.enable({ password }))),
+    withSession(async () => {
+      const result = await unwrap(client.twoFactor.enable({ password }));
+      // The other method sends codes by e-mail, which the API does not offer.
+      if (result.method !== "totp") throw new Error("Unexpected method");
+      return result;
+    }),
   confirmTotp: (code: string) =>
     withSession(() => unwrap(client.twoFactor.verifyTotp({ code }))),
   disableTotp: (password: string) =>
