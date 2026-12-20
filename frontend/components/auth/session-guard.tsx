@@ -79,7 +79,7 @@ export function RequirePermission({
   return can(permission) ? children : <AccessDenied />;
 }
 
-export function AccessDenied({
+function AccessDenied({
   description = "Your role does not allow it. Contact an administrator if you believe this is a mistake.",
 }: {
   description?: string;

@@ -11,7 +11,7 @@ export const emailSchema = z
   .max(254, "This address is too long.")
   .pipe(z.email("Enter a valid email address."));
 
-export const newPasswordSchema = z
+const newPasswordSchema = z
   .string()
   .min(PASSWORD_MIN, `Use at least ${PASSWORD_MIN} characters.`)
   .max(PASSWORD_MAX, `Use at most ${PASSWORD_MAX} characters.`);
@@ -33,7 +33,7 @@ const samePassword = {
   message: "The passwords do not match.",
 };
 
-export const passwordsMatch = (values: {
+const passwordsMatch = (values: {
   newPassword: string;
   confirmPassword: string;
 }) => values.newPassword === values.confirmPassword;

@@ -6,7 +6,6 @@ export type ResponseMeta = Schemas["ResponseMeta"];
 
 export type GlobalRole = Schemas["GlobalRole"];
 export type CurrentUser = Schemas["CurrentUserDto"];
-export type UserRef = Schemas["UserRef"];
 
 export type Profile = Schemas["ProfileDto"];
 export type AccountSecurity = Schemas["AccountSecurityDto"];
@@ -33,7 +32,6 @@ export type EngagementStatus = Schemas["EngagementStatus"];
 export type SecurityPolicy = Schemas["SecurityPolicyDto"];
 
 export type AppNotification = Schemas["NotificationDto"];
-export type NotificationType = Schemas["NotificationType"];
 export type NotificationSeverity = Schemas["NotificationSeverity"];
 
 export type AuditLog = Schemas["AuditLogDto"];

@@ -5,7 +5,7 @@ import type { CurrentUser } from "@/lib/api/models";
 import { account } from "./auth-client";
 import { hasPermission, type Permission } from "./permissions";
 
-export type SessionStatus =
+type SessionStatus =
   | "loading"
   | "authenticated"
   | "anonymous"
@@ -31,7 +31,7 @@ export function useSession() {
 
 export const HOME_PATH = "/dashboard";
 export const LOGIN_PATH = "/login";
-export const MFA_PATH = "/mfa";
+const MFA_PATH = "/mfa";
 
 /** Reloads the application, so that nothing of the account stays in memory. */
 export function useSignOut() {
