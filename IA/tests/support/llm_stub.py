@@ -98,7 +98,10 @@ def llm_stub() -> Generator[LlmStub]:
             except ConnectionError:
                 pass  # The caller gave up: that is what the test wanted.
 
-    server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    class Server(ThreadingHTTPServer):
+        request_queue_size = 64  # Parallel calls connect at the same moment.
+
+    server = Server(("127.0.0.1", 0), Handler)
     thread = Thread(target=server.serve_forever, kwargs={"poll_interval": 0.02}, daemon=True)
     thread.start()
     stub.url = f"http://127.0.0.1:{server.server_port}/v1"
