@@ -1,6 +1,7 @@
 import 'dotenv/config';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { isEmail } from 'class-validator';
+import { withLocalDockerUrls } from '../src/config/local-docker-env';
 import { PASSWORD_MIN_LENGTH } from '../src/core/auth/auth.constants';
 import { hashPassword } from '../src/core/auth/password-hasher';
 import { GlobalRole, PrismaClient } from '../src/generated/prisma/client';
@@ -26,8 +27,12 @@ const DEFAULT_POLICIES = [
   },
 ];
 
+const { DATABASE_URL } = withLocalDockerUrls(process.env);
 const prisma = new PrismaClient({
-  adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL }),
+  adapter: new PrismaPg({
+    connectionString:
+      typeof DATABASE_URL === 'string' ? DATABASE_URL : undefined,
+  }),
 });
 
 /** Public sign-up is disabled, so the first ADMIN has to come from here. */
