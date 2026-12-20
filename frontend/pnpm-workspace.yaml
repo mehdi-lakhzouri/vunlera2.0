@@ -1,0 +1,4 @@
+# Install scripts stay blocked: these packages ship prebuilt binaries.
+allowBuilds:
+  sharp: false
+  unrs-resolver: false
