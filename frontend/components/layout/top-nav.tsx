@@ -44,7 +44,7 @@ function Crumbs() {
 
   return (
     <Breadcrumb className="hidden min-w-0 md:flex">
-      <BreadcrumbList className="flex-nowrap">
+      <BreadcrumbList className="min-w-0 flex-nowrap">
         <BreadcrumbItem>
           <BreadcrumbLink asChild>
             <Link href="/dashboard">SSTM</Link>
@@ -99,7 +99,7 @@ export function TopNav() {
       <CommandMenu open={commandOpen} onOpenChange={setCommandOpen} />
       <header className="sticky top-0 z-40 flex h-14 shrink-0 items-center gap-2 border-b bg-background/95 px-4 backdrop-blur">
         <SidebarTrigger className="-ml-1" />
-        <Separator orientation="vertical" className="h-4" />
+        <Separator orientation="vertical" className="my-auto h-4" />
         <Crumbs />
 
         <div className="ml-auto flex items-center gap-1">

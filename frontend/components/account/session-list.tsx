@@ -74,7 +74,7 @@ export function SessionList({
                   </Badge>
                 ) : null}
               </ItemTitle>
-              <ItemDescription className="line-clamp-none">
+              <ItemDescription className="line-clamp-none wrap-anywhere">
                 {session.ipAddress ?? "Unknown address"} · active{" "}
                 {formatRelativeTime(session.lastActiveAt)} · expires{" "}
                 {formatDateTime(session.expiresAt)}
