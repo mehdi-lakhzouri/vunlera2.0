@@ -82,6 +82,14 @@ describe('redaction helpers', () => {
     });
   });
 
+  it('keeps token counts, which are not credentials', () => {
+    const counts = { maxTokensPerRequest: 4000, input_tokens: 12 };
+    expect(redactObject({ ...counts, accessTokens: ['x'] })).toEqual({
+      ...counts,
+      accessTokens: '[REDACTED]',
+    });
+  });
+
   it.each([
     'Authorization: Bearer abc.def.ghi',
     'GET /reset?token=abc.def.ghi',

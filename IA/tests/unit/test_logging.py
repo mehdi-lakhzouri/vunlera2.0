@@ -63,6 +63,11 @@ def test_redaction_leaves_the_original_untouched():
     assert original["nested"] == {"otp": 123456}
 
 
+def test_token_counts_are_not_credentials():
+    counts = {"max_output_tokens": 4000, "inputTokens": 12}
+    assert redact(counts | {"access_tokens": ["x"]}) == counts | {"access_tokens": "[REDACTED]"}
+
+
 @pytest.mark.parametrize(
     "text",
     [
