@@ -1,0 +1,138 @@
+name: CI
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ia:
+    name: IA (Python)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: IA
+    # Disposable services. The tests refuse any database whose name does not end
+    # in _test, so they cannot reach a development or production one.
+    services: &services
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: vunlera
+          POSTGRES_PASSWORD: vunlera
+        ports: ["55432:5432"]
+        options: --health-cmd "pg_isready -U vunlera" --health-interval 2s --health-retries 20
+      redis:
+        image: redis:7.4-alpine
+        ports: ["56379:6379"]
+        options: --health-cmd "redis-cli ping" --health-interval 2s --health-retries 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: true
+          cache-dependency-glob: IA/uv.lock
+      - run: uv sync --locked
+      - run: uv run ruff format --check
+      - run: uv run ruff check
+      - run: uv run pyright
+      # Includes the migrations: up, down, up again, and `alembic check`.
+      - run: uv run pytest
+      - run: docker build -t vunlera-ai .
+
+  backend:
+    name: backend-next (NestJS)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: backend-next
+    services: *services
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          package_json_file: backend-next/package.json
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: backend-next/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm db:generate
+      - run: pnpm db:validate
+      - run: pnpm lint
+      - run: pnpm typecheck
+      - run: pnpm test
+      # Applies every migration to a new database first.
+      - run: pnpm test:e2e
+      - name: The migrations match the Prisma schema
+        run: pnpm exec prisma migrate diff --from-config-datasource --to-schema prisma/schema --exit-code
+        env:
+          DATABASE_URL: postgresql://vunlera:vunlera@127.0.0.1:55432/vunlera_test
+          REDIS_URL: redis://127.0.0.1:56379/15
+      - run: pnpm build
+
+  frontend:
+    name: frontend (Next.js)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          package_json_file: frontend/package.json
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: frontend/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - run: cp .env.example .env.local
+      - run: pnpm lint
+      - run: pnpm typecheck
+      - run: pnpm test
+      - run: pnpm build
+
+  docker:
+    name: Docker Compose
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    defaults:
+      run:
+        working-directory: docker
+    env:
+      POSTGRES_DB: vunlera
+      POSTGRES_USER: vunlera
+      POSTGRES_PASSWORD: ci-only
+      REDIS_PASSWORD: ci-only
+      QDRANT_API_KEY: ci-only
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: docker compose up -d --wait --wait-timeout 120
+      - name: Nothing listens beyond the loopback interface
+        run: "! docker compose ps --format '{{.Ports}}' | grep -E '0\\.0\\.0\\.0|\\[::\\]'"
+      - name: Redis and Qdrant refuse anonymous clients
+        run: |
+          docker compose exec -T -e REDISCLI_AUTH= redis redis-cli ping | grep NOAUTH
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:6333/collections)" = 401
+          curl -sf -H 'api-key: ci-only' http://127.0.0.1:6333/collections
