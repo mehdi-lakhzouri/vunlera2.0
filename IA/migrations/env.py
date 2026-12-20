@@ -22,8 +22,19 @@ logging.getLogger("alembic").setLevel(logging.INFO)
 settings = load_migration_settings()
 
 
+def _own_schema_only(name: str | None, kind: str, _parents: object) -> bool:
+    # None is the default schema of the connection: the search path makes it ours.
+    return kind != "schema" or name is None
+
+
 def _run(connection: Connection) -> None:
-    context.configure(connection=connection, target_metadata=Base.metadata, compare_type=True)
+    context.configure(
+        connection=connection,
+        target_metadata=Base.metadata,
+        compare_type=True,
+        include_schemas=True,
+        include_name=_own_schema_only,
+    )
     with context.begin_transaction():
         # Two deployments starting together must not migrate at the same time.
         connection.execute(text("SELECT pg_advisory_xact_lock(:id)"), {"id": _LOCK_ID})
