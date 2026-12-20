@@ -1,6 +1,7 @@
 """Validated environment. Nothing else in the application reads os.environ."""
 
 import re
+from base64 import urlsafe_b64decode
 from enum import StrEnum
 from functools import lru_cache
 from typing import Annotated, Any, Literal, Self
@@ -102,6 +103,8 @@ class Settings(_EnvironmentSettings):
     service_auth_secret: SecretStr
     service_auth_previous_secret: SecretStr | None = None
     service_auth_max_ttl_seconds: int = Field(default=60, ge=5, le=300)
+    # Encrypts the API keys of the LLM providers. Losing it means entering them again.
+    credential_encryption_key: SecretStr
     trusted_origins: Annotated[tuple[str, ...], NoDecode] = ()
     request_max_body_bytes: int = Field(default=1_048_576, ge=1_024)
     request_timeout_seconds: float = Field(default=30, gt=0, le=600)
@@ -142,6 +145,17 @@ class Settings(_EnvironmentSettings):
         if secret is not None and len(secret.get_secret_value()) < MIN_SECRET_LENGTH:
             raise ValueError(f"must have at least {MIN_SECRET_LENGTH} characters")
         return secret
+
+    @field_validator("credential_encryption_key")
+    @classmethod
+    def _check_encryption_key(cls, key: SecretStr) -> SecretStr:
+        try:
+            valid = len(urlsafe_b64decode(key.get_secret_value())) == 32
+        except ValueError:
+            valid = False
+        if not valid:
+            raise ValueError("must be 32 random bytes in URL-safe base64")
+        return key
 
     @model_validator(mode="after")
     def _check_consistency(self) -> Self:
