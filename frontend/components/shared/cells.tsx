@@ -15,7 +15,7 @@ export function RowTitle({
   title: string
   subtitle?: React.ReactNode
   media?: React.ReactNode
-  /** Either a page or a panel. */
+  /** Either a page or a panel. Neither: the row cannot be opened. */
   href?: string
   onOpen?: () => void
   mono?: boolean
@@ -30,10 +30,12 @@ export function RowTitle({
           <Link href={href} className={className}>
             {title}
           </Link>
-        ) : (
+        ) : onOpen ? (
           <button type="button" onClick={onOpen} className={className}>
             {title}
           </button>
+        ) : (
+          <span className="block truncate text-sm font-medium">{title}</span>
         )}
         {subtitle ? (
           <p

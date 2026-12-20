@@ -2,7 +2,7 @@ import { keepPreviousData, useQuery } from "@tanstack/react-query";
 
 import { call, callData, http } from "./http";
 import type { BodyOf, ProjectRole, QueryOf } from "./models";
-import { keys, useApiMutation } from "./query";
+import { keys, useApiMutation, useBulkMutation } from "./query";
 
 export type ProjectFilters = QueryOf<"ProjectsController_list_v1">;
 export type MemberFilters = QueryOf<"ProjectsController_listMembers_v1">;
@@ -24,7 +24,7 @@ export const useProject = (id: string) =>
     queryFn: () => callData(() => http.GET("/api/v1/projects/{id}", byId(id))),
   });
 
-export const useProjectMembers = (id: string, query: MemberFilters) =>
+export const useProjectMembers = (id: string, query: MemberFilters = {}) =>
   useQuery({
     queryKey: [...keys.projects, "members", id, query],
     queryFn: ({ signal }) =>
@@ -74,12 +74,17 @@ export const useTransferProject = () =>
     { ...onProjects("Ownership transferred."), inlineError: true },
   );
 
+const archiveProject = (id: string) =>
+  callData(() => http.POST("/api/v1/projects/{id}/archive", byId(id)));
+
 export const useArchiveProject = () =>
-  useApiMutation(
-    (id: string) =>
-      callData(() => http.POST("/api/v1/projects/{id}/archive", byId(id))),
-    onProjects("Project archived."),
-  );
+  useApiMutation(archiveProject, onProjects("Project archived."));
+
+export const useArchiveProjects = () =>
+  useBulkMutation(archiveProject, {
+    invalidates: [keys.projects],
+    done: (count) => `${count} archived.`,
+  });
 
 export const useUnarchiveProject = () =>
   useApiMutation(
@@ -88,12 +93,17 @@ export const useUnarchiveProject = () =>
     onProjects("Project active again."),
   );
 
+const deleteProject = (id: string) =>
+  callData(() => http.DELETE("/api/v1/projects/{id}", byId(id)));
+
 export const useDeleteProject = () =>
-  useApiMutation(
-    (id: string) =>
-      callData(() => http.DELETE("/api/v1/projects/{id}", byId(id))),
-    onProjects("Project deleted."),
-  );
+  useApiMutation(deleteProject, onProjects("Project deleted."));
+
+export const useDeleteProjects = () =>
+  useBulkMutation(deleteProject, {
+    invalidates: [keys.projects],
+    done: (count) => `${count} deleted.`,
+  });
 
 export const useRestoreProject = () =>
   useApiMutation(

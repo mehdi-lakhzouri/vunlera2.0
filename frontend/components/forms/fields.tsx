@@ -259,7 +259,8 @@ export function CheckboxField<T extends FieldValues>({
   name,
   label,
   description,
-}: BaseProps<T>) {
+  disabled,
+}: BaseProps<T> & { disabled?: boolean }) {
   const id = React.useId();
   return (
     <Controller
@@ -270,6 +271,7 @@ export function CheckboxField<T extends FieldValues>({
           <Checkbox
             {...field}
             id={id}
+            disabled={disabled}
             checked={value}
             onCheckedChange={(checked) => onChange(checked === true)}
           />
@@ -322,23 +324,22 @@ export function SubmitButton({
   );
 }
 
-/** Puts what the API refused next to the fields, and a summary in `root`. */
+/** Puts what the API refused next to the fields, and the rest in `root`. */
 export function showErrors<T extends FieldValues>(
   error: unknown,
   setError: UseFormSetError<T>,
   fields: readonly Path<T>[] = [],
+  /** Fields that have another name in the API. */
+  renamed: Record<string, Path<T>> = {},
 ): void {
-  if (isApiError(error, "VALIDATION_ERROR")) {
-    const known = error.issues.filter(({ field }) =>
-      (fields as readonly string[]).includes(field),
-    );
-    for (const { field, messages } of known) {
-      setError(field as Path<T>, { message: messages[0] });
-    }
-    const unknown = error.issues.find((issue) => !known.includes(issue));
-    if (known.length > 0 && !unknown) return;
-    setError("root", { message: unknown?.messages[0] ?? errorMessage(error) });
-    return;
+  const issues = isApiError(error, "VALIDATION_ERROR") ? error.issues : [];
+  let unplaced: string | undefined;
+  for (const { field, messages } of issues) {
+    const name = renamed[field] ?? fields.find((known) => known === field);
+    if (name) setError(name, { message: messages[0] });
+    else unplaced ??= messages[0];
   }
-  setError("root", { message: errorMessage(error) });
+  if (unplaced || issues.length === 0) {
+    setError("root", { message: unplaced ?? errorMessage(error) });
+  }
 }
