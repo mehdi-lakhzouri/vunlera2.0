@@ -168,7 +168,7 @@ class LlmService:
         candidates = [profile.primary_model]
         if policy.fallback_enabled and profile.fallback_model:
             candidates.append(profile.fallback_model)
-        models = [m for m in candidates if _is_approved(m, policy, structured=structured)]
+        models = [m for m in candidates if _is_approved(m, structured=structured)]
         if not models:
             raise LlmError(
                 LlmErrorCode.NOT_CONFIGURED, f"No approved model can serve the {name} profile."
@@ -287,12 +287,10 @@ class LlmService:
             )
 
 
-def _is_approved(model: AiModel, policy: AiPolicy, *, structured: bool) -> bool:
-    allowed = policy.allowed_provider_ids
+def _is_approved(model: AiModel, *, structured: bool) -> bool:
     return (
         model.enabled
         and model.provider.enabled
-        and (allowed is None or model.provider_id in allowed)
         and (not structured or Capabilities.model_validate(model.capabilities).structured_outputs)
     )
 

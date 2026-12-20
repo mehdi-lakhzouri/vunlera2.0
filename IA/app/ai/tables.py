@@ -17,11 +17,10 @@ from sqlalchemy import (
     String,
     Text,
     UniqueConstraint,
-    Uuid,
     func,
     text,
 )
-from sqlalchemy.dialects.postgresql import ARRAY, JSONB
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.ai.enums import ModelType, ProfileName, ProviderStatus, ProviderType, UsageStatus
@@ -168,8 +167,6 @@ class AiPolicy(_MutableEntity, Base):
     max_tokens_per_request: Mapped[int]
     max_requests_per_minute: Mapped[int]
     max_concurrent_requests: Mapped[int]
-    # NULL: every enabled provider.
-    allowed_provider_ids: Mapped[list[UUID] | None] = mapped_column(ARRAY(Uuid))
     fallback_enabled: Mapped[bool]
     sensitive_data_redaction: Mapped[bool]
     enabled: Mapped[bool]

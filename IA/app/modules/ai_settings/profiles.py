@@ -41,7 +41,7 @@ class ProfileSettings(ApiModel):
     primary_model_id: UUID
     fallback_model_id: UUID | None = None
     temperature: Annotated[float, Field(ge=0, le=2)] | None = None
-    max_output_tokens: Annotated[int, Field(gt=0)] | None = None
+    max_output_tokens: Annotated[int, Field(ge=1)] | None = None
     timeout_seconds: int = Field(default=60, ge=1, le=300)
     max_retries: int = Field(default=2, ge=0, le=5)
     enabled: bool = True

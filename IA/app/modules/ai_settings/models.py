@@ -30,7 +30,7 @@ router = APIRouter(prefix="/models", tags=["AI models"])
 Identifier = Annotated[str, Field(pattern=r"^[\w][\w.:/@-]{0,159}$", examples=["gpt-5-mini"])]
 DisplayName = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=120)]
 Description = Annotated[str, Field(max_length=500)]
-Tokens = Annotated[int, Field(gt=0, le=100_000_000)]
+Tokens = Annotated[int, Field(ge=1, le=100_000_000)]
 Price = Annotated[Decimal, Field(ge=0, le=10_000, decimal_places=6)]
 
 
