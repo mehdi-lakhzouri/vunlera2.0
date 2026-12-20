@@ -76,8 +76,32 @@ jobs:
       - run: pnpm lint
       - run: pnpm typecheck
       - run: pnpm test
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: true
+          cache-dependency-glob: IA/uv.lock
+      - name: Start the Python service on its own disposable database
+        working-directory: IA
+        run: |
+          psql "$DATABASE_SERVER/postgres" -c 'CREATE DATABASE vunlera_live_test'
+          DATABASE_ADMIN_URL="$DATABASE_SERVER/vunlera_live_test" uv run --locked python -m scripts.bootstrap_database
+          uv run alembic upgrade head
+          nohup uv run python -m app.main > /tmp/ia.log 2>&1 &
+          curl -sf --retry 30 --retry-connrefused --retry-delay 1 http://127.0.0.1:8000/api/v1/health/ready \
+            || { cat /tmp/ia.log; exit 1; }
+        env:
+          DATABASE_SERVER: postgresql://vunlera:vunlera@127.0.0.1:55432
+          DATABASE_URL: postgresql://ai_live:ci-runtime@127.0.0.1:55432/vunlera_live_test
+          DATABASE_MIGRATION_URL: postgresql://ai_live_migrator:ci-migrator@127.0.0.1:55432/vunlera_live_test
+          REDIS_URL: redis://127.0.0.1:56379/14
+          SERVICE_AUTH_SECRET: &live-secret ci-only-service-secret-0123456789abcdef
+          # 32 bytes that only ever encrypt a fake key.
+          CREDENTIAL_ENCRYPTION_KEY: dGVzdC1vbmx5LWVuY3J5cHRpb24ta2V5LTMyLWJ5dGU=
       # Applies every migration to a new database first.
       - run: pnpm test:e2e
+        env:
+          TEST_AI_SERVICE_URL: http://127.0.0.1:8000
+          TEST_AI_SERVICE_SECRET: *live-secret
       - name: The migrations match the Prisma schema
         run: pnpm exec prisma migrate diff --from-config-datasource --to-schema prisma/schema --exit-code
         env:
