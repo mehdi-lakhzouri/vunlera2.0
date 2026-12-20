@@ -141,7 +141,9 @@ describe('Security (e2e)', () => {
       const routes = Object.entries(paths).flatMap(([path, methods]) =>
         Object.keys(methods).map((method) => `${method.toUpperCase()} ${path}`),
       );
-      expect(routes.sort()).toEqual(
+      // Better Auth's are listed in sessions.e2e-spec.ts.
+      const ours = routes.filter((route) => !route.includes(`${AUTH}/`));
+      expect(ours.sort()).toEqual(
         [...PUBLIC, ...EVERYONE, ...ADMIN_ONLY].sort(),
       );
     });

@@ -118,7 +118,7 @@ export class TestApp {
     const nest = module.createNestApplication<NestExpressApplication>({
       bodyParser: false,
     });
-    configureApp(nest);
+    await configureApp(nest);
     // Listening for good: supertest would otherwise open and close the server
     // around each request, which breaks simultaneous ones.
     await nest.listen(0, '127.0.0.1');

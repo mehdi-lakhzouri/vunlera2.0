@@ -103,10 +103,12 @@ const SIGNED_IN_PATHS: ReadonlySet<string> = new Set([
  * roles and sessions have their own controllers, which audit in the same
  * transaction.
  */
-const isOffered = (path: string): boolean =>
+export const isOffered = (path: string): boolean =>
   OPEN_PATHS.has(path) ||
   ENROLMENT_PATHS.has(path) ||
   SIGNED_IN_PATHS.has(path);
+
+export const needsSession = (path: string): boolean => !OPEN_PATHS.has(path);
 
 /** Critical: identity must have been proven recently. */
 const FRESH_SESSION_PATHS: ReadonlySet<string> = new Set([

@@ -312,5 +312,22 @@ describe('Sessions and account recovery (e2e)', () => {
       '/two-factor/verify-totp',
       '/verify-email',
     ]);
+
+    // Swagger documents the same ones.
+    const docs = await app.browser().get('/api/docs-json').expect(200);
+    const { paths, components } = docs.body as {
+      paths: Record<string, object>;
+      components: { schemas: Record<string, object> };
+    };
+    const documented = Object.keys(paths)
+      .filter((path) => path.startsWith(`${AUTH}/`))
+      .map((path) => path.slice(AUTH.length).replace(/\{(\w+)\}/g, ':$1'));
+    expect(documented.sort()).toEqual([...offered].sort());
+    const text = JSON.stringify(docs.body);
+    for (const [, name] of text.matchAll(/#\/components\/schemas\/(\w+)/g)) {
+      expect(components.schemas).toHaveProperty(name);
+    }
+    expect(text).not.toContain('"null"');
+    expect(text).not.toContain('bearerAuth');
   });
 });

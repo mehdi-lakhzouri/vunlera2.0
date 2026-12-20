@@ -1,0 +1,186 @@
+# Frontend integration
+
+How a browser application signs users in and calls this API. Every route, with
+its parameters, is in Swagger at `/api/docs`.
+
+## Calling the API
+
+- Send cookies: `credentials: 'include'`. The session is an `HttpOnly` cookie,
+  so there is no token to store or to read.
+- The origin of the page must be in `TRUSTED_ORIGINS`. Browsers send `Origin`
+  themselves; writes from any other origin get `403`.
+- The frontend and the API must share a site, such as `app.example.com` and
+  `api.example.com`: the cookies are `SameSite=Lax`.
+
+There are two response formats:
+
+|                   | Vunlera routes                                            | Better Auth, `/api/v1/auth/*` |
+| ----------------- | --------------------------------------------------------- | ----------------------------- |
+| Success           | `{ data, meta, error: null }`                             | The result itself             |
+| Failure           | `{ data: null, meta, error: { code, message, details } }` | `{ code, message }`           |
+| Too many requests | `429`, `Retry-After`                                      | `429`, `X-Retry-After`        |
+
+Branch on `code`, never on `message`. On validation errors `details` lists
+`{ field, messages }`. Show `meta.requestId` with unexpected errors: it finds the
+request in the logs and in the audit trail.
+
+Lists take `page` and `limit` (100 at most) and return `meta.pagination` with
+`page`, `limit`, `total` and `totalPages`.
+
+The official client works too: `createAuthClient` from `better-auth/client` with
+`baseURL: '<API>/api/v1/auth'`, `twoFactorClient()` and `passkeyClient()`. Only
+the routes shown in Swagger answer; the others give `404`.
+
+## After each page load
+
+`GET /users/me` gives the user, the role and `mfaStatus`. It answers `401` without
+a session.
+
+| `mfaStatus`           | Meaning                                  | Show                      |
+| --------------------- | ---------------------------------------- | ------------------------- |
+| `satisfied`           | Nothing missing                          | The application           |
+| `enrollment_required` | The role needs a second factor, none yet | Set-up of a second factor |
+| `step_up_required`    | Password only, but a factor exists       | Sign-in with that factor  |
+
+Until it is `satisfied`, other routes answer `403` with
+`MFA_ENROLLMENT_REQUIRED` or `MFA_STEP_UP_REQUIRED`. A policy can change while a
+session is open, so handle both codes everywhere, and `401` as well.
+
+## Sign-in
+
+1. `POST /auth/sign-in/email` with `email` and `password`, and the CAPTCHA token.
+2. `{ "twoFactorRedirect": true }` means there is no session yet. Ask for the code:
+   - `POST /auth/two-factor/verify-totp` with `code`, and `trustDevice: true` to
+     skip this step for 7 days on this browser;
+   - or `POST /auth/two-factor/verify-backup-code` with a recovery code.
+3. Read `GET /users/me`.
+
+| Code                                 | Status | What to do                                            |
+| ------------------------------------ | ------ | ----------------------------------------------------- |
+| `INVALID_EMAIL_OR_PASSWORD`          | 401    | Same message whether or not the account exists        |
+| `EMAIL_NOT_VERIFIED`                 | 403    | A new link has been sent                              |
+| `BANNED_USER`                        | 403    | Suspended: contact an administrator                   |
+| `ACCOUNT_TEMPORARILY_LOCKED`         | 429    | Wait 15 minutes, or reset the password                |
+| `INVALID_CODE`                       | 401    | Ask for the code again                                |
+| `TOTP_CODE_ALREADY_USED`             | 401    | **Back to the password**, then wait for the next code |
+| `INVALID_TWO_FACTOR_COOKIE`          | 401    | Back to the password: this step expired               |
+| `TOO_MANY_ATTEMPTS_REQUEST_NEW_CODE` | 400    | Back to the password                                  |
+
+An authenticator code works once. The code that finished the set-up cannot be
+used again to sign in within the same 30 seconds.
+
+`POST /auth/sign-out` ends the session.
+
+## CAPTCHA
+
+When `TURNSTILE_SECRET_KEY` is set, `/auth/sign-in/email` and
+`/auth/request-password-reset` need the token of the Cloudflare Turnstile widget
+in the `x-captcha-response` header.
+
+A token is valid for 5 minutes and for one request: reset the widget after every
+attempt, failed ones included.
+
+| Code                  | Status | Meaning                                            |
+| --------------------- | ------ | -------------------------------------------------- |
+| `MISSING_RESPONSE`    | 400    | No token                                           |
+| `VERIFICATION_FAILED` | 403    | Invalid, expired or already used: reset the widget |
+| `UNKNOWN_ERROR`       | 500    | Cloudflare did not answer: try again later         |
+
+## Second factors
+
+`GET /users/me/security` gives what is set up, the recovery codes left and
+`freshUntil`.
+
+**Authenticator app**
+
+1. `POST /auth/two-factor/enable` with `password` returns `totpURI`, to show as a
+   QR code, and `backupCodes`, shown this once.
+2. `POST /auth/two-factor/verify-totp` with the first `code` turns it on.
+
+**Passkey**, which counts as two factors:
+
+```js
+const options = await get('/auth/passkey/generate-register-options');
+const credential = await navigator.credentials.create({
+  publicKey: PublicKeyCredential.parseCreationOptionsFromJSON(options),
+});
+await post('/auth/passkey/verify-registration', {
+  response: credential.toJSON(),
+  name: 'Work laptop',
+});
+```
+
+To sign in, without a password:
+
+```js
+const options = await get('/auth/passkey/generate-authenticate-options');
+const credential = await navigator.credentials.get({
+  publicKey: PublicKeyCredential.parseRequestOptionsFromJSON(options),
+});
+await post('/auth/passkey/verify-authentication', {
+  response: credential.toJSON(),
+});
+```
+
+Get new options for every attempt. The browser throws `NotAllowedError` when the
+user cancels or the PIN or biometrics fail. The page must be on `PASSKEY_RP_ID` or
+one of its subdomains.
+
+**Removing one**: `POST /auth/two-factor/disable` with `password`, or
+`POST /auth/passkey/delete-passkey` with `id`. `409 MFA_REQUIRED_BY_POLICY` means it
+is the last factor of a role that needs one: offer to add another first.
+
+## Critical actions
+
+Changing factors, the e-mail address, a role or a security policy, resetting
+someone's MFA and permanent deletions need an identity proven less than 15 minutes
+ago. Otherwise they answer `403 SESSION_NOT_FRESH`:
+
+1. Ask for the password, and for a new code when the account has an authenticator
+   app.
+2. `POST /sessions/current/reauthenticate` with `password` and `code`.
+3. Repeat the request.
+
+| Code                         | Status | What to do                                   |
+| ---------------------------- | ------ | -------------------------------------------- |
+| `MFA_CODE_REQUIRED`          | 400    | Ask for the code as well                     |
+| `REAUTHENTICATION_FAILED`    | 403    | Wrong password or code, or code already used |
+| `PASSKEY_REQUIRED`           | 409    | Only passkeys: sign in again with one        |
+| `ACCOUNT_TEMPORARILY_LOCKED` | 429    | Failures count towards the sign-in lockout   |
+
+## Pages that e-mails open
+
+| Page                         | What it does                                                      |
+| ---------------------------- | ----------------------------------------------------------------- |
+| `/accept-invitation#token=…` | Activates an invited account                                      |
+| `/forgot-password`           | `POST /auth/request-password-reset` with `email` and `redirectTo` |
+| `/reset-password?token=…`    | `POST /auth/reset-password` with `token` and `newPassword`        |
+
+- **Invitation**: read the token after the `#`, then remove it from the address
+  bar. `POST /invitations/preview` with `token` gives the address, role and project;
+  `POST /invitations/accept` with `token`, the name and the `password` creates the
+  account. No session is opened: continue with the sign-in.
+- **Reset**: `redirectTo` is the address of the `/reset-password` page. The answer
+  is the same whether or not the account exists. With an expired link the page
+  receives `?error=INVALID_TOKEN` instead of the token. Every session is closed.
+- **New address**: `POST /auth/change-email` with `newEmail` and `callbackURL`. The
+  current address approves, then the new one confirms. Both links go through the
+  API, which redirects to `callbackURL`, with `?error=…` when a link is not valid.
+  The change closes every session.
+
+Passwords have 12 to 128 characters. `PASSWORD_COMPROMISED` means that the password
+is known from a data breach: ask for another one.
+
+## Notifications
+
+`GET /notifications/unread-count` for the badge, `GET /notifications` for the list
+(filters `unread`, `type`, `severity`), `POST /notifications/:id/read` and
+`POST /notifications/read-all`. There is no push: poll the count, for example every
+minute. Polling counts as activity and postpones the idle timeout, so stop it when
+the page is hidden.
+
+## Roles
+
+Hide what a role cannot do, but do not rely on it: the API decides. `ADMIN`
+administers; `PENTESTER` and `VIEWER` only see their own account and projects.
+Audit trail, users, invitations and policies answer `403 FORBIDDEN` to them.

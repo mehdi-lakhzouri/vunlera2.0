@@ -6,6 +6,8 @@ It covers identity and access: accounts, invitations, sessions, second factors,
 projects and their members, notifications and the audit trail. ZAP scanning and
 the AI pipelines are not here yet.
 
+Building a client? See [docs/frontend-integration.md](docs/frontend-integration.md).
+
 ## Setup
 
 Requires Node.js 24.9 or later (the unit tests load ES modules with `require`),
@@ -52,6 +54,7 @@ src/core/          Prisma, Redis, logging, health, mail, auth
 src/modules/       audit, security policies, users, sessions, account security, invitations,
                    notifications, projects, project access
 test/              end-to-end tests
+docs/              guide for the frontend
 ```
 
 ## Conventions
@@ -122,7 +125,11 @@ Authenticator app, recovery codes and passkeys are Better Auth's, under
 `GET /users/me/security` shows what is set up and how many codes are left.
 
 - When the policy of the role requires MFA, a session without it can only enrol,
-  and the last factor cannot be removed.
+  and the last factor cannot be removed. Database triggers have the last word, so
+  that simultaneous removals cannot leave an account without any.
+- A code of the authenticator app works once, at sign-in, set-up and
+  reauthentication. Redis remembers it for all instances; if Redis is down, codes
+  are refused.
 - Critical actions need an identity proven less than 15 minutes ago: changing
   factors or the e-mail address, roles, MFA resets, permanent deletions.
   `SESSION_NOT_FRESH` is answered by `POST /sessions/current/reauthenticate`.
@@ -140,7 +147,8 @@ Authenticator app, recovery codes and passkeys are Better Auth's, under
 One row per role: `mfaRequired`, `idleTimeoutMinutes` and `sessionMaxMinutes`
 (5 to 1440, idle at most the maximum). `PATCH /security-policies/:role` takes
 effect on the next request of every open session, is audited with the old and new
-values, and notifies the other ADMINs. MFA cannot be turned off for ADMIN.
+values, and notifies the other ADMINs. MFA cannot be turned off for ADMIN, not even
+in the database.
 
 ## Notifications
 
@@ -152,6 +160,20 @@ The owner of an account is also told by e-mail when its password, address, role 
 second factors change, and when it is locked, suspended or active again
 (`SecurityAlertsService`). An address change is announced to the previous address.
 The e-mail gives the IP address and device, except for what an ADMIN did.
+
+## E-mails
+
+Each e-mail has a text part, written next to the code that sends it, and an HTML
+part from a Handlebars template in `src/core/mail/templates`. Values are escaped
+and the logo is attached. The `User-Agent` is summed up ("Edge on Windows"), never
+quoted, because whoever sends the request chooses it. The tests render every e-mail
+and fail when a variable is missing.
+
+## CAPTCHA
+
+With `TURNSTILE_SECRET_KEY`, sign-in and password reset requests need a Cloudflare
+Turnstile token, checked before the password. Without an answer from Cloudflare
+they are refused.
 
 ## Audit
 
@@ -200,8 +222,8 @@ ADMIN manages projects, owners and members. The owner and the members read them.
 
 ## Migrations
 
-`prisma/migrations/*_integrity_rules` holds partial unique indexes, checks and
-triggers written by hand. Read every generated migration before applying it, and
+`*_integrity_rules` and `*_second_factor_rules` in `prisma/migrations` hold partial
+unique indexes, checks and triggers written by hand. Read every generated migration before applying it, and
 make sure it does not drop them.
 
 ## Tests
@@ -224,3 +246,10 @@ docker run -d --rm --name vunlera-test-redis -p 127.0.0.1:56379:6379 redis:7.4-a
 ```
 
 Set `TEST_DATABASE_URL` and `TEST_REDIS_URL` to use others.
+
+The passkey tests drive an installed browser with a virtual authenticator:
+Microsoft Edge on Windows, Google Chrome elsewhere. `TEST_BROWSER_CHANNEL` selects
+another [Playwright channel](https://playwright.dev/docs/browsers).
+
+Cloudflare is simulated, except with `TEST_TURNSTILE_LIVE=true`, which also asks
+the real service with Cloudflare's public test keys.
