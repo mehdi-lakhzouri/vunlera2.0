@@ -43,6 +43,12 @@ export function initials(name: string): string {
     .toUpperCase()
 }
 
+/** `2026-12-31`, in the time zone of the browser. */
+export function toDay(date: Date): string {
+  const pad = (value: number) => String(value).padStart(2, "0")
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`
+}
+
 /** A day such as "2026-12-31" covers the 24 hours of the browser's time zone. */
 export const startOfDay = (day: string): string =>
   new Date(`${day}T00:00:00`).toISOString()

@@ -19,6 +19,7 @@ export function FormDialog({
   description,
   onSubmit,
   onCancel,
+  back,
   submit,
   className,
   children,
@@ -27,6 +28,8 @@ export function FormDialog({
   description: string
   onSubmit: React.FormEventHandler
   onCancel: () => void
+  /** Returns to the previous step, for a form that has several. */
+  back?: React.ReactNode
   /** The button that sends the form. */
   submit: React.ReactNode
   className?: string
@@ -51,6 +54,7 @@ export function FormDialog({
         >
           <FieldGroup>{children}</FieldGroup>
           <DialogFooter className="mt-6">
+            {back ? <div className="grid sm:mr-auto">{back}</div> : null}
             <Button type="button" variant="outline" onClick={onCancel}>
               Cancel
             </Button>
