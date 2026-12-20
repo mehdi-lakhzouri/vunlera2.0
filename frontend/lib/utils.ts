@@ -49,3 +49,19 @@ export const startOfDay = (day: string): string =>
 
 export const endOfDay = (day: string): string =>
   new Date(`${day}T23:59:59.999`).toISOString()
+
+/**
+ * For `onPointerDownOutside` of a dialog or a sheet: only its overlay closes it.
+ *
+ * Radix waits for the click to end. A second dialog that this click closes is
+ * then gone, and the one below would take the click for its own and close too.
+ */
+export function closeFromOverlayOnly(
+  event: CustomEvent<{ originalEvent: PointerEvent }>
+): void {
+  const { target } = event.detail.originalEvent
+  const isOverlay =
+    target instanceof Element &&
+    target.matches("[data-slot$=-overlay][data-state=open]")
+  if (!isOverlay) event.preventDefault()
+}
