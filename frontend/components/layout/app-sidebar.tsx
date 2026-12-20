@@ -81,9 +81,9 @@ function NavGroup({ label, items }: { label: string; items: NavItem[] }) {
 }
 
 export function AppSidebar() {
-  const { state } = useSidebar()
+  const { state, isMobile } = useSidebar()
   const { user, can } = useSession()
-  const isCollapsed = state === "collapsed"
+  const isCollapsed = state === "collapsed" && !isMobile
   const adminItems = visibleItems(ADMIN_NAV, can)
 
   return (
@@ -91,10 +91,15 @@ export function AppSidebar() {
       <SidebarHeader className="border-b border-sidebar-border pb-2">
         <SidebarMenu>
           <SidebarMenuItem>
-            <SidebarMenuButton size="lg" asChild tooltip="Smart Security Testing">
+            <SidebarMenuButton
+              size="lg"
+              asChild
+              tooltip="Vunlera IA"
+              className="[&_svg]:size-auto"
+            >
               <Link
                 href="/dashboard"
-                aria-label="Open Smart Security Testing dashboard"
+                aria-label="Vunlera IA dashboard"
                 className={cn(
                   "flex w-full items-center",
                   isCollapsed ? "justify-center" : "justify-start",
