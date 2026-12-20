@@ -1,0 +1,52 @@
+"""Alembic environment. Sees one schema, so the IAM tables of backend-next in
+`public` can neither be compared nor altered."""
+
+import asyncio
+import logging
+
+from alembic import context
+from sqlalchemy import Connection, text
+from sqlalchemy.ext.asyncio import create_async_engine
+from sqlalchemy.pool import NullPool
+
+from app.core.config import load_migration_settings
+from app.core.database import Base, async_url
+
+# Import here the module of each feature that defines tables.
+
+_LOCK_ID = 7_310_442_001
+
+logging.basicConfig(level=logging.WARNING, format="%(levelname)s [%(name)s] %(message)s")
+logging.getLogger("alembic").setLevel(logging.INFO)
+
+settings = load_migration_settings()
+
+
+def _run(connection: Connection) -> None:
+    context.configure(connection=connection, target_metadata=Base.metadata, compare_type=True)
+    with context.begin_transaction():
+        # Two deployments starting together must not migrate at the same time.
+        connection.execute(text("SELECT pg_advisory_xact_lock(:id)"), {"id": _LOCK_ID})
+        context.run_migrations()
+
+
+async def _run_online() -> None:
+    engine = create_async_engine(
+        async_url(str(settings.database_migration_url)),
+        poolclass=NullPool,
+        connect_args={
+            "server_settings": {
+                "application_name": "vunlera-ai-migrations",
+                "search_path": settings.database_schema,
+                "lock_timeout": "10000",
+            }
+        },
+    )
+    async with engine.connect() as connection:
+        await connection.run_sync(_run)
+    await engine.dispose()
+
+
+if context.is_offline_mode():
+    raise SystemExit("Offline mode is not supported: run the migrations against a database.")
+asyncio.run(_run_online())

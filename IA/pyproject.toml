@@ -1,0 +1,68 @@
+[project]
+name = "vunlera-ai"
+version = "0.1.0"
+description = "Vunlera Security & AI Engine"
+readme = "README.md"
+requires-python = ">=3.13,<3.14"
+dependencies = [
+    "alembic>=1.20.1",
+    "asyncpg>=0.32.0",
+    "celery[redis]>=5.7.0",
+    "fastapi>=0.168.3",
+    "pydantic-settings>=2.16.4",
+    "pyjwt>=2.15.1",
+    "python-dotenv>=1.2.4",
+    "qdrant-client>=1.20.1",
+    "redis>=8.2.1",
+    "rich>=15.0.0",
+    "sqlalchemy[asyncio]>=2.1.10",
+    "structlog>=26.1.0",
+    "uvicorn>=0.58.0",
+]
+
+[dependency-groups]
+dev = [
+    "asyncpg-stubs>=0.32.0",
+    "celery-types>=0.26.0",
+    "httpx>=0.29.0",
+    "pyright>=1.1.414",
+    "pytest>=9.2.0",
+    "pytest-asyncio>=1.5.0",
+    "ruff>=0.17.8",
+]
+
+[tool.uv]
+package = false
+
+[tool.ruff]
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "N", "UP", "B", "A", "C4", "S", "ASYNC", "SIM", "PT", "RET", "ARG", "TC", "PL", "RUF"]
+ignore = [
+  "PLR0913", # argument count
+  "PLR2004", # HTTP statuses are clearer as numbers
+  "TC001", "TC002", "TC003", # FastAPI and Pydantic read annotations at run time
+  "A005", # app.core.logging is always imported by its full name
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S", "ARG001"]
+
+[tool.pyright]
+include = ["app", "migrations", "scripts", "tests"]
+typeCheckingMode = "strict"
+# Redis, PyJWT and Celery only publish partial types.
+reportUnknownMemberType = false
+executionEnvironments = [
+  { root = "tests", extraPaths = ["."], reportUnknownParameterType = false, reportMissingParameterType = false, reportUnknownArgumentType = false, reportUnknownVariableType = false, reportUnknownLambdaType = false, reportMissingTypeArgument = false, reportUnusedFunction = false, reportPrivateUsage = false },
+]
+venvPath = "."
+venv = ".venv"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+addopts = "--strict-markers --strict-config"
+filterwarnings = ["error"]
