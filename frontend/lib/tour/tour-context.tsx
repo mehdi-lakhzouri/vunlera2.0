@@ -3,8 +3,7 @@
 import * as React from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { useAuth } from "@/lib/auth/auth-context";
-import { DASHBOARD_PATH } from "@/lib/auth/onboarding";
+import { HOME_PATH, useSession } from "@/lib/auth/session";
 import { readTourStatus, writeTourStatus } from "@/lib/tour/tour-storage";
 import { resolveTourSteps, tourPositionFor, type TourStep } from "@/lib/tour/steps";
 import { TourToastCard } from "@/components/tour/tour-toast-card";
@@ -31,7 +30,7 @@ const TourContext = React.createContext<TourContextValue | null>(null);
 const TOUR_TOAST_ID = "product-tour";
 
 export function TourProvider({ children }: { children: React.ReactNode }) {
-  const { user } = useAuth();
+  const { user, can } = useSession();
   const pathname = usePathname();
   const router = useRouter();
 
@@ -39,7 +38,9 @@ export function TourProvider({ children }: { children: React.ReactNode }) {
   const [rawStepIndex, setStepIndex] = React.useState(0);
 
   const steps = React.useMemo(
-    () => resolveTourSteps(user?.role === "ADMIN"),
+    () => resolveTourSteps(can),
+    // `can` depends on nothing else.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
     [user?.role],
   );
 
@@ -68,12 +69,12 @@ export function TourProvider({ children }: { children: React.ReactNode }) {
 
   const skip = React.useCallback(() => {
     setPhase("skipped");
-    if (user) writeTourStatus(user.id, "skipped");
+    if (user) writeTourStatus(user.userId, "skipped");
   }, [user]);
 
   const finish = React.useCallback(() => {
     setPhase("completed");
-    if (user) writeTourStatus(user.id, "completed");
+    if (user) writeTourStatus(user.userId, "completed");
   }, [user]);
 
   // Drive navigation only when the tour itself advances the step (start /
@@ -89,16 +90,15 @@ export function TourProvider({ children }: { children: React.ReactNode }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [phase, stepIndex, steps, router]);
 
-  // Auto-offer once per eligible user, the first time they land on the
+  // Auto-offer once per user, the first time they land on the
   // dashboard, unless this browser already recorded a skipped/completed tour
   // for them.
   const hasAutoOfferedRef = React.useRef(false);
   React.useEffect(() => {
     if (!user) return;
-    if (user.role !== "ADMIN" && user.role !== "PENTESTER") return;
-    if (pathname !== DASHBOARD_PATH) return;
+    if (pathname !== HOME_PATH) return;
     if (hasAutoOfferedRef.current) return;
-    if (readTourStatus(user.id)) return;
+    if (readTourStatus(user.userId)) return;
     hasAutoOfferedRef.current = true;
     // eslint-disable-next-line react-hooks/set-state-in-effect
     start();
@@ -165,7 +165,7 @@ export function TourProvider({ children }: { children: React.ReactNode }) {
   }, [phase, stepIndex, steps, pathname, back, next, finish, skip]);
 
   // Unmount safety net (e.g. the user logs out mid-tour, which unmounts this
-  // provider entirely via RequireAuth). Same guard as above — only dismiss a
+  // provider entirely via SessionGuard). Same guard as above — only dismiss a
   // toast we know we actually created.
   React.useEffect(() => {
     return () => {

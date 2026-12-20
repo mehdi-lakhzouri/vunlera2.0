@@ -2,15 +2,20 @@
 
 import * as React from "react"
 import { useRouter } from "next/navigation"
-import {
-  CommandDialog, CommandEmpty, CommandGroup, CommandInput,
-  CommandItem, CommandList, CommandSeparator,
-} from "@/components/ui/command"
-import {
-  LayoutDashboard, FolderOpen,
-  Users, Plus, Moon, Sun, Settings,
-} from "lucide-react"
+import { Moon, Sun, User } from "lucide-react"
+
 import { useTheme } from "@/components/theme-provider"
+import {
+  CommandDialog,
+  CommandEmpty,
+  CommandGroup,
+  CommandInput,
+  CommandItem,
+  CommandList,
+  CommandSeparator,
+} from "@/components/ui/command"
+import { useSession } from "@/lib/auth/session"
+import { ALL_NAV, visibleItems } from "@/lib/navigation"
 
 interface CommandMenuProps {
   open: boolean
@@ -19,12 +24,13 @@ interface CommandMenuProps {
 
 export function CommandMenu({ open, onOpenChange }: CommandMenuProps) {
   const router = useRouter()
-  const { theme, setTheme } = useTheme()
+  const { can } = useSession()
+  const { resolvedTheme, setTheme } = useTheme()
 
-  const runCommand = React.useCallback((command: () => void) => {
+  const run = (command: () => void) => () => {
     onOpenChange(false)
     command()
-  }, [onOpenChange])
+  }
 
   return (
     <CommandDialog open={open} onOpenChange={onOpenChange}>
@@ -32,32 +38,29 @@ export function CommandMenu({ open, onOpenChange }: CommandMenuProps) {
       <CommandList>
         <CommandEmpty>No results found.</CommandEmpty>
         <CommandGroup heading="Navigate">
-          <CommandItem onSelect={() => runCommand(() => router.push("/dashboard"))}>
-            <LayoutDashboard className="size-4" />Overview
-          </CommandItem>
-          <CommandItem onSelect={() => runCommand(() => router.push("/projects"))}>
-            <FolderOpen className="size-4" />Projects
-          </CommandItem>
-          <CommandItem onSelect={() => runCommand(() => router.push("/admin/users"))}>
-            <Users className="size-4" />Users
-          </CommandItem>
-          <CommandItem onSelect={() => runCommand(() => router.push("/settings"))}>
-            <Settings className="size-4" />Settings
-          </CommandItem>
-        </CommandGroup>
-        <CommandSeparator />
-        <CommandGroup heading="Actions">
-          <CommandItem onSelect={() => runCommand(() => router.push("/projects"))}>
-            <Plus className="size-4" />Create Project
-          </CommandItem>
-          <CommandItem onSelect={() => runCommand(() => router.push("/admin/users"))}>
-            <Users className="size-4" />Manage Users
+          {visibleItems(ALL_NAV, can).map(({ href, label, icon: Icon }) => (
+            <CommandItem key={href} onSelect={run(() => router.push(href))}>
+              <Icon className="size-4" />
+              {label}
+            </CommandItem>
+          ))}
+          <CommandItem onSelect={run(() => router.push("/dashboard/profile"))}>
+            <User className="size-4" />
+            Profile
           </CommandItem>
         </CommandGroup>
         <CommandSeparator />
         <CommandGroup heading="Preferences">
-          <CommandItem onSelect={() => runCommand(() => setTheme(theme === "dark" ? "light" : "dark"))}>
-            {theme === "dark" ? <Sun className="size-4" /> : <Moon className="size-4" />}
+          <CommandItem
+            onSelect={run(() =>
+              setTheme(resolvedTheme === "dark" ? "light" : "dark"),
+            )}
+          >
+            {resolvedTheme === "dark" ? (
+              <Sun className="size-4" />
+            ) : (
+              <Moon className="size-4" />
+            )}
             Toggle Theme
           </CommandItem>
         </CommandGroup>

@@ -1,0 +1,113 @@
+import { Badge } from "@/components/ui/badge"
+import type {
+  AuditOutcome,
+  EngagementStatus,
+  GlobalRole,
+  InvitationStatus,
+  NotificationSeverity,
+  ProjectPriority,
+  ProjectStatus,
+  ProjectVisibility,
+  UserStatus,
+} from "@/lib/api/models"
+import { cn, humanize } from "@/lib/utils"
+
+const TONES = {
+  muted: "bg-muted text-muted-foreground border-border",
+  green:
+    "bg-green-500/10 text-green-700 border-green-500/30 dark:text-green-400",
+  blue: "bg-blue-500/10 text-blue-700 border-blue-500/30 dark:text-blue-400",
+  sky: "bg-sky-500/10 text-sky-700 border-sky-500/30 dark:text-sky-400",
+  purple:
+    "bg-purple-500/10 text-purple-700 border-purple-500/30 dark:text-purple-400",
+  yellow:
+    "bg-yellow-500/10 text-yellow-700 border-yellow-500/30 dark:text-yellow-400",
+  orange:
+    "bg-orange-500/10 text-orange-700 border-orange-500/30 dark:text-orange-400",
+  red: "bg-red-500/10 text-red-700 border-red-500/30 dark:text-red-400",
+} as const
+
+type Tone = keyof typeof TONES
+
+/** One badge per enumeration of the API: its tone says how much it matters. */
+function badgeFor<Value extends string>(tones: Record<Value, Tone>) {
+  return function ValueBadge({
+    value,
+    className,
+  }: {
+    value: Value
+    className?: string
+  }) {
+    return (
+      <Badge variant="outline" className={cn(TONES[tones[value]], className)}>
+        {humanize(value)}
+      </Badge>
+    )
+  }
+}
+
+const RoleValueBadge = badgeFor<GlobalRole>({
+  ADMIN: "red",
+  PENTESTER: "blue",
+  VIEWER: "muted",
+})
+
+/** Global and project roles: the second is a subset of the first. */
+export const RoleBadge = ({
+  role,
+  className,
+}: {
+  role: GlobalRole
+  className?: string
+}) => <RoleValueBadge value={role} className={className} />
+
+export const UserStatusBadge = badgeFor<UserStatus>({
+  ACTIVE: "green",
+  SUSPENDED: "orange",
+  DELETED: "red",
+})
+
+export const InvitationStatusBadge = badgeFor<InvitationStatus>({
+  PENDING: "yellow",
+  ACCEPTED: "green",
+  EXPIRED: "muted",
+  REVOKED: "red",
+})
+
+export const ProjectStatusBadge = badgeFor<ProjectStatus>({
+  DRAFT: "muted",
+  ACTIVE: "green",
+  ARCHIVED: "orange",
+})
+
+export const ProjectPriorityBadge = badgeFor<ProjectPriority>({
+  LOW: "muted",
+  MEDIUM: "blue",
+  HIGH: "yellow",
+  CRITICAL: "red",
+})
+
+export const ProjectVisibilityBadge = badgeFor<ProjectVisibility>({
+  PRIVATE: "purple",
+  INTERNAL: "sky",
+})
+
+export const EngagementBadge = badgeFor<EngagementStatus>({
+  NOT_SET: "muted",
+  UPCOMING: "blue",
+  OPEN: "green",
+  CLOSED: "orange",
+})
+
+export const AuditOutcomeBadge = badgeFor<AuditOutcome>({
+  SUCCESS: "green",
+  FAILURE: "orange",
+  DENIED: "red",
+})
+
+export const SEVERITY_DOT: Record<NotificationSeverity, string> = {
+  INFO: "bg-sky-500",
+  SUCCESS: "bg-green-500",
+  WARNING: "bg-orange-500",
+  ERROR: "bg-red-500",
+}

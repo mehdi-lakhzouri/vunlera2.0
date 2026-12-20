@@ -1,40 +1,61 @@
+"use client"
+
+import * as React from "react"
+
 import {
-  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
-  AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
 
-interface ConfirmDialogProps {
-  open: boolean
-  onOpenChange: (open: boolean) => void
+export interface Confirmation {
   title: string
-  description: string
-  confirmLabel?: string
-  cancelLabel?: string
+  description: React.ReactNode
+  confirmLabel: string
   destructive?: boolean
   onConfirm: () => void
 }
 
-export function ConfirmDialog({
-  open, onOpenChange, title, description, confirmLabel = "Confirm",
-  cancelLabel = "Cancel", destructive = false, onConfirm,
-}: ConfirmDialogProps) {
-  return (
-    <AlertDialog open={open} onOpenChange={onOpenChange}>
+/**
+ * Asks before an action that is hard to undo.
+ *
+ * `const [dialog, confirm] = useConfirm()`, then `confirm({ … })` from any button
+ * and `{dialog}` once in the page.
+ */
+export function useConfirm() {
+  const [open, setOpen] = React.useState(false)
+  // Kept while the dialog closes, so that its text does not vanish first.
+  const [request, setRequest] = React.useState<Confirmation>()
+
+  const confirm = React.useCallback((next: Confirmation) => {
+    setRequest(next)
+    setOpen(true)
+  }, [])
+
+  const dialog = (
+    <AlertDialog open={open} onOpenChange={setOpen}>
       <AlertDialogContent>
         <AlertDialogHeader>
-          <AlertDialogTitle>{title}</AlertDialogTitle>
-          <AlertDialogDescription>{description}</AlertDialogDescription>
+          <AlertDialogTitle>{request?.title}</AlertDialogTitle>
+          <AlertDialogDescription>{request?.description}</AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogCancel>{cancelLabel}</AlertDialogCancel>
+          <AlertDialogCancel>Cancel</AlertDialogCancel>
           <AlertDialogAction
-            onClick={onConfirm}
-            className={destructive ? "bg-destructive text-white hover:bg-destructive/90" : ""}
+            variant={request?.destructive ? "destructive" : "default"}
+            onClick={request?.onConfirm}
           >
-            {confirmLabel}
+            {request?.confirmLabel}
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>
   )
+
+  return [dialog, confirm] as const
 }

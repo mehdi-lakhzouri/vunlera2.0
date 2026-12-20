@@ -1,14 +1,6 @@
-import {
-  LayoutDashboard,
-  FolderOpen,
-  Settings,
-  Users,
-  UserPlus,
-  ScrollText,
-  Activity,
-  PartyPopper,
-  type LucideIcon,
-} from "lucide-react";
+import { PartyPopper, type LucideIcon } from "lucide-react";
+
+import { ALL_NAV, visibleItems } from "@/lib/navigation";
 
 /**
  * Where the step navigator sits on screen.
@@ -46,99 +38,39 @@ export interface TourStep {
   /** The route this step is about. `null` only for the closing step. */
   path: string | null;
   icon: LucideIcon;
-  /** Shown only to ADMIN. */
-  adminOnly?: boolean;
   /** Overrides the rotation for steps whose page needs a specific corner kept clear. */
   position?: TourPosition;
 }
 
-/**
- * The guided tour's fixed route through the app. Notifications and
- * Admin > Roles are deliberately excluded — secondary pages, not core
- * orientation.
- */
-export const TOUR_STEPS: TourStep[] = [
-  {
-    id: "overview",
-    title: "Welcome to your dashboard",
-    description:
-      "This is home base — recent activity and program health at a glance.",
-    path: "/dashboard",
-    icon: LayoutDashboard,
-  },
-  {
-    id: "projects",
-    title: "Projects",
-    description:
-      "Every engagement lives in a project — its team, dates and authorization.",
-    path: "/projects",
-    icon: FolderOpen,
-  },
-  {
-    id: "settings",
-    title: "Settings",
-    description:
-      "Your account, notification, and workspace preferences live here.",
-    path: "/settings",
-    icon: Settings,
-  },
-  {
-    id: "admin-users",
-    title: "Users",
-    description: "Manage every account, its role, and its status.",
-    path: "/admin/users",
-    icon: Users,
-    adminOnly: true,
-  },
-  {
-    id: "admin-invitations",
-    title: "Invitations",
-    description: "Invite new teammates and track pending invites.",
-    path: "/admin/invitations",
-    icon: UserPlus,
-    adminOnly: true,
-  },
-  {
-    id: "admin-audit-logs",
-    title: "Audit Logs",
-    description:
-      "A tamper-evident trail of every sensitive action taken in the platform.",
-    path: "/admin/audit-logs",
-    icon: ScrollText,
-    adminOnly: true,
-  },
-  {
-    id: "admin-system-health",
-    title: "System Health",
-    description: "Live status of the platform services.",
-    path: "/admin/system-health",
-    icon: Activity,
-    adminOnly: true,
-  },
-  {
-    id: "finish",
-    title: "You're all set",
-    description: "Replay this anytime from the compass icon in the top bar.",
-    path: null,
-    icon: PartyPopper,
-    // Pinned beside the control it names, so the eye lands on the compass icon
-    // while the sentence is still on screen.
-    position: "top-right",
-  },
-];
+const FINISH: TourStep = {
+  id: "finish",
+  title: "You're all set",
+  description: "Replay this anytime from the compass icon in the top bar.",
+  path: null,
+  icon: PartyPopper,
+  // Pinned beside the control it names, so the eye lands on the compass icon
+  // while the sentence is still on screen.
+  position: "top-right",
+};
 
-/** Filters out ADMIN-only steps for a non-admin (PENTESTER) tour. */
-export function resolveTourSteps(isAdmin: boolean): TourStep[] {
-  return TOUR_STEPS.filter((step) => isAdmin || !step.adminOnly);
+/** The guided tour follows the navigation, limited to what the user can open. */
+export function resolveTourSteps(
+  can: Parameters<typeof visibleItems>[1],
+): TourStep[] {
+  const steps = visibleItems(ALL_NAV, can).flatMap(
+    ({ href, label, icon, tour }) =>
+      tour
+        ? [{ id: href, title: label, description: tour, path: href, icon }]
+        : [],
+  );
+  return [...steps, FINISH];
 }
 
 /**
  * Where a given step's card should sit.
  *
- * Keyed off the step's index in the RESOLVED list rather than its index in
- * `TOUR_STEPS`, so a PENTESTER — whose list omits the admin steps — still gets
- * a card that moves on every step instead of repeating a position wherever a
- * filtered step used to be.
+ * Keyed off the step's index in the resolved list, so that the card moves on every
+ * step whatever the role.
  */
 export function tourPositionFor(step: TourStep, index: number): TourPosition {
   return step.position ?? POSITION_CYCLE[index % POSITION_CYCLE.length];
