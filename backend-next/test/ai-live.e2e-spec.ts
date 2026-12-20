@@ -1,8 +1,10 @@
+import { createServer, type Server } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import { dataOf, TestApp } from './support/test-app';
 
 /**
  * The real Python service behind the real API: the stub of the other suite cannot
- * notice that the two no longer agree. No LLM provider is called.
+ * notice that the two no longer agree. The LLM provider is a local server.
  *
  * TEST_AI_SERVICE_URL and TEST_AI_SERVICE_SECRET point to a service on a disposable
  * database; see "Tests" in the README.
@@ -15,27 +17,59 @@ const secret = process.env.TEST_AI_SERVICE_SECRET ?? '';
   const KEY = 'sk-live-contract-0123456789';
   let app: TestApp;
   let admin: ReturnType<TestApp['browser']>;
+  let provider: Server;
+  const received: (string | undefined)[] = [];
 
   beforeAll(async () => {
+    provider = createServer((req, res) => {
+      received.push(req.headers['x-api-key'] as string | undefined);
+      req.resume();
+      res.writeHead(200, { 'content-type': 'application/json' });
+      res.end(
+        JSON.stringify({
+          id: 'local',
+          type: 'message',
+          role: 'assistant',
+          model: 'claude-haiku-4-5',
+          content: [{ type: 'text', text: 'OK' }],
+          stop_reason: 'end_turn',
+          usage: { input_tokens: 10, output_tokens: 1 },
+        }),
+      );
+    });
+    await new Promise<void>((resolve) =>
+      provider.listen(0, '127.0.0.1', resolve),
+    );
     app = await TestApp.start({
       AI_SERVICE_URL: url,
       SERVICE_AUTH_SECRET: secret,
     });
     admin = await app.signedInBrowser(await app.createUser('ADMIN'));
   });
-  afterAll(() => app.stop());
+  afterAll(async () => {
+    await app.stop();
+    provider.closeAllConnections();
+    provider.close();
+  });
 
-  it('configures a provider, a model, a profile and the policy', async () => {
+  it('configures and tests a provider, a model, a profile and the policy', async () => {
     const status = await admin.get(`${AI}/status`).expect(200);
     expect(dataOf(status.body)).toMatchObject({ status: 'ok' });
 
     const name = `Contract ${Date.now()}`;
     const created = await admin
       .post(`${AI}/providers`)
-      .send({ name, providerType: 'ANTHROPIC', apiKey: KEY })
+      .send({
+        name,
+        providerType: 'ANTHROPIC',
+        apiKey: KEY,
+        baseUrl: `http://127.0.0.1:${(provider.address() as AddressInfo).port}`,
+      })
       .expect(201);
-    const provider = dataOf<{ id: string; status: string }>(created.body);
-    expect(provider.status).toBe('UNTESTED');
+    const { id, status: initial } = dataOf<{ id: string; status: string }>(
+      created.body,
+    );
+    expect(initial).toBe('UNTESTED');
     expect(JSON.stringify(created.body)).not.toContain(KEY);
     await admin
       .post(`${AI}/providers`)
@@ -45,13 +79,20 @@ const secret = process.env.TEST_AI_SERVICE_SECRET ?? '';
     const added = await admin
       .post(`${AI}/models`)
       .send({
-        providerId: provider.id,
+        providerId: id,
         modelIdentifier: 'claude-haiku-4-5',
         displayName: 'Haiku',
       })
       .expect(201);
     const model = dataOf<{ id: string; contextWindow: number }>(added.body);
     expect(model.contextWindow).toBeGreaterThan(0);
+
+    const test = await admin
+      .post(`${AI}/providers/${id}/test`)
+      .send({ modelId: model.id })
+      .expect(200);
+    expect(dataOf(test.body)).toMatchObject({ connected: true });
+    expect(received).toEqual([KEY]);
 
     const profiles = await admin.get(`${AI}/profiles`).expect(200);
     const fast = dataOf<{ name: string; version: number }[]>(
