@@ -454,7 +454,7 @@ export interface paths {
         put?: never;
         /**
          * Confirm one’s identity, after SESSION_NOT_FRESH.
-         * @description Takes the password, and the code of the authenticator app if there is one. With passkeys only, sign in with the passkey instead.
+         * @description Takes the password or, when the account has an authenticator app, a code of that app. With passkeys only, sign in with the passkey instead.
          */
         post: operations["AccountSecurityController_reauthenticate_v1"];
         delete?: never;
@@ -2716,10 +2716,13 @@ export interface components {
             freshUntil: string;
         };
         ReauthenticateDto: {
-            /** Format: password */
-            password: string;
             /**
-             * @description From the authenticator app, when the account has one.
+             * Format: password
+             * @description Required without a code.
+             */
+            password?: string;
+            /**
+             * @description From the authenticator app, in place of the password when the account has one.
              * @example 123456
              */
             code?: string;
@@ -4240,7 +4243,7 @@ export interface operations {
                     };
                 };
             };
-            /** @description VALIDATION_ERROR, MFA_CODE_REQUIRED */
+            /** @description VALIDATION_ERROR */
             400: {
                 headers: {
                     [name: string]: unknown;

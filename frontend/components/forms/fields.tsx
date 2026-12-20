@@ -53,10 +53,17 @@ interface LabelledProps<T extends FieldValues> extends BaseProps<T> {
   icon?: LucideIcon;
 }
 
-interface FormFieldProps<T extends FieldValues> extends LabelledProps<T> {
-  className?: string;
-  /** Next to the label. */
+/** Around the label. */
+interface Extras {
+  /** Right after it: an `InfoTip`. */
+  info?: React.ReactNode;
+  /** At the other end of the line. */
   action?: React.ReactNode;
+}
+
+interface FormFieldProps<T extends FieldValues>
+  extends LabelledProps<T>, Extras {
+  className?: string;
   children: (
     input: ControllerRenderProps<T, FieldPath<T>> & {
       id: string;
@@ -74,6 +81,7 @@ export function FormField<T extends FieldValues>({
   label,
   description,
   className,
+  info,
   action,
   children,
 }: FormFieldProps<T>) {
@@ -87,15 +95,18 @@ export function FormField<T extends FieldValues>({
       render={({ field, fieldState: { invalid, error } }) => (
         <Field className={cn("gap-2", className)} data-invalid={invalid}>
           <div className="flex items-center justify-between gap-2">
-            <FieldLabel htmlFor={id}>
-              {Icon ? (
-                <Icon
-                  className="size-3.5 text-muted-foreground"
-                  aria-hidden="true"
-                />
-              ) : null}
-              {label}
-            </FieldLabel>
+            <div className="flex items-center gap-1.5">
+              <FieldLabel htmlFor={id}>
+                {Icon ? (
+                  <Icon
+                    className="size-3.5 text-muted-foreground"
+                    aria-hidden="true"
+                  />
+                ) : null}
+                {label}
+              </FieldLabel>
+              {info}
+            </div>
             {action}
           </div>
           {children({
@@ -160,15 +171,17 @@ export function TextareaField<T extends FieldValues>({
 export function PasswordField<T extends FieldValues>({
   control,
   name,
+  icon,
   label,
   description,
+  info,
   action,
   className,
   ...input
-}: BaseProps<T> & { action?: React.ReactNode } & NativeProps<"input", T>) {
+}: LabelledProps<T> & Extras & NativeProps<"input", T>) {
   const [visible, setVisible] = React.useState(false);
   return (
-    <FormField {...{ control, name, label, description, action }}>
+    <FormField {...{ control, name, icon, label, description, info, action }}>
       {(field) => (
         <div className="relative">
           <Input
@@ -198,13 +211,17 @@ export function PasswordField<T extends FieldValues>({
 export function CodeField<T extends FieldValues>({
   control,
   name,
+  icon,
   label,
   description,
+  info,
+  action,
   onComplete,
   autoFocus,
-}: BaseProps<T> & { onComplete?: () => void; autoFocus?: boolean }) {
+}: LabelledProps<T> &
+  Extras & { onComplete?: () => void; autoFocus?: boolean }) {
   return (
-    <FormField {...{ control, name, label, description }}>
+    <FormField {...{ control, name, icon, label, description, info, action }}>
       {(field) => (
         <InputOTP
           {...field}
