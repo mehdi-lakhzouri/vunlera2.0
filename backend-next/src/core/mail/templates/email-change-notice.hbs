@@ -1,0 +1,48 @@
+{{> header}}
+
+<p style="margin:0 0 8px;font-size:12px;font-weight:800;letter-spacing:0.12em;text-transform:uppercase;color:#b7aea8;">Approval required &middot; link expires in {{expiresInHours}} hours</p>
+<h1 style="margin:0 0 14px;font-size:25px;line-height:31px;font-weight:800;letter-spacing:-0.035em;color:#202124;">Approve the change of your email address</h1>
+<p style="margin:0 0 20px;font-size:16px;line-height:25px;color:#625d58;">
+  We received a request to change the email address on your {{appName}} account. Approve it here first. The change is complete once it is also confirmed from the new address.
+</p>
+
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 20px;border:1px solid #ebe8e4;border-radius:9px;background-color:#fbfbfa;overflow:hidden;">
+  <tr>
+    <td style="padding:0 16px;">
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
+        <tr>
+          <td style="width:34%;padding:13px 0;border-bottom:1px solid #ebe8e4;font-size:14px;color:#b0aaa4;">Requested</td>
+          <td style="padding:13px 0;border-bottom:1px solid #ebe8e4;font-family:'SFMono-Regular',Consolas,'Liberation Mono',Menlo,monospace;font-size:14px;color:#202124;">{{requestedAtLabel}}</td>
+        </tr>
+        <tr>
+          <td style="padding:13px 0;border-bottom:1px solid #ebe8e4;font-size:14px;color:#b0aaa4;">Current email</td>
+          <td style="padding:13px 0;border-bottom:1px solid #ebe8e4;font-size:14px;color:#202124;">{{oldEmail}}</td>
+        </tr>
+        <tr>
+          <td style="padding:13px 0;font-size:14px;color:#b0aaa4;">New email</td>
+          <td style="padding:13px 0;font-size:14px;color:#202124;">{{newEmail}}</td>
+        </tr>
+      </table>
+    </td>
+  </tr>
+</table>
+
+{{> button url=confirmUrl label="Approve the change"}}
+
+<p style="margin:0 0 20px;font-size:13px;line-height:20px;color:#aaa39d;word-break:break-all;">
+  Or paste this in your browser: <a href="{{confirmUrl}}" style="color:#625d58;text-decoration:underline;">{{confirmUrl}}</a>
+</p>
+
+<div style="height:1px;background-color:#ebe8e4;margin:2px 0 20px;"></div>
+
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border:1px solid #d8665c;border-radius:8px;background-color:#fff1ef;">
+  <tr>
+    <td style="width:28px;padding:15px 0 15px 16px;vertical-align:top;font-size:15px;color:#9c3c34;">&#9888;</td>
+    <td style="padding:15px 16px 15px 8px;font-size:14px;line-height:21px;color:#3a2a28;">
+      <strong>If you did not request this, do not approve it.</strong>
+      <a href="{{forgotPasswordUrl}}" style="color:#9c3c34;text-decoration:underline;">Reset your password</a> and tell your administrator.
+    </td>
+  </tr>
+</table>
+
+{{> footer}}

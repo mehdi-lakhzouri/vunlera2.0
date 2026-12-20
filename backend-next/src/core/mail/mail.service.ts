@@ -1,18 +1,25 @@
 import { Injectable, Logger, OnModuleDestroy } from '@nestjs/common';
 import { createTransport, type Transporter } from 'nodemailer';
 import { AppConfig } from '../../config/app-config';
+import {
+  type MailContext,
+  type MailKind,
+  MailTemplates,
+} from './mail-templates';
 
 export interface Mail {
   /** Template name, for logs. Recipients and links are never logged. */
-  kind: string;
+  kind: MailKind;
   to: string;
   subject: string;
   text: string;
+  context: MailContext;
 }
 
 @Injectable()
 export class MailService implements OnModuleDestroy {
   private readonly logger = new Logger(MailService.name);
+  private readonly templates = new MailTemplates();
   private readonly transporter: Transporter;
   private readonly from: string;
 
@@ -43,9 +50,14 @@ export class MailService implements OnModuleDestroy {
   }
 
   /** Never rejects. False when the mail server did not take the message. */
-  async send({ kind, ...mail }: Mail): Promise<boolean> {
+  async send({ kind, context, ...mail }: Mail): Promise<boolean> {
     try {
-      await this.transporter.sendMail({ from: this.from, ...mail });
+      await this.transporter.sendMail({
+        from: this.from,
+        ...mail,
+        html: this.templates.render(kind, mail.subject, mail.to, context),
+        attachments: [this.templates.logo],
+      });
       this.logger.log({ eventType: 'mail.sent', kind }, 'E-mail sent');
       return true;
     } catch (err) {

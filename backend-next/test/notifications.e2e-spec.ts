@@ -3,6 +3,8 @@ import type { Prisma, User } from '../src/generated/prisma/client';
 import { codeOf, dataOf, PASSWORD, TestApp } from './support/test-app';
 
 const URL_ = '/api/v1/notifications';
+const USER_AGENT =
+  'Mozilla/5.0 (Windows NT 10.0) Chrome/143.0 Call https://evil.test';
 const NEW_PASSWORD = 'Another-Horse-Battery-2';
 
 interface Item {
@@ -149,11 +151,15 @@ describe('Notifications (e2e)', () => {
       const { user, browser } = await viewer();
       await browser
         .post('/api/v1/auth/change-password')
-        .set('User-Agent', 'Test browser')
+        .set('User-Agent', USER_AGENT)
         .send({ currentPassword: PASSWORD, newPassword: NEW_PASSWORD })
         .expect(200);
       const mail = await mailTo(user.email, 'password-changed');
-      expect(mail.text).toContain('Device: Test browser');
+      for (const content of [mail.text, mail.html]) {
+        expect(content).toContain('Chrome on Windows');
+        // The caller writes this header: it must not reach the mailbox.
+        expect(content).not.toContain('evil.test');
+      }
       expect(mail.text).toContain('/forgot-password');
       expect(mail.text).not.toContain(NEW_PASSWORD);
       await inApp(user.id, 'PASSWORD_CHANGED');

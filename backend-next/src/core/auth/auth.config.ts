@@ -19,6 +19,7 @@ import type { User } from '../../generated/prisma/client';
 import { GlobalRole } from '../../generated/prisma/enums';
 import { AuditAction } from '../../modules/audit/audit.constants';
 import { securityAlerts } from '../../modules/notifications/security-alerts.service';
+import { describeDevice, formatMailDate } from '../mail/mail-templates';
 import type { MailService } from '../mail/mail.service';
 import { accessControl, roles } from './access-control';
 import {
@@ -118,13 +119,24 @@ export function createAuth(deps: AuthDeps) {
           select: { id: true },
         });
         if (!active) return;
+        const request = getRequestContext();
+        const expiresInMinutes = PASSWORD_RESET_SECONDS / 60;
         mail.sendInBackground({
           kind: 'password-reset',
           to: user.email,
           subject: `${APP_NAME}: reset your password`,
+          context: {
+            preheader: `Choose a new password for your ${APP_NAME} account.`,
+            resetUrl: url,
+            expiresInMinutes,
+            requestedAtLabel: formatMailDate(new Date()),
+            ipAddressLabel: request?.ipAddress ?? 'Unknown',
+            deviceLabel: describeDevice(request?.userAgent),
+            eventRef: 'evt_password_reset_req',
+          },
           text: [
             `Hello ${user.name},`,
-            `Reset your password with this link. It works once and expires in ${PASSWORD_RESET_SECONDS / 60} minutes:`,
+            `Reset your password with this link. It works once and expires in ${expiresInMinutes} minutes:`,
             url,
             'If you did not ask for this, ignore this e-mail: your password is unchanged.',
           ].join('\n\n'),
@@ -149,14 +161,25 @@ export function createAuth(deps: AuthDeps) {
       // Would open a session without asking for the second factor.
       autoSignInAfterVerification: false,
       expiresIn: EMAIL_VERIFICATION_SECONDS,
-      sendVerificationEmail: ({ user, url }) => {
+      sendVerificationEmail: ({ user, url, token }) => {
+        const expiresInHours = EMAIL_VERIFICATION_SECONDS / 3_600;
+        // Second link of an address change: `user.email` is the new address.
+        const previousEmail = replacedEmail(token);
         mail.sendInBackground({
-          kind: 'email-verification',
+          kind: previousEmail ? 'email-change-verify' : 'email-verification',
           to: user.email,
           subject: `${APP_NAME}: verify your e-mail address`,
+          context: {
+            preheader: `Confirm your email address on ${APP_NAME}.`,
+            confirmUrl: url,
+            expiresInHours,
+            oldEmail: previousEmail,
+            newEmail: user.email,
+            eventRef: 'evt_email_verification',
+          },
           text: [
             `Hello ${user.name},`,
-            'Confirm your e-mail address with this link, valid for 24 hours:',
+            `Confirm your e-mail address with this link, valid for ${expiresInHours} hours:`,
             url,
           ].join('\n\n'),
         });
@@ -178,9 +201,19 @@ export function createAuth(deps: AuthDeps) {
         enabled: true,
         sendChangeEmailConfirmation: ({ user, newEmail, url }) => {
           mail.sendInBackground({
-            kind: 'email-change-verify',
+            kind: 'email-change-notice',
             to: user.email,
-            subject: `${APP_NAME}: confirm your new e-mail address`,
+            subject: `${APP_NAME}: approve the change of your e-mail address`,
+            context: {
+              preheader: `Approve the new e-mail address of your ${APP_NAME} account.`,
+              requestedAtLabel: formatMailDate(new Date()),
+              oldEmail: user.email,
+              newEmail,
+              confirmUrl: url,
+              expiresInHours: EMAIL_VERIFICATION_SECONDS / 3_600,
+              forgotPasswordUrl: `${config.get('FRONTEND_URL', { infer: true })}/forgot-password`,
+              eventRef: 'evt_email_change_request',
+            },
             text: [
               `Hello ${user.name},`,
               `You asked to replace this address with ${newEmail}. Confirm with this link:`,

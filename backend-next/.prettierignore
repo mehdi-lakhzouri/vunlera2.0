@@ -2,3 +2,6 @@ src/generated
 dist
 coverage
 pnpm-lock.yaml
+
+# E-mail templates: partials are incomplete HTML on their own.
+*.hbs

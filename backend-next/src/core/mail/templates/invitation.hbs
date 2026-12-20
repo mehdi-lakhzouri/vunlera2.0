@@ -1,0 +1,102 @@
+{{> header}}
+
+<p style="margin:0 0 8px;font-size:12px;font-weight:800;letter-spacing:0.12em;text-transform:uppercase;color:#b7aea8;">Action required &middot; invitation expires in {{expiresInHours}} hours</p>
+{{#if isResend}}
+<h1 style="margin:0 0 14px;font-size:25px;line-height:31px;font-weight:800;letter-spacing:-0.035em;color:#202124;">Your invitation has been resent</h1>
+{{else}}
+<h1 style="margin:0 0 14px;font-size:25px;line-height:31px;font-weight:800;letter-spacing:-0.035em;color:#202124;">You have been invited to {{workspaceName}}</h1>
+{{/if}}
+
+{{#if isResend}}
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 18px;border:1px solid #d7a85f;border-radius:9px;background-color:#fff8ec;">
+  <tr>
+    <td style="width:28px;padding:14px 0 14px 16px;vertical-align:top;font-size:15px;color:#9a6b20;">&#9888;</td>
+    <td style="padding:14px 16px 14px 8px;font-size:14px;line-height:21px;color:#2f2d2b;">
+      <strong>This is a new invitation link.</strong> Your previous link is no longer valid.
+    </td>
+  </tr>
+</table>
+{{/if}}
+
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 18px;border:1px solid #ebe8e4;border-radius:9px;background-color:#fbfbfa;">
+  <tr>
+    <td style="padding:14px 16px;">
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
+        <tr>
+          <td style="width:44px;vertical-align:middle;">
+            <div style="width:36px;height:36px;border-radius:999px;background-color:#eee9e5;text-align:center;font-size:13px;line-height:36px;font-weight:800;color:#5e5650;">{{recipientInitials}}</div>
+          </td>
+          <td style="vertical-align:middle;">
+            <p style="margin:0 0 2px;font-size:14px;font-weight:800;color:#202124;">{{email}}</p>
+            <p style="margin:0;font-family:'SFMono-Regular',Consolas,'Liberation Mono',Menlo,monospace;font-size:12px;color:#aaa39d;">invited account &middot; {{roleLabel}}</p>
+          </td>
+          <td align="right" style="vertical-align:middle;">
+            <span style="display:inline-block;padding:7px 11px;border:1px solid #e2dfdc;border-radius:6px;background-color:#f3f4f6;font-size:12px;font-weight:800;color:#202124;">{{roleLabel}}</span>
+          </td>
+        </tr>
+      </table>
+    </td>
+  </tr>
+</table>
+
+<p style="margin:0 0 18px;font-size:16px;line-height:25px;color:#625d58;">
+  {{actorLabel}} invited you to {{appName}}. Accept the invitation to activate your account, choose your password and complete your profile.
+</p>
+
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 18px;border:1px solid #ebe8e4;border-radius:9px;background-color:#fbfbfa;overflow:hidden;">
+  <tr>
+    <td style="padding:0 16px;">
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
+        <tr>
+          <td style="width:34%;padding:13px 0;border-bottom:1px solid #ebe8e4;font-size:14px;color:#b0aaa4;">Workspace</td>
+          <td style="padding:13px 0;border-bottom:1px solid #ebe8e4;font-size:14px;color:#202124;">{{workspaceName}}</td>
+        </tr>
+        <tr>
+          <td style="padding:13px 0;border-bottom:1px solid #ebe8e4;font-size:14px;color:#b0aaa4;">Your role</td>
+          <td style="padding:13px 0;border-bottom:1px solid #ebe8e4;font-size:14px;color:#202124;">{{roleLabel}}</td>
+        </tr>
+        {{#if projectName}}
+        <tr>
+          <td style="padding:13px 0;border-bottom:1px solid #ebe8e4;font-size:14px;color:#b0aaa4;">Project</td>
+          <td style="padding:13px 0;border-bottom:1px solid #ebe8e4;font-size:14px;color:#202124;">{{projectName}} &middot; {{projectRole}}</td>
+        </tr>
+        {{/if}}
+        <tr>
+          <td style="padding:13px 0;border-bottom:1px solid #ebe8e4;font-size:14px;color:#b0aaa4;">Invited</td>
+          <td style="padding:13px 0;border-bottom:1px solid #ebe8e4;font-family:'SFMono-Regular',Consolas,'Liberation Mono',Menlo,monospace;font-size:14px;color:#202124;">{{invitedAtLabel}}</td>
+        </tr>
+        <tr>
+          <td style="padding:13px 0;border-bottom:1px solid #ebe8e4;font-size:14px;color:#b0aaa4;">Expires</td>
+          <td style="padding:13px 0;border-bottom:1px solid #ebe8e4;font-family:'SFMono-Regular',Consolas,'Liberation Mono',Menlo,monospace;font-size:14px;color:#202124;">{{expiresAtLabel}}</td>
+        </tr>
+        <tr>
+          <td style="padding:13px 0;font-size:14px;color:#b0aaa4;">Account setup</td>
+          <td style="padding:13px 0;font-size:14px;color:#202124;">Choose a password and complete your profile</td>
+        </tr>
+      </table>
+    </td>
+  </tr>
+</table>
+
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 18px;border:1px solid #dedbd6;border-radius:9px;background-color:#ffffff;">
+  <tr>
+    <td style="padding:14px 16px;">
+      <p style="margin:0 0 7px;font-size:12px;font-weight:800;text-transform:uppercase;letter-spacing:0.1em;color:#b7aea8;">Account activation</p>
+      <p style="margin:0;font-family:'SFMono-Regular',Consolas,'Liberation Mono',Menlo,monospace;font-size:18px;line-height:26px;font-weight:800;letter-spacing:0.04em;color:#202124;">Single-use invitation</p>
+    </td>
+  </tr>
+</table>
+
+{{> button url=acceptUrl label="Accept invitation"}}
+
+<p style="margin:0 0 20px;font-size:13px;line-height:20px;color:#aaa39d;word-break:break-all;">
+  Or paste this in your browser: <a href="{{acceptUrl}}" style="color:#625d58;text-decoration:underline;">{{acceptUrl}}</a>
+</p>
+
+<div style="height:1px;background-color:#ebe8e4;margin:2px 0 20px;"></div>
+
+<p style="margin:0;font-size:15px;line-height:24px;font-weight:700;color:#b0aaa4;">
+  Do not recognise this invitation? You can ignore this email. No one can access the account without this mailbox and the required first sign-in steps.
+</p>
+
+{{> footer}}

@@ -5,6 +5,7 @@ import request from 'supertest';
 import { configureApp } from '../../src/app.setup';
 import { hashPassword } from '../../src/core/auth/password-hasher';
 import { AuthService } from '../../src/core/auth/auth.service';
+import { MailTemplates } from '../../src/core/mail/mail-templates';
 import { type Mail, MailService } from '../../src/core/mail/mail.service';
 import { PrismaService } from '../../src/core/prisma/prisma.service';
 import type {
@@ -18,13 +19,23 @@ export const PASSWORD = 'Correct-Horse-Battery-1';
 
 type Agent = ReturnType<typeof request.agent>;
 
-/** Keeps messages instead of sending them. The only replaced component. */
+export interface RenderedMail extends Mail {
+  html: string;
+}
+
+/**
+ * Keeps messages instead of sending them. The only replaced component. The HTML
+ * is the real one, and a variable missing from the context fails the test.
+ */
 class CapturingMailService {
-  readonly sent: Mail[] = [];
+  private readonly templates = new MailTemplates({ strict: true });
+  readonly sent: RenderedMail[] = [];
   failNext = false;
 
   sendInBackground(mail: Mail): void {
-    this.sent.push(mail);
+    const { kind, subject, to, context } = mail;
+    const html = this.templates.render(kind, subject, to, context);
+    this.sent.push({ ...mail, html });
   }
 
   send(mail: Mail): Promise<boolean> {
@@ -32,7 +43,7 @@ class CapturingMailService {
       this.failNext = false;
       return Promise.resolve(false);
     }
-    this.sent.push(mail);
+    this.sendInBackground(mail);
     return Promise.resolve(true);
   }
 }
@@ -72,7 +83,7 @@ export class TestApp {
     this.mailbox = nest.get<CapturingMailService>(MailService);
   }
 
-  get mails(): Mail[] {
+  get mails(): RenderedMail[] {
     return this.mailbox.sent;
   }
 

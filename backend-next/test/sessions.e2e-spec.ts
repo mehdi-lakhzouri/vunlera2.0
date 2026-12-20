@@ -175,13 +175,15 @@ describe('Sessions and account recovery (e2e)', () => {
       await change(browser, newEmail).expect(200);
 
       const confirmation = pathOf(
-        await mailTo(user.email, 'email-change-verify'),
+        await mailTo(user.email, 'email-change-notice'),
       );
       const find = () =>
         app.prisma.db.user.findUniqueOrThrow({ where: { id: user.id } });
       await browser.get(confirmation);
       expect((await find()).email).toBe(user.email);
-      const verification = pathOf(await mailTo(newEmail, 'email-verification'));
+      const toNewAddress = await mailTo(newEmail, 'email-change-verify');
+      expect(toNewAddress.html).toContain(user.email);
+      const verification = pathOf(toNewAddress);
       await app.browser().get(verification);
       expect(await find()).toMatchObject({
         email: newEmail,

@@ -5,6 +5,7 @@ import {
   LOCKOUT_SECONDS,
   MAX_FAILED_LOGINS,
 } from '../../core/auth/auth.constants';
+import { describeDevice, formatMailDate } from '../../core/mail/mail-templates';
 import { MailService } from '../../core/mail/mail.service';
 import { PrismaService } from '../../core/prisma/prisma.service';
 import {
@@ -130,9 +131,6 @@ const mailKind = (type: NotificationType) => {
   }
 };
 
-const toLabel = (date: Date): string =>
-  `${date.toISOString().slice(0, 16).replace('T', ' ')} UTC`;
-
 /**
  * Tells the owner of an account what happened to it, in the application and by
  * e-mail: whoever took over the session could hide the former.
@@ -205,14 +203,30 @@ export class SecurityAlertsService {
   mail(to: { name: string; email: string }, alert: SecurityAlert): void {
     const { type, title, message, byAdmin } = alert;
     const request = byAdmin ? undefined : getRequestContext();
-    const when = toLabel(new Date());
+    const when = formatMailDate(new Date());
     const ipAddress = request?.ipAddress ?? 'Unknown';
-    const device = request?.userAgent?.slice(0, 80) || 'Unknown';
+    const device = describeDevice(request?.userAgent);
     const resetUrl = `${this.frontendUrl}/forgot-password`;
     this.mailer.sendInBackground({
       kind: mailKind(type),
       to: to.email,
       subject: `Vunlera: ${title.charAt(0).toLowerCase()}${title.slice(1)}`,
+      context: {
+        preheader: message,
+        title,
+        message,
+        byAdmin: !!byAdmin,
+        whenLabel: when,
+        lockedUntilLabel: formatMailDate(
+          new Date(Date.now() + LOCKOUT_SECONDS * 1_000),
+        ),
+        attemptCount: MAX_FAILED_LOGINS,
+        ipAddressLabel: ipAddress,
+        deviceLabel: device,
+        accountUrl: this.frontendUrl,
+        forgotPasswordUrl: resetUrl,
+        eventRef: `evt_${type.toLowerCase()}`,
+      },
       text: [
         `Hello ${to.name},`,
         `${title}. ${message}`,

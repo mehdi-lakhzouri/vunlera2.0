@@ -4,6 +4,7 @@ import { AppError } from '../../common/errors/app-error';
 import { ErrorCode } from '../../common/errors/error-codes';
 import { Paginated, toSkipTake } from '../../common/http/pagination';
 import { AppConfig } from '../../config/app-config';
+import { formatMailDate } from '../../core/mail/mail-templates';
 import { MailService } from '../../core/mail/mail.service';
 import { isUniqueViolation } from '../../core/prisma/errors';
 import { PrismaService } from '../../core/prisma/prisma.service';
@@ -276,11 +277,49 @@ export class InvitationsService {
     token: string,
     actor: Actor,
   ): Promise<void> {
-    const { id, email, role, project, projectRole, sendCount } = invitation;
+    const {
+      id,
+      email,
+      role,
+      project,
+      projectRole,
+      sendCount,
+      createdAt,
+      lastSentAt,
+      expiresAt,
+    } = invitation;
+    const isResend = sendCount > 1;
+    // After the #: browsers never send that part to a server.
+    const acceptUrl = `${this.acceptUrl}#token=${token}`;
+    const initials = email
+      .split('@')[0]
+      .split(/[._+-]+/)
+      .filter(Boolean);
     const sent = await this.mail.send({
       kind: 'invitation',
       to: email,
-      subject: 'You are invited to Vunlera',
+      subject: isResend
+        ? 'Your invitation to Vunlera was resent'
+        : 'You are invited to Vunlera',
+      context: {
+        preheader: isResend
+          ? 'Your invitation was resent with a new activation link.'
+          : 'Accept your invitation to activate your Vunlera account.',
+        isResend,
+        acceptUrl,
+        expiresInHours: INVITATION_TTL_HOURS,
+        invitedAtLabel: formatMailDate(lastSentAt ?? createdAt),
+        expiresAtLabel: formatMailDate(expiresAt),
+        roleLabel: role,
+        projectName: project?.name,
+        projectRole,
+        actorLabel: actor.name,
+        recipientInitials: (initials.length >= 2
+          ? initials[0][0] + initials[1][0]
+          : email.slice(0, 2)
+        ).toUpperCase(),
+        eventRef: isResend ? 'evt_invite_resent' : 'evt_invite_sent',
+      },
       text: [
         'Hello,',
         `${actor.name} invites you to Vunlera as ${role}.`,
@@ -288,8 +327,7 @@ export class InvitationsService {
           ? [`You will join the project "${project.name}" as ${projectRole}.`]
           : []),
         `Activate your account and choose your password with this link. It works once and expires in ${INVITATION_TTL_HOURS} hours:`,
-        // After the #: browsers never send that part to a server.
-        `${this.acceptUrl}#token=${token}`,
+        acceptUrl,
         'If you did not expect this invitation, ignore this e-mail.',
       ].join('\n\n'),
     });

@@ -44,6 +44,7 @@
     "better-auth": "1.7.30",
     "class-transformer": "~0.5.1",
     "class-validator": "~0.15.1",
+    "handlebars": "4.7.10",
     "helmet": "^8.3.1",
     "ioredis": "^5.11.1",
     "nestjs-pino": "^5.3.2",

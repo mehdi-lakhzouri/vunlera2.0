@@ -1,0 +1,21 @@
+{{> header}}
+
+<p style="margin:0 0 8px;font-size:12px;font-weight:800;letter-spacing:0.12em;text-transform:uppercase;color:#b7aea8;">Action required &middot; link expires in {{expiresInHours}} hours</p>
+<h1 style="margin:0 0 14px;font-size:25px;line-height:31px;font-weight:800;letter-spacing:-0.035em;color:#202124;">Verify your email address</h1>
+<p style="margin:0 0 18px;font-size:16px;line-height:25px;color:#625d58;">
+  Confirm <strong>{{email}}</strong> as the email address for your {{appName}} account.
+</p>
+
+{{> button url=confirmUrl label="Verify email"}}
+
+<p style="margin:0 0 20px;font-size:13px;line-height:20px;color:#aaa39d;word-break:break-all;">
+  Or paste this in your browser: <a href="{{confirmUrl}}" style="color:#625d58;text-decoration:underline;">{{confirmUrl}}</a>
+</p>
+
+<div style="height:1px;background-color:#ebe8e4;margin:2px 0 20px;"></div>
+
+<p style="margin:0;font-size:15px;line-height:24px;font-weight:700;color:#b0aaa4;">
+  If you did not request this, you can ignore this email.
+</p>
+
+{{> footer}}
