@@ -406,6 +406,10 @@ export function createAuth(deps: AuthDeps) {
       securityPlugin(deps), // must stay last
     ],
 
+    // Better Auth's refusals still become its own responses. Anything else
+    // reaches AuthController instead of an empty 500.
+    onAPIError: { throw: true },
+
     logger: {
       level: 'warn',
       log: (level, message, ...args) => {

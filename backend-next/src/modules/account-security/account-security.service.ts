@@ -147,6 +147,8 @@ export class AccountSecurityService {
         select: { twoFactorEnabled: true, name: true, email: true },
       });
       if (!user) throw userNotFound();
+      // Lifts the last factor protection of the database for this transaction.
+      await tx.$queryRaw`SELECT set_config('vunlera.mfa_reset', 'on', true)`;
       await tx.twoFactor.deleteMany({ where: { userId } });
       const passkeys = await tx.passkey.deleteMany({ where: { userId } });
       await this.auth.updateUser(tx, userId, { twoFactorEnabled: false });

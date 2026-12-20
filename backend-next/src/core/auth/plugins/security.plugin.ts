@@ -25,7 +25,10 @@ import type {
   SessionVerdict,
 } from '../../../modules/security-policies/session-policy.service';
 import type { PrismaService } from '../../prisma/prisma.service';
-import { ACTIVITY_WRITE_INTERVAL_MS } from '../auth.constants';
+import {
+  ACTIVITY_WRITE_INTERVAL_MS,
+  LAST_FACTOR_REFUSAL,
+} from '../auth.constants';
 import {
   type BreachedPasswordService,
   PASSWORD_COMPROMISED_MESSAGE,
@@ -222,18 +225,17 @@ export const securityPlugin = ({
     );
   };
 
-  /** Otherwise the account would be left with its password alone. */
+  /**
+   * Otherwise the account would be left with its password alone. Spares the
+   * usual case a failed query; the database has the last word.
+   */
   const assertNotLastFactor = ({
     mfaRequired,
     factors,
   }: ActiveSession): void => {
     const count = factors.passkeys + (factors.totp ? 1 : 0);
     if (!mfaRequired || count > 1) return;
-    throw refusal(
-      'CONFLICT',
-      ErrorCode.MFA_REQUIRED_BY_POLICY,
-      'Your role requires a second factor. Add another one first.',
-    );
+    throw new APIError('CONFLICT', { ...LAST_FACTOR_REFUSAL });
   };
 
   /**

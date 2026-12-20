@@ -132,6 +132,77 @@ describe('Account security (e2e)', () => {
       expect(last.status).toBe(409);
     });
 
+    it('keeps one factor when all are removed at once', async () => {
+      for (const [totp, passkeys] of [
+        [true, 1],
+        [false, 2],
+        [true, 2],
+      ] as const) {
+        const user = await app.createUser('PENTESTER');
+        const browser = await app.signedInBrowser(user);
+        const device = new SoftAuthenticator();
+        await addPasskey(browser, device);
+        if (passkeys === 2) await addPasskey(browser, new SoftAuthenticator());
+        const disable = (from: Browser) =>
+          native(from, 'two-factor/disable', { password: PASSWORD });
+        if (!totp) {
+          await disable(browser).expect(200);
+          await passkeySignIn(browser, device);
+        }
+        // Disabling TOTP replaces the session, so each removal has its own.
+        const other = app.browser();
+        await passkeySignIn(other, device);
+        const { passkeys: ids } = await security(browser);
+        expect(ids).toHaveLength(passkeys);
+        const results = await Promise.all([
+          ...(totp ? [disable(other)] : []),
+          ...ids.map(({ id }) =>
+            native(browser, 'passkey/delete-passkey', { id }),
+          ),
+        ]);
+        const refused = results.filter(({ status }) => status !== 200);
+        expect(refused).toHaveLength(1);
+        expect(refused[0].status).toBe(409);
+        expect(refused[0].body).toMatchObject({
+          code: 'MFA_REQUIRED_BY_POLICY',
+        });
+        const left = await app.prisma.unscoped.user.findUniqueOrThrow({
+          where: { id: user.id },
+          include: { _count: { select: { passkeys: true, twoFactors: true } } },
+        });
+        expect(left._count.passkeys + (left.twoFactorEnabled ? 1 : 0)).toBe(1);
+        expect(left._count.twoFactors).toBe(left.twoFactorEnabled ? 1 : 0);
+      }
+    });
+
+    it('is also enforced by the database, for every writer', async () => {
+      const { unscoped } = app.prisma;
+      const user = await app.createUser('PENTESTER');
+      const { browser } = await app.signInWithMfa(user);
+      const disable = () =>
+        unscoped.user.update({
+          where: { id: user.id },
+          data: { twoFactorEnabled: false },
+        });
+      await expect(disable()).rejects.toThrow('MFA_REQUIRED_BY_POLICY');
+      await addPasskey(browser, new SoftAuthenticator());
+      await disable();
+      const where = { userId: user.id };
+      await expect(unscoped.passkey.deleteMany({ where })).rejects.toThrow(
+        'MFA_REQUIRED_BY_POLICY',
+      );
+      // Deleting the account takes its factors along.
+      await unscoped.user.delete({ where: { id: user.id } });
+      expect(await unscoped.passkey.count({ where })).toBe(0);
+
+      await expect(
+        unscoped.authenticationPolicy.update({
+          where: { role: 'ADMIN' },
+          data: { mfaRequired: false },
+        }),
+      ).rejects.toThrow('authentication_policies_admin_mfa_check');
+    });
+
     it('lets the other roles remove theirs', async () => {
       const user = await app.createUser('VIEWER');
       const { browser } = await app.signInWithMfa(user);

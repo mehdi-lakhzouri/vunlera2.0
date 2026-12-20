@@ -1,3 +1,5 @@
+import { ErrorCode } from '../../common/errors/error-codes';
+
 export const AUTH_BASE_PATH = '/api/v1/auth';
 
 export const AUTH_REDIS_PREFIX = 'vunlera:auth:';
@@ -24,6 +26,11 @@ export const LOCKOUT_SECONDS = 15 * 60;
 export const EMAIL_VERIFICATION_SECONDS = 24 * 60 * 60;
 export const PASSWORD_RESET_SECONDS = 30 * 60;
 export const TRUSTED_DEVICE_SECONDS = 7 * 24 * 60 * 60;
+
+export const LAST_FACTOR_REFUSAL = {
+  code: ErrorCode.MFA_REQUIRED_BY_POLICY,
+  message: 'Your role requires a second factor. Add another one first.',
+} as const;
 
 /** Frontend page that receives the token of a password reset link. */
 export const RESET_PASSWORD_PATH = '/reset-password';
