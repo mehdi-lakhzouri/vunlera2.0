@@ -10,7 +10,13 @@ import {
   type Path,
   type UseFormSetError,
 } from "react-hook-form";
-import { AlertCircle, Eye, EyeOff, Loader2 } from "lucide-react";
+import {
+  AlertCircle,
+  Eye,
+  EyeOff,
+  Loader2,
+  type LucideIcon,
+} from "lucide-react";
 import { REGEXP_ONLY_DIGITS } from "input-otp";
 
 import { Button } from "@/components/ui/button";
@@ -42,7 +48,12 @@ interface BaseProps<T extends FieldValues> {
   description?: React.ReactNode;
 }
 
-interface FormFieldProps<T extends FieldValues> extends BaseProps<T> {
+interface LabelledProps<T extends FieldValues> extends BaseProps<T> {
+  /** Before the label, for the eye only. */
+  icon?: LucideIcon;
+}
+
+interface FormFieldProps<T extends FieldValues> extends LabelledProps<T> {
   className?: string;
   /** Next to the label. */
   action?: React.ReactNode;
@@ -59,6 +70,7 @@ interface FormFieldProps<T extends FieldValues> extends BaseProps<T> {
 export function FormField<T extends FieldValues>({
   control,
   name,
+  icon: Icon,
   label,
   description,
   className,
@@ -75,7 +87,15 @@ export function FormField<T extends FieldValues>({
       render={({ field, fieldState: { invalid, error } }) => (
         <Field className={cn("gap-2", className)} data-invalid={invalid}>
           <div className="flex items-center justify-between gap-2">
-            <FieldLabel htmlFor={id}>{label}</FieldLabel>
+            <FieldLabel htmlFor={id}>
+              {Icon ? (
+                <Icon
+                  className="size-3.5 text-muted-foreground"
+                  aria-hidden="true"
+                />
+              ) : null}
+              {label}
+            </FieldLabel>
             {action}
           </div>
           {children({
@@ -107,13 +127,14 @@ type NativeProps<C extends React.ElementType, T extends FieldValues> = Omit<
 export function TextField<T extends FieldValues>({
   control,
   name,
+  icon,
   label,
   description,
   className,
   ...input
-}: BaseProps<T> & NativeProps<"input", T>) {
+}: LabelledProps<T> & NativeProps<"input", T>) {
   return (
-    <FormField {...{ control, name, label, description }}>
+    <FormField {...{ control, name, icon, label, description }}>
       {(field) => (
         <Input {...input} {...field} className={cn("h-10", className)} />
       )}
@@ -124,12 +145,13 @@ export function TextField<T extends FieldValues>({
 export function TextareaField<T extends FieldValues>({
   control,
   name,
+  icon,
   label,
   description,
   ...input
-}: BaseProps<T> & NativeProps<"textarea", T>) {
+}: LabelledProps<T> & NativeProps<"textarea", T>) {
   return (
-    <FormField {...{ control, name, label, description }}>
+    <FormField {...{ control, name, icon, label, description }}>
       {(field) => <Textarea {...input} {...field} />}
     </FormField>
   );
@@ -213,18 +235,19 @@ export function CodeField<T extends FieldValues>({
 export function SelectField<T extends FieldValues>({
   control,
   name,
+  icon,
   label,
   description,
   options,
   placeholder,
   disabled,
-}: BaseProps<T> & {
+}: LabelledProps<T> & {
   options: readonly { value: string; label: string; disabled?: boolean }[];
   placeholder?: string;
   disabled?: boolean;
 }) {
   return (
-    <FormField {...{ control, name, label, description }}>
+    <FormField {...{ control, name, icon, label, description }}>
       {({ value, onChange, onBlur, ref, ...field }) => (
         <Select value={value} onValueChange={onChange} disabled={disabled}>
           <SelectTrigger
@@ -233,7 +256,7 @@ export function SelectField<T extends FieldValues>({
             id={field.id}
             aria-invalid={field["aria-invalid"]}
             aria-describedby={field["aria-describedby"]}
-            className="h-10 w-full"
+            className="w-full data-[size=default]:h-10"
           >
             <SelectValue placeholder={placeholder} />
           </SelectTrigger>
