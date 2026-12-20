@@ -3,9 +3,9 @@
 FastAPI, SQLAlchemy 2, Celery, PostgreSQL, Redis. Python 3.13, managed by
 [uv](https://docs.astral.sh/uv/) only.
 
-This is the foundation: configuration, logs, errors, service authentication,
-database, worker and probes. Language models, RAG, ZAP and MCP are not here yet;
-their packages under `app/modules`, `app/ai` and `app/integrations` are empty.
+It holds the foundation (configuration, logs, service authentication, database,
+worker, probes) and the administration of the LLM providers. Agents, RAG, ZAP and
+MCP are not here yet: their packages are empty.
 
 ## Setup
 
@@ -13,8 +13,7 @@ Requires uv, PostgreSQL 17 and Redis 7. All commands run from `IA/`.
 
 ```bash
 uv sync                       # creates .venv, with the locked versions
-cp .env.example .env          # then fill the two passwords and SERVICE_AUTH_SECRET
-uv run python -c "import secrets; print(secrets.token_urlsafe(48))"   # one per value
+cp .env.example .env          # then fill the passwords and the two secrets, as explained there
 uv run python -m scripts.bootstrap_database --docker-env ../docker/.env
 uv run alembic upgrade head
 ```
@@ -37,6 +36,7 @@ uv run celery -A app.workers.celery_app call system.ping # sends a test task
 | `/api/v1/health/live`      | Process is up                               |
 | `/api/v1/health/ready`     | PostgreSQL and Redis are reachable          |
 | `/api/v1/identity`         | Who the service token speaks for            |
+| `/api/v1/ai/*`             | LLM providers, models, profiles, policy, usage |
 | `/api/docs`                | Swagger UI (off in production)              |
 
 On Windows the worker runs one task at a time and ignores the time limits, because
@@ -51,8 +51,8 @@ uv run alembic downgrade -1
 uv run alembic check          # fails when a model has no migration
 ```
 
-Import the models of a new feature in `migrations/env.py`, or Alembic will not see
-them.
+Import the tables of a new feature in `migrations/env.py`, or Alembic will not see
+them. Add `DROP TYPE` by hand to a downgrade that removes an enum.
 
 ## Tests and checks
 
@@ -83,7 +83,7 @@ app/main.py        application factory and entry point
 app/core/          configuration, database, Redis, Qdrant, logs, errors, security
 app/api/v1/        routers that belong to no feature
 app/modules/       business features, one package each
-app/ai/            models, agents, workflows, prompts, knowledge
+app/ai/            LLM service, its tables, limits and redaction
 app/integrations/  ZAP, MCP, agents under test, backend-next
 app/workers/       Celery application, options, task lifecycle
 migrations/        Alembic
@@ -128,6 +128,59 @@ schema. Users, sessions, projects and roles stay in `public`, managed by Prisma.
 Neither can read a table of `public`, and the bootstrap fails if one could. Store
 user and project identifiers as plain UUID columns, without a foreign key.
 
+## Language models
+
+A feature names a profile and never a model:
+
+```python
+service = LlmService(database, CredentialCipher(settings.credential_encryption_key))
+result = await service.complete_structured(
+    ProfileName.REASONING, messages, Verdict, Origin(project_id=..., user_id=...)
+)
+result.output  # a validated Verdict
+```
+
+`complete` returns text and `embed` vectors. A failure is an `LlmError` with a code
+from `app/ai/errors.py`. At the end of an event loop, in a Celery task for example,
+call `app.ai.providers.client.close()`.
+
+For every attempt the service:
+
+1. picks an enabled model of an enabled and allowed provider, with the capability
+   the call needs;
+2. hides passwords, tokens, cookies, keys and e-mail addresses. Hosts, URLs and IP
+   addresses stay, because an analysis needs them;
+3. checks the policy and records the highest possible cost, under one lock;
+4. makes one HTTP request, with a timeout;
+5. writes the real tokens, cost and latency to `ai_usage_logs`, never the prompt or
+   the answer.
+
+| Failure                                                         | Retried | Fallback |
+| --------------------------------------------------------------- | ------- | -------- |
+| `RATE_LIMITED`, `TIMEOUT`, `UNAVAILABLE`, `INVALID_OUTPUT`      | Yes     | Yes      |
+| `AUTHENTICATION`, `MODEL_NOT_FOUND`                             | No      | Yes      |
+| Invalid, filtered, truncated or too long; refused by the policy | No      | No       |
+
+| Table               | Content                                                       |
+| ------------------- | ------------------------------------------------------------- |
+| `ai_providers`      | Accounts at OpenAI, Anthropic, Gemini and xAI                 |
+| `ai_models`         | Approved models: limits, capabilities, prices                 |
+| `ai_model_profiles` | `FAST`, `REASONING`, `REPORTING`, `EMBEDDING`; versioned      |
+| `ai_policies`       | One row, `global`: budgets, rates, redaction, emergency stop  |
+| `ai_usage_logs`     | One row per attempt                                           |
+
+**API keys** are encrypted with `CREDENTIAL_ENCRYPTION_KEY`, which is not in the
+database. No response or log contains one. If that key is lost or replaced, every
+API key must be entered again.
+
+**Costs** are estimates: our prices times the tokens the provider reports. Discounts
+are ignored, and a call that timed out counts at its highest cost. Set a limit at
+the provider too.
+
+**LiteLLM** speaks to the providers and knows the limits and prices of common
+models. Only `app/ai/providers/client.py` uses it. To add a provider that it
+supports, add a value to `ProviderType` and a migration.
+
 ## Service authentication
 
 backend-next checks the user, the role and the project, then calls this API with
@@ -141,34 +194,8 @@ backend-next checks the user, the role and the project, then calls this API with
 | `actorId`, `projectId`   | Optional UUIDs: for whom, and in which project    |
 
 A token works once, so a retry needs a new one. Redis remembers the used ones; if
-Redis is down, calls answer 503. No dependency is needed on the NestJS side:
-
-```ts
-import { createHmac, randomUUID } from 'node:crypto';
-
-const encode = (value: object) =>
-  Buffer.from(JSON.stringify(value)).toString('base64url');
-
-export function serviceToken(
-  secret: string,
-  context: { actorId?: string; projectId?: string } = {},
-): string {
-  const iat = Math.floor(Date.now() / 1000);
-  const payload = {
-    iss: 'vunlera-backend',
-    aud: 'vunlera-ai',
-    iat,
-    exp: iat + 30,
-    jti: randomUUID(),
-    ...context,
-  };
-  const unsigned = `${encode({ alg: 'HS256', typ: 'JWT' })}.${encode(payload)}`;
-  const signature = createHmac('sha256', secret)
-    .update(unsigned)
-    .digest('base64url');
-  return `${unsigned}.${signature}`;
-}
-```
+Redis is down, calls answer 503. backend-next signs them in
+`src/core/ai-service/service-token.ts`.
 
 To rotate the secret, give the new one to this service and move the old one to
 `SERVICE_AUTH_PREVIOUS_SECRET`, switch backend-next, then remove the old one.
@@ -185,6 +212,8 @@ docker run --env-file <file> vunlera-ai alembic upgrade head                    
 
 The health check of the image is the API's. To probe a worker, run
 `celery -A app.workers.celery_app inspect ping` in its container.
+
+Keep a copy of `CREDENTIAL_ENCRYPTION_KEY` outside the server.
 
 With `APP_ENV=production` the process refuses to start without real passwords for
 PostgreSQL and Redis, with a placeholder secret, with Qdrant but no API key, or
