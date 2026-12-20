@@ -36,6 +36,7 @@ const statements = {
   report: ['read', 'generate'],
   auditLog: ['read'],
   systemSettings: ['manage'],
+  aiSettings: ['manage'],
 } as const;
 
 type Statements = typeof statements;
@@ -81,6 +82,7 @@ const admin = {
   guardrail: ['publish'],
   auditLog: ['read'],
   systemSettings: ['manage'],
+  aiSettings: ['manage'],
 } satisfies PermissionRequest;
 
 export const roles = {

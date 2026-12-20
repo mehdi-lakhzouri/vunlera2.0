@@ -62,6 +62,15 @@ describe('validateEnv', () => {
     expect(attempt).not.toThrow(/short-secret/);
   });
 
+  it('needs both the address and the secret of the AI service', () => {
+    const url = { AI_SERVICE_URL: 'http://127.0.0.1:8000' };
+    const secret = { SERVICE_AUTH_SECRET: 's'.repeat(48) };
+    expect(validateEnv({ ...base, ...url, ...secret })).toMatchObject(url);
+    for (const half of [url, secret]) {
+      expect(() => validateEnv({ ...base, ...half })).toThrow(/go together/);
+    }
+  });
+
   it.each([
     ['BETTER_AUTH_URL', 'http://api.vunlera.io'],
     ['TRUSTED_ORIGINS', 'https://app.vunlera.io,http://evil.test'],
