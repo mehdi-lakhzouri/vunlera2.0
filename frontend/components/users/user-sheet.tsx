@@ -206,6 +206,7 @@ function UserSessions({ user }: { user: User }) {
           disabled={revokeAll.isPending}
           onClick={() =>
             confirm({
+              icon: LogOut,
               title: `Sign ${user.name} out everywhere?`,
               description:
                 "Every session is closed. They can sign in again at once.",

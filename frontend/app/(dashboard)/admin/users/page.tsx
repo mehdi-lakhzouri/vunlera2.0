@@ -96,6 +96,7 @@ export default function UsersPage() {
               {
                 label: "View details",
                 icon: Eye,
+                shortcut: "V",
                 onSelect: () => details.show(original),
               },
               ...actionsFor(original),

@@ -59,14 +59,17 @@ export function useUserActions({ onGone }: { onGone: () => void }) {
         {
           label: "Restore",
           icon: RotateCcw,
+          shortcut: "R",
           onSelect: () => restore.mutate(id),
         },
         {
           label: "Delete permanently",
           icon: Trash2,
+          shortcut: "Delete",
           destructive: true,
           onSelect: () =>
             confirm({
+              icon: Trash2,
               title: `Permanently delete ${name}?`,
               description:
                 "The account, its sessions, its memberships and its notifications are erased. The audit log keeps its trace. This cannot be undone.",
@@ -82,11 +85,13 @@ export function useUserActions({ onGone }: { onGone: () => void }) {
       {
         label: "Edit profile",
         icon: Pencil,
+        shortcut: "E",
         onSelect: () => setForm({ kind: "edit", user }),
       },
       {
         label: "Change role",
         icon: UserCog,
+        shortcut: "R",
         onSelect: () => setForm({ kind: "role", user }),
       },
       ...(status === "ACTIVE"
@@ -94,8 +99,10 @@ export function useUserActions({ onGone }: { onGone: () => void }) {
             {
               label: "Send password reset",
               icon: KeyRound,
+              shortcut: "P",
               onSelect: () =>
                 confirm({
+                  icon: KeyRound,
                   title: `Send a password reset link to ${name}?`,
                   description: `The link goes to ${email}. The current password works until a new one is chosen.`,
                   confirmLabel: "Send the link",
@@ -109,8 +116,10 @@ export function useUserActions({ onGone }: { onGone: () => void }) {
             {
               label: "Reset second factors",
               icon: ShieldOff,
+              shortcut: "F",
               onSelect: () =>
                 confirm({
+                  icon: ShieldOff,
                   title: `Remove the second factors of ${name}?`,
                   description:
                     "Their authenticator app, passkeys and recovery codes stop working, and they are signed out everywhere. Check their identity first.",
@@ -125,19 +134,23 @@ export function useUserActions({ onGone }: { onGone: () => void }) {
         ? {
             label: "Reactivate",
             icon: UserCheck,
+            shortcut: "A",
             onSelect: () => reactivate.mutate(id),
           }
         : {
             label: "Suspend",
             icon: UserX,
+            shortcut: "S",
             destructive: true,
             onSelect: () => suspendUsers([user]),
           },
       {
         label: "Delete",
         icon: Trash2,
+        shortcut: "Delete",
         destructive: true,
         onSelect: () => deleteUsers([user]),
+        onHold: () => remove.mutate(id),
       },
     ]
   }
@@ -149,6 +162,7 @@ export function useUserActions({ onGone }: { onGone: () => void }) {
     const [first] = users
     const one = users.length === 1
     confirm({
+      icon: Trash2,
       title: `Delete ${one ? first.name : `${users.length} users`}?`,
       description: `${one ? "The account is" : "These accounts are"} signed out everywhere and can no longer sign in. You can restore ${one ? "it" : "them"} later.`,
       confirmLabel: "Delete",

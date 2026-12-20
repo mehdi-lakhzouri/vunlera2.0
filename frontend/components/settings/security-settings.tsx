@@ -234,6 +234,7 @@ export function SecuritySettings() {
                         disabled={deletePasskey.isPending}
                         onClick={() =>
                           confirm({
+                            icon: Trash2,
                             title: `Remove “${name}”?`,
                             description:
                               "It will no longer sign in to your account. Delete it from your device as well.",
