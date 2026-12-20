@@ -46,6 +46,18 @@ const EVERYONE = [
 ];
 const ADMIN_ONLY = [
   'GET /api/v1/ai/status',
+  'GET /api/v1/ai/providers',
+  'POST /api/v1/ai/providers',
+  'PATCH /api/v1/ai/providers/{id}',
+  'POST /api/v1/ai/providers/{id}/test',
+  'GET /api/v1/ai/models',
+  'POST /api/v1/ai/models',
+  'PATCH /api/v1/ai/models/{id}',
+  'GET /api/v1/ai/profiles',
+  'PUT /api/v1/ai/profiles/{name}',
+  'GET /api/v1/ai/policy',
+  'PATCH /api/v1/ai/policy',
+  'GET /api/v1/ai/usage',
   'GET /api/v1/audit-logs',
   'GET /api/v1/audit-logs/{id}',
   'GET /api/v1/invitations',
@@ -84,6 +96,9 @@ const ADMIN_ONLY = [
 ];
 /** Refused when the identity was last proven more than 15 minutes ago. */
 const RECENT_SIGN_IN = [
+  'POST /api/v1/ai/providers',
+  'PATCH /api/v1/ai/providers/{id}',
+  'PATCH /api/v1/ai/policy',
   'DELETE /api/v1/projects/{id}/permanent',
   'PATCH /api/v1/security-policies/{role}',
   'PUT /api/v1/users/{id}/role',
