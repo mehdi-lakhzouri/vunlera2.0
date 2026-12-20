@@ -13,17 +13,25 @@ Building a client? See [docs/frontend-integration.md](docs/frontend-integration.
 Requires Node.js 24.9 or later (the unit tests load ES modules with `require`),
 pnpm, PostgreSQL 17 and Redis 7.
 
+For local Docker, run `docker compose -f docker/docker-compose.yml up -d postgres redis`
+from the repository root after configuring `docker/.env` from its example.
+Create the dedicated database named by `LOCAL_DOCKER_DATABASE` before applying
+migrations. The default name is `vunlera_next`, and the owner should be
+`POSTGRES_USER` from `docker/.env`.
+
 ```bash
 pnpm install
-cp .env.example .env        # then set DATABASE_URL, REDIS_URL, BETTER_AUTH_SECRET
+cp .env.example .env        # then set BETTER_AUTH_SECRET
 pnpm db:generate
 pnpm db:deploy              # apply the migrations
 pnpm db:seed                # authentication policies, and the first ADMIN
-pnpm start:dev
+pnpm dev
 ```
 
-Use a separate database, for example `vunlera_next`. Never point `DATABASE_URL`
-at the database of the legacy backend.
+With `LOCAL_DOCKER_DATABASE` set, the API and Prisma read the PostgreSQL
+credentials and Redis port from `docker/.env`. For another setup, set
+`DATABASE_URL` and `REDIS_URL` explicitly and use a separate database from the
+legacy backend.
 
 Public registration is disabled. To create the first ADMIN, set
 `SEED_ADMIN_EMAIL` and `SEED_ADMIN_PASSWORD` before `pnpm db:seed`, then remove

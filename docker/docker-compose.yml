@@ -1,7 +1,9 @@
+name: vunlera
+
 services:
   postgres:
     image: postgres:17-alpine
-    container_name: smart_security_postgres
+    container_name: vunlera_postgres
     restart: unless-stopped
     env_file:
       - .env
@@ -12,7 +14,7 @@ services:
     volumes:
       - postgres_data:/var/lib/postgresql/data
     networks:
-      - smart_security_network
+      - vunlera
     ports:
       - "5432:5432"
     healthcheck:
@@ -21,29 +23,9 @@ services:
       timeout: 5s
       retries: 5
 
-  pgadmin:
-    image: dpage/pgadmin4:latest
-    container_name: smart_security_pgadmin
-    restart: unless-stopped
-    env_file:
-      - .env
-    environment:
-      PGADMIN_DEFAULT_EMAIL: ${PGADMIN_DEFAULT_EMAIL}
-      PGADMIN_DEFAULT_PASSWORD: ${PGADMIN_DEFAULT_PASSWORD}
-      PGADMIN_CONFIG_SESSION_COOKIE_NAME: "'smart_security_pgadmin_session'"
-    volumes:
-      - pgadmin_data:/var/lib/pgadmin
-    networks:
-      - smart_security_network
-    ports:
-      - "5050:80"
-    depends_on:
-      postgres:
-        condition: service_healthy
-
   redis:
     image: redis:7.4-alpine
-    container_name: smart_security_redis
+    container_name: vunlera_redis
     restart: unless-stopped
     env_file:
       - .env
@@ -51,7 +33,7 @@ services:
     volumes:
       - redis_data:/data
     networks:
-      - smart_security_network
+      - vunlera
     ports:
       - "${REDIS_PUBLIC_HOST}:${REDIS_PUBLIC_PORT}:6379"
     healthcheck:
@@ -62,12 +44,12 @@ services:
 
   qdrant:
     image: qdrant/qdrant:v1.18.3
-    container_name: smart_security_qdrant
+    container_name: vunlera_qdrant
     restart: unless-stopped
     volumes:
       - qdrant_data:/qdrant/storage
     networks:
-      - smart_security_network
+      - vunlera
     ports:
       - "6333:6333"
       - "6334:6334"
@@ -76,9 +58,6 @@ volumes:
   postgres_data:
     name: smart_security_postgres_data
 
-  pgadmin_data:
-    name: smart_security_pgadmin_data
-
   redis_data:
     name: smart_security_redis_data
 
@@ -86,6 +65,6 @@ volumes:
     name: smart_security_qdrant_data
 
 networks:
-  smart_security_network:
-    name: smart_security_network
+  vunlera:
+    name: vunlera
     driver: bridge
