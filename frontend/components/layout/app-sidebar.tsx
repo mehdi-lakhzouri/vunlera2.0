@@ -18,11 +18,10 @@ import {
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Badge } from "@/components/ui/badge"
 import {
-  FolderOpen, Target, ScanLine, Bug,
+  FolderOpen,
   Users, Shield, UserPlus, ScrollText, Activity,
   ChevronDown, LayoutDashboard, Bell,
-  ChevronsUpDown, LogOut, User, Settings, BadgeCheck, ShieldCheck, ShieldAlert,
-  FileText,
+  ChevronsUpDown, LogOut, User, Settings, BadgeCheck,
 } from "lucide-react"
 import { useAuth } from "@/lib/auth/auth-context"
 import { cn } from "@/lib/utils"
@@ -31,13 +30,6 @@ const mainNav = [
   { href: "/dashboard", label: "Overview", icon: LayoutDashboard },
   { href: "/projects", label: "Projects", icon: FolderOpen },
   { href: "/notifications", label: "Notifications", icon: Bell },
-  { href: "/targets", label: "Targets", icon: Target },
-  { href: "/scans", label: "Scans", icon: ScanLine },
-  { href: "/active-scan-policies", label: "Active Scan Policies", icon: ShieldCheck },
-  { href: "/active-scan-guardrails", label: "Active Scan Guardrails", icon: ShieldAlert },
-  { href: "/active-scan-approvals", label: "Active Scan Approvals", icon: BadgeCheck },
-  { href: "/findings", label: "Findings", icon: Bug },
-  { href: "/reports", label: "Reports", icon: FileText },
   { href: "/settings", label: "Settings", icon: Settings },
 ]
 
@@ -110,18 +102,6 @@ export function AppSidebar() {
   const router = useRouter()
   const { state } = useSidebar()
   const { user, isAdmin, logout } = useAuth()
-  const visibleMainNav = user?.role === "VIEWER"
-    ? mainNav.filter(
-        (item) =>
-          item.href !== "/active-scan-policies" &&
-          item.href !== "/active-scan-guardrails" &&
-          // Reports are gated on project WRITE access, matching the roles
-          // matrix (export_reports: Admin, Pentester — not Viewer). Every
-          // report route would 404 for a VIEWER, so the nav entry would only
-          // ever lead to an empty page.
-          item.href !== "/reports",
-      )
-    : mainNav
   const isCollapsed = state === "collapsed"
   const displayName =
     user?.profile?.displayName ??
@@ -159,7 +139,7 @@ export function AppSidebar() {
       </SidebarHeader>
 
       <SidebarContent className="gap-0">
-        <NavGroup label="Main" items={visibleMainNav} />
+        <NavGroup label="Main" items={mainNav} />
         {isAdmin ? (
           <>
             <SidebarSeparator />

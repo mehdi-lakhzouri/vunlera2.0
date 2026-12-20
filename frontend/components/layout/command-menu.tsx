@@ -7,7 +7,7 @@ import {
   CommandItem, CommandList, CommandSeparator,
 } from "@/components/ui/command"
 import {
-  LayoutDashboard, FolderOpen, Target, ScanLine, Bug, FileText,
+  LayoutDashboard, FolderOpen,
   Users, Plus, Moon, Sun, Settings,
 } from "lucide-react"
 import { useTheme } from "@/components/theme-provider"
@@ -38,18 +38,6 @@ export function CommandMenu({ open, onOpenChange }: CommandMenuProps) {
           <CommandItem onSelect={() => runCommand(() => router.push("/projects"))}>
             <FolderOpen className="size-4" />Projects
           </CommandItem>
-          <CommandItem onSelect={() => runCommand(() => router.push("/targets"))}>
-            <Target className="size-4" />Targets
-          </CommandItem>
-          <CommandItem onSelect={() => runCommand(() => router.push("/scans"))}>
-            <ScanLine className="size-4" />Scans
-          </CommandItem>
-          <CommandItem onSelect={() => runCommand(() => router.push("/findings"))}>
-            <Bug className="size-4" />Findings
-          </CommandItem>
-          <CommandItem onSelect={() => runCommand(() => router.push("/reports"))}>
-            <FileText className="size-4" />Reports
-          </CommandItem>
           <CommandItem onSelect={() => runCommand(() => router.push("/admin/users"))}>
             <Users className="size-4" />Users
           </CommandItem>
@@ -61,12 +49,6 @@ export function CommandMenu({ open, onOpenChange }: CommandMenuProps) {
         <CommandGroup heading="Actions">
           <CommandItem onSelect={() => runCommand(() => router.push("/projects"))}>
             <Plus className="size-4" />Create Project
-          </CommandItem>
-          <CommandItem onSelect={() => runCommand(() => router.push("/targets"))}>
-            <Plus className="size-4" />Add Target
-          </CommandItem>
-          <CommandItem onSelect={() => runCommand(() => router.push("/scans"))}>
-            <ScanLine className="size-4" />Start New Scan
           </CommandItem>
           <CommandItem onSelect={() => runCommand(() => router.push("/admin/users"))}>
             <Users className="size-4" />Manage Users

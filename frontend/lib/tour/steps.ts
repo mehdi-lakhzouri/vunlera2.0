@@ -1,13 +1,6 @@
 import {
   LayoutDashboard,
   FolderOpen,
-  Target,
-  ScanLine,
-  Bug,
-  FileText,
-  ShieldCheck,
-  ShieldAlert,
-  BadgeCheck,
   Settings,
   Users,
   UserPlus,
@@ -77,65 +70,9 @@ export const TOUR_STEPS: TourStep[] = [
     id: "projects",
     title: "Projects",
     description:
-      "Every engagement lives in a project — scope, targets, and findings roll up here.",
+      "Every engagement lives in a project — its team, dates and authorization.",
     path: "/projects",
     icon: FolderOpen,
-  },
-  {
-    id: "targets",
-    title: "Targets",
-    description:
-      "Register the hosts, domains, and APIs that are in scope before you scan.",
-    path: "/targets",
-    icon: Target,
-  },
-  {
-    id: "scans",
-    title: "Scans",
-    description:
-      "Launch and track passive and active scans against your targets.",
-    path: "/scans",
-    icon: ScanLine,
-  },
-  {
-    id: "findings",
-    title: "Findings",
-    description:
-      "Every vulnerability a scan surfaces lands here, triaged by severity.",
-    path: "/findings",
-    icon: Bug,
-  },
-  {
-    id: "reports",
-    title: "Reports",
-    description:
-      "Turn findings into shareable, exportable reports for stakeholders.",
-    path: "/reports",
-    icon: FileText,
-  },
-  {
-    id: "active-scan-policies",
-    title: "Active Scan Policies",
-    description:
-      "Define what an active scan is allowed to test before it ever runs.",
-    path: "/active-scan-policies",
-    icon: ShieldCheck,
-  },
-  {
-    id: "active-scan-guardrails",
-    title: "Active Scan Guardrails",
-    description:
-      "The backend-enforced safety envelope — bounds every active scan launch.",
-    path: "/active-scan-guardrails",
-    icon: ShieldAlert,
-  },
-  {
-    id: "active-scan-approvals",
-    title: "Active Scan Approvals",
-    description:
-      "High-risk active scans wait here for a human sign-off before they fire.",
-    path: "/active-scan-approvals",
-    icon: BadgeCheck,
   },
   {
     id: "settings",
@@ -173,7 +110,7 @@ export const TOUR_STEPS: TourStep[] = [
   {
     id: "admin-system-health",
     title: "System Health",
-    description: "Live status of the scanning engine and background workers.",
+    description: "Live status of the platform services.",
     path: "/admin/system-health",
     icon: Activity,
     adminOnly: true,

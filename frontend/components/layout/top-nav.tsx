@@ -30,15 +30,8 @@ import { useTour } from "@/lib/tour/tour-context"
 
 const routeLabels: Record<string, string> = {
   dashboard: "Overview",
-  "active-scan-policies": "Active Scan Policies",
-  "active-scan-guardrails": "Active Scan Guardrails",
-  "active-scan-approvals": "Active Scan Approvals",
   projects: "Projects",
   notifications: "Notifications",
-  targets: "Targets",
-  scans: "Scans",
-  findings: "Findings",
-  reports: "Reports",
   admin: "Administration",
   roles: "Roles",
   invitations: "Invitations",
