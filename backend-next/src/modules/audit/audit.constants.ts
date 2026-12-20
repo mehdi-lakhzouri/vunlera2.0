@@ -53,6 +53,14 @@ export const AuditAction = {
   PROJECT_MEMBER_ADDED: 'PROJECT_MEMBER_ADDED',
   PROJECT_MEMBER_ROLE_CHANGED: 'PROJECT_MEMBER_ROLE_CHANGED',
   PROJECT_MEMBER_REMOVED: 'PROJECT_MEMBER_REMOVED',
+
+  AI_PROVIDER_CREATED: 'AI_PROVIDER_CREATED',
+  AI_PROVIDER_UPDATED: 'AI_PROVIDER_UPDATED',
+  AI_PROVIDER_TESTED: 'AI_PROVIDER_TESTED',
+  AI_MODEL_CREATED: 'AI_MODEL_CREATED',
+  AI_MODEL_UPDATED: 'AI_MODEL_UPDATED',
+  AI_PROFILE_UPDATED: 'AI_PROFILE_UPDATED',
+  AI_POLICY_UPDATED: 'AI_POLICY_UPDATED',
 } as const;
 
 export type AuditAction = (typeof AuditAction)[keyof typeof AuditAction];
@@ -65,6 +73,10 @@ export const AUDIT_RESOURCES = [
   'invitation',
   'project',
   'security_policy',
+  'ai_provider',
+  'ai_model',
+  'ai_profile',
+  'ai_policy',
 ] as const;
 
 export type AuditResource = (typeof AUDIT_RESOURCES)[number];

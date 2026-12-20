@@ -132,8 +132,8 @@ is the last factor of a role that needs one: offer to add another first.
 
 ## Critical actions
 
-Changing factors, the e-mail address, a role or a security policy, resetting
-someone's MFA and permanent deletions need an identity proven less than 15 minutes
+Changing factors, the e-mail address, a role, a security policy, an AI provider or
+the AI policy, resetting someone's MFA and permanent deletions need an identity proven less than 15 minutes
 ago. Otherwise they answer `403 SESSION_NOT_FRESH`:
 
 1. Ask for the password or, when the account has an authenticator app, for a new
@@ -177,6 +177,49 @@ is known from a data breach: ask for another one.
 `POST /notifications/read-all`. There is no push: poll the count, for example every
 minute. Polling counts as activity and postpones the idle timeout, so stop it when
 the page is hidden.
+
+## AI settings
+
+For ADMIN, under `/api/v1/ai`. Swagger shows an example of each body; the fields are
+validated by the Python service, so they have no generated type. Every field below
+is returned unless stated otherwise.
+
+| Route                      | Purpose                                              |
+| -------------------------- | ---------------------------------------------------- |
+| `GET /status`              | The AI service answers and accepts our credentials   |
+| `GET`, `POST /providers`   | List, register                                       |
+| `PATCH /providers/:id`     | Rename, enable, disable, replace the API key         |
+| `POST /providers/:id/test` | `{ modelId }`: a tiny real request, up to 15 seconds |
+| `GET`, `POST /models`      | List, register                                       |
+| `PATCH /models/:id`        | Specifications, enable, disable                      |
+| `GET /profiles`            | Only the profiles configured so far                  |
+| `PUT /profiles/:name`      | `FAST`, `REASONING`, `REPORTING` or `EMBEDDING`      |
+| `GET`, `PATCH /policy`     | Budgets and limits                                   |
+| `GET /usage?days=30`       | 1 to 365 days, in UTC                                |
+
+- **Provider**: `name`, `providerType` (`OPENAI`, `ANTHROPIC`, `GEMINI`, `XAI`; final),
+  `baseUrl` (https, or null for the provider's own), `enabled`. `apiKey` is only ever
+  sent, never returned. A new `baseUrl` needs the `apiKey` again. `status` is `UNTESTED`,
+  `CONNECTED` or `FAILED`, with `lastError` and `lastTestedAt`.
+- **Model**: `providerId`, `modelIdentifier` and `modelType` (`CHAT`, `EMBEDDING`) are
+  final. `displayName`, `description`, `enabled`. For a well-known model the rest can
+  be left out: `contextWindow`, `maxOutputTokens`, `inputCostPerMillion`,
+  `outputCostPerMillion` and `capabilities` (`structuredOutputs`, `toolCalling`,
+  `vision`, `reasoning`). Otherwise a `VALIDATION_ERROR` names the first missing one.
+- **Profile**: `primaryModelId`, `fallbackModelId`, `temperature`, `maxOutputTokens`,
+  `timeoutSeconds` (1 to 300), `maxRetries` (0 to 5), `description`, `enabled`. `PUT`
+  replaces them all and takes the `version` that was read, or 0 for a new profile.
+  `CONFLICT` means that someone changed it: reload. `EMBEDDING` has no fallback,
+  temperature or output limit.
+- **Policy**: `dailyBudgetUsd`, `monthlyBudgetUsd`, `maxTokensPerRequest`,
+  `maxRequestsPerMinute`, `maxConcurrentRequests`, `allowedProviderIds` (null: all),
+  `fallbackEnabled`, `sensitiveDataRedaction`. `enabled: false` stops every call.
+- A test answers 200 with `connected: false`, `errorCode` and `message` when the
+  provider fails, and `CONFLICT` when the policy refuses the request.
+
+`POST /providers`, `PATCH /providers/:id` and `PATCH /policy` are
+[critical actions](#critical-actions). Every route can answer 503
+`AI_SERVICE_UNAVAILABLE`; after one, reload before trying a change again.
 
 ## Roles
 

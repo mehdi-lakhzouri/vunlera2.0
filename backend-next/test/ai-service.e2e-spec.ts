@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import type { User } from '../src/generated/prisma/client';
 import { AiServiceStub, SERVICE_SECRET } from './support/ai-service-stub';
 import { codeOf, dataOf, TestApp } from './support/test-app';
@@ -70,6 +71,92 @@ describe('AI service (e2e)', () => {
     stub.reply = () => reply;
     const res = await admin.get(STATUS).expect(503);
     expect(codeOf(res.body)).toBe('AI_SERVICE_UNAVAILABLE');
+  });
+
+  describe('settings', () => {
+    const KEY = 'sk-test-0123456789abcdef';
+    const PROVIDERS = '/api/v1/ai/providers';
+    const entries = (resourceId: string) =>
+      app.prisma.unscoped.auditLog.findMany({
+        where: { resourceId },
+        orderBy: { createdAt: 'asc' },
+      });
+
+    it('forwards a change and audits it without the API key', async () => {
+      stub.reply = ({ body }) => ({
+        status: 201,
+        data: { ...(body as object) },
+      });
+      const res = await admin
+        .post(PROVIDERS)
+        .send({ id: 'mine', name: 'OpenAI', apiKey: KEY })
+        .expect(201);
+      const { id } = dataOf<{ id: string }>(res.body);
+      expect(id).not.toBe('mine');
+      expect(stub.calls[0]).toMatchObject({
+        method: 'POST',
+        path: PROVIDERS,
+        body: { id, name: 'OpenAI', apiKey: KEY },
+        claims: { actorId: adminUser.id },
+      });
+
+      const [entry] = await entries(id);
+      expect(entry).toMatchObject({
+        action: 'AI_PROVIDER_CREATED',
+        outcome: 'SUCCESS',
+        actorId: adminUser.id,
+        resourceType: 'ai_provider',
+      });
+      expect(entry.metadata).toEqual({
+        changes: { id, name: 'OpenAI', apiKey: '[REDACTED]' },
+      });
+    });
+
+    it('returns a refusal unchanged and audits nothing', async () => {
+      const id = randomUUID();
+      const details = [{ field: 'name', messages: ['too long'] }];
+      stub.reply = () => ({
+        status: 400,
+        error: { code: 'VALIDATION_ERROR', message: 'Invalid.', details },
+      });
+      const res = await admin.patch(`${PROVIDERS}/${id}`).send({}).expect(400);
+      expect(codeOf(res.body)).toBe('VALIDATION_ERROR');
+      expect(res.body).toMatchObject({ error: { details } });
+      expect(await entries(id)).toEqual([]);
+    });
+
+    it('keeps a trace of a change whose result is unknown', async () => {
+      const id = randomUUID();
+      stub.reply = () => ({ status: 500 });
+      await admin.patch(`${PROVIDERS}/${id}`).send({ apiKey: KEY }).expect(503);
+      const trace = await entries(id);
+      expect(trace.map(({ outcome }) => outcome)).toEqual(['FAILURE']);
+      expect(JSON.stringify(trace)).not.toContain(KEY);
+    });
+
+    it('audits the result of a connection test', async () => {
+      const id = randomUUID();
+      stub.reply = () => ({
+        status: 200,
+        data: { connected: false, errorCode: 'AUTHENTICATION' },
+      });
+      await admin.post(`${PROVIDERS}/${id}/test`).send({}).expect(200);
+      expect(await entries(id)).toMatchObject([
+        {
+          action: 'AI_PROVIDER_TESTED',
+          outcome: 'FAILURE',
+          metadata: { errorCode: 'AUTHENTICATION' },
+        },
+      ]);
+    });
+
+    it('only forwards well-formed parameters', async () => {
+      await admin.put('/api/v1/ai/profiles/..%2Fpolicy').send({}).expect(400);
+      await admin.patch(`${PROVIDERS}/x`).send({}).expect(400);
+      expect(stub.calls).toEqual([]);
+      await admin.get('/api/v1/ai/usage?days=7%26x=1').expect(200);
+      expect(stub.calls[0].path).toBe('/api/v1/ai/usage?days=7%26x%3D1');
+    });
   });
 
   it('does not affect the readiness of this API', async () => {

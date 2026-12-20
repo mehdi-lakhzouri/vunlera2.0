@@ -3,7 +3,8 @@
 NestJS 11, TypeScript, PostgreSQL, Prisma 7, Redis and Better Auth 1.7.
 
 It covers identity and access: accounts, invitations, sessions, second factors,
-projects and their members, notifications and the audit trail. ZAP scanning and
+projects and their members, notifications and the audit trail. It also lets an
+ADMIN configure the LLM providers of the Python service in `IA/`. ZAP scanning and
 the AI pipelines are not here yet.
 
 Building a client? See [docs/frontend-integration.md](docs/frontend-integration.md).
@@ -29,7 +30,7 @@ pnpm dev
 ```
 
 With `LOCAL_DOCKER_DATABASE` set, the API and Prisma read the PostgreSQL
-credentials and Redis port from `docker/.env`. For another setup, set
+credentials, the Redis port and its password from `docker/.env`. For another setup, set
 `DATABASE_URL` and `REDIS_URL` explicitly and use a separate database from the
 legacy backend.
 
@@ -50,6 +51,7 @@ them. The seed never changes an existing ADMIN or policy.
 | `/api/v1/notifications`     | Own notifications                  |
 | `/api/v1/security-policies` | Session and MFA rules, ADMIN only  |
 | `/api/v1/audit-logs`        | Audit trail, ADMIN only            |
+| `/api/v1/ai/*`              | LLM administration, ADMIN only     |
 
 ## Structure
 
@@ -58,9 +60,9 @@ prisma/schema/     one file per domain
 prisma/migrations/ tables, then integrity rules Prisma cannot express
 src/config/        validated environment
 src/common/        request context, errors, response envelope, pagination
-src/core/          Prisma, Redis, logging, health, mail, auth
+src/core/          Prisma, Redis, logging, health, mail, auth, client of the AI service
 src/modules/       audit, security policies, users, sessions, account security, invitations,
-                   notifications, projects, project access
+                   notifications, projects, project access, AI settings
 test/              end-to-end tests
 docs/              guide for the frontend
 ```
@@ -228,6 +230,21 @@ ADMIN manages projects, owners and members. The owner and the members read them.
 - `DELETE /projects/:id` can be undone with `/restore`. `/permanent` cannot: it
   needs a project that is already deleted and a recent sign-in.
 
+## AI settings
+
+The Python service in `IA/` stores the LLM providers, models, profiles, policy and
+usage, and validates every change. This API only decides who may call it and keeps
+the audit trail, so there is no table or DTO for them here.
+
+- Set `AI_SERVICE_URL` and `SERVICE_AUTH_SECRET`. Without them, or when the service
+  is down, `/api/v1/ai/*` answers 503 `AI_SERVICE_UNAVAILABLE` and the rest works.
+- `AiServiceClient` signs a new token for each call, valid 30 seconds and once, with
+  the ID of the user. It forwards the correlation ID.
+- A change is audited before it is sent. If the service refuses it, the entry is
+  rolled back; if it does not answer, a `FAILURE` entry stays, because the change may
+  have been made. API keys are redacted.
+- Providers and the policy need a recent sign-in.
+
 ## Migrations
 
 `*_integrity_rules` and `*_second_factor_rules` in `prisma/migrations` hold partial
@@ -258,6 +275,11 @@ Set `TEST_DATABASE_URL` and `TEST_REDIS_URL` to use others.
 The passkey tests drive an installed browser with a virtual authenticator:
 Microsoft Edge on Windows, Google Chrome elsewhere. `TEST_BROWSER_CHANNEL` selects
 another [Playwright channel](https://playwright.dev/docs/browsers).
+
+The Python service is simulated too. With `TEST_AI_SERVICE_URL` and
+`TEST_AI_SERVICE_SECRET`, `ai-live.e2e-spec.ts` also checks that both services agree.
+Point them to a service on a disposable database: see the `backend` job in
+`.github/workflows/ci.yml`.
 
 Cloudflare is simulated, except with `TEST_TURNSTILE_LIVE=true`, which also asks
 the real service with Cloudflare's public test keys.
