@@ -11,13 +11,13 @@ import sys
 
 from pydantic import BaseModel
 
-from app.ai.credentials import CredentialCipher
 from app.ai.enums import ProfileName
 from app.ai.errors import LlmError
 from app.ai.providers import client
 from app.ai.schemas.llm import Message
 from app.ai.service import LlmService, Origin
 from app.core.config import get_settings
+from app.core.credentials import CredentialCipher
 from app.core.database import Database
 from app.core.logging import configure_logging, get_logger
 

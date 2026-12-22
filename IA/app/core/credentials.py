@@ -1,13 +1,20 @@
-"""Authenticated encryption of the provider API keys.
+"""Authenticated encryption of the credentials of external services.
 
 The encryption key lives in the environment, so a copy of the database is not enough
 to use them.
 """
 
+from typing import Annotated
+
 from cryptography.fernet import Fernet, InvalidToken
+from fastapi import Depends
 from pydantic import SecretStr
 
-from app.ai.errors import LlmError, LlmErrorCode
+from app.core.resources import ResourcesDep
+
+
+class CredentialError(Exception):
+    """A stored credential cannot be decrypted: the encryption key has changed."""
 
 
 class CredentialCipher:
@@ -21,7 +28,11 @@ class CredentialCipher:
         try:
             return SecretStr(self._fernet.decrypt(ciphertext).decode())
         except InvalidToken:
-            raise LlmError(
-                LlmErrorCode.NOT_CONFIGURED,
-                "The stored API key cannot be decrypted: enter it again.",
-            ) from None
+            raise CredentialError from None
+
+
+def _get_cipher(resources: ResourcesDep) -> CredentialCipher:
+    return CredentialCipher(resources.settings.credential_encryption_key)
+
+
+CipherDep = Annotated[CredentialCipher, Depends(_get_cipher)]

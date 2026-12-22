@@ -12,8 +12,9 @@ from app.ai.enums import ModelType, ProfileName
 from app.ai.providers import client
 from app.ai.tables import AiModel, AiModelProfile
 from app.core.database import SessionDep
-from app.core.responses import ApiModel, ApiResponse, success
-from app.modules.ai_settings.common import Record, conflict, find_model, invalid, save
+from app.core.exceptions import conflict, invalid
+from app.core.responses import ApiModel, ApiResponse, Record, success
+from app.modules.ai_settings.common import find_model, save
 
 router = APIRouter(prefix="/profiles", tags=["AI profiles"])
 

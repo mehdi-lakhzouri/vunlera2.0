@@ -9,25 +9,21 @@ from fastapi import APIRouter
 from pydantic import Field, SecretStr, StringConstraints
 from sqlalchemy import select
 
-from app.ai.credentials import CredentialCipher
 from app.ai.enums import ProviderStatus, ProviderType
 from app.ai.errors import LlmError, LlmErrorCode
 from app.ai.service import LlmService, Origin
 from app.ai.tables import AiProvider
 from app.core.config import Settings
+from app.core.credentials import CipherDep
 from app.core.database import SessionDep
+from app.core.exceptions import conflict, invalid, not_found
 from app.core.resources import ResourcesDep
-from app.core.responses import ApiModel, ApiResponse, success
+from app.core.responses import ApiModel, ApiResponse, Record, success
 from app.core.security import CallerDep
 from app.modules.ai_settings.common import (
-    CipherDep,
     Patch,
-    Record,
-    conflict,
     find_model,
     find_provider,
-    invalid,
-    not_found,
     save,
 )
 
@@ -36,7 +32,6 @@ router = APIRouter(prefix="/providers", tags=["AI providers"])
 Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=80)]
 ApiKey = Annotated[SecretStr, Field(min_length=8, max_length=500)]
 BaseUrl = Annotated[str, Field(max_length=500, description="Replaces the provider's own address.")]
-Cipher = Annotated[CredentialCipher, CipherDep]
 
 _DUPLICATE = "Another provider has this name."
 # The failure is Vunlera's own: it says nothing about the provider.
@@ -123,7 +118,7 @@ async def create_provider(
     session: SessionDep,
     caller: CallerDep,
     resources: ResourcesDep,
-    cipher: Cipher,
+    cipher: CipherDep,
 ) -> ApiResponse[ProviderOut]:
     provider = AiProvider(
         id=body.id,
@@ -147,7 +142,7 @@ async def update_provider(
     session: SessionDep,
     caller: CallerDep,
     resources: ResourcesDep,
-    cipher: Cipher,
+    cipher: CipherDep,
 ) -> ApiResponse[ProviderOut]:
     provider = await find_provider(session, provider_id)
     if "base_url" in body.model_fields_set:
@@ -172,7 +167,7 @@ async def test_provider(
     body: ProviderTest,
     caller: CallerDep,
     resources: ResourcesDep,
-    cipher: Cipher,
+    cipher: CipherDep,
 ) -> ApiResponse[ProviderTestResult]:
     """Not one transaction: none stays open while the provider answers."""
     database = resources.database

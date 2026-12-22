@@ -5,8 +5,8 @@ FastAPI, SQLAlchemy 2, Celery, PostgreSQL, Redis. Python 3.13, managed by
 
 It holds the foundation (configuration, logs, service authentication, database,
 worker, probes), the administration of the LLM providers and the service that calls
-them. Agents, RAG, ZAP and MCP are not here yet: create their package with their
-first code.
+them, and the connection to OWASP ZAP. Scans, agents, RAG and MCP are not here yet:
+create their package with their first code.
 
 ## Setup
 
@@ -38,6 +38,7 @@ uv run celery -A app.workers.celery_app call system.ping # sends a test task
 | `/api/v1/health/ready`     | PostgreSQL and Redis are reachable          |
 | `/api/v1/identity`         | Who the service token speaks for            |
 | `/api/v1/ai/*`             | LLM providers, models, profiles, policy, usage |
+| `/api/v1/zap/*`            | OWASP ZAP: settings, connection check, add-ons |
 | `/api/docs`                | Swagger UI (off in production)              |
 
 On Windows the worker runs one task at a time and ignores the time limits, because
@@ -85,6 +86,7 @@ app/core/          configuration, database, Redis, Qdrant, logs, errors, securit
 app/api/v1/        routers that belong to no feature
 app/modules/       business features, one package each
 app/ai/            LLM service, its tables, limits and redaction
+app/integrations/  external tools: OWASP ZAP
 app/workers/       Celery application, options, task lifecycle
 migrations/        Alembic
 resources/         scenarios, policies and knowledge shipped with the code
@@ -202,6 +204,43 @@ LIVE_LLM_API_KEY=
 
 ```bash
 uv run --env-file .env.live pytest -s tests/integration/ai/test_live_provider.py
+```
+
+## OWASP ZAP
+
+One instance, configured by an administrator through backend-next. Nothing here
+scans: the service only reads the version and the installed add-ons.
+
+1. List its address in `ZAP_ALLOWED_ORIGINS`. The service calls no other address, and
+   follows neither redirections nor the proxies of the environment.
+2. In ZAP, allow the address of this service (*Options > API*, or
+   `-config api.addrs.addr.name=...`).
+3. Enter the address and the API key, then test the connection.
+
+| Status                  | Meaning                                                      |
+| ----------------------- | ------------------------------------------------------------ |
+| `NOT_CONFIGURED`        | No settings yet                                              |
+| `DISABLED`              | Switched off: ZAP is not called                              |
+| `CONNECTED`             | ZAP accepts the key and has the essential add-ons            |
+| `DEGRADED`              | ZAP accepts the key, but an essential add-on is missing or the list cannot be read |
+| `AUTHENTICATION_FAILED` | ZAP answers but refuses the key                              |
+| `UNREACHABLE`           | No connection, or ZAP refuses the address of this service    |
+| `TIMEOUT`               | No answer within `timeoutSeconds` (1 to 10)                  |
+| `UNKNOWN_ERROR`         | Something answers, but not like ZAP                          |
+
+The status is null until the first check after a change of settings. ZAP closes the
+connection without a word on a wrong key, so the check first calls its home page,
+which needs none, to tell a refusal from an outage. `apiKeyRequired: false` warns that
+ZAP obeys callers without a key.
+
+`ai.zap_settings` holds one row: the address, the encrypted key and the last results.
+When a check fails, the last version and add-ons stay, marked `stale`. A new address
+forgets them and needs the key again, so the stored key never goes to another server.
+
+This optional test only reads from a real ZAP:
+
+```bash
+ZAP_LIVE_URL=http://... ZAP_LIVE_API_KEY=... uv run pytest -s tests/integration/zap/test_live_zap.py
 ```
 
 ## Service authentication

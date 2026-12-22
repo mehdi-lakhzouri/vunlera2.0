@@ -6,10 +6,10 @@ import asyncpg
 import httpx
 import pytest
 
-from app.ai.credentials import CredentialCipher
 from app.ai.providers import client as llm_client
 from app.ai.service import LlmService
 from app.core.config import Settings
+from app.core.credentials import CredentialCipher
 from app.core.database import Database
 from tests.support.environment import RUNTIME_URL
 from tests.support.llm_stub import LlmStub, llm_stub

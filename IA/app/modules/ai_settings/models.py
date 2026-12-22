@@ -15,13 +15,12 @@ from app.ai.providers import client
 from app.ai.schemas.llm import Capabilities
 from app.ai.tables import AiModel, AiProvider
 from app.core.database import SessionDep
-from app.core.responses import ApiModel, ApiResponse, success
+from app.core.exceptions import invalid
+from app.core.responses import ApiModel, ApiResponse, Record, success
 from app.modules.ai_settings.common import (
     Patch,
-    Record,
     find_model,
     find_provider,
-    invalid,
     save,
 )
 

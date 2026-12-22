@@ -9,8 +9,8 @@ from pydantic import Field
 
 from app.ai.guardrails.limits import read_policy
 from app.core.database import SessionDep
-from app.core.responses import ApiResponse, success
-from app.modules.ai_settings.common import Patch, Record
+from app.core.responses import ApiResponse, Record, success
+from app.modules.ai_settings.common import Patch
 
 router = APIRouter(prefix="/policy", tags=["AI policy"])
 

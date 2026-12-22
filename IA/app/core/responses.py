@@ -23,6 +23,12 @@ class ApiModel(BaseModel):
     )
 
 
+class Record(ApiModel):
+    """A response read from a table row."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+
 def _request_id() -> str:
     return (get_context() or new_context()).request_id
 

@@ -1,0 +1,152 @@
+"""Read-only calls to the ZAP API: https://www.zaproxy.org/docs/api/.
+
+ZAP closes the connection without an answer when the key is wrong, and also when the
+address of the caller is not allowed. Its home page needs no key: it tells the two
+apart.
+"""
+
+import json
+from types import TracebackType
+from typing import Any, Self, cast
+
+import httpx
+from pydantic import BaseModel, ConfigDict, Field, SecretStr, ValidationError
+
+from app.integrations.zap.enums import ZapCheckStatus
+
+_KEY_HEADER = "X-ZAP-API-Key"
+_MAX_RESPONSE_BYTES = 5 * 1_048_576
+
+
+class ZapError(Exception):
+    """The message is ours: what ZAP or the network said may name hosts."""
+
+    def __init__(self, status: ZapCheckStatus, message: str) -> None:
+        super().__init__(message)
+        self.status = status
+        self.message = message
+
+
+class _ConnectionClosedError(Exception):
+    """The server hung up instead of answering."""
+
+
+class AddOn(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+
+    id: str = Field(min_length=1, max_length=100)
+    name: str = Field(max_length=200)
+    version: str = Field(max_length=40)
+    status: str = Field(max_length=20, description="Maturity: release, beta or alpha.")
+
+
+class _Version(BaseModel):
+    version: str = Field(min_length=1, max_length=40)
+
+
+class _InstalledAddOns(BaseModel):
+    installed: list[AddOn] = Field(alias="installedAddons")
+
+
+def _unexpected(what: str) -> ZapError:
+    return ZapError(ZapCheckStatus.UNKNOWN_ERROR, what)
+
+
+def _refused() -> ZapError:
+    return ZapError(ZapCheckStatus.AUTHENTICATION_FAILED, "ZAP refused the API key.")
+
+
+def _error_code(body: bytes) -> object:
+    try:
+        content: object = json.loads(body)
+    except ValueError:
+        return None
+    return cast("dict[str, Any]", content).get("code") if isinstance(content, dict) else None
+
+
+class ZapClient:
+    def __init__(self, base_url: str, api_key: SecretStr, timeout_seconds: float) -> None:
+        self._key = api_key
+        self._http = httpx.AsyncClient(
+            base_url=base_url,
+            timeout=timeout_seconds,
+            # Neither a proxy of the environment nor a redirection may get the key.
+            trust_env=False,
+            follow_redirects=False,
+        )
+
+    async def __aenter__(self) -> Self:
+        return self
+
+    async def __aexit__(
+        self,
+        _type: type[BaseException] | None,
+        _error: BaseException | None,
+        _traceback: TracebackType | None,
+    ) -> None:
+        await self._http.aclose()
+
+    async def ping(self) -> None:
+        """Any answer will do: it proves that ZAP can be reached."""
+        try:
+            await self._get("/")
+        except _ConnectionClosedError:
+            raise ZapError(
+                ZapCheckStatus.UNREACHABLE,
+                "The server closed the connection. Check that the API of ZAP allows the address "
+                "of this service.",
+            ) from None
+
+    async def version(self) -> str:
+        try:
+            return _Version.model_validate_json(await self._view("core", "version")).version
+        except ValidationError:
+            raise _unexpected("The server does not answer like ZAP.") from None
+
+    async def requires_key(self) -> bool:
+        """False when anyone who reaches ZAP can use it."""
+        try:
+            await self._view("core", "version", with_key=False)
+        except ZapError as error:
+            if error.status is ZapCheckStatus.AUTHENTICATION_FAILED:
+                return True
+            raise
+        return False
+
+    async def installed_add_ons(self) -> list[AddOn]:
+        try:
+            body = await self._view("autoupdate", "installedAddons")
+            add_ons = _InstalledAddOns.model_validate_json(body).installed
+        except ValidationError:
+            raise _unexpected("The list of add-ons cannot be read.") from None
+        return sorted(add_ons, key=lambda add_on: add_on.id)
+
+    async def _view(self, component: str, name: str, *, with_key: bool = True) -> bytes:
+        headers = {_KEY_HEADER: self._key.get_secret_value()} if with_key else {}
+        try:
+            status, body = await self._get(f"/JSON/{component}/view/{name}/", headers)
+        except _ConnectionClosedError:
+            raise _refused() from None
+        # ZAP explains the refusal when "report permission errors" is on. A reverse
+        # proxy in front of it uses the statuses.
+        if status in {401, 403} or (status != 200 and _error_code(body) == "bad_api_key"):
+            raise _refused()
+        if status != 200:
+            raise _unexpected(f"ZAP answered with the status {status}.")
+        return body
+
+    async def _get(self, path: str, headers: dict[str, str] | None = None) -> tuple[int, bytes]:
+        try:
+            async with self._http.stream("GET", path, headers=headers) as response:
+                body = bytearray()
+                async for chunk in response.aiter_bytes():
+                    body += chunk
+                    if len(body) > _MAX_RESPONSE_BYTES:
+                        raise _unexpected("The answer is too large.")
+                return response.status_code, bytes(body)
+        except httpx.TimeoutException:
+            raise ZapError(ZapCheckStatus.TIMEOUT, "ZAP did not answer in time.") from None
+        except (httpx.RemoteProtocolError, httpx.ReadError):
+            raise _ConnectionClosedError from None
+        except httpx.HTTPError:
+            raise ZapError(ZapCheckStatus.UNREACHABLE, "ZAP cannot be reached.") from None

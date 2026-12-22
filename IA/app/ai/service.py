@@ -16,7 +16,6 @@ from pydantic import BaseModel, ValidationError
 from sqlalchemy import select
 from sqlalchemy.orm import joinedload
 
-from app.ai.credentials import CredentialCipher
 from app.ai.enums import ModelType, ProfileName, UsageStatus
 from app.ai.errors import FALLBACK, RETRYABLE, LlmError, LlmErrorCode
 from app.ai.guardrails.limits import read_policy, reserve, settle
@@ -32,6 +31,7 @@ from app.ai.schemas.llm import (
 )
 from app.ai.tables import AiModel, AiModelProfile, AiPolicy
 from app.core.context import get_context, new_context
+from app.core.credentials import CredentialCipher, CredentialError
 from app.core.database import Database
 from app.core.logging import get_logger
 
@@ -182,10 +182,17 @@ class LlmService:
         elif limit and model.max_output_tokens:
             limit = min(limit, model.max_output_tokens)
         temperature = profile.temperature if profile else None
+        try:
+            api_key = self._cipher.decrypt(model.provider.credential_ciphertext)
+        except CredentialError:
+            raise LlmError(
+                LlmErrorCode.NOT_CONFIGURED,
+                "The stored API key cannot be decrypted: enter it again.",
+            ) from None
         return ModelTarget(
             provider_type=model.provider.provider_type,
             model_identifier=model.model_identifier,
-            api_key=self._cipher.decrypt(model.provider.credential_ciphertext),
+            api_key=api_key,
             base_url=model.provider.base_url,
             timeout_seconds=profile.timeout_seconds if profile else TEST_TIMEOUT_SECONDS,
             max_output_tokens=limit,

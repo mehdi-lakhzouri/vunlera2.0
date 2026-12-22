@@ -1,10 +1,9 @@
 import pytest
 from pydantic import SecretStr
 
-from app.ai.credentials import CredentialCipher
-from app.ai.errors import LlmError
 from app.ai.guardrails.redaction import redact_prompt
 from app.core.config import ConfigurationError, load_settings
+from app.core.credentials import CredentialCipher, CredentialError
 from tests.support.environment import ENCRYPTION_KEY
 
 OTHER_KEY = "b3RoZXItdGVzdC1rZXktb2YtdGhpcnR5LXR3by1ieXQ="
@@ -17,9 +16,9 @@ def test_a_key_is_only_readable_with_the_encryption_key():
     assert "sk-secret" not in first
     assert cipher.decrypt(first).get_secret_value() == "sk-secret"
     for wrong in (first[:-4] + "AAA=", "garbage"):
-        with pytest.raises(LlmError):
+        with pytest.raises(CredentialError):
             cipher.decrypt(wrong)
-    with pytest.raises(LlmError):
+    with pytest.raises(CredentialError):
         CredentialCipher(SecretStr(OTHER_KEY)).decrypt(first)
 
 
