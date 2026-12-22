@@ -122,17 +122,12 @@ async def test_a_profile_change_needs_the_version_that_was_read(call, add_provid
     assert second.json()["data"]["version"] == 2
 
 
-async def test_the_policy(call, add_provider):
-    provider = await add_provider()
+async def test_the_policy(call):
     assert (await call("GET", "policy")).json()["data"]["dailyBudgetUsd"] == 5
-    changes = {"dailyBudgetUsd": 1.5, "allowedProviderIds": [provider["id"]]}
-    policy = (await call("PATCH", "policy", changes)).json()["data"]
-    assert (policy["dailyBudgetUsd"], policy["allowedProviderIds"]) == (1.5, [provider["id"]])
+    policy = (await call("PATCH", "policy", {"dailyBudgetUsd": 1.5})).json()["data"]
+    assert policy["dailyBudgetUsd"] == 1.5
     assert policy["monthlyBudgetUsd"] == 50
-    assert (await call("PATCH", "policy", {"allowedProviderIds": None})).status_code == 200
-    unknown = {"allowedProviderIds": [str(uuid4())]}
-    assert fields(await call("PATCH", "policy", unknown)) == ["allowedProviderIds"]
-    assert fields(await call("PATCH", "policy", {"allowedProviderIds": []}))
+    assert fields(await call("PATCH", "policy", {"enabled": None}))
     assert fields(await call("PATCH", "policy", {"dailyBudgetUsd": -1}))
 
 

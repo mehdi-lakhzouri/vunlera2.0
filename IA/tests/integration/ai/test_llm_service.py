@@ -142,11 +142,8 @@ async def test_an_incomplete_answer_is_an_error(stub, service, fast, finish, cod
     assert len(stub.requests) == 1
 
 
-@pytest.mark.parametrize("policy", [{"fallbackEnabled": False}, {"allowedProviderIds": "main"}])
-async def test_the_policy_limits_the_fallback(call, stub, service, fast, models, policy):
-    if "allowedProviderIds" in policy:
-        policy = {"allowedProviderIds": [models["main"]["id"]]}
-    await created(call("PATCH", "policy", policy))
+async def test_the_policy_can_forbid_the_fallback(call, stub, service, fast):
+    await created(call("PATCH", "policy", {"fallbackEnabled": False}))
     stub.script({"status": 401})
     assert await failure(service.complete(FAST, HELLO, ORIGIN)) == "AUTHENTICATION"
     assert len(stub.requests) == 1

@@ -14,7 +14,12 @@ class ApiModel(BaseModel):
     """Base of every schema: snake_case in Python, camelCase on the wire."""
 
     model_config = ConfigDict(
-        alias_generator=to_camel, populate_by_name=True, extra="forbid", frozen=True
+        alias_generator=to_camel,
+        populate_by_name=True,
+        extra="forbid",
+        frozen=True,
+        # A response always holds every field, also those with a default.
+        json_schema_serialization_defaults_required=True,
     )
 
 

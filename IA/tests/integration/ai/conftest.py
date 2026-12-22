@@ -55,7 +55,7 @@ async def _empty(db: asyncpg.Connection) -> None:
     await db.execute(
         "UPDATE ai_policies SET daily_budget_usd = 5, monthly_budget_usd = 50,"
         " max_tokens_per_request = 50000, max_requests_per_minute = 30,"
-        " max_concurrent_requests = 4, allowed_provider_ids = NULL, fallback_enabled = true,"
+        " max_concurrent_requests = 4, fallback_enabled = true,"
         " sensitive_data_redaction = true, enabled = true"
     )
 

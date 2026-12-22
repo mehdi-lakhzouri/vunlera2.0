@@ -1,5 +1,6 @@
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
+import { describeSchema, type OpenApi } from './support/openapi-schema';
 import { dataOf, TestApp } from './support/test-app';
 
 /**
@@ -51,6 +52,31 @@ const secret = process.env.TEST_AI_SERVICE_SECRET ?? '';
     provider.closeAllConnections();
     provider.close();
   });
+
+  it.each([
+    ['response', 'AiProviderDto', 'ProviderOut'],
+    ['response', 'AiProviderTestDto', 'ProviderTestResult'],
+    ['response', 'AiModelDto', 'ModelOut'],
+    ['response', 'AiProfileDto', 'ProfileOut'],
+    ['response', 'AiPolicyDto', 'PolicyOut'],
+    ['response', 'AiUsageDto', 'UsageOut'],
+    ['request', 'CreateAiProviderDto', 'ProviderCreate'],
+    ['request', 'UpdateAiProviderDto', 'ProviderPatch'],
+    ['request', 'TestAiProviderDto', 'ProviderTest'],
+    ['request', 'CreateAiModelDto', 'ModelCreate'],
+    ['request', 'UpdateAiModelDto', 'ModelPatch'],
+    ['request', 'PutAiProfileDto', 'ProfilePut'],
+    ['request', 'UpdateAiPolicyDto', 'PolicyPatch'],
+  ] as const)(
+    'documents the %s %s as Python does',
+    async (kind, dto, schema) => {
+      const ours = await admin.get('/api/docs-json').expect(200);
+      const theirs = await fetch(new URL('/api/openapi.json', url));
+      expect(describeSchema(ours.body as OpenApi, dto, kind)).toEqual(
+        describeSchema((await theirs.json()) as OpenApi, schema, kind),
+      );
+    },
+  );
 
   it('configures and tests a provider, a model, a profile and the policy', async () => {
     const status = await admin.get(`${AI}/status`).expect(200);

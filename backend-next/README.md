@@ -234,7 +234,8 @@ ADMIN manages projects, owners and members. The owner and the members read them.
 
 The Python service in `IA/` stores the LLM providers, models, profiles, policy and
 usage, and validates every change. This API only decides who may call it and keeps
-the audit trail, so there is no table or DTO for them here.
+the audit trail: no table here, and DTOs without validators that only document the
+routes. `ai-live.e2e-spec.ts` fails when they differ from the Python schemas.
 
 - Set `AI_SERVICE_URL` and `SERVICE_AUTH_SECRET`. Without them, or when the service
   is down, `/api/v1/ai/*` answers 503 `AI_SERVICE_UNAVAILABLE` and the rest works.
