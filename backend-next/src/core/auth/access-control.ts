@@ -24,8 +24,8 @@ const statements = {
   session: ['list', 'revoke', 'delete'],
   invitation: ['create', 'read', 'revoke'],
   project: ['create', 'read', 'update', 'delete', 'manage-members'],
-  target: ['read', 'configure'],
-  scope: ['read', 'configure'],
+  target: ['read', 'configure', 'delete'],
+  scope: ['read', 'configure', 'approve'],
   authProfile: ['read', 'configure'],
   passiveScan: ['read', 'execute'],
   activeScan: ['read', 'request', 'approve'],
@@ -62,7 +62,8 @@ const viewer = {
 const pentester = {
   project: ['read'],
   target: ['read', 'configure'],
-  scope: ['read', 'configure'],
+  // Approving is for the owner of the project: TargetsService checks it.
+  scope: ['read', 'configure', 'approve'],
   authProfile: ['read', 'configure'],
   passiveScan: ['read', 'execute'],
   activeScan: ['read', 'request'],
@@ -78,6 +79,7 @@ const admin = {
   session: [...statements.session],
   invitation: [...statements.invitation],
   project: [...statements.project],
+  target: [...statements.target],
   // An admin may request and approve, but never approve their own request.
   // That rule needs the request itself and belongs to the scan module.
   activeScan: [...statements.activeScan],

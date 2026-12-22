@@ -6,6 +6,7 @@ const SOFT_DELETABLE: ReadonlySet<string> = new Set<Prisma.ModelName>([
   'UserInvitation',
   'Project',
   'ProjectMember',
+  'Target',
 ]);
 
 const FILTERED_OPERATIONS: ReadonlySet<string> = new Set([

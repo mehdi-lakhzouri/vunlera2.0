@@ -1,0 +1,43 @@
+/// An application that a project is allowed to test. Only a declaration: nothing
+/// here ever calls it.
+model Target {
+  id          String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  projectId   String            @map("project_id") @db.Uuid
+  name        String            @db.VarChar(150)
+  description String?           @db.Text
+  /// Normalised by targets/target-url.ts, so that equal addresses are equal texts.
+  baseUrl     String            @map("base_url") @db.VarChar(2048)
+  environment TargetEnvironment
+
+  /// The authorised scope. Paths are prefixes; an exclusion wins.
+  allowedOrigins String[] @map("allowed_origins")
+  includePaths   String[] @map("include_paths")
+  excludePaths   String[] @default([]) @map("exclude_paths")
+
+  /// Grows when the address, the environment or the scope changes. The approval
+  /// is of one revision and cannot outlive it (CHECK targets_scope_approval_check).
+  scopeRevision         Int       @default(1) @map("scope_revision")
+  scopeApprovedRevision Int?      @map("scope_approved_revision")
+  scopeApprovedAt       DateTime? @map("scope_approved_at") @db.Timestamptz(6)
+  scopeApprovedById     String?   @map("scope_approved_by") @db.Uuid
+
+  createdById String?   @map("created_by") @db.Uuid
+  updatedById String?   @map("updated_by") @db.Uuid
+  archivedAt  DateTime? @map("archived_at") @db.Timestamptz(6)
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+  deletedAt   DateTime? @map("deleted_at") @db.Timestamptz(6)
+  deletedById String?   @map("deleted_by") @db.Uuid
+
+  project         Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  scopeApprovedBy User?   @relation("TargetScopeApprovedBy", fields: [scopeApprovedById], references: [id], onDelete: SetNull)
+  createdBy       User?   @relation("TargetCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  updatedBy       User?   @relation("TargetUpdatedBy", fields: [updatedById], references: [id], onDelete: SetNull)
+  deletedBy       User?   @relation("TargetDeletedBy", fields: [deletedById], references: [id], onDelete: SetNull)
+
+  // Migration SQL: address and name unique among the non-deleted targets of a
+  // project (partial unique indexes targets_base_url_active_key and
+  // targets_name_active_key).
+  @@index([projectId, createdAt])
+  @@map("targets")
+}

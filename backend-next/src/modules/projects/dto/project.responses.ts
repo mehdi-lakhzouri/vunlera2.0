@@ -5,6 +5,7 @@ import {
   ProjectPriority,
   ProjectRole,
   ProjectStatus,
+  ProjectType,
   ProjectVisibility,
 } from '../../../generated/prisma/enums';
 import { EngagementStatus, engagementStatus } from '../engagement';
@@ -13,6 +14,7 @@ const SUMMARY = {
   id: true,
   name: true,
   slug: true,
+  type: true,
   status: true,
   visibility: true,
   priority: true,
@@ -58,6 +60,8 @@ export class ProjectSummaryDto {
   @ApiProperty({ format: 'uuid' }) id!: string;
   @ApiProperty() name!: string;
   @ApiProperty() slug!: string;
+  @ApiProperty({ enum: ProjectType, enumName: 'ProjectType' })
+  type!: ProjectType;
   @ApiProperty({ enum: ProjectStatus, enumName: 'ProjectStatus' })
   status!: ProjectStatus;
   @ApiProperty({ enum: ProjectVisibility, enumName: 'ProjectVisibility' })

@@ -36,6 +36,8 @@ const EVERYONE = [
   'GET /api/v1/projects',
   'GET /api/v1/projects/{id}',
   'GET /api/v1/projects/{id}/members',
+  'GET /api/v1/projects/{projectId}/targets',
+  'GET /api/v1/projects/{projectId}/targets/{id}',
   'GET /api/v1/sessions',
   'DELETE /api/v1/sessions',
   'DELETE /api/v1/sessions/{id}',
@@ -44,6 +46,14 @@ const EVERYONE = [
   'GET /api/v1/users/me/profile',
   'PATCH /api/v1/users/me/profile',
   'GET /api/v1/users/me/security',
+];
+/** The project decides the rest: see targets.e2e-spec.ts. */
+const NOT_VIEWER = [
+  'POST /api/v1/projects/{projectId}/targets',
+  'PATCH /api/v1/projects/{projectId}/targets/{id}',
+  'POST /api/v1/projects/{projectId}/targets/{id}/scope/approve',
+  'POST /api/v1/projects/{projectId}/targets/{id}/archive',
+  'POST /api/v1/projects/{projectId}/targets/{id}/unarchive',
 ];
 const ADMIN_ONLY = [
   'GET /api/v1/ai/status',
@@ -78,6 +88,9 @@ const ADMIN_ONLY = [
   'POST /api/v1/projects/{id}/members',
   'PATCH /api/v1/projects/{id}/members/{userId}',
   'DELETE /api/v1/projects/{id}/members/{userId}',
+  'DELETE /api/v1/projects/{projectId}/targets/{id}',
+  'POST /api/v1/projects/{projectId}/targets/{id}/restore',
+  'DELETE /api/v1/projects/{projectId}/targets/{id}/permanent',
   'GET /api/v1/security-policies',
   'PATCH /api/v1/security-policies/{role}',
   'GET /api/v1/users',
@@ -101,6 +114,7 @@ const RECENT_SIGN_IN = [
   'PATCH /api/v1/ai/providers/{id}',
   'PATCH /api/v1/ai/policy',
   'DELETE /api/v1/projects/{id}/permanent',
+  'DELETE /api/v1/projects/{projectId}/targets/{id}/permanent',
   'PATCH /api/v1/security-policies/{role}',
   'PUT /api/v1/users/{id}/role',
   'DELETE /api/v1/users/{id}/permanent',
@@ -161,12 +175,12 @@ describe('Security (e2e)', () => {
       // Better Auth's are listed in sessions.e2e-spec.ts.
       const ours = routes.filter((route) => !route.includes(`${AUTH}/`));
       expect(ours.sort()).toEqual(
-        [...PUBLIC, ...EVERYONE, ...ADMIN_ONLY].sort(),
+        [...PUBLIC, ...EVERYONE, ...NOT_VIEWER, ...ADMIN_ONLY].sort(),
       );
     });
 
     it('asks anonymous callers to sign in', async () => {
-      const routes = [...EVERYONE, ...ADMIN_ONLY];
+      const routes = [...EVERYONE, ...NOT_VIEWER, ...ADMIN_ONLY];
       expect(
         await notRefused(app.browser(), routes, 401, 'UNAUTHORIZED'),
       ).toEqual([]);
@@ -179,17 +193,19 @@ describe('Security (e2e)', () => {
       'keeps %s out of administration',
       async (role) => {
         const browser = await app.signedInBrowser(await app.createUser(role));
-        expect(await notRefused(browser, ADMIN_ONLY, 403, 'FORBIDDEN')).toEqual(
-          [],
-        );
-        for (const route of EVERYONE) {
+        const [open, closed] =
+          role === 'VIEWER'
+            ? [EVERYONE, [...NOT_VIEWER, ...ADMIN_ONLY]]
+            : [[...EVERYONE, ...NOT_VIEWER], ADMIN_ONLY];
+        expect(await notRefused(browser, closed, 403, 'FORBIDDEN')).toEqual([]);
+        for (const route of open) {
           expect([401, 403]).not.toContain((await call(browser, route)).status);
         }
       },
     );
 
     it('opens everything to ADMIN', async () => {
-      for (const route of [...EVERYONE, ...ADMIN_ONLY]) {
+      for (const route of [...EVERYONE, ...NOT_VIEWER, ...ADMIN_ONLY]) {
         const { status } = await call(admin, route);
         expect([route, [401, 403, 500].includes(status)]).toEqual([
           route,
@@ -200,7 +216,7 @@ describe('Security (e2e)', () => {
 
     it('refuses every write from another origin', async () => {
       const foreign = await app.signedInBrowser(await app.createUser('ADMIN'));
-      const writes = [...EVERYONE, ...ADMIN_ONLY].filter(
+      const writes = [...EVERYONE, ...NOT_VIEWER, ...ADMIN_ONLY].filter(
         (route) => !route.startsWith('GET'),
       );
       foreign.set('Origin', EVIL);
@@ -226,7 +242,7 @@ describe('Security (e2e)', () => {
       const user = await app.createUser('ADMIN');
       const browser = app.browser();
       await app.signIn(browser, user.email).expect(200);
-      const closed = [...EVERYONE, ...ADMIN_ONLY].filter(
+      const closed = [...EVERYONE, ...NOT_VIEWER, ...ADMIN_ONLY].filter(
         (route) => !BEFORE_MFA.includes(route),
       );
       expect(
@@ -241,7 +257,7 @@ describe('Security (e2e)', () => {
       expect(
         await notRefused(browser, RECENT_SIGN_IN, 403, 'SESSION_NOT_FRESH'),
       ).toEqual([]);
-      const others = [...EVERYONE, ...ADMIN_ONLY].filter(
+      const others = [...EVERYONE, ...NOT_VIEWER, ...ADMIN_ONLY].filter(
         (route) => !RECENT_SIGN_IN.includes(route),
       );
       for (const route of others) {

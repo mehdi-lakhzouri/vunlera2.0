@@ -33,6 +33,24 @@ enum ProjectStatus {
   @@map("project_status")
 }
 
+/// What a project tests. One value for now.
+enum ProjectType {
+  WEB_APPLICATION
+
+  @@map("project_type")
+}
+
+enum TargetEnvironment {
+  LOCAL
+  LAB
+  DEVELOPMENT
+  STAGING
+  PREPRODUCTION
+  PRODUCTION
+
+  @@map("target_environment")
+}
+
 enum ProjectVisibility {
   PRIVATE
   INTERNAL

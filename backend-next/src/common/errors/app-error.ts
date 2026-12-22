@@ -1,5 +1,5 @@
 import { HttpStatus } from '@nestjs/common';
-import type { ErrorCode } from './error-codes';
+import { ErrorCode } from './error-codes';
 
 /** Expected failure with a stable code. Rendered by AllExceptionsFilter. */
 export class AppError extends Error {
@@ -13,3 +13,12 @@ export class AppError extends Error {
     this.name = new.target.name;
   }
 }
+
+/** A rule that a DTO cannot check, answered like those it can. */
+export const invalidField = (field: string, message: string) =>
+  new AppError(
+    ErrorCode.VALIDATION_ERROR,
+    'Request validation failed.',
+    HttpStatus.BAD_REQUEST,
+    [{ field, messages: [message] }],
+  );

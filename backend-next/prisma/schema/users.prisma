@@ -53,6 +53,11 @@ model User {
   addedMembers       ProjectMember[] @relation("ProjectMemberAddedBy")
   removedMembers     ProjectMember[] @relation("ProjectMemberDeletedBy")
 
+  createdTargets  Target[] @relation("TargetCreatedBy")
+  updatedTargets  Target[] @relation("TargetUpdatedBy")
+  approvedTargets Target[] @relation("TargetScopeApprovedBy")
+  deletedTargets  Target[] @relation("TargetDeletedBy")
+
   notifications          Notification[]         @relation("NotificationRecipient")
   triggeredNotifications Notification[]         @relation("NotificationActor")
   updatedPolicies        AuthenticationPolicy[]
