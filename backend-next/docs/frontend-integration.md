@@ -180,8 +180,9 @@ the page is hidden.
 
 ## AI settings
 
-For ADMIN, under `/api/v1/ai`. Every body and answer is typed in Swagger. The Python
-service validates them, so a `VALIDATION_ERROR` uses its wording.
+For ADMIN, under `/api/v1/ai`, used by the `/admin/ai` page. Every body and answer is
+typed in Swagger. The Python service validates them, so a `VALIDATION_ERROR` uses its
+wording.
 
 | Route                      | Purpose                                              |
 | -------------------------- | ---------------------------------------------------- |
@@ -197,9 +198,10 @@ service validates them, so a `VALIDATION_ERROR` uses its wording.
 | `GET /usage?days=30`       | 1 to 365 days, in UTC                                |
 
 - **Provider**: `name`, `providerType` (`OPENAI`, `ANTHROPIC`, `GEMINI`, `XAI`; final),
-  `baseUrl` (https, or null for the provider's own), `enabled`. `apiKey` is only ever
-  sent, never returned. A new `baseUrl` needs the `apiKey` again. `status` is `UNTESTED`,
-  `CONNECTED` or `FAILED`, with `lastError` and `lastTestedAt`.
+  `baseUrl` (https, http to localhost outside production, or null for the provider's
+  own), `enabled`. `apiKey` is only ever sent, never returned. A new `baseUrl` needs the
+  `apiKey` again. `status` is `UNTESTED`, `CONNECTED` or `FAILED`, with `lastError` and
+  `lastTestedAt`.
 - **Model**: `providerId`, `modelIdentifier` and `modelType` (`CHAT`, `EMBEDDING`) are
   final. `displayName`, `description`, `enabled`. For a well-known model the rest can
   be left out: `contextWindow`, `maxOutputTokens`, `inputCostPerMillion`,

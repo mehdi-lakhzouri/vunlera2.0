@@ -49,8 +49,11 @@ export class CreateAiProviderDto {
 
 /** A new baseUrl needs the apiKey again. */
 export class UpdateAiProviderDto extends PartialType(
-  OmitType(CreateAiProviderDto, ['providerType']),
-) {}
+  OmitType(CreateAiProviderDto, ['providerType', 'enabled']),
+) {
+  // Without the default of a creation: left out, it does not change.
+  @ApiPropertyOptional() enabled?: boolean;
+}
 
 export class TestAiProviderDto {
   @ApiProperty({ ...ID, description: 'The model that answers the test.' })
