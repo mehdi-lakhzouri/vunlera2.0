@@ -13,6 +13,7 @@ import { keys, useApiMutation } from "./query";
 
 const ai = {
   status: [...keys.ai, "status"],
+  summary: [...keys.ai, "summary"],
   providers: [...keys.ai, "providers"],
   models: [...keys.ai, "models"],
   profiles: [...keys.ai, "profiles"],
@@ -39,6 +40,13 @@ export const useAiStatus = (enabled = true) =>
     },
     enabled,
     staleTime: 0,
+  });
+
+/** The read-only view every role may open. */
+export const useAiSummary = () =>
+  useQuery({
+    queryKey: ai.summary,
+    queryFn: () => callData(() => http.GET("/api/v1/ai/summary")),
   });
 
 export const useAiProviders = () =>

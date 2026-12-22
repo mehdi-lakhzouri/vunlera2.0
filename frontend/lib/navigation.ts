@@ -45,6 +45,12 @@ export const MAIN_NAV: readonly NavItem[] = [
     tour: "Every engagement lives in a project: its team, its dates and its authorization.",
   },
   {
+    href: "/ai",
+    label: "AI Settings",
+    icon: Sparkles,
+    tour: "Which model serves each AI task of the platform.",
+  },
+  {
     href: "/notifications",
     label: "Notifications",
     icon: Bell,
@@ -57,7 +63,7 @@ export const MAIN_NAV: readonly NavItem[] = [
   },
 ];
 
-/** Screens on sample data: their API does not exist yet. */
+/** Screens on sample data: their API does not exist yet. Left out of the menus. */
 export const SCANNING_NAV: readonly NavItem[] = [
   { href: "/targets", label: "Targets", icon: Target },
   { href: "/scans", label: "Scans", icon: ScanLine },
@@ -98,13 +104,6 @@ export const ADMIN_NAV: readonly NavItem[] = [
     tour: "The trail of every sensitive action taken in the platform.",
   },
   {
-    href: "/admin/ai",
-    label: "AI Settings",
-    icon: Sparkles,
-    permission: "ai-settings:manage",
-    tour: "Connect LLM providers, choose the model behind each task and cap what AI may spend.",
-  },
-  {
     href: "/admin/system-health",
     label: "System Health",
     icon: Activity,
@@ -113,7 +112,11 @@ export const ADMIN_NAV: readonly NavItem[] = [
   },
 ];
 
-export const ALL_NAV = [...MAIN_NAV, ...SCANNING_NAV, ...ADMIN_NAV];
+/** What the sidebar, the command menu and the tour offer. */
+export const MENU_NAV = [...MAIN_NAV, ...ADMIN_NAV];
+
+/** Every page, to name the one that is open. */
+export const ALL_NAV = [...MENU_NAV, ...SCANNING_NAV];
 
 export const isCurrent = ({ href }: NavItem, pathname: string): boolean =>
   pathname === href || pathname.startsWith(`${href}/`);

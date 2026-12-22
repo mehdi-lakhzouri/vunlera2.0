@@ -8,11 +8,13 @@ import { ModelsPanel } from "@/components/ai/models-panel"
 import { PolicyPanel } from "@/components/ai/policy-panel"
 import { ProfilesPanel } from "@/components/ai/profiles-panel"
 import { ProvidersPanel } from "@/components/ai/providers-panel"
+import { SummaryPanel } from "@/components/ai/summary-panel"
 import { UsagePanel, type AiTab } from "@/components/ai/usage-panel"
 import { PageHeader } from "@/components/shared/page-header"
 import { Badge } from "@/components/ui/badge"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { useAiStatus } from "@/lib/api/ai"
+import { useSession } from "@/lib/auth/session"
 import { cn } from "@/lib/utils"
 
 const TABS: { id: AiTab; label: string; icon: typeof Gauge }[] = [
@@ -23,7 +25,20 @@ const TABS: { id: AiTab; label: string; icon: typeof Gauge }[] = [
   { id: "policy", label: "Policy", icon: Scale },
 ]
 
+/** Administrators change the settings; everyone else reads a summary. */
 export default function AiSettingsPage() {
+  const { can } = useSession()
+  if (!can("ai-settings:manage")) {
+    return (
+      <div className="dashboard-enter space-y-6">
+        <PageHeader
+          title="AI settings"
+          description="The model behind each AI task. Only an administrator can change it."
+        />
+        <SummaryPanel />
+      </div>
+    )
+  }
   return (
     <React.Suspense>
       <AiSettings />
@@ -36,7 +51,7 @@ function AiSettings() {
   const requested = useSearchParams().get("tab")
   const tab = TABS.find(({ id }) => id === requested)?.id ?? TABS[0].id
   const open = (next: AiTab) =>
-    router.replace(`/admin/ai?tab=${next}`, { scroll: false })
+    router.replace(`/ai?tab=${next}`, { scroll: false })
 
   return (
     <div className="dashboard-enter space-y-6">

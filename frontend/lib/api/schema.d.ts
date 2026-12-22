@@ -796,6 +796,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/ai/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Which model serves each task, for every role. */
+        get: operations["AiSummaryController_summary_v1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/ai/providers": {
         parameters: {
             query?: never;
@@ -3194,7 +3211,21 @@ export interface components {
             };
         };
         /** @enum {string} */
+        AiProfileName: "FAST" | "REASONING" | "REPORTING" | "EMBEDDING";
+        /** @enum {string} */
         AiProviderType: "OPENAI" | "ANTHROPIC" | "GEMINI" | "XAI";
+        AiTaskSummaryDto: {
+            name: components["schemas"]["AiProfileName"];
+            /** @description AI, the profile, its model and its provider are all enabled. */
+            available: boolean;
+            model: string | null;
+            providerType: components["schemas"]["AiProviderType"] | null;
+        };
+        AiSummaryDto: {
+            /** @description False: every LLM call is stopped. */
+            enabled: boolean;
+            tasks: components["schemas"]["AiTaskSummaryDto"][];
+        };
         /** @enum {string} */
         AiProviderStatus: "UNTESTED" | "CONNECTED" | "FAILED";
         AiProviderDto: {
@@ -3329,8 +3360,6 @@ export interface components {
             displayName?: string;
             enabled?: boolean;
         };
-        /** @enum {string} */
-        AiProfileName: "FAST" | "REASONING" | "REPORTING" | "EMBEDDING";
         AiProfileDto: {
             /** Format: uuid */
             id: string;
@@ -6397,6 +6426,44 @@ export interface operations {
                 content: {
                     "application/json": {
                         data: components["schemas"]["AiStatusDto"];
+                        meta: components["schemas"]["ResponseMeta"];
+                        /** @example null */
+                        error: Record<string, never> | null;
+                    };
+                };
+            };
+            /** @description AI_SERVICE_UNAVAILABLE */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+        };
+    };
+    AiSummaryController_summary_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["AiSummaryDto"];
                         meta: components["schemas"]["ResponseMeta"];
                         /** @example null */
                         error: Record<string, never> | null;

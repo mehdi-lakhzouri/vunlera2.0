@@ -28,6 +28,7 @@ const PUBLIC = [
   'POST /api/v1/invitations/preview',
 ];
 const EVERYONE = [
+  'GET /api/v1/ai/summary',
   'GET /api/v1/notifications',
   'GET /api/v1/notifications/unread-count',
   'POST /api/v1/notifications/read-all',

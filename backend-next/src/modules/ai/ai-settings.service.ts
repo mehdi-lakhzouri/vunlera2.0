@@ -5,7 +5,15 @@ import { AiServiceClient } from '../../core/ai-service/ai-service.client';
 import { PrismaService } from '../../core/prisma/prisma.service';
 import { AuditOutcome } from '../../generated/prisma/client';
 import { type AuditEvent, AuditService } from '../audit/audit.service';
-import type { AiProviderTestDto } from './dto/ai-settings.responses';
+import { AiProfileName } from './dto/ai-settings.enums';
+import type {
+  AiModelDto,
+  AiPolicyDto,
+  AiProfileDto,
+  AiProviderDto,
+  AiProviderTestDto,
+} from './dto/ai-settings.responses';
+import type { AiSummaryDto } from './dto/ai-summary.dto';
 
 /** The Python service may have to load its LLM library first. */
 const CHANGE_TIMEOUT_MS = 15_000;
@@ -29,6 +37,33 @@ export class AiSettingsService {
 
   read<T>(path: string): Promise<T> {
     return this.ai.call('GET', `/ai${path}`);
+  }
+
+  /** Builds each field by name, so nothing else of the settings can leak. */
+  async summary(): Promise<AiSummaryDto> {
+    const [policy, profiles, models, providers] = await Promise.all([
+      this.read<AiPolicyDto>('/policy'),
+      this.read<AiProfileDto[]>('/profiles'),
+      this.read<AiModelDto[]>('/models'),
+      this.read<AiProviderDto[]>('/providers'),
+    ]);
+    const tasks = Object.values(AiProfileName).map((name) => {
+      const profile = profiles.find((p) => p.name === name);
+      const model = models.find((m) => m.id === profile?.primaryModelId);
+      const provider = providers.find((p) => p.id === model?.providerId);
+      return {
+        name,
+        available: Boolean(
+          policy.enabled &&
+          profile?.enabled &&
+          model?.enabled &&
+          provider?.enabled,
+        ),
+        model: model?.displayName ?? null,
+        providerType: provider?.providerType ?? null,
+      };
+    });
+    return { enabled: policy.enabled, tasks };
   }
 
   /**

@@ -180,7 +180,9 @@ the page is hidden.
 
 ## AI settings
 
-For ADMIN, under `/api/v1/ai`, used by the `/admin/ai` page. Every body and answer is
+Under `/api/v1/ai`, used by the `/ai` page. Every role may read `GET /summary`: whether
+AI is enabled and, per task, its availability, model name and provider type. Every
+other route is for ADMIN. Every body and answer is
 typed in Swagger. The Python service validates them, so a `VALIDATION_ERROR` uses its
 wording.
 

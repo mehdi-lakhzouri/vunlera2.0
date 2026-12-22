@@ -51,6 +51,7 @@ export type AiProfile = Schemas["AiProfileDto"];
 export type AiPolicy = Schemas["AiPolicyDto"];
 export type AiUsage = Schemas["AiUsageDto"];
 export type AiCallError = Schemas["AiCallError"];
+export type AiSummary = Schemas["AiSummaryDto"];
 
 /** Query string of an operation, by its Swagger id. */
 export type QueryOf<Id extends keyof operations> = NonNullable<

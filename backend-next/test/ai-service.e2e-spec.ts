@@ -160,6 +160,56 @@ describe('AI service (e2e)', () => {
     });
   });
 
+  it.each(['PENTESTER', 'VIEWER'] as const)(
+    'gives %s a summary without anything sensitive',
+    async (role) => {
+      const answers: Record<string, unknown> = {
+        policy: { enabled: true, dailyBudgetUsd: 5 },
+        profiles: [{ name: 'FAST', enabled: true, primaryModelId: 'm' }],
+        models: [
+          {
+            id: 'm',
+            providerId: 'p',
+            displayName: 'Haiku',
+            enabled: true,
+            inputCostPerMillion: 1,
+          },
+        ],
+        providers: [
+          {
+            id: 'p',
+            name: 'Billing account',
+            providerType: 'ANTHROPIC',
+            baseUrl: 'https://internal.example',
+            enabled: true,
+          },
+        ],
+      };
+      stub.reply = ({ path }) => ({
+        status: 200,
+        data: answers[path.split('/').pop()!],
+      });
+      const browser = await app.signedInBrowser(await app.createUser(role));
+      const res = await browser.get('/api/v1/ai/summary').expect(200);
+      const unset = { available: false, model: null, providerType: null };
+      // Exact: a field that slips into the summary fails here.
+      expect(dataOf(res.body)).toEqual({
+        enabled: true,
+        tasks: [
+          {
+            name: 'FAST',
+            available: true,
+            model: 'Haiku',
+            providerType: 'ANTHROPIC',
+          },
+          { name: 'REASONING', ...unset },
+          { name: 'REPORTING', ...unset },
+          { name: 'EMBEDDING', ...unset },
+        ],
+      });
+    },
+  );
+
   it('does not affect the readiness of this API', async () => {
     stub.reply = () => ({ status: 503 });
     await app.browser().get('/health/ready').expect(200);

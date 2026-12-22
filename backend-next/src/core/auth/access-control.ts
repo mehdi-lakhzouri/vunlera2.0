@@ -36,7 +36,7 @@ const statements = {
   report: ['read', 'generate'],
   auditLog: ['read'],
   systemSettings: ['manage'],
-  aiSettings: ['manage'],
+  aiSettings: ['read', 'manage'],
 } as const;
 
 type Statements = typeof statements;
@@ -55,6 +55,8 @@ const viewer = {
   activeScan: ['read'],
   finding: ['read'],
   report: ['read'],
+  // The summary only: which model serves which task.
+  aiSettings: ['read'],
 } satisfies PermissionRequest;
 
 const pentester = {
@@ -67,6 +69,7 @@ const pentester = {
   finding: ['read', 'validate'],
   aiAgent: ['execute'],
   report: ['read', 'generate'],
+  aiSettings: ['read'],
 } satisfies PermissionRequest;
 
 const admin = {
@@ -82,7 +85,7 @@ const admin = {
   guardrail: ['publish'],
   auditLog: ['read'],
   systemSettings: ['manage'],
-  aiSettings: ['manage'],
+  aiSettings: [...statements.aiSettings],
 } satisfies PermissionRequest;
 
 export const roles = {
