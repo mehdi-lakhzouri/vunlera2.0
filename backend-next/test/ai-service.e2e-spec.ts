@@ -93,8 +93,9 @@ describe('AI service (e2e)', () => {
         .expect(201);
       const { id } = dataOf<{ id: string }>(res.body);
       expect(id).not.toBe('mine');
-      expect(stub.calls[0]).toMatchObject({
-        method: 'POST',
+      // Not calls[0]: a late probe of the previous test may come first.
+      const sent = stub.calls.find(({ method }) => method === 'POST');
+      expect(sent).toMatchObject({
         path: PROVIDERS,
         body: { id, name: 'OpenAI', apiKey: KEY },
         claims: { actorId: adminUser.id },

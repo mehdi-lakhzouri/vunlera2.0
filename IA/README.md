@@ -4,8 +4,9 @@ FastAPI, SQLAlchemy 2, Celery, PostgreSQL, Redis. Python 3.13, managed by
 [uv](https://docs.astral.sh/uv/) only.
 
 It holds the foundation (configuration, logs, service authentication, database,
-worker, probes) and the administration of the LLM providers. Agents, RAG, ZAP and
-MCP are not here yet: their packages are empty.
+worker, probes), the administration of the LLM providers and the service that calls
+them. Agents, RAG, ZAP and MCP are not here yet: create their package with their
+first code.
 
 ## Setup
 
@@ -84,7 +85,6 @@ app/core/          configuration, database, Redis, Qdrant, logs, errors, securit
 app/api/v1/        routers that belong to no feature
 app/modules/       business features, one package each
 app/ai/            LLM service, its tables, limits and redaction
-app/integrations/  ZAP, MCP, agents under test, backend-next
 app/workers/       Celery application, options, task lifecycle
 migrations/        Alembic
 resources/         scenarios, policies and knowledge shipped with the code
@@ -146,8 +146,8 @@ call `app.ai.providers.client.close()`.
 
 For every attempt the service:
 
-1. picks an enabled model of an enabled and allowed provider, with the capability
-   the call needs;
+1. picks an enabled model of an enabled provider, with the capability the call
+   needs;
 2. hides passwords, tokens, cookies, keys and e-mail addresses. Hosts, URLs and IP
    addresses stay, because an analysis needs them;
 3. checks the policy and records the highest possible cost, under one lock;
@@ -180,6 +180,26 @@ the provider too.
 **LiteLLM** speaks to the providers and knows the limits and prices of common
 models. Only `app/ai/providers/client.py` uses it. To add a provider that it
 supports, add a value to `ProviderType` and a migration.
+
+**First configuration**: one provider, one chat model and the `FAST` profile are
+enough. Add `REASONING`, `REPORTING`, `EMBEDDING` or a fallback when a feature uses
+them.
+
+### Live test
+
+Every other test simulates the providers. This one makes three small calls to a real
+one, with made-up data, on the disposable database, under a budget of 5 cents. Put
+the key in `.env.live`, which git ignores:
+
+```text
+LIVE_LLM_PROVIDER=ANTHROPIC
+LIVE_LLM_MODEL=claude-haiku-4-5
+LIVE_LLM_API_KEY=
+```
+
+```bash
+uv run --env-file .env.live pytest -s tests/integration/ai/test_live_provider.py
+```
 
 ## Service authentication
 

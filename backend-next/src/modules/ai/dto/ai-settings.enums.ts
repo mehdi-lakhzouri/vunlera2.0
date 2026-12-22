@@ -1,0 +1,49 @@
+export const AiProviderType = {
+  OPENAI: 'OPENAI',
+  ANTHROPIC: 'ANTHROPIC',
+  GEMINI: 'GEMINI',
+  XAI: 'XAI',
+} as const;
+export type AiProviderType = keyof typeof AiProviderType;
+
+/** Result of the last connection test with the current API key. */
+export const AiProviderStatus = {
+  UNTESTED: 'UNTESTED',
+  CONNECTED: 'CONNECTED',
+  FAILED: 'FAILED',
+} as const;
+export type AiProviderStatus = keyof typeof AiProviderStatus;
+
+export const AiModelType = { CHAT: 'CHAT', EMBEDDING: 'EMBEDDING' } as const;
+export type AiModelType = keyof typeof AiModelType;
+
+export const AiProfileName = {
+  FAST: 'FAST',
+  REASONING: 'REASONING',
+  REPORTING: 'REPORTING',
+  EMBEDDING: 'EMBEDDING',
+} as const;
+export type AiProfileName = keyof typeof AiProfileName;
+
+/** Why an LLM call failed. The last six: refused before calling the provider. */
+export const AiCallError = {
+  AUTHENTICATION: 'AUTHENTICATION',
+  MODEL_NOT_FOUND: 'MODEL_NOT_FOUND',
+  RATE_LIMITED: 'RATE_LIMITED',
+  TIMEOUT: 'TIMEOUT',
+  UNAVAILABLE: 'UNAVAILABLE',
+  INVALID_REQUEST: 'INVALID_REQUEST',
+  CONTEXT_TOO_LONG: 'CONTEXT_TOO_LONG',
+  CONTENT_FILTERED: 'CONTENT_FILTERED',
+  OUTPUT_TRUNCATED: 'OUTPUT_TRUNCATED',
+  INVALID_OUTPUT: 'INVALID_OUTPUT',
+  CANCELLED: 'CANCELLED',
+  UNKNOWN: 'UNKNOWN',
+  NOT_CONFIGURED: 'NOT_CONFIGURED',
+  AI_DISABLED: 'AI_DISABLED',
+  TOO_MANY_TOKENS: 'TOO_MANY_TOKENS',
+  BUDGET_EXCEEDED: 'BUDGET_EXCEEDED',
+  TOO_MANY_REQUESTS: 'TOO_MANY_REQUESTS',
+  TOO_MANY_CONCURRENT_REQUESTS: 'TOO_MANY_CONCURRENT_REQUESTS',
+} as const;
+export type AiCallError = keyof typeof AiCallError;

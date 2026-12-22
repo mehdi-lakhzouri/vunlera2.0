@@ -5,6 +5,7 @@ import { AiServiceClient } from '../../core/ai-service/ai-service.client';
 import { PrismaService } from '../../core/prisma/prisma.service';
 import { AuditOutcome } from '../../generated/prisma/client';
 import { type AuditEvent, AuditService } from '../audit/audit.service';
+import type { AiProviderTestDto } from './dto/ai-settings.responses';
 
 /** The Python service may have to load its LLM library first. */
 const CHANGE_TIMEOUT_MS = 15_000;
@@ -26,7 +27,7 @@ export class AiSettingsService {
     private readonly prisma: PrismaService,
   ) {}
 
-  read(path: string): Promise<object> {
+  read<T>(path: string): Promise<T> {
     return this.ai.call('GET', `/ai${path}`);
   }
 
@@ -34,18 +35,18 @@ export class AiSettingsService {
    * The audit entry is written first and committed last: nothing changes without
    * one. The API key in `body` is redacted by the audit service.
    */
-  async change(
+  async change<T>(
     method: 'POST' | 'PUT' | 'PATCH',
     path: string,
     body: AiBody,
     change: Change,
-  ): Promise<object> {
+  ): Promise<T> {
     const event = { ...change, metadata: { changes: body } };
     try {
       return await this.prisma.unscoped.$transaction(
         async (tx) => {
           await this.audit.record(event, tx);
-          return this.ai.call<object>(method, `/ai${path}`, {
+          return this.ai.call<T>(method, `/ai${path}`, {
             body,
             timeoutMs: CHANGE_TIMEOUT_MS,
           });
@@ -64,8 +65,8 @@ export class AiSettingsService {
     }
   }
 
-  async testProvider(id: string, body: AiBody): Promise<object> {
-    const result = await this.ai.call<{ connected: boolean }>(
+  async testProvider(id: string, body: AiBody): Promise<AiProviderTestDto> {
+    const result = await this.ai.call<AiProviderTestDto>(
       'POST',
       `/ai/providers/${id}/test`,
       { body, timeoutMs: TEST_TIMEOUT_MS },

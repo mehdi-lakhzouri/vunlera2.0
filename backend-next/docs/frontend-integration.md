@@ -180,9 +180,8 @@ the page is hidden.
 
 ## AI settings
 
-For ADMIN, under `/api/v1/ai`. Swagger shows an example of each body; the fields are
-validated by the Python service, so they have no generated type. Every field below
-is returned unless stated otherwise.
+For ADMIN, under `/api/v1/ai`. Every body and answer is typed in Swagger. The Python
+service validates them, so a `VALIDATION_ERROR` uses its wording.
 
 | Route                      | Purpose                                              |
 | -------------------------- | ---------------------------------------------------- |
@@ -212,8 +211,8 @@ is returned unless stated otherwise.
   `CONFLICT` means that someone changed it: reload. `EMBEDDING` has no fallback,
   temperature or output limit.
 - **Policy**: `dailyBudgetUsd`, `monthlyBudgetUsd`, `maxTokensPerRequest`,
-  `maxRequestsPerMinute`, `maxConcurrentRequests`, `allowedProviderIds` (null: all),
-  `fallbackEnabled`, `sensitiveDataRedaction`. `enabled: false` stops every call.
+  `maxRequestsPerMinute`, `maxConcurrentRequests`, `fallbackEnabled`,
+  `sensitiveDataRedaction`. `enabled: false` stops every call.
 - A test answers 200 with `connected: false`, `errorCode` and `message` when the
   provider fails, and `CONFLICT` when the policy refuses the request.
 

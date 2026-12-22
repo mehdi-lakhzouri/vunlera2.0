@@ -13,27 +13,37 @@ import {
   Query,
 } from '@nestjs/common';
 import {
+  ApiBody,
   ApiCookieAuth,
   ApiOperation,
   ApiParam,
   ApiQuery,
   ApiTags,
 } from '@nestjs/swagger';
-import { ApiErrors } from '../../common/http/api-docs';
+import { ApiEnvelope, ApiErrors } from '../../common/http/api-docs';
 import {
   RequireFreshSession,
   RequirePermissions,
 } from '../../core/auth/decorators';
-import { AiReply, AiRequest, EXAMPLES } from './ai-settings.docs';
 import { type AiBody, AiSettingsService } from './ai-settings.service';
-
-const AiProfileName = {
-  FAST: 'FAST',
-  REASONING: 'REASONING',
-  REPORTING: 'REPORTING',
-  EMBEDDING: 'EMBEDDING',
-} as const;
-type AiProfileName = keyof typeof AiProfileName;
+import { AiProfileName } from './dto/ai-settings.enums';
+import {
+  CreateAiModelDto,
+  CreateAiProviderDto,
+  PutAiProfileDto,
+  TestAiProviderDto,
+  UpdateAiModelDto,
+  UpdateAiPolicyDto,
+  UpdateAiProviderDto,
+} from './dto/ai-settings.requests';
+import {
+  AiModelDto,
+  AiPolicyDto,
+  AiProfileDto,
+  AiProviderDto,
+  AiProviderTestDto,
+  AiUsageDto,
+} from './dto/ai-settings.responses';
 
 const UNAVAILABLE = { 503: 'AI_SERVICE_UNAVAILABLE' };
 const INVALID = { 400: 'VALIDATION_ERROR', ...UNAVAILABLE };
@@ -50,9 +60,9 @@ export class AiSettingsController {
 
   @Get('providers')
   @ApiOperation({ summary: 'Every LLM provider, without its API key.' })
-  @AiReply([EXAMPLES.provider])
+  @ApiEnvelope(AiProviderDto, { list: true })
   @ApiErrors(UNAVAILABLE)
-  listProviders(): Promise<object> {
+  listProviders(): Promise<AiProviderDto[]> {
     return this.settings.read('/providers');
   }
 
@@ -63,10 +73,10 @@ export class AiSettingsController {
     description:
       'providerType: OPENAI, ANTHROPIC, GEMINI or XAI. The API key is encrypted and never returned.',
   })
-  @AiRequest(EXAMPLES.newProvider)
-  @AiReply(EXAMPLES.provider, 201)
+  @ApiBody({ type: CreateAiProviderDto })
+  @ApiEnvelope(AiProviderDto, { status: 201 })
   @ApiErrors({ ...INVALID, ...FRESH, 409: 'CONFLICT' })
-  createProvider(@Body() body: AiBody): Promise<object> {
+  createProvider(@Body() body: AiBody): Promise<AiProviderDto> {
     const id = randomUUID();
     return this.settings.change(
       'POST',
@@ -86,13 +96,13 @@ export class AiSettingsController {
     summary: 'Rename, enable, disable, or replace the API key.',
     description: 'A new baseUrl needs the API key again.',
   })
-  @AiRequest(EXAMPLES.providerChange)
-  @AiReply(EXAMPLES.provider)
+  @ApiBody({ type: UpdateAiProviderDto })
+  @ApiEnvelope(AiProviderDto)
   @ApiErrors({ ...CHANGE, ...FRESH })
   updateProvider(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() body: AiBody,
-  ): Promise<object> {
+  ): Promise<AiProviderDto> {
     return this.settings.change('PATCH', `/providers/${id}`, body, {
       action: 'AI_PROVIDER_UPDATED',
       resourceType: 'ai_provider',
@@ -106,21 +116,21 @@ export class AiSettingsController {
     summary: 'Send a tiny real request to one of its models.',
     description: 'Takes up to 15 seconds and counts in the budget.',
   })
-  @AiRequest(EXAMPLES.providerTest)
-  @AiReply(EXAMPLES.providerTestResult)
+  @ApiBody({ type: TestAiProviderDto })
+  @ApiEnvelope(AiProviderTestDto)
   @ApiErrors(CHANGE)
   testProvider(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() body: AiBody,
-  ): Promise<object> {
+  ): Promise<AiProviderTestDto> {
     return this.settings.testProvider(id, body);
   }
 
   @Get('models')
   @ApiOperation({ summary: 'Every registered model.' })
-  @AiReply([EXAMPLES.model])
+  @ApiEnvelope(AiModelDto, { list: true })
   @ApiErrors(UNAVAILABLE)
-  listModels(): Promise<object> {
+  listModels(): Promise<AiModelDto[]> {
     return this.settings.read('/models');
   }
 
@@ -130,10 +140,10 @@ export class AiSettingsController {
     description:
       'Limits, prices and capabilities left out are filled in when the model is well known.',
   })
-  @AiRequest(EXAMPLES.newModel)
-  @AiReply(EXAMPLES.model, 201)
+  @ApiBody({ type: CreateAiModelDto })
+  @ApiEnvelope(AiModelDto, { status: 201 })
   @ApiErrors(CHANGE)
-  createModel(@Body() body: AiBody): Promise<object> {
+  createModel(@Body() body: AiBody): Promise<AiModelDto> {
     const id = randomUUID();
     return this.settings.change(
       'POST',
@@ -145,13 +155,13 @@ export class AiSettingsController {
 
   @Patch('models/:id')
   @ApiOperation({ summary: 'Change its specifications, enable or disable it.' })
-  @AiRequest(EXAMPLES.modelChange)
-  @AiReply(EXAMPLES.model)
+  @ApiBody({ type: UpdateAiModelDto })
+  @ApiEnvelope(AiModelDto)
   @ApiErrors(CHANGE)
   updateModel(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() body: AiBody,
-  ): Promise<object> {
+  ): Promise<AiModelDto> {
     return this.settings.change('PATCH', `/models/${id}`, body, {
       action: 'AI_MODEL_UPDATED',
       resourceType: 'ai_model',
@@ -161,9 +171,9 @@ export class AiSettingsController {
 
   @Get('profiles')
   @ApiOperation({ summary: 'The profiles configured so far.' })
-  @AiReply([EXAMPLES.profile])
+  @ApiEnvelope(AiProfileDto, { list: true })
   @ApiErrors(UNAVAILABLE)
-  listProfiles(): Promise<object> {
+  listProfiles(): Promise<AiProfileDto[]> {
     return this.settings.read('/profiles');
   }
 
@@ -174,13 +184,13 @@ export class AiSettingsController {
       'Send the version that was read, or 0 for a new profile. CONFLICT: someone changed it since.',
   })
   @ApiParam({ name: 'name', enum: AiProfileName, enumName: 'AiProfileName' })
-  @AiRequest(EXAMPLES.profileChange)
-  @AiReply(EXAMPLES.profile)
+  @ApiBody({ type: PutAiProfileDto })
+  @ApiEnvelope(AiProfileDto)
   @ApiErrors(CHANGE)
   updateProfile(
     @Param('name', new ParseEnumPipe(AiProfileName)) name: AiProfileName,
     @Body() body: AiBody,
-  ): Promise<object> {
+  ): Promise<AiProfileDto> {
     return this.settings.change('PUT', `/profiles/${name}`, body, {
       action: 'AI_PROFILE_UPDATED',
       resourceType: 'ai_profile',
@@ -190,9 +200,9 @@ export class AiSettingsController {
 
   @Get('policy')
   @ApiOperation({ summary: 'Budgets and limits of every LLM call.' })
-  @AiReply(EXAMPLES.policy)
+  @ApiEnvelope(AiPolicyDto)
   @ApiErrors(UNAVAILABLE)
-  getPolicy(): Promise<object> {
+  getPolicy(): Promise<AiPolicyDto> {
     return this.settings.read('/policy');
   }
 
@@ -202,10 +212,10 @@ export class AiSettingsController {
     summary: 'Change the limits, or stop every LLM call.',
     description: 'enabled: false stops every call.',
   })
-  @AiRequest(EXAMPLES.policyChange)
-  @AiReply(EXAMPLES.policy)
+  @ApiBody({ type: UpdateAiPolicyDto })
+  @ApiEnvelope(AiPolicyDto)
   @ApiErrors({ ...INVALID, ...FRESH })
-  updatePolicy(@Body() body: AiBody): Promise<object> {
+  updatePolicy(@Body() body: AiBody): Promise<AiPolicyDto> {
     return this.settings.change('PATCH', '/policy', body, {
       action: 'AI_POLICY_UPDATED',
       resourceType: 'ai_policy',
@@ -216,9 +226,9 @@ export class AiSettingsController {
   @Get('usage')
   @ApiOperation({ summary: 'Tokens, estimated cost, latency and errors.' })
   @ApiQuery({ name: 'days', required: false, example: 30 })
-  @AiReply(EXAMPLES.usage)
+  @ApiEnvelope(AiUsageDto)
   @ApiErrors(INVALID)
-  getUsage(@Query('days') days: string | string[] = '30'): Promise<object> {
+  getUsage(@Query('days') days: string | string[] = '30'): Promise<AiUsageDto> {
     return this.settings.read(
       `/usage?days=${encodeURIComponent(String(days))}`,
     );
