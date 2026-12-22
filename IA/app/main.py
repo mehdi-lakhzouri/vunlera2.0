@@ -1,5 +1,6 @@
 """Application factory and entry point: `uv run python -m app.main`."""
 
+import asyncio
 import sys
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
@@ -8,6 +9,7 @@ import uvicorn
 from fastapi import FastAPI
 
 from app import __version__
+from app.ai.providers import client as llm_client
 from app.api.v1.router import api_router
 from app.core.banner import print_banner
 from app.core.config import ConfigurationError, Settings, get_settings
@@ -24,6 +26,8 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
     settings: Settings = app.state.settings
     resources = Resources.create(settings)
     app.state.resources = resources
+    # In the background: the service is ready before LiteLLM is.
+    preloading = asyncio.create_task(llm_client.preload())
     try:
         # A missing dependency does not stop the process: /health/ready reports it
         # and the clients reconnect on their own.
@@ -39,6 +43,7 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
         )
         yield
     finally:
+        await preloading
         await resources.close()
         logger.info("Vunlera Security & AI Engine stopped", event_type="app.stopped")
 

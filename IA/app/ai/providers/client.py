@@ -50,8 +50,19 @@ def _name(provider_type: ProviderType, identifier: str) -> str:
 
 
 async def _litellm() -> Any:
-    """The import takes seconds: done on first use, away from the event loop."""
+    """The import takes seconds: done away from the event loop."""
     return await asyncio.to_thread(_import_litellm)
+
+
+async def preload() -> None:
+    """
+    Imports LiteLLM while the service starts. Otherwise the first request that needs
+    it, such as registering a model, waits for the import and backend-next gives up.
+    """
+    try:
+        await _litellm()
+    except Exception:  # the first real call raises it again, and handles it
+        logger.warning("LiteLLM could not be preloaded", event_type="llm.preload_failed")
 
 
 def _translate(litellm: Any, exc: Exception) -> LlmError:
