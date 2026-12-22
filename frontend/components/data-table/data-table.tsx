@@ -62,6 +62,7 @@ interface DataTableProps<Row, Field extends string> {
   empty: React.ComponentProps<typeof EmptyState>
   /** A shortcut for the mouse: a cell must also offer a button or a link. */
   onRowClick?: (row: Row) => void
+  canOpenRow?: (row: Row) => boolean
   canSelect?: (row: Row) => boolean
   bulkActions?: (rows: Row[]) => React.ReactNode
 }
@@ -80,6 +81,7 @@ export function DataTable<Row, Field extends string = never>({
   filters,
   empty,
   onRowClick,
+  canOpenRow,
   canSelect,
   bulkActions,
 }: DataTableProps<Row, Field>) {
@@ -239,12 +241,17 @@ export function DataTable<Row, Field extends string = never>({
                   <TableRow
                     key={row.id}
                     data-state={row.getIsSelected() ? "selected" : undefined}
-                    className={onRowClick && "cursor-pointer"}
+                    className={
+                      onRowClick && (canOpenRow?.(row.original) ?? true)
+                        ? "cursor-pointer"
+                        : undefined
+                    }
                     onClick={(event) => {
                       const element = event.target as HTMLElement
                       // Menus and dialogs opened by the row are elsewhere in the page.
                       if (!event.currentTarget.contains(element)) return
                       if (element.closest(INTERACTIVE)) return
+                      if (canOpenRow && !canOpenRow(row.original)) return
                       onRowClick?.(row.original)
                     }}
                   >

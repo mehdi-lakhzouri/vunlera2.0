@@ -27,7 +27,7 @@ import {
   ProjectStatusBadge,
   ProjectVisibilityBadge,
 } from "@/components/shared/badges"
-import { DetailField, DetailSection } from "@/components/shared/detail-sheet"
+import { DetailField, DetailIcon, DetailSection } from "@/components/shared/detail-sheet"
 import { EmptyState } from "@/components/shared/empty-state"
 import { LoadError } from "@/components/shared/load-error"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
@@ -60,12 +60,11 @@ export default function ProjectPage() {
   if (project) return <Workspace project={project} />
   if (error) return <LoadError error={error} onRetry={() => void refetch()} />
   return (
-    <div className="space-y-6" aria-busy="true">
+    <div className="flex flex-col gap-6" aria-busy="true">
+      <Skeleton className="h-8 w-24" />
+      <Skeleton className="h-48 rounded-3xl" />
+      <Skeleton className="h-9 w-64" />
       <Skeleton className="h-64 rounded-3xl" />
-      <div className="grid gap-6 xl:grid-cols-[17rem_minmax(0,1fr)]">
-        <Skeleton className="h-9 rounded-3xl xl:h-32" />
-        <Skeleton className="h-72 rounded-3xl" />
-      </div>
     </div>
   )
 }
@@ -129,34 +128,32 @@ function Workspace({ project }: { project: Project }) {
   ]
 
   return (
-    <div className="space-y-6">
-      <section className="overflow-hidden rounded-3xl border bg-card shadow-sm ring-1 ring-foreground/5 dark:ring-foreground/10">
-        <div className="border-b bg-muted/25 p-5 sm:p-6">
-          <div className="flex items-center justify-between gap-3">
-            <Button variant="ghost" size="sm" asChild className="-ml-2">
-              <Link href="/projects">
-                <ArrowLeft className="size-4" /> Projects
-              </Link>
-            </Button>
-            <ActionsMenu
-              label={`Actions for ${project.name}`}
-              actions={actionsFor(project)}
-            >
-              <Button variant="outline" size="sm">
-                <MoreHorizontal className="size-4" /> Manage
-              </Button>
-            </ActionsMenu>
-          </div>
-          <div className="mt-4 flex items-start gap-4">
-            <span className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-primary text-primary-foreground shadow-sm">
-              <FolderKanban className="size-6" />
-            </span>
+    <div className="flex flex-col gap-5">
+      <div className="flex items-center justify-between gap-3">
+        <Button variant="ghost" size="sm" asChild className="-ml-2">
+          <Link href="/projects">
+            <ArrowLeft data-icon="inline-start" /> Projects
+          </Link>
+        </Button>
+        <ActionsMenu
+          label={`Actions for ${project.name}`}
+          actions={actionsFor(project)}
+        >
+          <Button variant="outline" size="sm">
+            <MoreHorizontal data-icon="inline-start" /> Manage
+          </Button>
+        </ActionsMenu>
+      </div>
+      <Card>
+        <CardHeader>
+          <div className="flex items-start gap-4">
+            <DetailIcon><FolderKanban aria-hidden="true" /></DetailIcon>
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
-                <h1 className="text-2xl font-semibold break-words">
+                <h1 className="min-w-0 text-2xl font-semibold break-words">
                   {project.name}
                 </h1>
-                {place ? <Badge>{place}</Badge> : null}
+                {place ? <Badge variant="secondary">{place}</Badge> : null}
               </div>
               <p className="mt-1 font-mono text-xs break-all text-muted-foreground">
                 {project.slug}
@@ -169,22 +166,28 @@ function Workspace({ project }: { project: Project }) {
               </div>
             </div>
           </div>
-        </div>
-        <dl className="grid gap-4 p-5 sm:grid-cols-2 sm:p-6 lg:grid-cols-4">
-          <Metric icon={<User />} label="Owner">
-            {project.owner.name}
-          </Metric>
-          <Metric icon={<Users />} label="Members">
-            {project.memberCount}
-          </Metric>
-          <Metric icon={<CalendarClock />} label="Testing period">
-            <EngagementBadge value={project.engagementStatus} />
-          </Metric>
-          <Metric icon={<Clock />} label="Updated">
-            {formatDate(project.updatedAt)}
-          </Metric>
-        </dl>
-      </section>
+        </CardHeader>
+        <Separator />
+        <CardContent>
+          <dl className="grid grid-cols-2 gap-x-4 gap-y-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,0.6fr)_minmax(0,1.8fr)_minmax(0,1fr)]">
+            <Metric icon={<User />} label="Owner">
+              {project.owner.name}
+            </Metric>
+            <Metric icon={<Users />} label="Members">
+              {project.memberCount}
+            </Metric>
+            <Metric icon={<CalendarClock />} label="Testing period">
+              <span>{testingDates(project)}</span>
+              {project.engagementStatus !== "NOT_SET" ? (
+                <EngagementBadge value={project.engagementStatus} />
+              ) : null}
+            </Metric>
+            <Metric icon={<Clock />} label="Updated">
+              {formatDate(project.updatedAt)}
+            </Metric>
+          </dl>
+        </CardContent>
+      </Card>
 
       {archived ? (
         <Alert className="border-orange-500/30 bg-orange-500/10">
@@ -200,23 +203,17 @@ function Workspace({ project }: { project: Project }) {
         </Alert>
       ) : null}
 
-      <Tabs
-        defaultValue="overview"
-        className="grid gap-6 xl:grid-cols-[17rem_minmax(0,1fr)]"
-      >
-        {/* A row on small screens, a side menu on large ones. */}
-        <TabsList className="w-full xl:sticky xl:top-20 xl:h-auto! xl:flex-col xl:gap-1 xl:self-start xl:rounded-3xl xl:border xl:bg-card xl:p-2 xl:shadow-sm">
-          {tabs.map(({ id, label, icon: Icon }) => (
-            <TabsTrigger
-              key={id}
-              value={id}
-              className="xl:h-9 xl:w-full xl:flex-none xl:justify-start xl:gap-3 xl:px-3 xl:data-active:bg-primary! xl:data-active:text-primary-foreground!"
-            >
-              <Icon />
-              {label}
-            </TabsTrigger>
-          ))}
-        </TabsList>
+      <Tabs defaultValue="overview" className="gap-5">
+        <div className="border-b">
+          <TabsList variant="line" aria-label="Project workspace">
+            {tabs.map(({ id, label, icon: Icon }) => (
+              <TabsTrigger key={id} value={id} className="px-2 sm:px-3">
+                <Icon />
+                {label}
+              </TabsTrigger>
+            ))}
+          </TabsList>
+        </div>
         {tabs.map(({ id, content }) => (
           <TabsContent key={id} value={id} className="min-w-0">
             {content}
@@ -238,26 +235,35 @@ function Metric({
   children: React.ReactNode
 }) {
   return (
-    <div className="rounded-2xl border bg-background/65 p-3 shadow-sm">
-      <dt className="flex items-center gap-2 text-xs text-muted-foreground [&_svg]:size-4">
+    <div className="min-w-0">
+      <dt className="flex items-center gap-2 text-xs text-muted-foreground [&_svg]:size-4 [&_svg]:shrink-0">
         {icon}
         {label}
       </dt>
-      <dd className="mt-2 truncate text-sm font-semibold">{children}</dd>
+      <dd className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm font-medium break-words">
+        {children}
+      </dd>
     </div>
   )
 }
 
-function Overview({ project }: { project: Project }) {
+function testingDates(project: Project) {
   const { engagementStartsAt: start, engagementEndsAt: end } = project
+  if (!start || !end) return "Not set"
+  const first = formatDate(start)
+  const last = formatDate(end)
+  return first === last ? first : `${first} – ${last}`
+}
+
+function Overview({ project }: { project: Project }) {
   return (
-    <div className="space-y-5">
+    <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
       <Card>
         <CardHeader>
           <CardTitle>Project brief</CardTitle>
           <CardDescription>Scope and authorization of the tests.</CardDescription>
         </CardHeader>
-        <CardContent className="space-y-5">
+        <CardContent className="flex flex-col gap-5">
           <p className="text-sm leading-6 break-words whitespace-pre-line">
             {project.description ?? (
               <span className="text-muted-foreground">
@@ -268,9 +274,7 @@ function Overview({ project }: { project: Project }) {
           <Separator />
           <dl className="grid gap-3 sm:grid-cols-2">
             <DetailField label="Testing period">
-              {start && end
-                ? `${formatDate(start)} – ${formatDate(end)}`
-                : "Not set"}
+              {testingDates(project)}
             </DetailField>
             <DetailField label="Authorization">
               {project.authorizationReference ?? "Not provided"}

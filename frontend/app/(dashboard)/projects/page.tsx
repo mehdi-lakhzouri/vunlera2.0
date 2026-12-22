@@ -1,9 +1,10 @@
 "use client"
 
 import * as React from "react"
-import { useRouter } from "next/navigation"
 import {
   Archive,
+  Eye,
+  FolderKanban,
   FolderOpen,
   LayoutGrid,
   Plus,
@@ -18,6 +19,7 @@ import { TablePagination } from "@/components/data-table/table-pagination"
 import { useListState } from "@/components/data-table/use-list-state"
 import { placeIn, ProjectCards, Tags } from "@/components/projects/project-cards"
 import { CreateProjectDialog } from "@/components/projects/project-forms"
+import { ProjectSheet } from "@/components/projects/project-sheet"
 import { useProjectActions } from "@/components/projects/use-project-actions"
 import { ActionsMenu } from "@/components/shared/actions-menu"
 import {
@@ -31,6 +33,7 @@ import { LoadError } from "@/components/shared/load-error"
 import { PageHeader } from "@/components/shared/page-header"
 import { Button } from "@/components/ui/button"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
+import { useTarget } from "@/hooks/use-target"
 import type {
   ProjectPriority,
   ProjectStatus,
@@ -39,6 +42,7 @@ import type {
 } from "@/lib/api/models"
 import { useProjects, type ProjectFilters } from "@/lib/api/projects"
 import { PRIORITIES, VISIBILITIES } from "@/lib/project-values"
+import { returnFocusTo } from "@/lib/utils"
 
 /** Deleted projects are another list, for administrators. */
 type StatusFilter = ProjectStatus | "DELETED"
@@ -55,7 +59,8 @@ type SortField = NonNullable<ProjectFilters["sortBy"]>
 const SORTABLE: SortField[] = ["name", "createdAt", "updatedAt"]
 
 export default function ProjectsPage() {
-  const router = useRouter()
+  const details = useTarget<ProjectSummary>()
+  const detailsTrigger = React.useRef<Element | null>(null)
   const [view, setView] = React.useState("table")
   const [creating, setCreating] = React.useState(false)
   const {
@@ -65,7 +70,7 @@ export default function ProjectsPage() {
     actionsForDeleted,
     archiveProjects,
     deleteProjects,
-  } = useProjectActions()
+  } = useProjectActions({ onGone: details.close })
 
   const list = useListState<Filters, SortField>({
     filters: { status: undefined, priority: undefined, visibility: undefined },
@@ -84,6 +89,10 @@ export default function ProjectsPage() {
   const canOpen = (project: ProjectSummary) =>
     !deleted && (canManage || placeIn(project) !== null)
   const actions = deleted ? actionsForDeleted : actionsFor
+  const openDetails = (project: ProjectSummary) => {
+    detailsTrigger.current = document.activeElement
+    details.show(project)
+  }
 
   const columns: Column<ProjectSummary>[] = [
     {
@@ -95,7 +104,12 @@ export default function ProjectsPage() {
           title={original.name}
           subtitle={original.slug}
           mono
-          href={canOpen(original) ? `/projects/${original.id}` : undefined}
+          media={
+            <span className="flex size-8 shrink-0 items-center justify-center rounded-xl bg-muted text-muted-foreground">
+              <FolderKanban className="size-4" aria-hidden="true" />
+            </span>
+          }
+          onOpen={canOpen(original) ? () => openDetails(original) : undefined}
         />
       ),
     },
@@ -142,7 +156,17 @@ export default function ProjectsPage() {
         <div className="text-right">
           <ActionsMenu
             label={`Actions for ${original.name}`}
-            actions={actions(original)}
+            actions={[
+              ...(canOpen(original)
+                ? [{
+                    label: "View details",
+                    icon: Eye,
+                    shortcut: "V",
+                    onSelect: () => openDetails(original),
+                  }]
+                : []),
+              ...actions(original),
+            ]}
           />
         </div>
       ),
@@ -184,7 +208,7 @@ export default function ProjectsPage() {
   const shared = { list, filters, searchLabel: "Search by name" }
 
   return (
-    <div className="space-y-6">
+    <div className="flex flex-col gap-6">
       <PageHeader
         title="Projects"
         description={
@@ -225,9 +249,8 @@ export default function ProjectsPage() {
           query={query}
           sortable={SORTABLE}
           empty={empty}
-          onRowClick={(project) => {
-            if (canOpen(project)) router.push(`/projects/${project.id}`)
-          }}
+          onRowClick={openDetails}
+          canOpenRow={canOpen}
           bulkActions={
             canManage && !deleted
               ? (projects) => {
@@ -260,7 +283,7 @@ export default function ProjectsPage() {
           }
         />
       ) : (
-        <div className="space-y-4">
+        <div className="flex flex-col gap-4">
           <ListToolbar {...shared} />
           {query.error && !query.data ? (
             <LoadError
@@ -288,6 +311,16 @@ export default function ProjectsPage() {
         </div>
       )}
 
+      {details.target ? (
+        <ProjectSheet
+          key={details.target.id}
+          project={details.target}
+          open={details.open}
+          onOpenChange={details.onOpenChange}
+          onCloseAutoFocus={(event) => returnFocusTo(detailsTrigger.current)(event)}
+          actions={actionsFor}
+        />
+      ) : null}
       {creating ? (
         <CreateProjectDialog onClose={() => setCreating(false)} />
       ) : null}

@@ -20,6 +20,7 @@ import { cn } from "@/lib/utils"
 export function DetailSheet({
   open,
   onOpenChange,
+  onCloseAutoFocus,
   media,
   title,
   description,
@@ -29,6 +30,7 @@ export function DetailSheet({
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
+  onCloseAutoFocus?: (event: Event) => void
   /** An avatar or an icon. */
   media: React.ReactNode
   title: React.ReactNode
@@ -39,7 +41,10 @@ export function DetailSheet({
 }) {
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent className="gap-0 overflow-hidden p-0 data-[side=right]:w-full data-[side=right]:sm:max-w-xl">
+      <SheetContent
+        className="gap-0 overflow-hidden p-0 data-[side=right]:w-full data-[side=right]:sm:max-w-xl"
+        onCloseAutoFocus={onCloseAutoFocus}
+      >
         <SheetHeader className="border-b bg-muted/25 pr-14">
           <div className="flex items-start gap-4">
             {media}

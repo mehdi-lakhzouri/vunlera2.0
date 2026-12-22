@@ -18,10 +18,11 @@ export const useProjects = (query: ProjectFilters, enabled = true) =>
 
 const byId = (id: string) => ({ params: { path: { id } } });
 
-export const useProject = (id: string) =>
+export const useProject = (id: string, enabled = true) =>
   useQuery({
     queryKey: [...keys.projects, "detail", id],
     queryFn: () => callData(() => http.GET("/api/v1/projects/{id}", byId(id))),
+    enabled,
   });
 
 export const useProjectMembers = (id: string, query: MemberFilters = {}) =>
