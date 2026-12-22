@@ -21,6 +21,10 @@ export const AUDIT_RESOURCES = valuesOf<AuditResource>({
   invitation: true,
   project: true,
   security_policy: true,
+  ai_provider: true,
+  ai_model: true,
+  ai_profile: true,
+  ai_policy: true,
 });
 
 export const AUDIT_ACTIONS = valuesOf<AuditAction>({
@@ -72,4 +76,11 @@ export const AUDIT_ACTIONS = valuesOf<AuditAction>({
   PROJECT_MEMBER_ADDED: true,
   PROJECT_MEMBER_ROLE_CHANGED: true,
   PROJECT_MEMBER_REMOVED: true,
+  AI_PROVIDER_CREATED: true,
+  AI_PROVIDER_UPDATED: true,
+  AI_PROVIDER_TESTED: true,
+  AI_MODEL_CREATED: true,
+  AI_MODEL_UPDATED: true,
+  AI_PROFILE_UPDATED: true,
+  AI_POLICY_UPDATED: true,
 });

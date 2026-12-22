@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { expect, it } from "vitest";
 
-import { closeFromOverlayOnly } from "@/lib/utils";
+import { closeFromOverlayOnly, humanize } from "@/lib/utils";
 
 /** What Radix sends to the dialog below when the user clicks on `target`. */
 function clickOutside(html: string): boolean {
@@ -29,4 +29,11 @@ it.each([
   ["a toast", "<li data-sonner-toast></li>"],
 ])("keeps it open after a click on %s", (_, html) => {
   expect(clickOutside(html)).toBe(false);
+});
+
+it("humanizes codes and keeps the AI acronym", () => {
+  expect(humanize("PROJECT_MEMBER_ADDED")).toBe("Project member added");
+  expect(humanize("AI_MODEL_CREATED")).toBe("AI model created");
+  expect(humanize("ai_provider")).toBe("AI provider");
+  expect(humanize("EMAIL_CHANGED")).toBe("Email changed");
 });
