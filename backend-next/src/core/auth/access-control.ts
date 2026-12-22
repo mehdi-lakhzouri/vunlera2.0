@@ -37,6 +37,7 @@ const statements = {
   auditLog: ['read'],
   systemSettings: ['manage'],
   aiSettings: ['read', 'manage'],
+  zap: ['read', 'manage'],
 } as const;
 
 type Statements = typeof statements;
@@ -57,6 +58,8 @@ const viewer = {
   report: ['read'],
   // The summary only: which model serves which task.
   aiSettings: ['read'],
+  // The summary only: whether ZAP is available, and what it can do.
+  zap: ['read'],
 } satisfies PermissionRequest;
 
 const pentester = {
@@ -71,6 +74,7 @@ const pentester = {
   aiAgent: ['execute'],
   report: ['read', 'generate'],
   aiSettings: ['read'],
+  zap: ['read'],
 } satisfies PermissionRequest;
 
 const admin = {
@@ -88,6 +92,7 @@ const admin = {
   auditLog: ['read'],
   systemSettings: ['manage'],
   aiSettings: [...statements.aiSettings],
+  zap: [...statements.zap],
 } satisfies PermissionRequest;
 
 export const roles = {

@@ -34,10 +34,11 @@ describe('AI service (e2e)', () => {
       .get(STATUS)
       .set('X-Correlation-Id', 'scan-42_abc.1')
       .expect(200);
-    expect(dataOf(res.body)).toEqual({ status: 'ok', details: {} });
+    expect(dataOf(res.body)).toMatchObject({ status: 'ok', details: {} });
     expect(stub.calls.map(({ path }) => path).sort()).toEqual([
       '/api/v1/health/ready',
       '/api/v1/identity',
+      '/api/v1/zap/status',
     ]);
     for (const { claims, correlationId } of stub.calls) {
       expect(claims).toMatchObject({
@@ -48,7 +49,7 @@ describe('AI service (e2e)', () => {
       expect((claims.exp as number) - (claims.iat as number)).toBe(30);
       expect(correlationId).toBe('scan-42_abc.1');
     }
-    expect(new Set(stub.calls.map(({ claims }) => claims.jti)).size).toBe(2);
+    expect(new Set(stub.calls.map(({ claims }) => claims.jti)).size).toBe(3);
   });
 
   it.each(['PENTESTER', 'VIEWER'] as const)('is closed to %s', async (role) => {

@@ -13,7 +13,7 @@ import { dataOf, TestApp } from './support/test-app';
 const url = process.env.TEST_AI_SERVICE_URL ?? '';
 const secret = process.env.TEST_AI_SERVICE_SECRET ?? '';
 
-(url && secret ? describe : describe.skip)('AI settings, live (e2e)', () => {
+(url && secret ? describe : describe.skip)('AI service, live (e2e)', () => {
   const AI = '/api/v1/ai';
   const KEY = 'sk-live-contract-0123456789';
   let app: TestApp;
@@ -67,6 +67,13 @@ const secret = process.env.TEST_AI_SERVICE_SECRET ?? '';
     ['request', 'UpdateAiModelDto', 'ModelPatch'],
     ['request', 'PutAiProfileDto', 'ProfilePut'],
     ['request', 'UpdateAiPolicyDto', 'PolicyPatch'],
+    ['response', 'ZapSettingsDto', 'ZapSettingsOut'],
+    ['response', 'ZapStatusDto', 'ZapStatusOut'],
+    ['response', 'ZapVersionDto', 'ZapVersionOut'],
+    ['response', 'ZapAddOnsDto', 'ZapAddOnsOut'],
+    ['response', 'ZapCapabilitiesDto', 'ZapCapabilitiesOut'],
+    ['request', 'PutZapSettingsDto', 'ZapSettingsIn'],
+    ['request', 'ReplaceZapApiKeyDto', 'ZapApiKeyIn'],
   ] as const)(
     'documents the %s %s as Python does',
     async (kind, dto, schema) => {
@@ -142,5 +149,28 @@ const secret = process.env.TEST_AI_SERVICE_SECRET ?? '';
     await admin.patch(`${AI}/policy`).send({ dailyBudgetUsd: 5 }).expect(200);
     await admin.get(`${AI}/usage`).expect(200);
     await admin.get(`${AI}/usage?days=x`).expect(400);
+  });
+
+  // No ZAP address is approved on this service: its own tests cover the rest.
+  it('reads the ZAP settings and has an address refused', async () => {
+    const ZAP = '/api/v1/zap';
+    const settings = await admin.get(`${ZAP}/settings`).expect(200);
+    expect(dataOf(settings.body)).toMatchObject({ configured: false });
+    const check = await admin.post(`${ZAP}/check`).expect(200);
+    expect(dataOf(check.body)).toMatchObject({ status: 'NOT_CONFIGURED' });
+    const summary = await admin.get(`${ZAP}/summary`).expect(200);
+    expect(dataOf(summary.body)).toEqual({
+      available: false,
+      version: null,
+      capabilities: [],
+    });
+    const refused = await admin
+      .put(`${ZAP}/settings`)
+      .send({ baseUrl: 'http://127.0.0.1:1', apiKey: KEY })
+      .expect(400);
+    expect(refused.body).toMatchObject({
+      error: { details: [{ field: 'baseUrl' }] },
+    });
+    await admin.post(`${ZAP}/enable`).expect(404);
   });
 });

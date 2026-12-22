@@ -25,7 +25,8 @@ import {
   RequireFreshSession,
   RequirePermissions,
 } from '../../core/auth/decorators';
-import { type AiBody, AiSettingsService } from './ai-settings.service';
+import { AiSettingsService } from './ai-settings.service';
+import type { ForwardedBody } from './audited-calls.service';
 import { AiProfileName } from './dto/ai-settings.enums';
 import {
   CreateAiModelDto,
@@ -76,7 +77,7 @@ export class AiSettingsController {
   @ApiBody({ type: CreateAiProviderDto })
   @ApiEnvelope(AiProviderDto, { status: 201 })
   @ApiErrors({ ...INVALID, ...FRESH, 409: 'CONFLICT' })
-  createProvider(@Body() body: AiBody): Promise<AiProviderDto> {
+  createProvider(@Body() body: ForwardedBody): Promise<AiProviderDto> {
     const id = randomUUID();
     return this.settings.change(
       'POST',
@@ -101,7 +102,7 @@ export class AiSettingsController {
   @ApiErrors({ ...CHANGE, ...FRESH })
   updateProvider(
     @Param('id', ParseUUIDPipe) id: string,
-    @Body() body: AiBody,
+    @Body() body: ForwardedBody,
   ): Promise<AiProviderDto> {
     return this.settings.change('PATCH', `/providers/${id}`, body, {
       action: 'AI_PROVIDER_UPDATED',
@@ -121,7 +122,7 @@ export class AiSettingsController {
   @ApiErrors(CHANGE)
   testProvider(
     @Param('id', ParseUUIDPipe) id: string,
-    @Body() body: AiBody,
+    @Body() body: ForwardedBody,
   ): Promise<AiProviderTestDto> {
     return this.settings.testProvider(id, body);
   }
@@ -143,7 +144,7 @@ export class AiSettingsController {
   @ApiBody({ type: CreateAiModelDto })
   @ApiEnvelope(AiModelDto, { status: 201 })
   @ApiErrors(CHANGE)
-  createModel(@Body() body: AiBody): Promise<AiModelDto> {
+  createModel(@Body() body: ForwardedBody): Promise<AiModelDto> {
     const id = randomUUID();
     return this.settings.change(
       'POST',
@@ -160,7 +161,7 @@ export class AiSettingsController {
   @ApiErrors(CHANGE)
   updateModel(
     @Param('id', ParseUUIDPipe) id: string,
-    @Body() body: AiBody,
+    @Body() body: ForwardedBody,
   ): Promise<AiModelDto> {
     return this.settings.change('PATCH', `/models/${id}`, body, {
       action: 'AI_MODEL_UPDATED',
@@ -189,7 +190,7 @@ export class AiSettingsController {
   @ApiErrors(CHANGE)
   updateProfile(
     @Param('name', new ParseEnumPipe(AiProfileName)) name: AiProfileName,
-    @Body() body: AiBody,
+    @Body() body: ForwardedBody,
   ): Promise<AiProfileDto> {
     return this.settings.change('PUT', `/profiles/${name}`, body, {
       action: 'AI_PROFILE_UPDATED',
@@ -215,7 +216,7 @@ export class AiSettingsController {
   @ApiBody({ type: UpdateAiPolicyDto })
   @ApiEnvelope(AiPolicyDto)
   @ApiErrors({ ...INVALID, ...FRESH })
-  updatePolicy(@Body() body: AiBody): Promise<AiPolicyDto> {
+  updatePolicy(@Body() body: ForwardedBody): Promise<AiPolicyDto> {
     return this.settings.change('PATCH', '/policy', body, {
       action: 'AI_POLICY_UPDATED',
       resourceType: 'ai_policy',

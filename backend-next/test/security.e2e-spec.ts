@@ -46,6 +46,7 @@ const EVERYONE = [
   'GET /api/v1/users/me/profile',
   'PATCH /api/v1/users/me/profile',
   'GET /api/v1/users/me/security',
+  'GET /api/v1/zap/summary',
 ];
 /** The project decides the rest: see targets.e2e-spec.ts. */
 const NOT_VIEWER = [
@@ -107,6 +108,17 @@ const ADMIN_ONLY = [
   'GET /api/v1/users/{userId}/sessions',
   'DELETE /api/v1/users/{userId}/sessions',
   'DELETE /api/v1/users/{userId}/sessions/{id}',
+  'GET /api/v1/zap/settings',
+  'PUT /api/v1/zap/settings',
+  'PUT /api/v1/zap/settings/api-key',
+  'POST /api/v1/zap/enable',
+  'POST /api/v1/zap/disable',
+  'GET /api/v1/zap/status',
+  'POST /api/v1/zap/check',
+  'GET /api/v1/zap/version',
+  'GET /api/v1/zap/add-ons',
+  'POST /api/v1/zap/add-ons/refresh',
+  'GET /api/v1/zap/capabilities',
 ];
 /** Refused when the identity was last proven more than 15 minutes ago. */
 const RECENT_SIGN_IN = [
@@ -119,6 +131,8 @@ const RECENT_SIGN_IN = [
   'PUT /api/v1/users/{id}/role',
   'DELETE /api/v1/users/{id}/permanent',
   'POST /api/v1/users/{id}/mfa/reset',
+  'PUT /api/v1/zap/settings',
+  'PUT /api/v1/zap/settings/api-key',
 ];
 /** Open to a session whose second factor is still missing. */
 const BEFORE_MFA = [

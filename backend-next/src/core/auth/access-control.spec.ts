@@ -27,6 +27,8 @@ const matrix: [PermissionRequest, boolean, boolean, boolean][] = [
   [{ report: ['generate'] }, true, true, false],
   [{ auditLog: ['read'] }, true, false, false],
   [{ systemSettings: ['manage'] }, true, false, false],
+  [{ zap: ['read'] }, true, true, true],
+  [{ zap: ['manage'] }, true, false, false],
 ];
 
 describe('permission matrix', () => {
