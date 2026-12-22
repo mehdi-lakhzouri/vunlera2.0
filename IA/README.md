@@ -204,26 +204,6 @@ LIVE_LLM_API_KEY=
 uv run --env-file .env.live pytest -s tests/integration/ai/test_live_provider.py
 ```
 
-**First configuration**: one provider, one chat model and the `FAST` profile are
-enough. Add `REASONING`, `REPORTING`, `EMBEDDING` or a fallback when a feature uses
-them.
-
-### Live test
-
-Every other test simulates the providers. This one makes three small calls to a real
-one, with made-up data, on the disposable database, under a budget of 5 cents. Put
-the key in `.env.live`, which git ignores:
-
-```text
-LIVE_LLM_PROVIDER=ANTHROPIC
-LIVE_LLM_MODEL=claude-haiku-4-5
-LIVE_LLM_API_KEY=
-```
-
-```bash
-uv run --env-file .env.live pytest -s tests/integration/ai/test_live_provider.py
-```
-
 ## Service authentication
 
 backend-next checks the user, the role and the project, then calls this API with
