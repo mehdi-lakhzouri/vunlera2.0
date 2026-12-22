@@ -6,6 +6,7 @@ import {
   MemoryStick,
   RefreshCw,
   Server,
+  Sparkles,
   type LucideIcon,
 } from "lucide-react"
 
@@ -17,6 +18,8 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { Skeleton } from "@/components/ui/skeleton"
 import { useSystemHealth, type Dependency } from "@/lib/api/administration"
+import { useAiStatus } from "@/lib/api/ai"
+import { useSession } from "@/lib/auth/session"
 import { cn } from "@/lib/utils"
 
 const DEPENDENCIES: {
@@ -41,8 +44,11 @@ const DEPENDENCIES: {
 
 export default function SystemHealthPage() {
   const { data, error, isFetching, dataUpdatedAt, refetch } = useSystemHealth()
+  // Asked through the AI settings permission, which only its holders have.
+  const ai = useAiStatus(useSession().can("ai-settings:manage"))
   const isUp = (id: Dependency) => data?.dependencies[id]?.status === "up"
   const down = data ? DEPENDENCIES.filter(({ id }) => !isUp(id)) : []
+  const aiDown = ai.data === "down"
 
   return (
     <div className="dashboard-enter space-y-6">
@@ -54,7 +60,10 @@ export default function SystemHealthPage() {
           variant="outline"
           size="sm"
           disabled={isFetching}
-          onClick={() => void refetch()}
+          onClick={() => {
+            void refetch()
+            void ai.refetch()
+          }}
         >
           <RefreshCw className={cn("size-4", isFetching && "animate-spin")} />
           Check again
@@ -71,12 +80,16 @@ export default function SystemHealthPage() {
         </div>
       ) : (
         <>
-          {down.length > 0 ? (
+          {down.length > 0 || aiDown ? (
             <Alert variant="destructive" className="border-destructive/40">
               <AlertTriangle />
               <AlertTitle>Service issue</AlertTitle>
               <AlertDescription>
-                The API cannot reach {down.map(({ name }) => name).join(" and ")}.
+                The API cannot reach{" "}
+                {[...down.map(({ name }) => name), ...(aiDown ? ["the AI engine"] : [])].join(
+                  " and ",
+                )}
+                .
               </AlertDescription>
             </Alert>
           ) : null}
@@ -96,6 +109,14 @@ export default function SystemHealthPage() {
                 up={isUp(id)}
               />
             ))}
+            {ai.data ? (
+              <ServiceCard
+                icon={Sparkles}
+                name="AI engine"
+                description="Python service: LLM calls and AI settings"
+                up={!aiDown}
+              />
+            ) : null}
           </div>
           <p className="text-xs text-muted-foreground" role="status">
             Last checked at{" "}

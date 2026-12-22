@@ -12,6 +12,7 @@ import {
   Settings,
   ShieldAlert,
   ShieldCheck,
+  Sparkles,
   Target,
   UserPlus,
   Users,
@@ -95,6 +96,13 @@ export const ADMIN_NAV: readonly NavItem[] = [
     icon: ScrollText,
     permission: "audit-log:read",
     tour: "The trail of every sensitive action taken in the platform.",
+  },
+  {
+    href: "/admin/ai",
+    label: "AI Settings",
+    icon: Sparkles,
+    permission: "ai-settings:manage",
+    tour: "Connect LLM providers, choose the model behind each task and cap what AI may spend.",
   },
   {
     href: "/admin/system-health",
