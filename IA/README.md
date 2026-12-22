@@ -179,7 +179,10 @@ the provider too.
 
 **LiteLLM** speaks to the providers and knows the limits and prices of common
 models. Only `app/ai/providers/client.py` uses it. To add a provider that it
-supports, add a value to `ProviderType` and a migration.
+supports, add a value to `ProviderType` and a migration. Importing it takes several
+seconds, so the service loads it while it starts: otherwise the first call after a
+start would outlast backend-next's 15-second timeout. If it cannot load, the service
+still starts and logs `llm.preload_failed`.
 
 **First configuration**: one provider, one chat model and the `FAST` profile are
 enough. Add `REASONING`, `REPORTING`, `EMBEDDING` or a fallback when a feature uses

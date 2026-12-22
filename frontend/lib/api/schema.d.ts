@@ -779,6 +779,214 @@ export interface paths {
         patch: operations["ProjectsController_updateMember_v1"];
         trace?: never;
     };
+    "/api/v1/ai/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The AI service is ready and accepts our credentials. */
+        get: operations["AiStatusController_status_v1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ai/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Which model serves each task, for every role. */
+        get: operations["AiSummaryController_summary_v1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ai/providers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Every LLM provider, without its API key. */
+        get: operations["AiSettingsController_listProviders_v1"];
+        put?: never;
+        /**
+         * Register a provider.
+         * @description providerType: OPENAI, ANTHROPIC, GEMINI or XAI. The API key is encrypted and never returned.
+         */
+        post: operations["AiSettingsController_createProvider_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ai/providers/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Rename, enable, disable, or replace the API key.
+         * @description A new baseUrl needs the API key again.
+         */
+        patch: operations["AiSettingsController_updateProvider_v1"];
+        trace?: never;
+    };
+    "/api/v1/ai/providers/{id}/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send a tiny real request to one of its models.
+         * @description Takes up to 15 seconds and counts in the budget.
+         */
+        post: operations["AiSettingsController_testProvider_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ai/models": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Every registered model. */
+        get: operations["AiSettingsController_listModels_v1"];
+        put?: never;
+        /**
+         * Register a model of a provider.
+         * @description Limits, prices and capabilities left out are filled in when the model is well known.
+         */
+        post: operations["AiSettingsController_createModel_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ai/models/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Change its specifications, enable or disable it. */
+        patch: operations["AiSettingsController_updateModel_v1"];
+        trace?: never;
+    };
+    "/api/v1/ai/profiles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The profiles configured so far. */
+        get: operations["AiSettingsController_listProfiles_v1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ai/profiles/{name}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Choose the models and settings of a profile.
+         * @description Send the version that was read, or 0 for a new profile. CONFLICT: someone changed it since.
+         */
+        put: operations["AiSettingsController_updateProfile_v1"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ai/policy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Budgets and limits of every LLM call. */
+        get: operations["AiSettingsController_getPolicy_v1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Change the limits, or stop every LLM call.
+         * @description enabled: false stops every call.
+         */
+        patch: operations["AiSettingsController_updatePolicy_v1"];
+        trace?: never;
+    };
+    "/api/v1/ai/usage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Tokens, estimated cost, latency and errors. */
+        get: operations["AiSettingsController_getUsage_v1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/get-session": {
         parameters: {
             query?: never;
@@ -2465,11 +2673,11 @@ export interface components {
             pagination?: components["schemas"]["PaginationMeta"];
         };
         /** @enum {string} */
-        AuditAction: "LOGIN_SUCCESS" | "LOGIN_FAILED" | "ACCOUNT_LOCKED" | "LOGOUT" | "SESSION_REVOKED" | "SESSION_TERMINATED" | "REAUTHENTICATED" | "REAUTHENTICATION_FAILED" | "ACCESS_DENIED" | "MFA_ENABLED" | "MFA_DISABLED" | "MFA_FAILED" | "MFA_RESET" | "MFA_BACKUP_CODES_REGENERATED" | "PASSKEY_ADDED" | "PASSKEY_REMOVED" | "EMAIL_VERIFIED" | "EMAIL_CHANGE_REQUESTED" | "EMAIL_CHANGED" | "PASSWORD_CHANGED" | "PASSWORD_RESET_REQUESTED" | "PASSWORD_RESET" | "ACCOUNT_CREATED" | "ACCOUNT_UPDATED" | "ACCOUNT_SUSPENDED" | "ACCOUNT_REACTIVATED" | "ACCOUNT_DELETED" | "ACCOUNT_RESTORED" | "ACCOUNT_PERMANENTLY_DELETED" | "ROLE_CHANGED" | "SECURITY_POLICY_UPDATED" | "INVITATION_CREATED" | "INVITATION_RESENT" | "INVITATION_REVOKED" | "INVITATION_ACCEPTED" | "INVITATION_REFUSED" | "INVITATION_DELIVERY_FAILED" | "PROJECT_CREATED" | "PROJECT_UPDATED" | "PROJECT_OWNER_CHANGED" | "PROJECT_ARCHIVED" | "PROJECT_UNARCHIVED" | "PROJECT_DELETED" | "PROJECT_RESTORED" | "PROJECT_PERMANENTLY_DELETED" | "PROJECT_MEMBER_ADDED" | "PROJECT_MEMBER_ROLE_CHANGED" | "PROJECT_MEMBER_REMOVED";
+        AuditAction: "LOGIN_SUCCESS" | "LOGIN_FAILED" | "ACCOUNT_LOCKED" | "LOGOUT" | "SESSION_REVOKED" | "SESSION_TERMINATED" | "REAUTHENTICATED" | "REAUTHENTICATION_FAILED" | "ACCESS_DENIED" | "MFA_ENABLED" | "MFA_DISABLED" | "MFA_FAILED" | "MFA_RESET" | "MFA_BACKUP_CODES_REGENERATED" | "PASSKEY_ADDED" | "PASSKEY_REMOVED" | "EMAIL_VERIFIED" | "EMAIL_CHANGE_REQUESTED" | "EMAIL_CHANGED" | "PASSWORD_CHANGED" | "PASSWORD_RESET_REQUESTED" | "PASSWORD_RESET" | "ACCOUNT_CREATED" | "ACCOUNT_UPDATED" | "ACCOUNT_SUSPENDED" | "ACCOUNT_REACTIVATED" | "ACCOUNT_DELETED" | "ACCOUNT_RESTORED" | "ACCOUNT_PERMANENTLY_DELETED" | "ROLE_CHANGED" | "SECURITY_POLICY_UPDATED" | "INVITATION_CREATED" | "INVITATION_RESENT" | "INVITATION_REVOKED" | "INVITATION_ACCEPTED" | "INVITATION_REFUSED" | "INVITATION_DELIVERY_FAILED" | "PROJECT_CREATED" | "PROJECT_UPDATED" | "PROJECT_OWNER_CHANGED" | "PROJECT_ARCHIVED" | "PROJECT_UNARCHIVED" | "PROJECT_DELETED" | "PROJECT_RESTORED" | "PROJECT_PERMANENTLY_DELETED" | "PROJECT_MEMBER_ADDED" | "PROJECT_MEMBER_ROLE_CHANGED" | "PROJECT_MEMBER_REMOVED" | "AI_PROVIDER_CREATED" | "AI_PROVIDER_UPDATED" | "AI_PROVIDER_TESTED" | "AI_MODEL_CREATED" | "AI_MODEL_UPDATED" | "AI_PROFILE_UPDATED" | "AI_POLICY_UPDATED";
         /** @enum {string} */
         AuditOutcome: "SUCCESS" | "FAILURE" | "DENIED";
         /** @enum {string} */
-        AuditResource: "auth" | "session" | "user" | "route" | "invitation" | "project" | "security_policy";
+        AuditResource: "auth" | "session" | "user" | "route" | "invitation" | "project" | "security_policy" | "ai_provider" | "ai_model" | "ai_profile" | "ai_policy";
         /** @enum {string} */
         GlobalRole: "ADMIN" | "PENTESTER" | "VIEWER";
         AuditLogDto: {
@@ -2981,6 +3189,297 @@ export interface components {
         UpdateMemberDto: {
             /** @description A global VIEWER can only be a VIEWER. */
             role: components["schemas"]["ProjectRole"];
+        };
+        AiStatusDto: {
+            /** @example ok */
+            status: string;
+            /**
+             * @example {
+             *       "database": {
+             *         "status": "up"
+             *       },
+             *       "redis": {
+             *         "status": "up"
+             *       }
+             *     }
+             */
+            details: {
+                [key: string]: {
+                    /** @enum {string} */
+                    status?: "up" | "down";
+                };
+            };
+        };
+        /** @enum {string} */
+        AiProfileName: "FAST" | "REASONING" | "REPORTING" | "EMBEDDING";
+        /** @enum {string} */
+        AiProviderType: "OPENAI" | "ANTHROPIC" | "GEMINI" | "XAI";
+        AiTaskSummaryDto: {
+            name: components["schemas"]["AiProfileName"];
+            /** @description AI, the profile, its model and its provider are all enabled. */
+            available: boolean;
+            model: string | null;
+            providerType: components["schemas"]["AiProviderType"] | null;
+        };
+        AiSummaryDto: {
+            /** @description False: every LLM call is stopped. */
+            enabled: boolean;
+            tasks: components["schemas"]["AiTaskSummaryDto"][];
+        };
+        /** @enum {string} */
+        AiProviderStatus: "UNTESTED" | "CONNECTED" | "FAILED";
+        AiProviderDto: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            providerType: components["schemas"]["AiProviderType"];
+            /** @description Null: the provider's own address. */
+            baseUrl: string | null;
+            enabled: boolean;
+            status: components["schemas"]["AiProviderStatus"];
+            /** Format: date-time */
+            lastTestedAt: string | null;
+            /** @description Code of the last failed test, see AiCallError. */
+            lastError: string | null;
+            /** Format: uuid */
+            createdBy: string | null;
+            /** Format: uuid */
+            updatedBy: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        CreateAiProviderDto: {
+            name: string;
+            providerType: components["schemas"]["AiProviderType"];
+            /**
+             * Format: password
+             * @description Encrypted, and never returned.
+             */
+            apiKey: string;
+            /** @description https only. Null: the provider's own address. */
+            baseUrl?: string | null;
+            /** @default true */
+            enabled: boolean;
+        };
+        UpdateAiProviderDto: {
+            name?: string;
+            /**
+             * Format: password
+             * @description Encrypted, and never returned.
+             */
+            apiKey?: string;
+            /** @description https only. Null: the provider's own address. */
+            baseUrl?: string | null;
+            enabled?: boolean;
+        };
+        /** @enum {string} */
+        AiCallError: "AUTHENTICATION" | "MODEL_NOT_FOUND" | "RATE_LIMITED" | "TIMEOUT" | "UNAVAILABLE" | "INVALID_REQUEST" | "CONTEXT_TOO_LONG" | "CONTENT_FILTERED" | "OUTPUT_TRUNCATED" | "INVALID_OUTPUT" | "CANCELLED" | "UNKNOWN" | "NOT_CONFIGURED" | "AI_DISABLED" | "TOO_MANY_TOKENS" | "BUDGET_EXCEEDED" | "TOO_MANY_REQUESTS" | "TOO_MANY_CONCURRENT_REQUESTS";
+        AiProviderTestDto: {
+            connected: boolean;
+            latencyMs: number | null;
+            errorCode: components["schemas"]["AiCallError"] | null;
+            /** @description Can be shown to the user. */
+            message: string | null;
+        };
+        TestAiProviderDto: {
+            /**
+             * Format: uuid
+             * @description The model that answers the test.
+             */
+            modelId: string;
+        };
+        /** @enum {string} */
+        AiModelType: "CHAT" | "EMBEDDING";
+        AiCapabilitiesDto: {
+            structuredOutputs: boolean;
+            toolCalling: boolean;
+            vision: boolean;
+            reasoning: boolean;
+        };
+        AiModelDto: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            providerId: string;
+            /** @example gpt-5-mini */
+            modelIdentifier: string;
+            displayName: string;
+            description: string | null;
+            modelType: components["schemas"]["AiModelType"];
+            /** @description In tokens. */
+            contextWindow: number;
+            /** @description Null for an embedding model. */
+            maxOutputTokens: number | null;
+            capabilities: components["schemas"]["AiCapabilitiesDto"];
+            /** @description USD per million tokens. */
+            inputCostPerMillion: number;
+            /** @description USD per million tokens. */
+            outputCostPerMillion: number;
+            enabled: boolean;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        AiCapabilitiesInput: {
+            structuredOutputs?: boolean;
+            toolCalling?: boolean;
+            vision?: boolean;
+            reasoning?: boolean;
+        };
+        CreateAiModelDto: {
+            description?: string | null;
+            contextWindow?: number;
+            maxOutputTokens?: number;
+            capabilities?: components["schemas"]["AiCapabilitiesInput"];
+            /** @description USD per million tokens. */
+            inputCostPerMillion?: number;
+            /** @description USD per million tokens. */
+            outputCostPerMillion?: number;
+            /** Format: uuid */
+            providerId: string;
+            /** @example gpt-5-mini */
+            modelIdentifier: string;
+            displayName: string;
+            /** @default CHAT */
+            modelType: components["schemas"]["AiModelType"];
+            /** @default true */
+            enabled: boolean;
+        };
+        UpdateAiModelDto: {
+            description?: string | null;
+            contextWindow?: number;
+            maxOutputTokens?: number;
+            capabilities?: components["schemas"]["AiCapabilitiesInput"];
+            /** @description USD per million tokens. */
+            inputCostPerMillion?: number;
+            /** @description USD per million tokens. */
+            outputCostPerMillion?: number;
+            displayName?: string;
+            enabled?: boolean;
+        };
+        AiProfileDto: {
+            /** Format: uuid */
+            id: string;
+            name: components["schemas"]["AiProfileName"];
+            description: string | null;
+            /** Format: uuid */
+            primaryModelId: string;
+            /** Format: uuid */
+            fallbackModelId: string | null;
+            temperature: number | null;
+            /** @description Null for EMBEDDING. */
+            maxOutputTokens: number | null;
+            timeoutSeconds: number;
+            maxRetries: number;
+            enabled: boolean;
+            /** @description Send it back with a change. */
+            version: number;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        PutAiProfileDto: {
+            /** @description The version that was read; 0 for a new profile. */
+            version: number;
+            description?: string | null;
+            /** Format: uuid */
+            primaryModelId: string;
+            /** Format: uuid */
+            fallbackModelId?: string | null;
+            temperature?: number | null;
+            /** @description Required, except for EMBEDDING. */
+            maxOutputTokens?: number | null;
+            /** @default 60 */
+            timeoutSeconds: number;
+            /** @default 2 */
+            maxRetries: number;
+            /** @default true */
+            enabled: boolean;
+        };
+        AiPolicyDto: {
+            /** @example global */
+            name: string;
+            description: string | null;
+            dailyBudgetUsd: number;
+            monthlyBudgetUsd: number;
+            maxTokensPerRequest: number;
+            maxRequestsPerMinute: number;
+            maxConcurrentRequests: number;
+            fallbackEnabled: boolean;
+            /** @description Hides secrets and e-mail addresses from the providers. */
+            sensitiveDataRedaction: boolean;
+            /** @description False stops every LLM call. */
+            enabled: boolean;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        UpdateAiPolicyDto: {
+            description?: string | null;
+            dailyBudgetUsd?: number;
+            monthlyBudgetUsd?: number;
+            maxTokensPerRequest?: number;
+            maxRequestsPerMinute?: number;
+            maxConcurrentRequests?: number;
+            fallbackEnabled?: boolean;
+            sensitiveDataRedaction?: boolean;
+            /** @description False stops every LLM call. */
+            enabled?: boolean;
+        };
+        AiUsageTotalsDto: {
+            attempts: number;
+            failures: number;
+            inputTokens: number;
+            outputTokens: number;
+            /** @description An estimate. */
+            costUsd: number;
+            /** @description Of the successful attempts. */
+            averageLatencyMs: number | null;
+        };
+        AiModelUsageDto: {
+            attempts: number;
+            failures: number;
+            inputTokens: number;
+            outputTokens: number;
+            /** @description An estimate. */
+            costUsd: number;
+            /** @description Of the successful attempts. */
+            averageLatencyMs: number | null;
+            /** Format: uuid */
+            modelId: string;
+        };
+        AiDayUsageDto: {
+            attempts: number;
+            failures: number;
+            inputTokens: number;
+            outputTokens: number;
+            /** @description An estimate. */
+            costUsd: number;
+            /** @description Of the successful attempts. */
+            averageLatencyMs: number | null;
+            /**
+             * Format: date
+             * @example 2026-12-20
+             */
+            day: string;
+        };
+        AiErrorCountDto: {
+            /** @description See AiCallError. */
+            errorCode: string;
+            count: number;
+        };
+        AiUsageDto: {
+            /** Format: date-time */
+            since: string;
+            spentTodayUsd: number;
+            spentThisMonthUsd: number;
+            totals: components["schemas"]["AiUsageTotalsDto"];
+            byModel: components["schemas"]["AiModelUsageDto"][];
+            byDay: components["schemas"]["AiDayUsageDto"][];
+            errors: components["schemas"]["AiErrorCountDto"][];
         };
     };
     responses: never;
@@ -5897,6 +6396,884 @@ export interface operations {
             };
             /** @description PROJECT_ARCHIVED */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+        };
+    };
+    AiStatusController_status_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["AiStatusDto"];
+                        meta: components["schemas"]["ResponseMeta"];
+                        /** @example null */
+                        error: Record<string, never> | null;
+                    };
+                };
+            };
+            /** @description AI_SERVICE_UNAVAILABLE */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+        };
+    };
+    AiSummaryController_summary_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["AiSummaryDto"];
+                        meta: components["schemas"]["ResponseMeta"];
+                        /** @example null */
+                        error: Record<string, never> | null;
+                    };
+                };
+            };
+            /** @description AI_SERVICE_UNAVAILABLE */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+        };
+    };
+    AiSettingsController_listProviders_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["AiProviderDto"][];
+                        meta: components["schemas"]["ResponseMeta"];
+                        /** @example null */
+                        error: Record<string, never> | null;
+                    };
+                };
+            };
+            /** @description AI_SERVICE_UNAVAILABLE */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+        };
+    };
+    AiSettingsController_createProvider_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateAiProviderDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["AiProviderDto"];
+                        meta: components["schemas"]["ResponseMeta"];
+                        /** @example null */
+                        error: Record<string, never> | null;
+                    };
+                };
+            };
+            /** @description VALIDATION_ERROR */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+            /** @description FORBIDDEN, SESSION_NOT_FRESH */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+            /** @description CONFLICT */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+            /** @description AI_SERVICE_UNAVAILABLE */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+        };
+    };
+    AiSettingsController_updateProvider_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateAiProviderDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["AiProviderDto"];
+                        meta: components["schemas"]["ResponseMeta"];
+                        /** @example null */
+                        error: Record<string, never> | null;
+                    };
+                };
+            };
+            /** @description VALIDATION_ERROR */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+            /** @description FORBIDDEN, SESSION_NOT_FRESH */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+            /** @description NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+            /** @description CONFLICT */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+            /** @description AI_SERVICE_UNAVAILABLE */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+        };
+    };
+    AiSettingsController_testProvider_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TestAiProviderDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["AiProviderTestDto"];
+                        meta: components["schemas"]["ResponseMeta"];
+                        /** @example null */
+                        error: Record<string, never> | null;
+                    };
+                };
+            };
+            /** @description VALIDATION_ERROR */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+            /** @description NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+            /** @description CONFLICT */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+            /** @description AI_SERVICE_UNAVAILABLE */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+        };
+    };
+    AiSettingsController_listModels_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["AiModelDto"][];
+                        meta: components["schemas"]["ResponseMeta"];
+                        /** @example null */
+                        error: Record<string, never> | null;
+                    };
+                };
+            };
+            /** @description AI_SERVICE_UNAVAILABLE */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+        };
+    };
+    AiSettingsController_createModel_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateAiModelDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["AiModelDto"];
+                        meta: components["schemas"]["ResponseMeta"];
+                        /** @example null */
+                        error: Record<string, never> | null;
+                    };
+                };
+            };
+            /** @description VALIDATION_ERROR */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+            /** @description NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+            /** @description CONFLICT */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+            /** @description AI_SERVICE_UNAVAILABLE */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+        };
+    };
+    AiSettingsController_updateModel_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateAiModelDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["AiModelDto"];
+                        meta: components["schemas"]["ResponseMeta"];
+                        /** @example null */
+                        error: Record<string, never> | null;
+                    };
+                };
+            };
+            /** @description VALIDATION_ERROR */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+            /** @description NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+            /** @description CONFLICT */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+            /** @description AI_SERVICE_UNAVAILABLE */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+        };
+    };
+    AiSettingsController_listProfiles_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["AiProfileDto"][];
+                        meta: components["schemas"]["ResponseMeta"];
+                        /** @example null */
+                        error: Record<string, never> | null;
+                    };
+                };
+            };
+            /** @description AI_SERVICE_UNAVAILABLE */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+        };
+    };
+    AiSettingsController_updateProfile_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: components["schemas"]["AiProfileName"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PutAiProfileDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["AiProfileDto"];
+                        meta: components["schemas"]["ResponseMeta"];
+                        /** @example null */
+                        error: Record<string, never> | null;
+                    };
+                };
+            };
+            /** @description VALIDATION_ERROR */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+            /** @description NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+            /** @description CONFLICT */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+            /** @description AI_SERVICE_UNAVAILABLE */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+        };
+    };
+    AiSettingsController_getPolicy_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["AiPolicyDto"];
+                        meta: components["schemas"]["ResponseMeta"];
+                        /** @example null */
+                        error: Record<string, never> | null;
+                    };
+                };
+            };
+            /** @description AI_SERVICE_UNAVAILABLE */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+        };
+    };
+    AiSettingsController_updatePolicy_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateAiPolicyDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["AiPolicyDto"];
+                        meta: components["schemas"]["ResponseMeta"];
+                        /** @example null */
+                        error: Record<string, never> | null;
+                    };
+                };
+            };
+            /** @description VALIDATION_ERROR */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+            /** @description FORBIDDEN, SESSION_NOT_FRESH */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+            /** @description AI_SERVICE_UNAVAILABLE */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+        };
+    };
+    AiSettingsController_getUsage_v1: {
+        parameters: {
+            query?: {
+                days?: unknown;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["AiUsageDto"];
+                        meta: components["schemas"]["ResponseMeta"];
+                        /** @example null */
+                        error: Record<string, never> | null;
+                    };
+                };
+            };
+            /** @description VALIDATION_ERROR */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+            /** @description AI_SERVICE_UNAVAILABLE */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -15,7 +15,7 @@ import {
   CommandSeparator,
 } from "@/components/ui/command"
 import { useSession } from "@/lib/auth/session"
-import { ALL_NAV, visibleItems } from "@/lib/navigation"
+import { MENU_NAV, visibleItems } from "@/lib/navigation"
 
 interface CommandMenuProps {
   open: boolean
@@ -38,7 +38,7 @@ export function CommandMenu({ open, onOpenChange }: CommandMenuProps) {
       <CommandList>
         <CommandEmpty>No results found.</CommandEmpty>
         <CommandGroup heading="Navigate">
-          {visibleItems(ALL_NAV, can).map(({ href, label, icon: Icon }) => (
+          {visibleItems(MENU_NAV, can).map(({ href, label, icon: Icon }) => (
             <CommandItem key={href} onSelect={run(() => router.push(href))}>
               <Icon className="size-4" />
               {label}

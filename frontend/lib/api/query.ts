@@ -25,6 +25,7 @@ export const keys = {
   notifications: ["notifications"],
   auditLogs: ["audit-logs"],
   health: ["health"],
+  ai: ["ai"],
 } as const satisfies Record<string, QueryKey>;
 
 /** Already shown by the session provider, or chosen by the user. */

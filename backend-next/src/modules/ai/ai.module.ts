@@ -3,9 +3,10 @@ import { AiServiceClient } from '../../core/ai-service/ai-service.client';
 import { AiSettingsController } from './ai-settings.controller';
 import { AiSettingsService } from './ai-settings.service';
 import { AiStatusController } from './ai-status.controller';
+import { AiSummaryController } from './ai-summary.controller';
 
 @Module({
-  controllers: [AiStatusController, AiSettingsController],
+  controllers: [AiStatusController, AiSummaryController, AiSettingsController],
   providers: [AiServiceClient, AiSettingsService],
 })
 export class AiModule {}

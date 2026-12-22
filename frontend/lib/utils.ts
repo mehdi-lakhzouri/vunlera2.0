@@ -28,9 +28,9 @@ export function formatDateTime(iso: string): string {
   })
 }
 
-/** "PROJECT_MEMBER_ADDED" → "Project member added" */
+/** "PROJECT_MEMBER_ADDED" → "Project member added"; "AI_MODEL_CREATED" → "AI model created" */
 export function humanize(code: string): string {
-  const words = code.toLowerCase().replace(/_/g, " ")
+  const words = code.toLowerCase().replace(/_/g, " ").replace(/\bai\b/g, "AI")
   return words.charAt(0).toUpperCase() + words.slice(1)
 }
 

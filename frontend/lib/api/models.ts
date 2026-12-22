@@ -39,6 +39,20 @@ export type AuditAction = Schemas["AuditAction"];
 export type AuditOutcome = Schemas["AuditOutcome"];
 export type AuditResource = Schemas["AuditResource"];
 
+export type AiProviderType = Schemas["AiProviderType"];
+export type AiProviderStatus = Schemas["AiProviderStatus"];
+export type AiProvider = Schemas["AiProviderDto"];
+export type AiProviderTest = Schemas["AiProviderTestDto"];
+export type AiModelType = Schemas["AiModelType"];
+export type AiCapabilities = Schemas["AiCapabilitiesDto"];
+export type AiModel = Schemas["AiModelDto"];
+export type AiProfileName = Schemas["AiProfileName"];
+export type AiProfile = Schemas["AiProfileDto"];
+export type AiPolicy = Schemas["AiPolicyDto"];
+export type AiUsage = Schemas["AiUsageDto"];
+export type AiCallError = Schemas["AiCallError"];
+export type AiSummary = Schemas["AiSummaryDto"];
+
 /** Query string of an operation, by its Swagger id. */
 export type QueryOf<Id extends keyof operations> = NonNullable<
   operations[Id]["parameters"]["query"]
