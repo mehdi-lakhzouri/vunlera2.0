@@ -26,7 +26,7 @@ export const userAlreadyExists = (deleted = false) =>
     HttpStatus.CONFLICT,
   );
 
-/** The invitation no longer has an active ADMIN or a live project behind it. */
+/** The invitation no longer has an active ADMIN, or an open project, behind it. */
 export const invitationNotHonoured = () =>
   new AppError(
     ErrorCode.INVITATION_NO_LONGER_VALID,

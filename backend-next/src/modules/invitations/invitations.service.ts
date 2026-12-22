@@ -12,6 +12,7 @@ import {
   AuditOutcome,
   InvitationStatus,
   type Prisma,
+  ProjectStatus,
 } from '../../generated/prisma/client';
 import { AuditAction } from '../audit/audit.constants';
 import { AuditService } from '../audit/audit.service';
@@ -31,6 +32,7 @@ import {
 } from './dto/invitation.responses';
 import {
   assertProjectRoleFits,
+  projectArchived,
   projectNotFound,
 } from '../projects/projects.errors';
 import { whereStatus } from './invitation-status';
@@ -108,7 +110,7 @@ export class InvitationsService {
   ): Promise<InvitationDto> {
     assertProjectRoleFits(role, projectRole);
     await this.assertNoAccount(email);
-    if (projectId) await this.assertProjectExists(projectId);
+    if (projectId) await this.assertProjectOpen(projectId);
 
     const now = new Date();
     const { token, tokenHash } = createInvitationToken();
@@ -177,7 +179,7 @@ export class InvitationsService {
       throw invitationClosed(current.status);
     }
     await this.assertNoAccount(current.email);
-    if (current.project) await this.assertProjectExists(current.project.id);
+    if (current.project) await this.assertProjectOpen(current.project.id);
 
     const now = new Date();
     const cooldownStart = new Date(
@@ -260,12 +262,14 @@ export class InvitationsService {
     if (user) throw userAlreadyExists(user.deletedAt !== null);
   }
 
-  private async assertProjectExists(id: string): Promise<void> {
+  /** The same rule as adding a member from the project: not to an archived one. */
+  private async assertProjectOpen(id: string): Promise<void> {
     const project = await this.prisma.db.project.findUnique({
       where: { id },
-      select: { id: true },
+      select: { status: true },
     });
     if (!project) throw projectNotFound();
+    if (project.status === ProjectStatus.ARCHIVED) throw projectArchived();
   }
 
   /**

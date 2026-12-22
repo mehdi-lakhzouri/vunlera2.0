@@ -464,6 +464,37 @@ describe('Invitations (e2e)', () => {
       await accept(tokenFor(email)).expect(201);
     });
 
+    it('follows the project into its archive and out of it', async () => {
+      const project = await createProject();
+      const join = { projectId: project.id, projectRole: 'VIEWER' };
+      const { id, email, token } = await invite(join);
+      const archive = (status: 'ARCHIVED' | 'ACTIVE') =>
+        app.prisma.db.project.update({
+          where: { id: project.id },
+          data: { status },
+        });
+      await archive('ARCHIVED');
+
+      // The same answer as adding a member from the project.
+      await preview(token).expect(410);
+      const refused = await accept(token).expect(410);
+      expect(codeOf(refused.body)).toBe('INVITATION_NO_LONGER_VALID');
+      expect(await findUser(email)).toBeNull();
+      const another = await admin
+        .post(URL_)
+        .send({ email: newEmail(), role: 'VIEWER', ...join })
+        .expect(409);
+      expect(codeOf(another.body)).toBe('PROJECT_ARCHIVED');
+      await coolDown(id);
+      const resent = await admin.post(`${URL_}/${id}/resend`).expect(409);
+      expect(codeOf(resent.body)).toBe('PROJECT_ARCHIVED');
+
+      await archive('ACTIVE');
+      await accept(token).expect(201);
+      const where = { projectId: project.id, user: { email } };
+      expect(await app.prisma.db.projectMember.count({ where })).toBe(1);
+    });
+
     it('stops when the project was deleted', async () => {
       const project = await createProject();
       const { email, token } = await invite({

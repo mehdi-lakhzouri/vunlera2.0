@@ -2,12 +2,14 @@ import { Injectable } from '@nestjs/common';
 import { AppError } from '../../common/errors/app-error';
 import { AuthService } from '../../core/auth/auth.service';
 import { isUniqueViolation } from '../../core/prisma/errors';
+import { lockRow } from '../../core/prisma/lock';
 import { PrismaService } from '../../core/prisma/prisma.service';
 import {
   AuditOutcome,
   GlobalRole,
   InvitationStatus,
   type Prisma,
+  ProjectStatus,
 } from '../../generated/prisma/client';
 import { AuditAction } from '../audit/audit.constants';
 import { type AuditEvent, AuditService } from '../audit/audit.service';
@@ -30,7 +32,7 @@ import {
 } from './invitations.errors';
 
 const WITH_ISSUER_AND_PROJECT = {
-  project: { select: { id: true, name: true, deletedAt: true } },
+  project: { select: { id: true, name: true, status: true, deletedAt: true } },
   invitedBy: {
     select: { id: true, name: true, role: true, banned: true, deletedAt: true },
   },
@@ -47,7 +49,9 @@ function assertPending(invitation: Invitation): void {
 
 /**
  * An invitation carries the authority of its issuer. If that ADMIN has since
- * been suspended, demoted or deleted, another ADMIN has to resend it.
+ * been suspended, demoted or deleted, another ADMIN has to resend it. Its project
+ * must still accept members: neither deleted nor archived, as when an ADMIN adds
+ * one from the project.
  */
 function issuerOf({
   invitedBy: issuer,
@@ -55,7 +59,9 @@ function issuerOf({
 }: Invitation): NonNullable<Invitation['invitedBy']> {
   const active =
     issuer?.role === GlobalRole.ADMIN && !issuer.banned && !issuer.deletedAt;
-  if (!active || project?.deletedAt) throw invitationNotHonoured();
+  const closed =
+    !!project?.deletedAt || project?.status === ProjectStatus.ARCHIVED;
+  if (!active || closed) throw invitationNotHonoured();
   return issuer;
 }
 
@@ -112,11 +118,13 @@ export class InvitationAcceptanceService {
    * project: all in one transaction.
    */
   private async activate(
-    { id, tokenHash }: Invitation,
+    { id, tokenHash, projectId: invitedTo }: Invitation,
     person: { firstName: string; lastName: string; passwordHash: string },
   ): Promise<string> {
     try {
       return await this.prisma.unscoped.$transaction(async (tx) => {
+        // Like adding a member: no archive can come between the check and the join.
+        if (invitedTo) await lockRow(tx, 'projects', invitedTo, 'SHARE');
         const invitation = await this.claim(tx, id, tokenHash);
         const { email, role, projectId, project, projectRole } = invitation;
         const issuer = issuerOf(invitation);
