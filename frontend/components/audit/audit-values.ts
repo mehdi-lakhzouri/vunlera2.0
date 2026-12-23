@@ -25,6 +25,8 @@ export const AUDIT_RESOURCES = valuesOf<AuditResource>({
   ai_model: true,
   ai_profile: true,
   ai_policy: true,
+  target: true,
+  zap_settings: true,
 });
 
 export const AUDIT_ACTIONS = valuesOf<AuditAction>({
@@ -83,4 +85,17 @@ export const AUDIT_ACTIONS = valuesOf<AuditAction>({
   AI_MODEL_UPDATED: true,
   AI_PROFILE_UPDATED: true,
   AI_POLICY_UPDATED: true,
+  TARGET_CREATED: true,
+  TARGET_UPDATED: true,
+  TARGET_SCOPE_APPROVED: true,
+  TARGET_ARCHIVED: true,
+  TARGET_UNARCHIVED: true,
+  TARGET_DELETED: true,
+  TARGET_RESTORED: true,
+  TARGET_PERMANENTLY_DELETED: true,
+  ZAP_SETTINGS_UPDATED: true,
+  ZAP_API_KEY_REPLACED: true,
+  ZAP_ENABLED: true,
+  ZAP_DISABLED: true,
+  ZAP_CONNECTION_TESTED: true,
 });

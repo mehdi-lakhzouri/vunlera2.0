@@ -226,8 +226,9 @@ wording.
 
 ## Targets
 
-Under `/api/v1/projects/:projectId/targets`. No screen uses them yet. Every body and
-answer is typed in Swagger.
+Under `/api/v1/projects/:projectId/targets`. The screens are `/targets`, the Targets
+tab of a project and `/projects/:projectId/targets/:id`. Every body and answer is
+typed in Swagger.
 
 | Route                                                       | Who                                 |
 | ----------------------------------------------------------- | ----------------------------------- |

@@ -7,7 +7,9 @@ export type Permission =
   | "audit-log:read"
   | "security-policy:manage"
   | "system-health:read"
-  | "ai-settings:manage";
+  | "target:manage"
+  | "ai-settings:manage"
+  | "zap:manage";
 
 const ADMINISTRATION: readonly Permission[] = [
   "user:manage",
@@ -16,7 +18,9 @@ const ADMINISTRATION: readonly Permission[] = [
   "audit-log:read",
   "security-policy:manage",
   "system-health:read",
+  "target:manage",
   "ai-settings:manage",
+  "zap:manage",
 ];
 
 /**

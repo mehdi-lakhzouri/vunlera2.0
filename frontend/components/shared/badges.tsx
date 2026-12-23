@@ -8,6 +8,9 @@ import type {
   ProjectPriority,
   ProjectStatus,
   ProjectVisibility,
+  TargetEnvironment,
+  TargetScopeStatus,
+  TargetStatus,
   UserStatus,
 } from "@/lib/api/models"
 import { cn, humanize } from "@/lib/utils"
@@ -97,6 +100,26 @@ export const EngagementBadge = badgeFor<EngagementStatus>({
   UPCOMING: "blue",
   OPEN: "green",
   CLOSED: "orange",
+})
+
+/** The closer to real users, the warmer. */
+export const EnvironmentBadge = badgeFor<TargetEnvironment>({
+  LOCAL: "muted",
+  LAB: "muted",
+  DEVELOPMENT: "sky",
+  STAGING: "blue",
+  PREPRODUCTION: "orange",
+  PRODUCTION: "red",
+})
+
+export const TargetStatusBadge = badgeFor<TargetStatus>({
+  ACTIVE: "green",
+  ARCHIVED: "orange",
+})
+
+export const ScopeStatusBadge = badgeFor<TargetScopeStatus>({
+  PENDING_APPROVAL: "yellow",
+  APPROVED: "green",
 })
 
 export const AuditOutcomeBadge = badgeFor<AuditOutcome>({

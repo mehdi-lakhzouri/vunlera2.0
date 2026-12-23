@@ -6,17 +6,11 @@ import {
   ScanLine,
   ShieldAlert,
   ShieldCheck,
-  Target,
   type LucideIcon,
 } from "lucide-react";
 
 /** What each scanning list says while it has nothing to show. */
 export const SCANNING_EMPTY_STATES = {
-  targets: {
-    icon: Target,
-    title: "No targets defined",
-    description: "Add a target URL to begin security testing.",
-  },
   scans: {
     icon: ScanLine,
     title: "No scans yet",

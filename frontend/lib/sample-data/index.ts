@@ -92,8 +92,6 @@ export const projectsApi = {
 };
 
 export const targetsApi = {
-  list: (projectId: string) =>
-    reply(TARGETS.filter((target) => target.projectId === projectId)),
   detail: (id: string) => byId(TARGETS, id, "Target"),
 };
 

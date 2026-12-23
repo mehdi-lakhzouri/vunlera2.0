@@ -1,13 +1,15 @@
 "use client"
 
+import * as React from "react"
 import Link from "next/link"
-import { useParams, useRouter } from "next/navigation"
+import { useParams, useRouter, useSearchParams } from "next/navigation"
 import {
   Activity,
   Archive,
   ArrowLeft,
   CalendarClock,
   Clock,
+  Crosshair,
   FileText,
   FolderKanban,
   MoreHorizontal,
@@ -30,6 +32,7 @@ import {
 import { DetailField, DetailIcon, DetailSection } from "@/components/shared/detail-sheet"
 import { EmptyState } from "@/components/shared/empty-state"
 import { LoadError } from "@/components/shared/load-error"
+import { TargetsTable } from "@/components/targets/targets-table"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -57,7 +60,13 @@ export default function ProjectPage() {
   if (isApiError(error) && error.status >= 400 && error.status < 500) {
     return <NoProject denied={error.code === "PROJECT_ACCESS_DENIED"} />
   }
-  if (project) return <Workspace project={project} />
+  if (project) {
+    return (
+      <React.Suspense>
+        <Workspace project={project} />
+      </React.Suspense>
+    )
+  }
   if (error) return <LoadError error={error} onRetry={() => void refetch()} />
   return (
     <div className="flex flex-col gap-6" aria-busy="true">
@@ -108,6 +117,12 @@ function Workspace({ project }: { project: Project }) {
       content: <Overview project={project} />,
     },
     {
+      id: "targets",
+      label: "Targets",
+      icon: Crosshair,
+      content: <TargetsTable project={project} />,
+    },
+    {
       id: "members",
       label: "Members",
       icon: Users,
@@ -126,6 +141,8 @@ function Workspace({ project }: { project: Project }) {
         ]
       : []),
   ]
+  const requested = useSearchParams().get("tab")
+  const tab = tabs.find(({ id }) => id === requested)?.id ?? tabs[0].id
 
   return (
     <div className="flex flex-col gap-5">
@@ -203,8 +220,14 @@ function Workspace({ project }: { project: Project }) {
         </Alert>
       ) : null}
 
-      <Tabs defaultValue="overview" className="gap-5">
-        <div className="border-b">
+      <Tabs
+        value={tab}
+        onValueChange={(next) =>
+          router.replace(`/projects/${project.id}?tab=${next}`, { scroll: false })
+        }
+        className="gap-5"
+      >
+        <div className="overflow-x-auto overflow-y-hidden border-b">
           <TabsList variant="line" aria-label="Project workspace">
             {tabs.map(({ id, label, icon: Icon }) => (
               <TabsTrigger key={id} value={id} className="px-2 sm:px-3">
