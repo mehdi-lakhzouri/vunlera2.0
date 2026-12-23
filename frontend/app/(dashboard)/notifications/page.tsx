@@ -30,6 +30,7 @@ import {
   useNotifications,
   useUnreadCount,
 } from "@/lib/api/notifications"
+import { notificationHref } from "@/lib/navigation"
 import { cn, formatDateTime, formatRelativeTime } from "@/lib/utils"
 
 const SEVERITIES: NotificationSeverity[] = [
@@ -133,9 +134,10 @@ export default function NotificationsPage() {
 }
 
 function NotificationItem({ notification }: { notification: AppNotification }) {
-  const { id, title, message, severity, actor, projectId, readAt, createdAt } =
+  const { id, title, message, severity, actor, entityType, readAt, createdAt } =
     notification
   const markRead = useMarkNotificationRead()
+  const href = notificationHref(notification)
   const read = () => {
     if (!readAt) markRead.mutate(id)
   }
@@ -177,13 +179,13 @@ function NotificationItem({ notification }: { notification: AppNotification }) {
           <Clock className="size-3.5" /> {formatRelativeTime(createdAt)}
         </time>
         {actor ? <span>{actor.name}</span> : null}
-        {projectId ? (
+        {href ? (
           <Link
-            href={`/projects/${projectId}`}
+            href={href}
             onClick={read}
             className="text-foreground underline underline-offset-4"
           >
-            Open the project
+            Open the {entityType === "target" ? "target" : "project"}
           </Link>
         ) : null}
       </ItemFooter>

@@ -22,6 +22,7 @@ import { Button } from "@/components/ui/button"
 import { Separator } from "@/components/ui/separator"
 import { SidebarTrigger } from "@/components/ui/sidebar"
 import { useProject } from "@/lib/api/projects"
+import { useProjectTarget } from "@/lib/api/targets"
 import { useSession } from "@/lib/auth/session"
 import { ALL_NAV, isCurrent } from "@/lib/navigation"
 import { useTour } from "@/lib/tour/tour-context"
@@ -32,14 +33,22 @@ function ProjectName({ id }: { id: string }) {
   return data?.name ?? "Project"
 }
 
+/** The same for the target page. */
+function TargetName({ projectId, id }: { projectId: string; id: string }) {
+  const { data } = useProjectTarget({ projectId, id })
+  return data?.name ?? "Target"
+}
+
 /** The navigation entry of the page, then what it shows, if that is more. */
 function Crumbs() {
   const pathname = usePathname()
   const entry = ALL_NAV.find((item) => isCurrent(item, pathname))
-  const projectId = /^\/projects\/([^/]+)/.exec(pathname)?.[1]
+  const [, projectId, targetId] =
+    /^\/projects\/([^/]+)(?:\/targets\/([^/]+))?/.exec(pathname) ?? []
 
   let detail: React.ReactNode = null
   if (pathname === "/dashboard/profile") detail = "Profile"
+  else if (targetId) detail = <TargetName projectId={projectId} id={targetId} />
   else if (projectId) detail = <ProjectName id={projectId} />
 
   return (
@@ -61,6 +70,18 @@ function Crumbs() {
               ) : (
                 <BreadcrumbPage>{entry.label}</BreadcrumbPage>
               )}
+            </BreadcrumbItem>
+          </>
+        ) : null}
+        {targetId ? (
+          <>
+            <BreadcrumbSeparator />
+            <BreadcrumbItem className="min-w-0">
+              <BreadcrumbLink asChild>
+                <Link href={`/projects/${projectId}`} className="truncate">
+                  <ProjectName id={projectId} />
+                </Link>
+              </BreadcrumbLink>
             </BreadcrumbItem>
           </>
         ) : null}

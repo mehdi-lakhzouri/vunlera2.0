@@ -22,6 +22,7 @@ import { errorMessage } from "@/lib/api/errors"
 import type { GlobalRole, ProjectStatus } from "@/lib/api/models"
 import { useProjects } from "@/lib/api/projects"
 import { useUsers } from "@/lib/api/users"
+import { useSession } from "@/lib/auth/session"
 import { cn } from "@/lib/utils"
 
 /** The label travels with the id: a chosen option may leave the results. */
@@ -38,6 +39,7 @@ interface PickerProps {
   onBlur?: () => void
   placeholder: string
   clearable?: boolean
+  "aria-label"?: string
   "aria-invalid"?: boolean
   "aria-describedby"?: string
 }
@@ -140,13 +142,18 @@ function SearchSelect({
 
 const CLOSED: ProjectStatus = "ARCHIVED"
 
+/** Others also see the summary of internal projects, which they cannot open. */
 function useProjectOptions(search: string | undefined, enabled: boolean) {
+  const opensAll = useSession().can("project:manage")
   const { data, error } = useProjects(
     { search, limit: 20, sortBy: "name", sortOrder: "asc" },
     enabled,
   )
   const options = data?.data
-    .filter(({ status }) => status !== CLOSED)
+    .filter(
+      ({ status, isOwner, memberRole }) =>
+        status !== CLOSED && (opensAll || isOwner || memberRole !== null),
+    )
     .map(({ id, name, slug }) => ({ id, label: name, hint: slug }))
   return { options, error }
 }

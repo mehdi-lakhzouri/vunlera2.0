@@ -25,16 +25,16 @@ const ai = {
 export const isAiUnavailable = (error: unknown) =>
   isApiError(error, "AI_SERVICE_UNAVAILABLE");
 
-/** Up when it answers and accepts our credentials. */
+/** Up when it answers and accepts our credentials. It also gives ZAP's last status. */
 export const useAiStatus = (enabled = true) =>
   useQuery({
     queryKey: ai.status,
     queryFn: async () => {
       try {
-        await callData(() => http.GET("/api/v1/ai/status"));
-        return "up" as const;
+        const { zap } = await callData(() => http.GET("/api/v1/ai/status"));
+        return { up: true, zap };
       } catch (error) {
-        if (isAiUnavailable(error)) return "down" as const;
+        if (isAiUnavailable(error)) return { up: false, zap: null };
         throw error;
       }
     },

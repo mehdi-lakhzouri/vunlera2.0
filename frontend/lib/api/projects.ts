@@ -38,8 +38,9 @@ export const useProjectMembers = (id: string, query: MemberFilters = {}) =>
     placeholderData: keepPreviousData,
   });
 
+/** The approval of a scope depends on the project's authorisation. */
 const onProjects = (success: string) => ({
-  invalidates: [keys.projects],
+  invalidates: [keys.projects, keys.targets],
   success,
 });
 

@@ -3,22 +3,24 @@ import {
   BadgeCheck,
   Bell,
   Bug,
+  Crosshair,
   FileText,
   FolderOpen,
   LayoutDashboard,
   ListChecks,
+  Radar,
   ScanLine,
   ScrollText,
   Settings,
   ShieldAlert,
   ShieldCheck,
   Sparkles,
-  Target,
   UserPlus,
   Users,
   type LucideIcon,
 } from "lucide-react";
 
+import type { AppNotification } from "@/lib/api/models";
 import type { Permission } from "@/lib/auth/permissions";
 
 export interface NavItem {
@@ -45,10 +47,22 @@ export const MAIN_NAV: readonly NavItem[] = [
     tour: "Every engagement lives in a project: its team, its dates and its authorization.",
   },
   {
+    href: "/targets",
+    label: "Targets",
+    icon: Crosshair,
+    tour: "The applications to test, and how far each test may go.",
+  },
+  {
     href: "/ai",
     label: "AI Settings",
     icon: Sparkles,
     tour: "Which model serves each AI task of the platform.",
+  },
+  {
+    href: "/zap",
+    label: "OWASP ZAP",
+    icon: Radar,
+    tour: "The scanner that explores and tests your targets, and what it can do.",
   },
   {
     href: "/notifications",
@@ -65,7 +79,6 @@ export const MAIN_NAV: readonly NavItem[] = [
 
 /** Screens on sample data: their API does not exist yet. Left out of the menus. */
 export const SCANNING_NAV: readonly NavItem[] = [
-  { href: "/targets", label: "Targets", icon: Target },
   { href: "/scans", label: "Scans", icon: ScanLine },
   { href: "/findings", label: "Findings", icon: Bug },
   { href: "/reports", label: "Reports", icon: FileText },
@@ -120,6 +133,18 @@ export const ALL_NAV = [...MENU_NAV, ...SCANNING_NAV];
 
 export const isCurrent = ({ href }: NavItem, pathname: string): boolean =>
   pathname === href || pathname.startsWith(`${href}/`);
+
+/** The page a notification is about, or null when it has none. */
+export const notificationHref = ({
+  entityType,
+  entityId,
+  projectId,
+}: Pick<AppNotification, "entityType" | "entityId" | "projectId">) => {
+  if (!projectId) return null;
+  return entityType === "target"
+    ? `/projects/${projectId}/targets/${entityId}`
+    : `/projects/${projectId}`;
+};
 
 export const visibleItems = (
   items: readonly NavItem[],

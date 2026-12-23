@@ -31,9 +31,10 @@ it.each([
   expect(clickOutside(html)).toBe(false);
 });
 
-it("humanizes codes and keeps the AI acronym", () => {
+it("humanizes codes and keeps their acronyms", () => {
   expect(humanize("PROJECT_MEMBER_ADDED")).toBe("Project member added");
   expect(humanize("AI_MODEL_CREATED")).toBe("AI model created");
   expect(humanize("ai_provider")).toBe("AI provider");
+  expect(humanize("ZAP_API_KEY_REPLACED")).toBe("ZAP API key replaced");
   expect(humanize("EMAIL_CHANGED")).toBe("Email changed");
 });

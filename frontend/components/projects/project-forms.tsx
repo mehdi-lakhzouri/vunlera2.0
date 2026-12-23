@@ -41,7 +41,10 @@ export function CreateProjectDialog({ onClose }: { onClose: () => void }) {
       submitLabel="Create project"
       onClose={onClose}
       onSubmit={async (body) => {
-        const { id } = await create.mutateAsync(body)
+        const { id } = await create.mutateAsync({
+          type: "WEB_APPLICATION",
+          ...body,
+        })
         router.push(`/projects/${id}`)
       }}
     />

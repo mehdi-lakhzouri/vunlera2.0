@@ -99,7 +99,7 @@ function AiSettings() {
 function EngineStatus() {
   const { data } = useAiStatus()
   if (!data) return null
-  const up = data === "up"
+  const { up } = data
   return (
     <Badge variant={up ? "secondary" : "destructive"} className="h-7 px-2.5">
       <span

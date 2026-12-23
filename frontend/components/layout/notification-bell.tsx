@@ -22,6 +22,7 @@ import {
   useNotifications,
   useUnreadCount,
 } from "@/lib/api/notifications"
+import { notificationHref } from "@/lib/navigation"
 import { cn, formatRelativeTime } from "@/lib/utils"
 
 export function NotificationBell() {
@@ -32,10 +33,10 @@ export function NotificationBell() {
   const markRead = useMarkNotificationRead()
   const markAll = useMarkAllNotificationsRead()
 
-  function follow({ id, readAt, projectId }: AppNotification) {
-    if (!readAt) markRead.mutate(id)
+  function follow(notification: AppNotification) {
+    if (!notification.readAt) markRead.mutate(notification.id)
     setOpen(false)
-    router.push(projectId ? `/projects/${projectId}` : "/notifications")
+    router.push(notificationHref(notification) ?? "/notifications")
   }
 
   return (

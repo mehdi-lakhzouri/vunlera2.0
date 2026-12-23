@@ -21,11 +21,13 @@ export const keys = {
   users: ["users"],
   invitations: ["invitations"],
   projects: ["projects"],
+  targets: ["targets"],
   policies: ["policies"],
   notifications: ["notifications"],
   auditLogs: ["audit-logs"],
   health: ["health"],
   ai: ["ai"],
+  zap: ["zap"],
 } as const satisfies Record<string, QueryKey>;
 
 /** Already shown by the session provider, or chosen by the user. */

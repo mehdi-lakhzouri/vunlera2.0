@@ -29,6 +29,13 @@ export type Project = Schemas["ProjectDto"];
 export type ProjectMember = Schemas["ProjectMemberDto"];
 export type EngagementStatus = Schemas["EngagementStatus"];
 
+export type TargetEnvironment = Schemas["TargetEnvironment"];
+export type TargetStatus = Schemas["TargetStatus"];
+export type TargetScopeStatus = Schemas["TargetScopeStatus"];
+export type TargetSummary = Schemas["TargetSummaryDto"];
+export type Target = Schemas["TargetDto"];
+export type TargetScope = Schemas["TargetScopeDto"];
+
 export type SecurityPolicy = Schemas["SecurityPolicyDto"];
 
 export type AppNotification = Schemas["NotificationDto"];
@@ -52,6 +59,13 @@ export type AiPolicy = Schemas["AiPolicyDto"];
 export type AiUsage = Schemas["AiUsageDto"];
 export type AiCallError = Schemas["AiCallError"];
 export type AiSummary = Schemas["AiSummaryDto"];
+
+export type ZapStatusCode = Schemas["ZapStatus"];
+export type ZapStatus = Schemas["ZapStatusDto"];
+export type ZapSettings = Schemas["ZapSettingsDto"];
+export type ZapCapabilityName = Schemas["ZapCapabilityName"];
+export type ZapCapability = Schemas["ZapCapabilityDto"];
+export type ZapAddOn = Schemas["ZapAddOnDto"];
 
 /** Query string of an operation, by its Swagger id. */
 export type QueryOf<Id extends keyof operations> = NonNullable<
