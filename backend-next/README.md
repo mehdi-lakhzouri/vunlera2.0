@@ -55,6 +55,7 @@ them. The seed never changes an existing ADMIN or policy.
 | `/api/v1/audit-logs`           | Audit trail, ADMIN only                   |
 | `/api/v1/ai/*`                 | LLM administration, ADMIN only            |
 | `/api/v1/zap/*`                | OWASP ZAP, ADMIN only; `/summary` for all |
+| `/api/v1/zap/rules/*`          | Catalog of ZAP rules; ADMIN refreshes it  |
 
 ## Structure
 
@@ -291,6 +292,8 @@ accepts. This API works as for the AI settings: authorization, audit, forwarding
   do. The address, the errors and the add-ons are for ADMIN, and nobody reads the key.
 - Changing the settings or the key needs a recent sign-in.
 - `POST /zap/check` answers 200 with a `status` even when ZAP fails, and is audited.
+- `/zap/rules` is the catalog of scan rules, for every role. `POST /zap/rules/sync` is for
+  ADMIN and works like the check. Its audit entry has the counts, or the reason.
 
 ## Migrations
 

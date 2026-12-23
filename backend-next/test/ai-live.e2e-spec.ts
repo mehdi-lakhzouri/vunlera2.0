@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { describeSchema, type OpenApi } from './support/openapi-schema';
@@ -72,6 +73,10 @@ const secret = process.env.TEST_AI_SERVICE_SECRET ?? '';
     ['response', 'ZapVersionDto', 'ZapVersionOut'],
     ['response', 'ZapAddOnsDto', 'ZapAddOnsOut'],
     ['response', 'ZapCapabilitiesDto', 'ZapCapabilitiesOut'],
+    ['response', 'ZapRuleListItemDto', 'ZapRuleListItemOut'],
+    ['response', 'ZapRuleDto', 'ZapRuleOut'],
+    ['response', 'ZapRuleStatsDto', 'ZapRuleStatsOut'],
+    ['response', 'ZapRulesSyncDto', 'ZapRulesSyncOut'],
     ['request', 'PutZapSettingsDto', 'ZapSettingsIn'],
     ['request', 'ReplaceZapApiKeyDto', 'ZapApiKeyIn'],
   ] as const)(
@@ -172,5 +177,20 @@ const secret = process.env.TEST_AI_SERVICE_SECRET ?? '';
       error: { details: [{ field: 'baseUrl' }] },
     });
     await admin.post(`${ZAP}/enable`).expect(404);
+
+    const RULES = `${ZAP}/rules`;
+    const page = await admin
+      .get(`${RULES}?search=x&type=ACTIVE&risk=HIGH&cwe=79&available=true`)
+      .expect(200);
+    expect(page.body).toMatchObject({
+      data: [],
+      meta: { pagination: { total: 0 } },
+    });
+    const stats = await admin.get(`${RULES}/stats`).expect(200);
+    expect(dataOf(stats.body)).toMatchObject({ total: 0, byType: [] });
+    const state = await admin.get(`${RULES}/sync-status`).expect(200);
+    expect(dataOf(state.body)).toMatchObject({ status: null });
+    await admin.get(`${RULES}/${randomUUID()}`).expect(404);
+    await admin.post(`${RULES}/sync`).expect(404);
   });
 });

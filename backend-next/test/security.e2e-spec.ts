@@ -47,6 +47,10 @@ const EVERYONE = [
   'PATCH /api/v1/users/me/profile',
   'GET /api/v1/users/me/security',
   'GET /api/v1/zap/summary',
+  'GET /api/v1/zap/rules',
+  'GET /api/v1/zap/rules/stats',
+  'GET /api/v1/zap/rules/sync-status',
+  'GET /api/v1/zap/rules/{id}',
 ];
 /** The project decides the rest: see targets.e2e-spec.ts. */
 const NOT_VIEWER = [
@@ -119,6 +123,7 @@ const ADMIN_ONLY = [
   'GET /api/v1/zap/add-ons',
   'POST /api/v1/zap/add-ons/refresh',
   'GET /api/v1/zap/capabilities',
+  'POST /api/v1/zap/rules/sync',
 ];
 /** Refused when the identity was last proven more than 15 minutes ago. */
 const RECENT_SIGN_IN = [

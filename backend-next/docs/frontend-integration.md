@@ -253,7 +253,7 @@ typed in Swagger.
 ## OWASP ZAP
 
 Under `/api/v1/zap`. Every role may read `GET /summary`: `available`, `version` and
-`capabilities`. The rest is for ADMIN.
+`capabilities`, and the [rules](#owasp-zap-rules). The rest is for ADMIN.
 
 - `PUT /settings` takes `baseUrl`, `apiKey`, `timeoutSeconds` (1 to 10) and `enabled`.
   Leave `apiKey` out to keep the stored one; it is never returned, and a new `baseUrl`
@@ -263,6 +263,22 @@ Under `/api/v1/zap`. Every role may read `GET /summary`: `available`, `version` 
   and `message`. `status` is null until the first check after a change.
 - `stale: true`: the last check failed, and what is shown is older. Say so.
 - `GET /ai/status` has `zap: { status, lastCheckedAt }`, or null.
+
+### OWASP ZAP rules
+
+Under `/api/v1/zap/rules`. Every role reads them; `POST /sync` is for ADMIN.
+
+- `GET /` is paginated, with `search`, `type` (`ACTIVE`, `PASSIVE`), `risk`, `cwe`,
+  `addOn` and `available`. One entry per alert: `alertRef` (`10038-1`) is unique and
+  `pluginId` (`10038`) is not. `risk`, `cweId` and `addOnId` can be null.
+- `GET /:id` adds `description`, `solution`, `referenceUrls` and `tags`. They come from the
+  ZAP project: show them as text, never as HTML.
+- `available: false`: ZAP no longer has the rule. It stays, for older findings.
+- `POST /sync` takes up to 25 seconds and answers 200 whatever happens: read `status`
+  and `message`. After `FAILED` the catalog is as it was. `CONFLICT`: ZAP is disabled, its
+  settings changed meanwhile, or a synchronization is already running.
+- `GET /sync-status`: `status` is null until the first synchronization with the
+  configured ZAP. `message` is always null except for ADMIN.
 
 ## Roles
 
