@@ -224,6 +224,45 @@ wording.
 [critical actions](#critical-actions). Every route can answer 503
 `AI_SERVICE_UNAVAILABLE`; after one, reload before trying a change again.
 
+## Targets
+
+Under `/api/v1/projects/:projectId/targets`. No screen uses them yet. Every body and
+answer is typed in Swagger.
+
+| Route                                                       | Who                                 |
+| ----------------------------------------------------------- | ----------------------------------- |
+| `GET /`, `GET /:id`                                         | ADMIN, the owner, every member      |
+| `POST /`, `PATCH /:id`                                      | ADMIN, the owner, PENTESTER members |
+| `POST /:id/archive`, `/unarchive`                           | ADMIN, the owner, PENTESTER members |
+| `POST /:id/scope/approve`                                   | ADMIN, the owner                    |
+| `DELETE /:id`, `POST /:id/restore`, `DELETE /:id/permanent` | ADMIN                               |
+
+- The list has `search`, `environment`, `status` (`ACTIVE`, `ARCHIVED`), `scopeStatus`
+  (`PENDING_APPROVAL`, `APPROVED`), `sortBy` and `sortOrder`, and `deleted` for ADMIN. It
+  leaves the scope out.
+- Send `scope` whole: `allowedOrigins`, `includePaths` and `excludePaths`. Show the
+  answer rather than what was typed: addresses and paths come back normalised.
+- Approve with `{ scopeRevision }` of the target on screen. `TARGET_SCOPE_CHANGED`
+  means that it changed: reload and review again. `TARGET_AUTHORIZATION_INCOMPLETE`
+  gives `details.reasons`: `AUTHORIZATION_REFERENCE_MISSING`,
+  `ENGAGEMENT_PERIOD_MISSING` or `ENGAGEMENT_PERIOD_OVER`, to correct on the project.
+- `TARGET_ALREADY_EXISTS` gives `details.field`, `name` or `baseUrl`.
+- `DELETE /:id/permanent` is a [critical action](#critical-actions).
+
+## OWASP ZAP
+
+Under `/api/v1/zap`. Every role may read `GET /summary`: `available`, `version` and
+`capabilities`. The rest is for ADMIN.
+
+- `PUT /settings` takes `baseUrl`, `apiKey`, `timeoutSeconds` (1 to 10) and `enabled`.
+  Leave `apiKey` out to keep the stored one; it is never returned, and a new `baseUrl`
+  needs it again. `PUT /settings/api-key` replaces it. Both are
+  [critical actions](#critical-actions).
+- `POST /check` takes up to 20 seconds and answers 200 whatever it finds: read `status`
+  and `message`. `status` is null until the first check after a change.
+- `stale: true`: the last check failed, and what is shown is older. Say so.
+- `GET /ai/status` has `zap: { status, lastCheckedAt }`, or null.
+
 ## Roles
 
 Hide what a role cannot do, but do not rely on it: the API decides. `ADMIN`

@@ -1,0 +1,74 @@
+import { Injectable } from '@nestjs/common';
+import { AppError } from '../../common/errors/app-error';
+import { ErrorCode } from '../../common/errors/error-codes';
+import { AiServiceClient } from '../../core/ai-service/ai-service.client';
+import { redactText } from '../../core/logging/redaction';
+import { PrismaService } from '../../core/prisma/prisma.service';
+import { AuditOutcome } from '../../generated/prisma/client';
+import { type AuditEvent, AuditService } from '../audit/audit.service';
+
+/** The Python service may have to load its LLM library first. */
+const CHANGE_TIMEOUT_MS = 15_000;
+
+/** Unchecked: the Python service validates it. */
+export type ForwardedBody = Record<string, unknown>;
+export type Change = Pick<AuditEvent, 'action' | 'resourceType' | 'resourceId'>;
+
+/**
+ * Keys are redacted by the audit service. This is for a credential pasted into an
+ * address, which may be written before the Python service refuses it.
+ */
+const withoutCredentials = (body: ForwardedBody): ForwardedBody =>
+  Object.fromEntries(
+    Object.entries(body).map(([key, value]) => [
+      key,
+      typeof value === 'string' ? redactText(value) : value,
+    ]),
+  );
+
+/** Changes that the Python service makes, and that the audit trail records here. */
+@Injectable()
+export class AuditedCallsService {
+  constructor(
+    private readonly ai: AiServiceClient,
+    private readonly audit: AuditService,
+    private readonly prisma: PrismaService,
+  ) {}
+
+  /**
+   * The audit entry is written first and committed last: nothing changes without
+   * one.
+   */
+  async change<T>(
+    method: 'POST' | 'PUT' | 'PATCH',
+    path: string,
+    body: ForwardedBody,
+    change: Change,
+  ): Promise<T> {
+    const event = {
+      ...change,
+      metadata: { changes: withoutCredentials(body) },
+    };
+    try {
+      return await this.prisma.unscoped.$transaction(
+        async (tx) => {
+          await this.audit.record(event, tx);
+          return this.ai.call<T>(method, path, {
+            body,
+            timeoutMs: CHANGE_TIMEOUT_MS,
+          });
+        },
+        { timeout: CHANGE_TIMEOUT_MS + 5_000 },
+      );
+    } catch (err) {
+      // No answer: the change may still have been made, so the attempt is kept.
+      if (
+        err instanceof AppError &&
+        err.code === ErrorCode.AI_SERVICE_UNAVAILABLE
+      ) {
+        await this.audit.observe({ ...event, outcome: AuditOutcome.FAILURE });
+      }
+      throw err;
+    }
+  }
+}

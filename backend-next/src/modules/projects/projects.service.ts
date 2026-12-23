@@ -1,6 +1,6 @@
 import { HttpStatus, Injectable } from '@nestjs/common';
 import type { Principal } from '../../common/context/request-context';
-import { AppError } from '../../common/errors/app-error';
+import { AppError, invalidField } from '../../common/errors/app-error';
 import { ErrorCode } from '../../common/errors/error-codes';
 import { Paginated, toSkipTake } from '../../common/http/pagination';
 import { isUniqueViolation } from '../../core/prisma/errors';
@@ -20,6 +20,7 @@ import { changesBetween } from '../audit/changes';
 import { NotificationType } from '../notifications/notification-types';
 import { NotificationsService } from '../notifications/notifications.service';
 import { ProjectAccessService } from '../project-access/project-access.service';
+import { APPROVAL_WITHDRAWN } from '../targets/scope';
 import type {
   CreateProjectDto,
   ListProjectsQueryDto,
@@ -34,7 +35,6 @@ import {
   toProjectSummary,
 } from './dto/project.responses';
 import {
-  invalidProject,
   ownerNotEligible,
   projectArchived,
   projectNameTaken,
@@ -49,19 +49,19 @@ type Window = Pick<Project, 'engagementStartsAt' | 'engagementEndsAt'>;
 const slugOf = (name: string): string => {
   const slug = slugify(name);
   if (slug) return slug;
-  throw invalidProject('name', 'name needs at least one letter or digit');
+  throw invalidField('name', 'name needs at least one letter or digit');
 };
 
 function assertWindow({ engagementStartsAt, engagementEndsAt }: Window): void {
   if (!engagementStartsAt && !engagementEndsAt) return;
   if (!engagementStartsAt || !engagementEndsAt) {
-    throw invalidProject(
+    throw invalidField(
       'engagementEndsAt',
       'engagementStartsAt and engagementEndsAt go together',
     );
   }
   if (engagementStartsAt >= engagementEndsAt) {
-    throw invalidProject(
+    throw invalidField(
       'engagementEndsAt',
       'engagementEndsAt must be after engagementStartsAt',
     );
@@ -171,12 +171,20 @@ export class ProjectsService {
       if (Object.keys(changes).length === 0) return;
       // The slug follows the name, so that names stay unique.
       const slug = dto.name === undefined ? undefined : slugOf(dto.name);
-      await tx.project.update({
+      const updated = await tx.project.update({
         where: { id },
         data: { ...dto, slug, updatedById: actor.userId },
-        select: { id: true },
       });
-      await this.record(tx, AuditAction.PROJECT_UPDATED, project, { changes });
+      const approvalsWithdrawn = await this.withdrawApprovals(
+        tx,
+        actor,
+        project,
+        updated,
+      );
+      await this.record(tx, AuditAction.PROJECT_UPDATED, project, {
+        changes,
+        ...(approvalsWithdrawn && { approvalsWithdrawn }),
+      });
     });
     return this.get(actor, id);
   }
@@ -283,7 +291,7 @@ export class ProjectsService {
     return this.get(actor, id);
   }
 
-  /** Members, invitations and notifications go too. The audit trail stays. */
+  /** Targets, members, invitations and notifications go too. The audit trail stays. */
   async deletePermanently(id: string): Promise<void> {
     await this.inTransaction(async (tx) => {
       await lockRow(tx, 'projects', id);
@@ -317,6 +325,33 @@ export class ProjectsService {
       }
       await work(tx, project);
     });
+  }
+
+  /**
+   * The approval of a scope rests on the document and on the period of the project:
+   * it ends with either of them, for deleted targets too.
+   */
+  private async withdrawApprovals(
+    tx: Tx,
+    actor: Principal,
+    before: Project,
+    project: Project,
+  ): Promise<number> {
+    const sameReference =
+      project.authorizationReference === before.authorizationReference;
+    if (sameReference && project.engagementStartsAt) return 0;
+    const { count } = await tx.target.updateMany({
+      where: { projectId: project.id, scopeApprovedRevision: { not: null } },
+      data: APPROVAL_WITHDRAWN,
+    });
+    if (count > 0) {
+      await this.notifyTeam(tx, actor, project, {
+        type: NotificationType.TARGET_SCOPE_REVIEW_NEEDED,
+        title: 'Scopes to approve again',
+        message: `The authorisation of "${project.name}" changed.`,
+      });
+    }
+    return count;
   }
 
   private async assertEligibleOwner(tx: Tx, userId: string): Promise<void> {

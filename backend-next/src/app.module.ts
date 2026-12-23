@@ -22,7 +22,9 @@ import { AuditModule } from './modules/audit/audit.module';
 import { InvitationsModule } from './modules/invitations/invitations.module';
 import { ProjectsModule } from './modules/projects/projects.module';
 import { SessionsModule } from './modules/sessions/sessions.module';
+import { TargetsModule } from './modules/targets/targets.module';
 import { UsersModule } from './modules/users/users.module';
+import { ZapModule } from './modules/zap/zap.module';
 
 @Module({
   imports: [
@@ -54,7 +56,9 @@ import { UsersModule } from './modules/users/users.module';
     AccountSecurityModule,
     InvitationsModule,
     ProjectsModule,
+    TargetsModule,
     AiModule,
+    ZapModule,
   ],
   providers: [
     // Guards run in this order.

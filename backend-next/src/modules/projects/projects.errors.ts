@@ -31,14 +31,6 @@ export const projectNameTaken = () =>
     HttpStatus.CONFLICT,
   );
 
-export const invalidProject = (field: string, message: string) =>
-  new AppError(
-    ErrorCode.VALIDATION_ERROR,
-    'Request validation failed.',
-    HttpStatus.BAD_REQUEST,
-    [{ field, messages: [message] }],
-  );
-
 export const ownerNotEligible = () =>
   new AppError(
     ErrorCode.PROJECT_OWNER_NOT_ELIGIBLE,

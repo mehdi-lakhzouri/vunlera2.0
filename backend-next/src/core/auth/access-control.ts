@@ -24,8 +24,8 @@ const statements = {
   session: ['list', 'revoke', 'delete'],
   invitation: ['create', 'read', 'revoke'],
   project: ['create', 'read', 'update', 'delete', 'manage-members'],
-  target: ['read', 'configure'],
-  scope: ['read', 'configure'],
+  target: ['read', 'configure', 'delete'],
+  scope: ['read', 'configure', 'approve'],
   authProfile: ['read', 'configure'],
   passiveScan: ['read', 'execute'],
   activeScan: ['read', 'request', 'approve'],
@@ -37,6 +37,7 @@ const statements = {
   auditLog: ['read'],
   systemSettings: ['manage'],
   aiSettings: ['read', 'manage'],
+  zap: ['read', 'manage'],
 } as const;
 
 type Statements = typeof statements;
@@ -57,12 +58,15 @@ const viewer = {
   report: ['read'],
   // The summary only: which model serves which task.
   aiSettings: ['read'],
+  // The summary only: whether ZAP is available, and what it can do.
+  zap: ['read'],
 } satisfies PermissionRequest;
 
 const pentester = {
   project: ['read'],
   target: ['read', 'configure'],
-  scope: ['read', 'configure'],
+  // Approving is for the owner of the project: TargetsService checks it.
+  scope: ['read', 'configure', 'approve'],
   authProfile: ['read', 'configure'],
   passiveScan: ['read', 'execute'],
   activeScan: ['read', 'request'],
@@ -70,6 +74,7 @@ const pentester = {
   aiAgent: ['execute'],
   report: ['read', 'generate'],
   aiSettings: ['read'],
+  zap: ['read'],
 } satisfies PermissionRequest;
 
 const admin = {
@@ -78,6 +83,7 @@ const admin = {
   session: [...statements.session],
   invitation: [...statements.invitation],
   project: [...statements.project],
+  target: [...statements.target],
   // An admin may request and approve, but never approve their own request.
   // That rule needs the request itself and belongs to the scan module.
   activeScan: [...statements.activeScan],
@@ -86,6 +92,7 @@ const admin = {
   auditLog: ['read'],
   systemSettings: ['manage'],
   aiSettings: [...statements.aiSettings],
+  zap: [...statements.zap],
 } satisfies PermissionRequest;
 
 export const roles = {

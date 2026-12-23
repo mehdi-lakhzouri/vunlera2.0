@@ -3,9 +3,10 @@
 NestJS 11, TypeScript, PostgreSQL, Prisma 7, Redis and Better Auth 1.7.
 
 It covers identity and access: accounts, invitations, sessions, second factors,
-projects and their members, notifications and the audit trail. It also lets an
-ADMIN configure the LLM providers of the Python service in `IA/`. ZAP scanning and
-the AI pipelines are not here yet.
+projects and their members, notifications and the audit trail. Projects declare the
+targets they may test, with an approved scope. An ADMIN also configures the LLM
+providers and the OWASP ZAP instance of the Python service in `IA/`. Scans and the AI
+pipelines are not here yet.
 
 Building a client? See [docs/frontend-integration.md](docs/frontend-integration.md).
 
@@ -38,20 +39,22 @@ Public registration is disabled. To create the first ADMIN, set
 `SEED_ADMIN_EMAIL` and `SEED_ADMIN_PASSWORD` before `pnpm db:seed`, then remove
 them. The seed never changes an existing ADMIN or policy.
 
-| URL                         | Content                            |
-| --------------------------- | ---------------------------------- |
-| `/health/live`              | Process is up                      |
-| `/health/ready`             | PostgreSQL and Redis are reachable |
-| `/api/docs`                 | Swagger UI (off in production)     |
-| `/api/v1/auth/*`            | Better Auth, native responses      |
-| `/api/v1/users`             | Own profile, account management    |
-| `/api/v1/sessions`          | Own sessions                       |
-| `/api/v1/invitations`       | Invite, resend, revoke, accept     |
-| `/api/v1/projects`          | Projects, ownership, members       |
-| `/api/v1/notifications`     | Own notifications                  |
-| `/api/v1/security-policies` | Session and MFA rules, ADMIN only  |
-| `/api/v1/audit-logs`        | Audit trail, ADMIN only            |
-| `/api/v1/ai/*`              | LLM administration, ADMIN only     |
+| URL                            | Content                                   |
+| ------------------------------ | ----------------------------------------- |
+| `/health/live`                 | Process is up                             |
+| `/health/ready`                | PostgreSQL and Redis are reachable        |
+| `/api/docs`                    | Swagger UI (off in production)            |
+| `/api/v1/auth/*`               | Better Auth, native responses             |
+| `/api/v1/users`                | Own profile, account management           |
+| `/api/v1/sessions`             | Own sessions                              |
+| `/api/v1/invitations`          | Invite, resend, revoke, accept            |
+| `/api/v1/projects`             | Projects, ownership, members              |
+| `/api/v1/projects/:id/targets` | Targets and their scope                   |
+| `/api/v1/notifications`        | Own notifications                         |
+| `/api/v1/security-policies`    | Session and MFA rules, ADMIN only         |
+| `/api/v1/audit-logs`           | Audit trail, ADMIN only                   |
+| `/api/v1/ai/*`                 | LLM administration, ADMIN only            |
+| `/api/v1/zap/*`                | OWASP ZAP, ADMIN only; `/summary` for all |
 
 ## Structure
 
@@ -62,7 +65,7 @@ src/config/        validated environment
 src/common/        request context, errors, response envelope, pagination
 src/core/          Prisma, Redis, logging, health, mail, auth, client of the AI service
 src/modules/       audit, security policies, users, sessions, account security, invitations,
-                   notifications, projects, project access, AI settings
+                   notifications, projects, project access, targets, AI settings, ZAP
 test/              end-to-end tests
 docs/              guide for the frontend
 ```
@@ -226,9 +229,39 @@ ADMIN manages projects, owners and members. The owner and the members read them.
 - A global VIEWER can own no project and can only be a project VIEWER.
 - `engagementStartsAt` and `engagementEndsAt` go together. `engagementStatus` is
   computed from them: `NOT_SET`, `UPCOMING`, `OPEN` or `CLOSED`.
+- `type` says what the project tests: `WEB_APPLICATION` only for now. It cannot change.
 - An archived project is read-only until it is unarchived.
 - `DELETE /projects/:id` can be undone with `/restore`. `/permanent` cannot: it
   needs a project that is already deleted and a recent sign-in.
+
+## Targets
+
+A target declares an application that its project may test. Nothing here calls its
+address, not even to check that it exists.
+
+| Action                              | Who                                   |
+| ----------------------------------- | ------------------------------------- |
+| Read                                | ADMIN, the owner, every member        |
+| Create, change, archive, unarchive  | ADMIN, the owner, PENTESTER members   |
+| Approve the scope                   | ADMIN, the owner (their own work too) |
+| Delete, restore, remove permanently | ADMIN                                 |
+
+- **Address.** `http` or `https`, without credentials, query or fragment. It is stored
+  in one spelling, so a target exists once per project; names are unique too.
+  Metadata services, link-local and multicast addresses are refused. Private and
+  loopback ones are allowed, for laboratories.
+- **Scope.** `allowedOrigins`, `includePaths` and `excludePaths`. Paths are prefixes by
+  whole segments, without wildcards, and an exclusion wins. The address must be inside.
+  Left out, the scope is the address and what is below it.
+- **Approval.** It is of one `scopeRevision`: send the one that was reviewed, and
+  `TARGET_SCOPE_CHANGED` means that someone changed it since. The project needs an
+  authorisation reference and a testing period that is not over.
+- **Withdrawal.** Another address, environment or scope raises the revision and
+  withdraws the approval; a CHECK constraint makes the two inseparable. Changing the
+  authorisation reference of the project, or removing it or the period, withdraws the
+  approval of all its targets. Moving the dates does not: a scan must check
+  `engagementStatus` when it starts.
+- An archived target is read-only. In an archived project nothing can change.
 
 ## AI settings
 
@@ -245,11 +278,24 @@ routes. `ai-live.e2e-spec.ts` fails when they differ from the Python schemas.
   rolled back; if it does not answer, a `FAILURE` entry stays, because the change may
   have been made. API keys are redacted.
 - Providers and the policy need a recent sign-in.
+- `GET /ai/status` is the health of that service. It includes the result of the last
+  ZAP check, and stays apart from `/health/ready`.
+
+## OWASP ZAP
+
+The Python service keeps the settings of one ZAP instance and is alone to call it: see
+its README for the statuses and for `ZAP_ALLOWED_ORIGINS`, the only addresses it
+accepts. This API works as for the AI settings: authorization, audit, forwarding.
+
+- `/zap/summary` tells every role whether ZAP is available, its version and what it can
+  do. The address, the errors and the add-ons are for ADMIN, and nobody reads the key.
+- Changing the settings or the key needs a recent sign-in.
+- `POST /zap/check` answers 200 with a `status` even when ZAP fails, and is audited.
 
 ## Migrations
 
-`*_integrity_rules` and `*_second_factor_rules` in `prisma/migrations` hold partial
-unique indexes, checks and triggers written by hand. Read every generated migration before applying it, and
+`*_integrity_rules`, `*_second_factor_rules` and `*_targets` in `prisma/migrations` hold
+partial unique indexes, checks and triggers written by hand. Read every generated migration before applying it, and
 make sure it does not drop them.
 
 ## Tests

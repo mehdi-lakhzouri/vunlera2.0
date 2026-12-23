@@ -3,6 +3,7 @@ model Project {
   name        String            @db.VarChar(150)
   slug        String            @db.VarChar(180)
   description String?           @db.Text
+  type        ProjectType       @default(WEB_APPLICATION)
   status      ProjectStatus     @default(DRAFT)
   visibility  ProjectVisibility @default(PRIVATE)
   priority    ProjectPriority   @default(MEDIUM)
@@ -32,6 +33,7 @@ model Project {
   deletedBy User? @relation("ProjectDeletedBy", fields: [deletedById], references: [id], onDelete: SetNull)
 
   members       ProjectMember[]
+  targets       Target[]
   invitations   UserInvitation[]
   notifications Notification[]
 

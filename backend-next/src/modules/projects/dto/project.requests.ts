@@ -28,6 +28,7 @@ import {
   ProjectPriority,
   ProjectRole,
   ProjectStatus,
+  ProjectType,
   ProjectVisibility,
 } from '../../../generated/prisma/enums';
 
@@ -132,6 +133,16 @@ class ProjectFields {
 }
 
 export class CreateProjectDto extends ProjectFields {
+  @ApiPropertyOptional({
+    enum: ProjectType,
+    enumName: 'ProjectType',
+    default: 'WEB_APPLICATION',
+    description: 'What the project tests. Cannot be changed.',
+  })
+  @MayBeOmitted()
+  @IsEnum(ProjectType)
+  type?: ProjectType;
+
   @ApiPropertyOptional({
     format: 'uuid',
     description: 'An active ADMIN or PENTESTER. Defaults to the caller.',

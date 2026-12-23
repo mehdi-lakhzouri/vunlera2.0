@@ -63,6 +63,23 @@ class AppError(Exception):
         self.headers = headers
 
 
+def not_found(what: str) -> AppError:
+    return AppError(ErrorCode.NOT_FOUND, f"{what} not found.", HTTPStatus.NOT_FOUND)
+
+
+def conflict(message: str) -> AppError:
+    return AppError(ErrorCode.CONFLICT, message, HTTPStatus.CONFLICT)
+
+
+def invalid(field: str, message: str) -> AppError:
+    """Same shape as a validation error, for a rule that needs the database."""
+    return AppError(
+        ErrorCode.VALIDATION_ERROR,
+        "Request validation failed.",
+        details=[{"field": field, "messages": [message]}],
+    )
+
+
 def internal_error_response() -> JSONResponse:
     """The caller learns nothing about an unexpected failure."""
     return error_response(

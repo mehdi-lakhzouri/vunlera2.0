@@ -103,9 +103,11 @@ class Settings(_EnvironmentSettings):
     service_auth_secret: SecretStr
     service_auth_previous_secret: SecretStr | None = None
     service_auth_max_ttl_seconds: int = Field(default=60, ge=5, le=300)
-    # Encrypts the API keys of the LLM providers. Losing it means entering them again.
+    # Encrypts the API keys of the LLM providers and of ZAP. Losing it means entering them again.
     credential_encryption_key: SecretStr
     trusted_origins: Annotated[tuple[str, ...], NoDecode] = ()
+    # The only addresses at which OWASP ZAP may be configured. Empty: none.
+    zap_allowed_origins: Annotated[tuple[str, ...], NoDecode] = ()
     request_max_body_bytes: int = Field(default=1_048_576, ge=1_024)
     request_timeout_seconds: float = Field(default=30, gt=0, le=600)
 
@@ -123,19 +125,24 @@ class Settings(_EnvironmentSettings):
         }
         return defaults | values
 
-    @field_validator("trusted_origins", mode="before")
+    @field_validator("trusted_origins", "zap_allowed_origins", mode="before")
     @classmethod
     def _split_origins(cls, value: object) -> object:
         if isinstance(value, str):
             return tuple(o.strip().rstrip("/") for o in value.split(",") if o.strip())
         return value
 
-    @field_validator("trusted_origins")
+    @field_validator("trusted_origins", "zap_allowed_origins")
     @classmethod
     def _check_origins(cls, origins: tuple[str, ...]) -> tuple[str, ...]:
         for origin in origins:
             parts = urlsplit(origin)
-            if parts.scheme not in {"http", "https"} or not parts.hostname or parts.path:
+            if (
+                parts.scheme not in {"http", "https"}
+                or not parts.hostname
+                or parts.path
+                or "@" in parts.netloc
+            ):
                 raise ValueError("must be http(s) origins without a path; '*' is refused")
         return origins
 

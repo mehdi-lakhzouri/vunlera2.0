@@ -11,7 +11,9 @@ const matrix: [PermissionRequest, boolean, boolean, boolean][] = [
   [{ project: ['manage-members'] }, true, false, false],
   [{ project: ['read'] }, true, true, true],
   [{ target: ['configure'] }, true, true, false],
+  [{ target: ['delete'] }, true, false, false],
   [{ scope: ['configure'] }, true, true, false],
+  [{ scope: ['approve'] }, true, true, false],
   [{ authProfile: ['configure'] }, true, true, false],
   [{ passiveScan: ['execute'] }, true, true, false],
   [{ activeScan: ['request'] }, true, true, false],
@@ -25,6 +27,8 @@ const matrix: [PermissionRequest, boolean, boolean, boolean][] = [
   [{ report: ['generate'] }, true, true, false],
   [{ auditLog: ['read'] }, true, false, false],
   [{ systemSettings: ['manage'] }, true, false, false],
+  [{ zap: ['read'] }, true, true, true],
+  [{ zap: ['manage'] }, true, false, false],
 ];
 
 describe('permission matrix', () => {
