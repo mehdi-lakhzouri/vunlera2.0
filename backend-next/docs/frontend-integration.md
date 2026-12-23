@@ -280,6 +280,21 @@ Under `/api/v1/zap/rules`. Every role reads them; `POST /sync` is for ADMIN.
 - `GET /sync-status`: `status` is null until the first synchronization with the
   configured ZAP. `message` is always null except for ADMIN.
 
+### OWASP ZAP policies
+
+Under `/api/v1/zap/policies`. Every role reads them; `POST /sync` is for ADMIN and works
+like that of the rules, which must have run first (`CONFLICT` otherwise).
+
+- `GET /` is paginated, with `search`, `source` and `status`. `GET /stats` counts both.
+- `status`: `UNAVAILABLE` (ZAP lost it), `STALE` (ZAP changed: synchronize again),
+  `INCOMPATIBLE` (it enables rules that cannot run) or `AVAILABLE`.
+- `GET /:id/rules` is paginated, with `search`, `enabled`, `available` and `risk`. `name`
+  is null and `alerts` empty for a rule that the catalog of rules does not have.
+- `attackStrength` and `alertThreshold` are often `DEFAULT`: the default of the policy,
+  which ZAP does not tell. Show it as such.
+- `GET /:id/compatibility` explains the status: `staleReasons`, `missingRules`,
+  `unmetDependencies` and `unlistedRules`.
+
 ## Roles
 
 Hide what a role cannot do, but do not rely on it: the API decides. `ADMIN`

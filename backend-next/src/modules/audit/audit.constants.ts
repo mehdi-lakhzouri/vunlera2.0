@@ -77,6 +77,7 @@ export const AuditAction = {
   ZAP_DISABLED: 'ZAP_DISABLED',
   ZAP_CONNECTION_TESTED: 'ZAP_CONNECTION_TESTED',
   ZAP_RULES_SYNCED: 'ZAP_RULES_SYNCED',
+  ZAP_POLICIES_SYNCED: 'ZAP_POLICIES_SYNCED',
 } as const;
 
 export type AuditAction = (typeof AuditAction)[keyof typeof AuditAction];
@@ -96,6 +97,7 @@ export const AUDIT_RESOURCES = [
   'ai_policy',
   'zap_settings',
   'zap_rules',
+  'zap_policies',
 ] as const;
 
 export type AuditResource = (typeof AUDIT_RESOURCES)[number];
