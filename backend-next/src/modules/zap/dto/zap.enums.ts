@@ -27,6 +27,53 @@ export const ZapSyncStatus = {
 } as const;
 export type ZapSyncStatus = keyof typeof ZapSyncStatus;
 
+export const ZapAttackStrength = {
+  DEFAULT: 'DEFAULT',
+  LOW: 'LOW',
+  MEDIUM: 'MEDIUM',
+  HIGH: 'HIGH',
+  INSANE: 'INSANE',
+} as const;
+export type ZapAttackStrength = keyof typeof ZapAttackStrength;
+
+export const ZapAlertThreshold = {
+  OFF: 'OFF',
+  DEFAULT: 'DEFAULT',
+  LOW: 'LOW',
+  MEDIUM: 'MEDIUM',
+  HIGH: 'HIGH',
+} as const;
+export type ZapAlertThreshold = keyof typeof ZapAlertThreshold;
+
+export const ZapPolicySource = {
+  ADD_ON: 'ADD_ON',
+  DOCKER_IMAGE: 'DOCKER_IMAGE',
+  UNKNOWN: 'UNKNOWN',
+} as const;
+export type ZapPolicySource = keyof typeof ZapPolicySource;
+
+export const ZapPolicyStatus = {
+  AVAILABLE: 'AVAILABLE',
+  UNAVAILABLE: 'UNAVAILABLE',
+  STALE: 'STALE',
+  INCOMPATIBLE: 'INCOMPATIBLE',
+} as const;
+export type ZapPolicyStatus = keyof typeof ZapPolicyStatus;
+
+export const ZapStaleReason = {
+  INSTANCE_CHANGED: 'INSTANCE_CHANGED',
+  VERSION_CHANGED: 'VERSION_CHANGED',
+  ADD_ONS_CHANGED: 'ADD_ONS_CHANGED',
+  RULES_CHANGED: 'RULES_CHANGED',
+} as const;
+export type ZapStaleReason = keyof typeof ZapStaleReason;
+
+export const ZapMissingReason = {
+  NOT_IN_CATALOG: 'NOT_IN_CATALOG',
+  UNAVAILABLE: 'UNAVAILABLE',
+} as const;
+export type ZapMissingReason = keyof typeof ZapMissingReason;
+
 export const ZapCapabilityName = {
   TRADITIONAL_SPIDER: 'TRADITIONAL_SPIDER',
   AJAX_SPIDER: 'AJAX_SPIDER',

@@ -6,22 +6,19 @@ first, without a transaction. One transaction then writes everything.
 
 import asyncio
 from collections import Counter
-from contextlib import suppress
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any
 
-from redis.exceptions import LockError
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings
 from app.core.credentials import CredentialCipher
-from app.core.exceptions import conflict, not_found
 from app.core.logging import get_logger
 from app.core.resources import Resources
 from app.integrations.zap.client import InstalledRule, ZapClient, ZapError
-from app.integrations.zap.connection import api_key_of, same_instance
+from app.integrations.zap.connection import api_key_of
 from app.integrations.zap.enums import ZapRuleType
 from app.integrations.zap.rules.documentation import (
     SITE,
@@ -29,13 +26,15 @@ from app.integrations.zap.rules.documentation import (
     DocumentationError,
     download,
 )
+from app.integrations.zap.synchronization import (
+    MAX_SECONDS,
+    lock_settings,
+    one_at_a_time,
+    usable_settings,
+)
 from app.integrations.zap.tables import ZapRule, ZapSettings
 
 logger = get_logger(__name__)
-
-# Below REQUEST_TIMEOUT_SECONDS, to record the failure and explain it.
-_MAX_SECONDS = 25
-_LOCK_SECONDS = 60
 
 
 @dataclass(frozen=True, slots=True)
@@ -134,23 +133,13 @@ async def _write(session: AsyncSession, found: dict[str, FoundRule], now: dateti
     return changes
 
 
-async def _find_settings(resources: Resources) -> ZapSettings:
-    async with resources.database.sessions() as session:
-        row = await session.get(ZapSettings, 1)
-    if row is None:
-        raise not_found("ZAP configuration")
-    if not row.enabled:
-        raise conflict("ZAP is disabled.")
-    return row
-
-
 async def _sync(resources: Resources, cipher: CredentialCipher) -> ZapSettings:
-    row = await _find_settings(resources)
+    row = await usable_settings(resources)
     error: str | None = None
     zap: Installation | None = None
     documentation: Documentation | None = None
     try:
-        async with asyncio.timeout(_MAX_SECONDS):
+        async with asyncio.timeout(MAX_SECONDS):
             zap = await _read_zap(row, cipher, resources.settings)
             documentation = await download(zap.plugin_ids)
     except (ZapError, DocumentationError) as failure:
@@ -161,9 +150,7 @@ async def _sync(resources: Resources, cipher: CredentialCipher) -> ZapSettings:
     now = datetime.now(UTC)
     changes: Counter[str] = Counter()
     async with resources.database.sessions.begin() as session:
-        current = await session.get(ZapSettings, 1, with_for_update=True)
-        if current is None or not same_instance(current, row):
-            raise conflict("The ZAP settings changed during the synchronization. Start it again.")
+        current = await lock_settings(session, row)
         current.rules_sync_attempted_at = now
         current.rules_sync_error = error
         if zap and documentation:
@@ -191,13 +178,5 @@ async def _sync(resources: Resources, cipher: CredentialCipher) -> ZapSettings:
 
 async def sync_rules(resources: Resources, cipher: CredentialCipher) -> ZapSettings:
     """One at a time. A failure is recorded, and returned like a success."""
-    lock = resources.redis.lock(
-        f"{resources.settings.redis_key_prefix}zap-rules-sync", timeout=_LOCK_SECONDS
-    )
-    if not await lock.acquire(blocking=False):
-        raise conflict("A synchronization is already running.")
-    try:
+    async with one_at_a_time(resources, "rules"):
         return await _sync(resources, cipher)
-    finally:
-        with suppress(LockError):
-            await lock.release()

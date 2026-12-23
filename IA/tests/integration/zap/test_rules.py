@@ -5,23 +5,14 @@ import asyncpg
 import pytest
 from sqlalchemy import event
 
-from app.integrations.zap.rules import documentation
 from tests.integration.zap.conftest import ACTOR, DEAD
-from tests.support.documentation_stub import VERSION, documentation_stub, page
+from tests.support.documentation_stub import VERSION, page
 from tests.support.tokens import bearer, service_token
 from tests.support.zap_stub import ZAP_KEY, active_rule
 
 PASSIVE = "/JSON/pscan/view/scanners/"
 ACTIVE = "/JSON/ascan/view/scanners/"
 ALL = ["10038-1", "10038-2", "10038-10", "40012", "50000"]
-
-
-@pytest.fixture
-def docs(monkeypatch):
-    with documentation_stub() as running:
-        monkeypatch.setattr(documentation, "_API", f"{running.url}/api")
-        monkeypatch.setattr(documentation, "_FILES", f"{running.url}/files")
-        yield running
 
 
 @pytest.fixture(autouse=True)

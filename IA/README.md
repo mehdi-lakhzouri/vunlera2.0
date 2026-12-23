@@ -40,6 +40,7 @@ uv run celery -A app.workers.celery_app call system.ping # sends a test task
 | `/api/v1/ai/*`             | LLM providers, models, profiles, policy, usage |
 | `/api/v1/zap/*`            | OWASP ZAP: settings, connection check, add-ons |
 | `/api/v1/zap/rules/*`      | Catalog of the scan rules of ZAP            |
+| `/api/v1/zap/policies/*`   | Catalog of the active scan policies of ZAP  |
 | `/api/docs`                | Swagger UI (off in production)              |
 
 On Windows the worker runs one task at a time and ignores the time limits, because
@@ -210,7 +211,8 @@ uv run --env-file .env.live pytest -s tests/integration/ai/test_live_provider.py
 ## OWASP ZAP
 
 One instance, configured by an administrator through backend-next. Nothing here
-scans: the service only reads the version, the installed add-ons and the scan rules.
+scans: the service only reads the version, the installed add-ons, the scan rules and
+the scan policies.
 
 1. List its address in `ZAP_ALLOWED_ORIGINS`. The service calls no other address, and
    follows neither redirections nor the proxies of the environment.
@@ -254,6 +256,33 @@ from `api.github.com` and `raw.githubusercontent.com`: it must reach both over H
   `documentation_version` (a commit) move every time.
 - The documentation is the latest one: it can be ahead of an old ZAP.
 - GitHub allows 60 anonymous listings an hour and a synchronization uses two.
+
+### Active scan policies
+
+`POST /zap/policies/sync` makes `ai.zap_scan_policies` match the policies of ZAP, in the
+same way: everything or nothing, one at a time, and a lost policy stays. It changes nothing
+in ZAP. The rules must have been synchronized with the same ZAP before.
+
+- `rules_config` only holds how the policy sets each rule: `plugin_id`, enabled, strength,
+  threshold, dependencies. The rest is read from `ai.zap_rules`.
+- ZAP only tells the names of its policies. `source` is deduced from the name and from the
+  installed add-ons; `description` comes from the official documentation, or is null. A
+  published policy keeps its name when someone edits it.
+- `DEFAULT` as a strength or a threshold is the default of the policy, which the API of ZAP
+  does not tell: `St-High-Th-Low` and `St-Low-Th-High` look the same.
+- ZAP leaves out the rules that a policy names but that are not installed.
+
+The status is worked out at each reading, in this order:
+
+| Status         | Meaning                                                               |
+| -------------- | --------------------------------------------------------------------- |
+| `UNAVAILABLE`  | ZAP did not have the policy at the last synchronization               |
+| `STALE`        | Since then, another address, version, add-on or rule was seen in ZAP  |
+| `INCOMPATIBLE` | An enabled rule is missing from the catalog, or lacks a dependency    |
+| `AVAILABLE`    | None of these                                                         |
+
+Reading calls nobody, so a change of ZAP is noticed after a connection check or a
+synchronization of the rules.
 
 This optional test only reads from a real ZAP and from GitHub:
 

@@ -7,6 +7,8 @@ import httpx
 import pytest
 
 from app.core.config import Settings, load_settings
+from app.integrations.zap.rules import documentation
+from tests.support.documentation_stub import DocumentationStub, documentation_stub
 from tests.support.environment import RUNTIME_URL
 from tests.support.processes import ROOT, run
 from tests.support.tokens import bearer, service_token
@@ -28,6 +30,14 @@ def _tables(services: None) -> None:
 @pytest.fixture
 def zap() -> Iterator[ZapStub]:
     with zap_stub() as running:
+        yield running
+
+
+@pytest.fixture
+def docs(monkeypatch: pytest.MonkeyPatch) -> Iterator[DocumentationStub]:
+    with documentation_stub() as running:
+        monkeypatch.setattr(documentation, "_API", f"{running.url}/api")
+        monkeypatch.setattr(documentation, "_FILES", f"{running.url}/files")
         yield running
 
 

@@ -2,6 +2,7 @@ from fastapi import APIRouter, Depends
 
 from app.api.v1 import health, identity
 from app.core.security import require_service
+from app.integrations.zap.policies.router import router as zap_policies_router
 from app.integrations.zap.router import router as zap_router
 from app.integrations.zap.rules.router import router as zap_rules_router
 from app.modules.ai_settings.router import router as ai_settings_router
@@ -12,6 +13,7 @@ protected.include_router(identity.router)
 protected.include_router(ai_settings_router)
 protected.include_router(zap_router)
 protected.include_router(zap_rules_router)
+protected.include_router(zap_policies_router)
 
 api_router = APIRouter(prefix="/api/v1")
 api_router.include_router(health.router)

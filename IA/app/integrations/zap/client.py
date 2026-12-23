@@ -12,7 +12,12 @@ from typing import Annotated, Any, Self, cast
 import httpx
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field, SecretStr, ValidationError
 
-from app.integrations.zap.enums import ZapCheckStatus, ZapRuleType
+from app.integrations.zap.enums import (
+    ZapAlertThreshold,
+    ZapAttackStrength,
+    ZapCheckStatus,
+    ZapRuleType,
+)
 
 _KEY_HEADER = "X-ZAP-API-Key"
 _MAX_RESPONSE_BYTES = 5 * 1_048_576
@@ -60,6 +65,31 @@ class InstalledRule(BaseModel):
 
 class _InstalledRules(BaseModel):
     scanners: list[InstalledRule] = Field(min_length=1)
+
+
+class PolicyRule(BaseModel):
+    """How a policy sets an active rule. Also the content of `rules_config`."""
+
+    model_config = ConfigDict(extra="ignore", frozen=True, populate_by_name=True)
+
+    plugin_id: int = Field(alias="id", ge=0, le=2_147_483_647)
+    enabled: bool
+    attack_strength: ZapAttackStrength = Field(alias="attackStrength")
+    alert_threshold: ZapAlertThreshold = Field(alias="alertThreshold")
+    # Rules that must run before this one.
+    dependencies: list[int]
+    dependencies_available: bool = Field(alias="allDependenciesAvailable")
+
+
+class _PolicyNames(BaseModel):
+    # ZAP creates a policy when it has none.
+    names: list[Annotated[str, Field(min_length=1, max_length=255)]] = Field(
+        alias="scanPolicyNames", min_length=1, max_length=200
+    )
+
+
+class _PolicyRules(BaseModel):
+    scanners: list[PolicyRule] = Field(min_length=1)
 
 
 class _Version(BaseModel):
@@ -151,10 +181,32 @@ class ZapClient:
         except ValidationError:
             raise _unexpected(f"The {rule_type.lower()} scan rules cannot be read.") from None
 
-    async def _view(self, component: str, name: str, *, with_key: bool = True) -> bytes:
+    async def policy_names(self) -> list[str]:
+        try:
+            body = await self._view("ascan", "scanPolicyNames")
+            return sorted(set(_PolicyNames.model_validate_json(body).names))
+        except ValidationError:
+            raise _unexpected("The scan policies cannot be read.") from None
+
+    async def policy_rules(self, policy: str) -> list[PolicyRule]:
+        """Every installed active rule. ZAP leaves out the others a policy may name."""
+        try:
+            body = await self._view("ascan", "scanners", {"scanPolicyName": policy})
+            return _PolicyRules.model_validate_json(body).scanners
+        except ValidationError:
+            raise _unexpected("The rules of a scan policy cannot be read.") from None
+
+    async def _view(
+        self,
+        component: str,
+        name: str,
+        params: dict[str, str] | None = None,
+        *,
+        with_key: bool = True,
+    ) -> bytes:
         headers = {_KEY_HEADER: self._key.get_secret_value()} if with_key else {}
         try:
-            status, body = await self._get(f"/JSON/{component}/view/{name}/", headers)
+            status, body = await self._get(f"/JSON/{component}/view/{name}/", headers, params)
         except _ConnectionClosedError:
             raise _refused() from None
         # ZAP explains the refusal when "report permission errors" is on. A reverse
@@ -165,9 +217,14 @@ class ZapClient:
             raise _unexpected(f"ZAP answered with the status {status}.")
         return body
 
-    async def _get(self, path: str, headers: dict[str, str] | None = None) -> tuple[int, bytes]:
+    async def _get(
+        self,
+        path: str,
+        headers: dict[str, str] | None = None,
+        params: dict[str, str] | None = None,
+    ) -> tuple[int, bytes]:
         try:
-            async with self._http.stream("GET", path, headers=headers) as response:
+            async with self._http.stream("GET", path, headers=headers, params=params) as response:
                 body = bytearray()
                 async for chunk in response.aiter_bytes():
                     body += chunk

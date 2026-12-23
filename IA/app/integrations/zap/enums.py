@@ -43,6 +43,58 @@ class ZapSyncStatus(StrEnum):
     FAILED = "FAILED"
 
 
+class ZapAttackStrength(StrEnum):
+    # That of the policy, which the API of ZAP does not tell.
+    DEFAULT = "DEFAULT"
+    LOW = "LOW"
+    MEDIUM = "MEDIUM"
+    HIGH = "HIGH"
+    INSANE = "INSANE"
+
+
+class ZapAlertThreshold(StrEnum):
+    # The rule is disabled.
+    OFF = "OFF"
+    # That of the policy, as above.
+    DEFAULT = "DEFAULT"
+    LOW = "LOW"
+    MEDIUM = "MEDIUM"
+    HIGH = "HIGH"
+
+
+class ZapPolicySource(StrEnum):
+    """Deduced from the name of the policy: ZAP does not tell."""
+
+    ADD_ON = "ADD_ON"
+    # Shipped in the official container images of ZAP.
+    DOCKER_IMAGE = "DOCKER_IMAGE"
+    UNKNOWN = "UNKNOWN"
+
+
+class ZapPolicyStatus(StrEnum):
+    AVAILABLE = "AVAILABLE"
+    # ZAP no longer has it.
+    UNAVAILABLE = "UNAVAILABLE"
+    # ZAP changed since the last synchronization.
+    STALE = "STALE"
+    # It enables rules that cannot run.
+    INCOMPATIBLE = "INCOMPATIBLE"
+
+
+class ZapStaleReason(StrEnum):
+    INSTANCE_CHANGED = "INSTANCE_CHANGED"
+    VERSION_CHANGED = "VERSION_CHANGED"
+    ADD_ONS_CHANGED = "ADD_ONS_CHANGED"
+    RULES_CHANGED = "RULES_CHANGED"
+
+
+class ZapMissingReason(StrEnum):
+    # The catalog of rules never had it: it may need a synchronization.
+    NOT_IN_CATALOG = "NOT_IN_CATALOG"
+    # ZAP had it, and lost it.
+    UNAVAILABLE = "UNAVAILABLE"
+
+
 class ZapCapabilityName(StrEnum):
     TRADITIONAL_SPIDER = "TRADITIONAL_SPIDER"
     AJAX_SPIDER = "AJAX_SPIDER"

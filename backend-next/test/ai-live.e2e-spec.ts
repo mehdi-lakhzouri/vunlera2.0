@@ -77,6 +77,12 @@ const secret = process.env.TEST_AI_SERVICE_SECRET ?? '';
     ['response', 'ZapRuleDto', 'ZapRuleOut'],
     ['response', 'ZapRuleStatsDto', 'ZapRuleStatsOut'],
     ['response', 'ZapRulesSyncDto', 'ZapRulesSyncOut'],
+    ['response', 'ZapPolicyListItemDto', 'ZapPolicyListItemOut'],
+    ['response', 'ZapPolicyDto', 'ZapPolicyOut'],
+    ['response', 'ZapPolicyRuleDto', 'ZapPolicyRuleOut'],
+    ['response', 'ZapPolicyCompatibilityDto', 'ZapPolicyCompatibilityOut'],
+    ['response', 'ZapPolicyStatsDto', 'ZapPolicyStatsOut'],
+    ['response', 'ZapPoliciesSyncDto', 'ZapPoliciesSyncOut'],
     ['request', 'PutZapSettingsDto', 'ZapSettingsIn'],
     ['request', 'ReplaceZapApiKeyDto', 'ZapApiKeyIn'],
   ] as const)(

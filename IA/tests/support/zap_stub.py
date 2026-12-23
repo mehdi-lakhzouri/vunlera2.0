@@ -7,6 +7,7 @@ from contextlib import contextmanager
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from threading import Thread
 from typing import Any
+from urllib.parse import parse_qs, urlsplit
 
 ZAP_KEY = "zap-test-key-0123456789"
 ESSENTIAL = ["spider", "pscan", "pscanrules", "ascanrules"]
@@ -44,6 +45,23 @@ def active_rule(identifier: int, name: str, cwe: int = 0, wasc: int = 0) -> dict
     }
 
 
+def policy_rule(
+    identifier: int, enabled: bool = True, depends_on: tuple[int, ...] = (), **fields: str
+) -> dict[str, Any]:
+    """An active rule, as a policy sets it. ZAP answers in no particular order."""
+    return (
+        active_rule(identifier, f"Rule {identifier}")
+        | {
+            "enabled": str(enabled).lower(),
+            "attackStrength": "DEFAULT",
+            "alertThreshold": "DEFAULT" if enabled else "OFF",
+            "dependencies": [str(other) for other in depends_on],
+            "allDependenciesAvailable": "true",
+        }
+        | fields
+    )
+
+
 class ZapStub:
     def __init__(self) -> None:
         self.url = ""
@@ -55,6 +73,11 @@ class ZapStub:
             active_rule(50000, "Script Active Scan Rules"),
         ]
         self.passive_rules: Any = [rule(10038, "Content Security Policy (CSP) Header Not Set")]
+        self.policies: dict[str, Any] = {
+            "Default Policy": [policy_rule(50000), policy_rule(40012)],
+            "API": [policy_rule(40012, attackStrength="HIGH"), policy_rule(50000, enabled=False)],
+            "Team": [policy_rule(40012, enabled=False), policy_rule(50000)],
+        }
         # Path prefix to what happens instead: {status, body, headers, delay, close}.
         self.faults: dict[str, dict[str, Any]] = {}
         self.requests: list[tuple[str, str | None]] = []
@@ -72,7 +95,9 @@ def zap_stub() -> Generator[ZapStub]:
         def do_GET(self) -> None:
             key = self.headers["X-ZAP-API-Key"]
             stub.requests.append((self.path, key))
-            fault = next((f for p, f in stub.faults.items() if self.path == p), {})
+            path, query = urlsplit(self.path)[2:4]
+            policy = parse_qs(query).get("scanPolicyName", [None])[0]
+            fault: dict[str, Any] = stub.faults.get(path, {})
             time.sleep(fault.get("delay", 0))
             is_api = self.path.startswith("/JSON/")
             if fault.get("close") or (is_api and stub.requires_key and key != stub.key):
@@ -82,6 +107,13 @@ def zap_stub() -> Generator[ZapStub]:
                 body: Any = {"version": stub.version}
             elif self.path == "/JSON/autoupdate/view/installedAddons/":
                 body = {"installedAddons": stub.add_ons}
+            elif self.path == "/JSON/ascan/view/scanPolicyNames/":
+                body = {"scanPolicyNames": list(stub.policies)}
+            elif policy is not None and policy not in stub.policies:
+                fault = {"status": 400}
+                body = {"code": "does_not_exist", "message": "Does Not Exist"}
+            elif policy is not None:
+                body = {"scanners": stub.policies[policy]}
             elif self.path == "/JSON/ascan/view/scanners/":
                 body = {"scanners": stub.active_rules}
             elif self.path == "/JSON/pscan/view/scanners/":

@@ -39,23 +39,24 @@ Public registration is disabled. To create the first ADMIN, set
 `SEED_ADMIN_EMAIL` and `SEED_ADMIN_PASSWORD` before `pnpm db:seed`, then remove
 them. The seed never changes an existing ADMIN or policy.
 
-| URL                            | Content                                   |
-| ------------------------------ | ----------------------------------------- |
-| `/health/live`                 | Process is up                             |
-| `/health/ready`                | PostgreSQL and Redis are reachable        |
-| `/api/docs`                    | Swagger UI (off in production)            |
-| `/api/v1/auth/*`               | Better Auth, native responses             |
-| `/api/v1/users`                | Own profile, account management           |
-| `/api/v1/sessions`             | Own sessions                              |
-| `/api/v1/invitations`          | Invite, resend, revoke, accept            |
-| `/api/v1/projects`             | Projects, ownership, members              |
-| `/api/v1/projects/:id/targets` | Targets and their scope                   |
-| `/api/v1/notifications`        | Own notifications                         |
-| `/api/v1/security-policies`    | Session and MFA rules, ADMIN only         |
-| `/api/v1/audit-logs`           | Audit trail, ADMIN only                   |
-| `/api/v1/ai/*`                 | LLM administration, ADMIN only            |
-| `/api/v1/zap/*`                | OWASP ZAP, ADMIN only; `/summary` for all |
-| `/api/v1/zap/rules/*`          | Catalog of ZAP rules; ADMIN refreshes it  |
+| URL                            | Content                                    |
+| ------------------------------ | ------------------------------------------ |
+| `/health/live`                 | Process is up                              |
+| `/health/ready`                | PostgreSQL and Redis are reachable         |
+| `/api/docs`                    | Swagger UI (off in production)             |
+| `/api/v1/auth/*`               | Better Auth, native responses              |
+| `/api/v1/users`                | Own profile, account management            |
+| `/api/v1/sessions`             | Own sessions                               |
+| `/api/v1/invitations`          | Invite, resend, revoke, accept             |
+| `/api/v1/projects`             | Projects, ownership, members               |
+| `/api/v1/projects/:id/targets` | Targets and their scope                    |
+| `/api/v1/notifications`        | Own notifications                          |
+| `/api/v1/security-policies`    | Session and MFA rules, ADMIN only          |
+| `/api/v1/audit-logs`           | Audit trail, ADMIN only                    |
+| `/api/v1/ai/*`                 | LLM administration, ADMIN only             |
+| `/api/v1/zap/*`                | OWASP ZAP, ADMIN only; `/summary` for all  |
+| `/api/v1/zap/rules/*`          | Catalog of ZAP rules; ADMIN refreshes it   |
+| `/api/v1/zap/policies/*`       | Active scan policies; ADMIN refreshes them |
 
 ## Structure
 
@@ -294,6 +295,7 @@ accepts. This API works as for the AI settings: authorization, audit, forwarding
 - `POST /zap/check` answers 200 with a `status` even when ZAP fails, and is audited.
 - `/zap/rules` is the catalog of scan rules, for every role. `POST /zap/rules/sync` is for
   ADMIN and works like the check. Its audit entry has the counts, or the reason.
+- `/zap/policies` does the same for the active scan policies. Nothing here changes one.
 
 ## Migrations
 
