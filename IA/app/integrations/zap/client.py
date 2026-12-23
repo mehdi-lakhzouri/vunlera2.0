@@ -7,15 +7,19 @@ apart.
 
 import json
 from types import TracebackType
-from typing import Any, Self, cast
+from typing import Annotated, Any, Self, cast
 
 import httpx
-from pydantic import BaseModel, ConfigDict, Field, SecretStr, ValidationError
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, SecretStr, ValidationError
 
-from app.integrations.zap.enums import ZapCheckStatus
+from app.integrations.zap.enums import ZapCheckStatus, ZapRuleType
 
 _KEY_HEADER = "X-ZAP-API-Key"
 _MAX_RESPONSE_BYTES = 5 * 1_048_576
+_SCANNERS = {ZapRuleType.ACTIVE: "ascan", ZapRuleType.PASSIVE: "pscan"}
+
+# ZAP writes 0 or -1 for "none".
+type _Identifier = Annotated[int, AfterValidator(lambda value: value if value > 0 else None)]
 
 
 class ZapError(Exception):
@@ -38,6 +42,24 @@ class AddOn(BaseModel):
     name: str = Field(max_length=200)
     version: str = Field(max_length=40)
     status: str = Field(max_length=20, description="Maturity: release, beta or alpha.")
+
+
+class InstalledRule(BaseModel):
+    """A scan rule. Its strength and threshold belong to a policy, not to the rule."""
+
+    model_config = ConfigDict(extra="ignore")
+
+    # Directory Browsing is the rule 0.
+    id: int = Field(ge=0, le=2_147_483_647)
+    name: str = Field(min_length=1, max_length=300)
+    status: str | None = Field(default=None, max_length=20)
+    # Passive rules have neither.
+    cwe_id: _Identifier | None = Field(default=None, alias="cweId")
+    wasc_id: _Identifier | None = Field(default=None, alias="wascId")
+
+
+class _InstalledRules(BaseModel):
+    scanners: list[InstalledRule] = Field(min_length=1)
 
 
 class _Version(BaseModel):
@@ -120,6 +142,14 @@ class ZapClient:
         except ValidationError:
             raise _unexpected("The list of add-ons cannot be read.") from None
         return sorted(add_ons, key=lambda add_on: add_on.id)
+
+    async def installed_rules(self, rule_type: ZapRuleType) -> list[InstalledRule]:
+        """Fails without any rule: ZAP is then missing an add-on, or still starting."""
+        try:
+            body = await self._view(_SCANNERS[rule_type], "scanners")
+            return _InstalledRules.model_validate_json(body).scanners
+        except ValidationError:
+            raise _unexpected(f"The {rule_type.lower()} scan rules cannot be read.") from None
 
     async def _view(self, component: str, name: str, *, with_key: bool = True) -> bytes:
         headers = {_KEY_HEADER: self._key.get_secret_value()} if with_key else {}

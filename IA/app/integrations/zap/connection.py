@@ -85,6 +85,28 @@ def _apply(row: ZapSettings, result: CheckResult) -> None:
         row.inventory_at = now
 
 
+def api_key_of(row: ZapSettings, cipher: CredentialCipher, settings: Settings) -> SecretStr:
+    """The key, only for an address that is still approved."""
+    if not is_approved(row.base_url, settings.zap_allowed_origins):
+        raise ZapError(
+            ZapCheckStatus.UNREACHABLE, "The address is no longer in ZAP_ALLOWED_ORIGINS."
+        )
+    try:
+        return cipher.decrypt(row.credential_ciphertext)
+    except CredentialError:
+        raise ZapError(
+            ZapCheckStatus.AUTHENTICATION_FAILED,
+            "The stored API key cannot be decrypted: enter it again.",
+        ) from None
+
+
+def same_instance(one: ZapSettings, other: ZapSettings) -> bool:
+    return (one.base_url, one.credential_ciphertext) == (
+        other.base_url,
+        other.credential_ciphertext,
+    )
+
+
 async def check_and_store(
     database: Database, cipher: CredentialCipher, settings: Settings
 ) -> ZapSettings | None:
@@ -94,19 +116,11 @@ async def check_and_store(
     if row is None or not row.enabled:
         return row
 
-    if not is_approved(row.base_url, settings.zap_allowed_origins):
-        result = CheckResult(
-            ZapCheckStatus.UNREACHABLE, "The address is no longer in ZAP_ALLOWED_ORIGINS."
-        )
-    else:
-        try:
-            api_key = cipher.decrypt(row.credential_ciphertext)
-            result = await check(row.base_url, api_key, row.timeout_seconds)
-        except CredentialError:
-            result = CheckResult(
-                ZapCheckStatus.AUTHENTICATION_FAILED,
-                "The stored API key cannot be decrypted: enter it again.",
-            )
+    try:
+        api_key = api_key_of(row, cipher, settings)
+        result = await check(row.base_url, api_key, row.timeout_seconds)
+    except ZapError as error:
+        result = CheckResult(error.status, error.message)
     log = logger.info if result.status is ZapCheckStatus.CONNECTED else logger.warning
     log(
         "ZAP connection checked",
@@ -119,9 +133,6 @@ async def check_and_store(
     async with database.sessions.begin() as session:
         current = await session.get(ZapSettings, 1, with_for_update=True)
         # The address or the key may have changed during the check.
-        if current and (current.base_url, current.credential_ciphertext) == (
-            row.base_url,
-            row.credential_ciphertext,
-        ):
+        if current and same_instance(current, row):
             _apply(current, result)
     return current
