@@ -16,7 +16,6 @@ import type {
 } from "@/lib/scanning/types";
 import {
   APPROVALS,
-  comparePolicyVersions,
   DISCOVERY_SOURCES,
   GUARDRAILS,
   LAUNCH_INTENT,
@@ -264,16 +263,6 @@ export const activeScanApprovalsApi = {
 export const activeScanPoliciesApi = {
   list: ({ status }: { status?: ActiveScanPolicyStatus } = {}) =>
     reply(POLICIES.filter((policy) => accepts(status, policy.status))),
-  detail: (id: string) => byId(POLICIES, id, "Policy"),
-  /** What a version changes in the published one. */
-  diff: (versionId: string) => {
-    for (const { versions } of POLICIES) {
-      const target = versions.find((version) => version.id === versionId);
-      const base = versions.find((version) => version.status === "PUBLISHED");
-      if (target && base) return reply(comparePolicyVersions(base, target));
-    }
-    return one(undefined, "Policy version");
-  },
 };
 
 export const activeScanGuardrailsApi = {

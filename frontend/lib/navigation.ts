@@ -72,6 +72,12 @@ export const MAIN_NAV: readonly NavItem[] = [
     tour: "Every weakness the scanner looks for, with its risk and how to fix it.",
   },
   {
+    href: "/active-scan-policies",
+    label: "ZAP Policies",
+    icon: ListChecks,
+    tour: "The ready-made sets of attacks of the scanner, from a quick check to a full test.",
+  },
+  {
     href: "/notifications",
     label: "Notifications",
     icon: Bell,
@@ -89,7 +95,6 @@ export const SCANNING_NAV: readonly NavItem[] = [
   { href: "/scans", label: "Scans", icon: ScanLine },
   { href: "/findings", label: "Findings", icon: Bug },
   { href: "/reports", label: "Reports", icon: FileText },
-  { href: "/active-scan-policies", label: "Scan Policies", icon: ListChecks },
   { href: "/active-scan-guardrails", label: "Guardrails", icon: ShieldAlert },
   { href: "/active-scan-approvals", label: "Approvals", icon: BadgeCheck },
 ];

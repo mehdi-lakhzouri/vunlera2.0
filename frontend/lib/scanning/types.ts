@@ -386,40 +386,6 @@ export interface ActiveScanPolicyVersion extends ActiveScanPolicyVersionSummary 
   sourceSnapshot: Record<string, unknown>;
 }
 
-interface ActiveScanRuleState {
-  enabled: boolean;
-  attackStrength: ActiveScanAttackStrength;
-  alertThreshold: ActiveScanAlertThreshold;
-}
-
-interface ActiveScanPolicyRuleChange {
-  id: string;
-  name: string;
-  category: string;
-  before: ActiveScanRuleState;
-  after: ActiveScanRuleState;
-}
-
-interface ActiveScanPolicyScalarChange {
-  before: string;
-  after: string;
-  changed: boolean;
-}
-
-export interface ActiveScanPolicyVersionDiff {
-  base: { versionPublicId: string; version: number; status: string };
-  target: { versionPublicId: string; version: number; status: string };
-  defaultAttackStrength: ActiveScanPolicyScalarChange;
-  defaultAlertThreshold: ActiveScanPolicyScalarChange;
-  ruleCountBefore: number;
-  ruleCountAfter: number;
-  added: ActiveScanPolicyRule[];
-  removed: ActiveScanPolicyRule[];
-  changed: ActiveScanPolicyRuleChange[];
-  fingerprintChanged: boolean;
-  identical: boolean;
-}
-
 export interface ActiveScanPolicy {
   id: string;
   catalogKey: string;

@@ -5,7 +5,6 @@ import {
   Link2,
   ScanLine,
   ShieldAlert,
-  ShieldCheck,
   type LucideIcon,
 } from "lucide-react";
 
@@ -35,11 +34,6 @@ export const SCANNING_EMPTY_STATES = {
     icon: CheckSquare,
     title: "No approvals",
     description: "No active scan is waiting for a decision.",
-  },
-  policies: {
-    icon: ShieldCheck,
-    title: "No active scan policies",
-    description: "No policy matches the current filters.",
   },
   guardrails: {
     icon: ShieldAlert,

@@ -71,6 +71,15 @@ export type ZapRisk = Schemas["ZapRisk"];
 export type ZapRuleItem = Schemas["ZapRuleListItemDto"];
 export type ZapRule = Schemas["ZapRuleDto"];
 export type ZapRuleStats = Schemas["ZapRuleStatsDto"];
+export type ZapRulesSync = Schemas["ZapRulesSyncDto"];
+export type ZapPolicySource = Schemas["ZapPolicySource"];
+export type ZapPolicyStatus = Schemas["ZapPolicyStatus"];
+export type ZapPolicyItem = Schemas["ZapPolicyListItemDto"];
+export type ZapPolicy = Schemas["ZapPolicyDto"];
+export type ZapPolicyRule = Schemas["ZapPolicyRuleDto"];
+export type ZapPolicyCompatibility = Schemas["ZapPolicyCompatibilityDto"];
+export type ZapPolicyStats = Schemas["ZapPolicyStatsDto"];
+export type ZapPoliciesSync = Schemas["ZapPoliciesSyncDto"];
 
 /** Query string of an operation, by its Swagger id. */
 export type QueryOf<Id extends keyof operations> = NonNullable<
