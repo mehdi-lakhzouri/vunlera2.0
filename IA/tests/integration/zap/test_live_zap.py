@@ -1,4 +1,4 @@
-"""Reads the version, the add-ons and the rules of a real ZAP, and changes nothing.
+"""Reads the version, the add-ons, the rules and the policies of a real ZAP, and changes nothing.
 
 Runs only with ZAP_LIVE_URL and ZAP_LIVE_API_KEY.
 """
@@ -11,6 +11,8 @@ from pydantic import SecretStr
 from app.integrations.zap.client import ZapClient
 from app.integrations.zap.connection import check
 from app.integrations.zap.enums import ZapCheckStatus, ZapRuleType
+from app.integrations.zap.policies.discovery import configuration
+from app.integrations.zap.policies.provenance import provenance_of
 from app.integrations.zap.rules.documentation import download
 
 URL = os.environ.get("ZAP_LIVE_URL", "")
@@ -44,3 +46,19 @@ async def test_reads_the_rules_and_their_documentation():
     print(f"\n{counts}, {len(documentation.alerts)} documented alerts")
     assert len(plugin_ids) == sum(counts.values())
     assert len(documentation.alerts) > 100
+
+
+async def test_reads_the_policies():
+    async with ZapClient(URL, SecretStr(KEY), 10) as zap:
+        add_ons = {add_on.id for add_on in await zap.installed_add_ons()}
+        installed = {rule.id for rule in await zap.installed_rules(ZapRuleType.ACTIVE)}
+        policies = {name: await zap.policy_rules(name) for name in await zap.policy_names()}
+        again = {name: await zap.policy_rules(name) for name in policies}
+    print()
+    for name, rules in policies.items():
+        source = provenance_of(name, add_ons)
+        enabled = sum(rule.enabled for rule in rules)
+        print(f"{name}: {enabled}/{len(rules)} enabled, {source.source} {source.source_name}")
+        assert {rule.plugin_id for rule in rules} == installed
+        assert configuration(rules) == configuration(again[name])
+    assert policies
