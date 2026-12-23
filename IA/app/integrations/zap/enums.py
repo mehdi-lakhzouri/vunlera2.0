@@ -26,6 +26,23 @@ class ZapStatus(StrEnum):
     UNKNOWN_ERROR = "UNKNOWN_ERROR"
 
 
+class ZapRuleType(StrEnum):
+    ACTIVE = "ACTIVE"
+    PASSIVE = "PASSIVE"
+
+
+class ZapRisk(StrEnum):
+    HIGH = "HIGH"
+    MEDIUM = "MEDIUM"
+    LOW = "LOW"
+    INFORMATIONAL = "INFORMATIONAL"
+
+
+class ZapSyncStatus(StrEnum):
+    SUCCEEDED = "SUCCEEDED"
+    FAILED = "FAILED"
+
+
 class ZapCapabilityName(StrEnum):
     TRADITIONAL_SPIDER = "TRADITIONAL_SPIDER"
     AJAX_SPIDER = "AJAX_SPIDER"

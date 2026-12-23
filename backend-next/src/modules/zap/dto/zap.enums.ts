@@ -10,6 +10,23 @@ export const ZapStatus = {
 } as const;
 export type ZapStatus = keyof typeof ZapStatus;
 
+export const ZapRuleType = { ACTIVE: 'ACTIVE', PASSIVE: 'PASSIVE' } as const;
+export type ZapRuleType = keyof typeof ZapRuleType;
+
+export const ZapRisk = {
+  HIGH: 'HIGH',
+  MEDIUM: 'MEDIUM',
+  LOW: 'LOW',
+  INFORMATIONAL: 'INFORMATIONAL',
+} as const;
+export type ZapRisk = keyof typeof ZapRisk;
+
+export const ZapSyncStatus = {
+  SUCCEEDED: 'SUCCEEDED',
+  FAILED: 'FAILED',
+} as const;
+export type ZapSyncStatus = keyof typeof ZapSyncStatus;
+
 export const ZapCapabilityName = {
   TRADITIONAL_SPIDER: 'TRADITIONAL_SPIDER',
   AJAX_SPIDER: 'AJAX_SPIDER',

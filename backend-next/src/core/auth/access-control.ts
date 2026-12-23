@@ -58,7 +58,7 @@ const viewer = {
   report: ['read'],
   // The summary only: which model serves which task.
   aiSettings: ['read'],
-  // The summary only: whether ZAP is available, and what it can do.
+  // Whether ZAP is available, what it can do, and the catalog of its rules.
   zap: ['read'],
 } satisfies PermissionRequest;
 

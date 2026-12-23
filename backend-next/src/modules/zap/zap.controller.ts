@@ -22,7 +22,7 @@ const ERRORS = { 403: 'FORBIDDEN', 503: 'AI_SERVICE_UNAVAILABLE' };
 const NOT_CONFIGURED = { 404: 'NOT_FOUND: ZAP is not configured' };
 const FRESH = { 403: 'FORBIDDEN, SESSION_NOT_FRESH' };
 
-/** One ZAP for the platform. Everything but the summary is for ADMIN. */
+/** One ZAP for the platform. Everything here but the summary is for ADMIN. */
 @ApiTags('OWASP ZAP')
 @ApiCookieAuth()
 @Controller({ path: 'zap', version: '1' })

@@ -39,6 +39,7 @@ uv run celery -A app.workers.celery_app call system.ping # sends a test task
 | `/api/v1/identity`         | Who the service token speaks for            |
 | `/api/v1/ai/*`             | LLM providers, models, profiles, policy, usage |
 | `/api/v1/zap/*`            | OWASP ZAP: settings, connection check, add-ons |
+| `/api/v1/zap/rules/*`      | Catalog of the scan rules of ZAP            |
 | `/api/docs`                | Swagger UI (off in production)              |
 
 On Windows the worker runs one task at a time and ignores the time limits, because
@@ -209,7 +210,7 @@ uv run --env-file .env.live pytest -s tests/integration/ai/test_live_provider.py
 ## OWASP ZAP
 
 One instance, configured by an administrator through backend-next. Nothing here
-scans: the service only reads the version and the installed add-ons.
+scans: the service only reads the version, the installed add-ons and the scan rules.
 
 1. List its address in `ZAP_ALLOWED_ORIGINS`. The service calls no other address, and
    follows neither redirections nor the proxies of the environment.
@@ -237,7 +238,24 @@ ZAP obeys callers without a key.
 When a check fails, the last version and add-ons stay, marked `stale`. A new address
 forgets them and needs the key again, so the stored key never goes to another server.
 
-This optional test only reads from a real ZAP:
+### Rules
+
+`POST /zap/rules/sync` makes `ai.zap_rules` match the active and passive rules installed
+in ZAP. ZAP says which rules exist. Their description, risk, solution and references come
+from the source of <https://www.zaproxy.org/docs/alerts/>, which the service downloads
+from `api.github.com` and `raw.githubusercontent.com`: it must reach both over HTTPS.
+
+- One row per alert. The rule 10038 has the alerts `10038-1`, `10038-2`...: `plugin_id` is
+  shared, `alert_ref` is unique. A rule without documentation has one row, named by ZAP.
+- Everything is read first, then written in one transaction. After a failure of ZAP or
+  GitHub the rules are as before, and `ai.zap_settings` keeps the reason.
+- A rule that ZAP no longer has gets `unavailable_at` and stays, with the same ID.
+- `updated_at` moves when the rule itself changes; `last_synced_at`, `zap_version` and
+  `documentation_version` (a commit) move every time.
+- The documentation is the latest one: it can be ahead of an old ZAP.
+- GitHub allows 60 anonymous listings an hour and a synchronization uses two.
+
+This optional test only reads from a real ZAP and from GitHub:
 
 ```bash
 ZAP_LIVE_URL=http://... ZAP_LIVE_API_KEY=... uv run pytest -s tests/integration/zap/test_live_zap.py

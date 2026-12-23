@@ -26,12 +26,35 @@ def add_on(identifier: str) -> dict[str, str]:
     }
 
 
+def rule(identifier: int, name: str, **fields: str) -> dict[str, str]:
+    """What both kinds of scanners have in common, as text too."""
+    return {
+        "id": str(identifier),
+        "name": name,
+        "enabled": "true",
+        "alertThreshold": "DEFAULT",
+        "quality": "release",
+        "status": "release",
+    } | fields
+
+
+def active_rule(identifier: int, name: str, cwe: int = 0, wasc: int = 0) -> dict[str, Any]:
+    return rule(identifier, name, cweId=str(cwe), wascId=str(wasc), policyId="4") | {
+        "dependencies": []
+    }
+
+
 class ZapStub:
     def __init__(self) -> None:
         self.url = ""
         self.key = ZAP_KEY
         self.version: Any = "2.17.1"
         self.add_ons: Any = [add_on(name) for name in [*ESSENTIAL, "openapi"]]
+        self.active_rules: Any = [
+            active_rule(40012, "Cross Site Scripting (Reflected)", 79, 8),
+            active_rule(50000, "Script Active Scan Rules"),
+        ]
+        self.passive_rules: Any = [rule(10038, "Content Security Policy (CSP) Header Not Set")]
         # Path prefix to what happens instead: {status, body, headers, delay, close}.
         self.faults: dict[str, dict[str, Any]] = {}
         self.requests: list[tuple[str, str | None]] = []
@@ -59,6 +82,10 @@ def zap_stub() -> Generator[ZapStub]:
                 body: Any = {"version": stub.version}
             elif self.path == "/JSON/autoupdate/view/installedAddons/":
                 body = {"installedAddons": stub.add_ons}
+            elif self.path == "/JSON/ascan/view/scanners/":
+                body = {"scanners": stub.active_rules}
+            elif self.path == "/JSON/pscan/view/scanners/":
+                body = {"scanners": stub.passive_rules}
             else:
                 body = "Welcome to ZAP"
             payload = fault.get("body", json.dumps(body)).encode()

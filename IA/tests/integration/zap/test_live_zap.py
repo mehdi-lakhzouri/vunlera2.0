@@ -1,4 +1,4 @@
-"""Reads the version and the add-ons of a real ZAP, and changes nothing.
+"""Reads the version, the add-ons and the rules of a real ZAP, and changes nothing.
 
 Runs only with ZAP_LIVE_URL and ZAP_LIVE_API_KEY.
 """
@@ -8,8 +8,10 @@ import os
 import pytest
 from pydantic import SecretStr
 
+from app.integrations.zap.client import ZapClient
 from app.integrations.zap.connection import check
-from app.integrations.zap.enums import ZapCheckStatus
+from app.integrations.zap.enums import ZapCheckStatus, ZapRuleType
+from app.integrations.zap.rules.documentation import download
 
 URL = os.environ.get("ZAP_LIVE_URL", "")
 KEY = os.environ.get("ZAP_LIVE_API_KEY", "")
@@ -31,3 +33,14 @@ async def test_connects():
 async def test_tells_a_wrong_key_from_an_outage():
     result = await check(URL, SecretStr("not-the-key"), 10)
     assert result.status is ZapCheckStatus.AUTHENTICATION_FAILED
+
+
+async def test_reads_the_rules_and_their_documentation():
+    async with ZapClient(URL, SecretStr(KEY), 10) as zap:
+        rules = {kind: await zap.installed_rules(kind) for kind in ZapRuleType}
+    plugin_ids = {rule.id for found in rules.values() for rule in found}
+    documentation = await download(plugin_ids)
+    counts = {kind.value: len(found) for kind, found in rules.items()}
+    print(f"\n{counts}, {len(documentation.alerts)} documented alerts")
+    assert len(plugin_ids) == sum(counts.values())
+    assert len(documentation.alerts) > 100
