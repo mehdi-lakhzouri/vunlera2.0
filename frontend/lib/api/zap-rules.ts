@@ -3,6 +3,7 @@ import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { call, callData, http } from "./http";
 import type { QueryOf } from "./models";
 import { keys, useApiMutation } from "./query";
+import { zapPolicies } from "./zap-policies";
 
 export type ZapRuleFilters = QueryOf<"ZapRulesController_list_v1">;
 
@@ -37,8 +38,11 @@ export const useZapRulesSync = () =>
     queryFn: () => callData(() => http.GET("/api/v1/zap/rules/sync-status")),
   });
 
-/** Takes up to 25 seconds. A failed synchronization is an answer, not an error. */
+/**
+ * Takes up to 25 seconds. A failed synchronization is an answer, not an error.
+ * The status of a policy depends on the rules.
+ */
 export const useSyncZapRules = () =>
   useApiMutation(() => callData(() => http.POST("/api/v1/zap/rules/sync")), {
-    invalidates: [rules],
+    invalidates: [rules, zapPolicies],
   });

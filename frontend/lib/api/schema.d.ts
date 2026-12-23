@@ -1424,6 +1424,140 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/zap/policies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Search the active scan policies of ZAP.
+         * @description Sorted by name. A policy that ZAP lost stays, UNAVAILABLE.
+         */
+        get: operations["ZapPoliciesController_list_v1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/zap/policies/stats": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Counts by status and source. */
+        get: operations["ZapPoliciesController_stats_v1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/zap/policies/sync-status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Result of the last synchronization. Does not call ZAP.
+         * @description Only ADMIN gets the reason of a failure.
+         */
+        get: operations["ZapPoliciesController_syncStatus_v1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/zap/policies/sync": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Read the active scan policies of ZAP again.
+         * @description Scans nothing and changes nothing in ZAP. Takes up to 25 seconds. A failure answers 200 with its status and leaves the catalog as it was. ADMIN only.
+         */
+        post: operations["ZapPoliciesController_sync_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/zap/policies/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One policy. */
+        get: operations["ZapPoliciesController_get_v1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/zap/policies/{id}/rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * How the policy sets each active rule.
+         * @description Sorted by pluginId. The names and the alerts come from the catalog of rules.
+         */
+        get: operations["ZapPoliciesController_rules_v1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/zap/policies/{id}/compatibility": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Whether the policy is current and its rules can run.
+         * @description Compares what is stored: the policy, the catalog of rules and the last checks of ZAP. Does not call ZAP.
+         */
+        get: operations["ZapPoliciesController_compatibility_v1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/get-session": {
         parameters: {
             query?: never;
@@ -3110,11 +3244,11 @@ export interface components {
             pagination?: components["schemas"]["PaginationMeta"];
         };
         /** @enum {string} */
-        AuditAction: "LOGIN_SUCCESS" | "LOGIN_FAILED" | "ACCOUNT_LOCKED" | "LOGOUT" | "SESSION_REVOKED" | "SESSION_TERMINATED" | "REAUTHENTICATED" | "REAUTHENTICATION_FAILED" | "ACCESS_DENIED" | "MFA_ENABLED" | "MFA_DISABLED" | "MFA_FAILED" | "MFA_RESET" | "MFA_BACKUP_CODES_REGENERATED" | "PASSKEY_ADDED" | "PASSKEY_REMOVED" | "EMAIL_VERIFIED" | "EMAIL_CHANGE_REQUESTED" | "EMAIL_CHANGED" | "PASSWORD_CHANGED" | "PASSWORD_RESET_REQUESTED" | "PASSWORD_RESET" | "ACCOUNT_CREATED" | "ACCOUNT_UPDATED" | "ACCOUNT_SUSPENDED" | "ACCOUNT_REACTIVATED" | "ACCOUNT_DELETED" | "ACCOUNT_RESTORED" | "ACCOUNT_PERMANENTLY_DELETED" | "ROLE_CHANGED" | "SECURITY_POLICY_UPDATED" | "INVITATION_CREATED" | "INVITATION_RESENT" | "INVITATION_REVOKED" | "INVITATION_ACCEPTED" | "INVITATION_REFUSED" | "INVITATION_DELIVERY_FAILED" | "PROJECT_CREATED" | "PROJECT_UPDATED" | "PROJECT_OWNER_CHANGED" | "PROJECT_ARCHIVED" | "PROJECT_UNARCHIVED" | "PROJECT_DELETED" | "PROJECT_RESTORED" | "PROJECT_PERMANENTLY_DELETED" | "PROJECT_MEMBER_ADDED" | "PROJECT_MEMBER_ROLE_CHANGED" | "PROJECT_MEMBER_REMOVED" | "TARGET_CREATED" | "TARGET_UPDATED" | "TARGET_SCOPE_APPROVED" | "TARGET_ARCHIVED" | "TARGET_UNARCHIVED" | "TARGET_DELETED" | "TARGET_RESTORED" | "TARGET_PERMANENTLY_DELETED" | "AI_PROVIDER_CREATED" | "AI_PROVIDER_UPDATED" | "AI_PROVIDER_TESTED" | "AI_MODEL_CREATED" | "AI_MODEL_UPDATED" | "AI_PROFILE_UPDATED" | "AI_POLICY_UPDATED" | "ZAP_SETTINGS_UPDATED" | "ZAP_API_KEY_REPLACED" | "ZAP_ENABLED" | "ZAP_DISABLED" | "ZAP_CONNECTION_TESTED" | "ZAP_RULES_SYNCED";
+        AuditAction: "LOGIN_SUCCESS" | "LOGIN_FAILED" | "ACCOUNT_LOCKED" | "LOGOUT" | "SESSION_REVOKED" | "SESSION_TERMINATED" | "REAUTHENTICATED" | "REAUTHENTICATION_FAILED" | "ACCESS_DENIED" | "MFA_ENABLED" | "MFA_DISABLED" | "MFA_FAILED" | "MFA_RESET" | "MFA_BACKUP_CODES_REGENERATED" | "PASSKEY_ADDED" | "PASSKEY_REMOVED" | "EMAIL_VERIFIED" | "EMAIL_CHANGE_REQUESTED" | "EMAIL_CHANGED" | "PASSWORD_CHANGED" | "PASSWORD_RESET_REQUESTED" | "PASSWORD_RESET" | "ACCOUNT_CREATED" | "ACCOUNT_UPDATED" | "ACCOUNT_SUSPENDED" | "ACCOUNT_REACTIVATED" | "ACCOUNT_DELETED" | "ACCOUNT_RESTORED" | "ACCOUNT_PERMANENTLY_DELETED" | "ROLE_CHANGED" | "SECURITY_POLICY_UPDATED" | "INVITATION_CREATED" | "INVITATION_RESENT" | "INVITATION_REVOKED" | "INVITATION_ACCEPTED" | "INVITATION_REFUSED" | "INVITATION_DELIVERY_FAILED" | "PROJECT_CREATED" | "PROJECT_UPDATED" | "PROJECT_OWNER_CHANGED" | "PROJECT_ARCHIVED" | "PROJECT_UNARCHIVED" | "PROJECT_DELETED" | "PROJECT_RESTORED" | "PROJECT_PERMANENTLY_DELETED" | "PROJECT_MEMBER_ADDED" | "PROJECT_MEMBER_ROLE_CHANGED" | "PROJECT_MEMBER_REMOVED" | "TARGET_CREATED" | "TARGET_UPDATED" | "TARGET_SCOPE_APPROVED" | "TARGET_ARCHIVED" | "TARGET_UNARCHIVED" | "TARGET_DELETED" | "TARGET_RESTORED" | "TARGET_PERMANENTLY_DELETED" | "AI_PROVIDER_CREATED" | "AI_PROVIDER_UPDATED" | "AI_PROVIDER_TESTED" | "AI_MODEL_CREATED" | "AI_MODEL_UPDATED" | "AI_PROFILE_UPDATED" | "AI_POLICY_UPDATED" | "ZAP_SETTINGS_UPDATED" | "ZAP_API_KEY_REPLACED" | "ZAP_ENABLED" | "ZAP_DISABLED" | "ZAP_CONNECTION_TESTED" | "ZAP_RULES_SYNCED" | "ZAP_POLICIES_SYNCED";
         /** @enum {string} */
         AuditOutcome: "SUCCESS" | "FAILURE" | "DENIED";
         /** @enum {string} */
-        AuditResource: "auth" | "session" | "user" | "route" | "invitation" | "project" | "target" | "security_policy" | "ai_provider" | "ai_model" | "ai_profile" | "ai_policy" | "zap_settings" | "zap_rules";
+        AuditResource: "auth" | "session" | "user" | "route" | "invitation" | "project" | "target" | "security_policy" | "ai_provider" | "ai_model" | "ai_profile" | "ai_policy" | "zap_settings" | "zap_rules" | "zap_policies";
         /** @enum {string} */
         GlobalRole: "ADMIN" | "PENTESTER" | "VIEWER";
         AuditLogDto: {
@@ -4386,6 +4520,219 @@ export interface components {
             unavailableAt: string | null;
             /** Format: date-time */
             createdAt: string;
+        };
+        /**
+         * @description Deduced from the name: ZAP does not tell.
+         * @enum {string}
+         */
+        ZapPolicySource: "ADD_ON" | "DOCKER_IMAGE" | "UNKNOWN";
+        /**
+         * @description UNAVAILABLE: ZAP no longer has it. STALE: ZAP changed since the last synchronization. INCOMPATIBLE: it enables rules that cannot run.
+         * @enum {string}
+         */
+        ZapPolicyStatus: "AVAILABLE" | "UNAVAILABLE" | "STALE" | "INCOMPATIBLE";
+        ZapPolicyListItemDto: {
+            /** Format: uuid */
+            id: string;
+            /**
+             * @description How ZAP identifies the policy. Unique.
+             * @example Dev CICD
+             */
+            name: string;
+            /** @description Official documentation. Null: it has none. */
+            description: string | null;
+            /** @description Deduced from the name: ZAP does not tell. */
+            source: components["schemas"]["ZapPolicySource"];
+            /**
+             * @description Add-on or image that ships the policy.
+             * @example scanpolicies
+             */
+            sourceName: string | null;
+            /** @description UNAVAILABLE: ZAP no longer has it. STALE: ZAP changed since the last synchronization. INCOMPATIBLE: it enables rules that cannot run. */
+            status: components["schemas"]["ZapPolicyStatus"];
+            enabledRules: number;
+            disabledRules: number;
+            /** @description Not in the catalog of rules, or no longer. */
+            missingRules: number;
+            /** @example 2.17.1 */
+            zapVersion: string;
+            /**
+             * Format: date-time
+             * @description Last time ZAP had the policy.
+             */
+            lastSyncedAt: string;
+            /**
+             * Format: date-time
+             * @description Last change of the policy itself.
+             */
+            updatedAt: string;
+        };
+        ZapPolicyStatusCountDto: {
+            /** @description UNAVAILABLE: ZAP no longer has it. STALE: ZAP changed since the last synchronization. INCOMPATIBLE: it enables rules that cannot run. */
+            status: components["schemas"]["ZapPolicyStatus"];
+            count: number;
+        };
+        ZapPolicySourceCountDto: {
+            source: components["schemas"]["ZapPolicySource"];
+            count: number;
+        };
+        ZapPolicyStatsDto: {
+            total: number;
+            /** @description Every status, also at 0. */
+            byStatus: components["schemas"]["ZapPolicyStatusCountDto"][];
+            /** @description Every source, also at 0. */
+            bySource: components["schemas"]["ZapPolicySourceCountDto"][];
+        };
+        ZapPoliciesSyncDto: {
+            /** @description Of the last attempt. Null: none with the configured ZAP. */
+            status: components["schemas"]["ZapSyncStatus"] | null;
+            /** @description Why the last attempt failed. Always null except for ADMIN. */
+            message: string | null;
+            /** Format: date-time */
+            lastAttemptAt: string | null;
+            /** Format: date-time */
+            lastSuccessAt: string | null;
+            /** @description By the last success, as what follows. */
+            added: number | null;
+            modified: number | null;
+            unavailable: number | null;
+            /** @example 2.17.1 */
+            zapVersion: string | null;
+        };
+        ZapPolicyDto: {
+            /** Format: uuid */
+            id: string;
+            /**
+             * @description How ZAP identifies the policy. Unique.
+             * @example Dev CICD
+             */
+            name: string;
+            /** @description Official documentation. Null: it has none. */
+            description: string | null;
+            /** @description Deduced from the name: ZAP does not tell. */
+            source: components["schemas"]["ZapPolicySource"];
+            /**
+             * @description Add-on or image that ships the policy.
+             * @example scanpolicies
+             */
+            sourceName: string | null;
+            /** @description UNAVAILABLE: ZAP no longer has it. STALE: ZAP changed since the last synchronization. INCOMPATIBLE: it enables rules that cannot run. */
+            status: components["schemas"]["ZapPolicyStatus"];
+            enabledRules: number;
+            disabledRules: number;
+            /** @description Not in the catalog of rules, or no longer. */
+            missingRules: number;
+            /** @example 2.17.1 */
+            zapVersion: string;
+            /**
+             * Format: date-time
+             * @description Last time ZAP had the policy.
+             */
+            lastSyncedAt: string;
+            /**
+             * Format: date-time
+             * @description Last change of the policy itself.
+             */
+            updatedAt: string;
+            /** @description SHA-256 of the configuration of its rules. */
+            configurationHash: string;
+            /** @description In ZAP at the last synchronization. */
+            available: boolean;
+            /** Format: date-time */
+            unavailableAt: string | null;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        /**
+         * @description DEFAULT: that of the policy, which the API of ZAP does not tell.
+         * @enum {string}
+         */
+        ZapAttackStrength: "DEFAULT" | "LOW" | "MEDIUM" | "HIGH" | "INSANE";
+        /**
+         * @description As above. OFF: disabled.
+         * @enum {string}
+         */
+        ZapAlertThreshold: "OFF" | "DEFAULT" | "LOW" | "MEDIUM" | "HIGH";
+        ZapPolicyAlertDto: {
+            /**
+             * Format: uuid
+             * @description In the catalog of rules.
+             */
+            id: string;
+            /** @example 40012 */
+            alertRef: string;
+            /** @example Cross Site Scripting (Reflected) */
+            name: string;
+            risk: components["schemas"]["ZapRisk"] | null;
+            /** @example 79 */
+            cweId: number | null;
+        };
+        ZapPolicyRuleDto: {
+            /** @example 40012 */
+            pluginId: number;
+            enabled: boolean;
+            /** @description DEFAULT: that of the policy, which the API of ZAP does not tell. */
+            attackStrength: components["schemas"]["ZapAttackStrength"];
+            /** @description As above. OFF: disabled. */
+            alertThreshold: components["schemas"]["ZapAlertThreshold"];
+            /** @description Rules that must run before. */
+            dependencies: number[];
+            dependenciesAvailable: boolean;
+            /** @description ZAP has the rule, says the catalog of rules. */
+            available: boolean;
+            /** @description Null, as what follows: not in the catalog of rules. */
+            name: string | null;
+            /** @example release */
+            maturity: string | null;
+            /** @example ascanrules */
+            addOnId: string | null;
+            alerts: components["schemas"]["ZapPolicyAlertDto"][];
+        };
+        /** @enum {string} */
+        ZapStaleReason: "INSTANCE_CHANGED" | "VERSION_CHANGED" | "ADD_ONS_CHANGED" | "RULES_CHANGED";
+        /**
+         * @description NOT_IN_CATALOG: the rules may need a synchronization. UNAVAILABLE: ZAP lost it.
+         * @enum {string}
+         */
+        ZapMissingReason: "NOT_IN_CATALOG" | "UNAVAILABLE";
+        ZapMissingRuleDto: {
+            /** @example 40012 */
+            pluginId: number;
+            /** @description A missing rule only matters when it is enabled. */
+            enabled: boolean;
+            /** @description NOT_IN_CATALOG: the rules may need a synchronization. UNAVAILABLE: ZAP lost it. */
+            reason: components["schemas"]["ZapMissingReason"];
+        };
+        ZapUnmetRuleDto: {
+            /** @example 40012 */
+            pluginId: number;
+            /** @description Those ZAP knows. The one it lacks has no ID. */
+            dependencies: number[];
+        };
+        ZapPolicyCompatibilityDto: {
+            /** Format: uuid */
+            policyId: string;
+            /** @description UNAVAILABLE: ZAP no longer has it. STALE: ZAP changed since the last synchronization. INCOMPATIBLE: it enables rules that cannot run. */
+            status: components["schemas"]["ZapPolicyStatus"];
+            /** @description Every enabled rule can run, says what was last read. */
+            compatible: boolean;
+            staleReasons: components["schemas"]["ZapStaleReason"][];
+            missingRules: components["schemas"]["ZapMissingRuleDto"][];
+            unmetDependencies: components["schemas"]["ZapUnmetRuleDto"][];
+            /** @description Installed rules that the policy did not have when it was read. */
+            unlistedRules: number[];
+            /**
+             * @description Of the ZAP the policy was read from.
+             * @example 2.17.1
+             */
+            zapVersion: string;
+            /**
+             * Format: date-time
+             * @description Null: never with this ZAP.
+             */
+            policiesSyncedAt: string | null;
+            /** Format: date-time */
+            rulesSyncedAt: string | null;
         };
     };
     responses: never;
@@ -9918,6 +10265,520 @@ export interface operations {
                 content: {
                     "application/json": {
                         data: components["schemas"]["ZapRuleDto"];
+                        meta: components["schemas"]["ResponseMeta"];
+                        /** @example null */
+                        error: Record<string, never> | null;
+                    };
+                };
+            };
+            /** @description BAD_REQUEST */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+            /** @description FORBIDDEN */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+            /** @description NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+            /** @description AI_SERVICE_UNAVAILABLE */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+        };
+    };
+    ZapPoliciesController_list_v1: {
+        parameters: {
+            query?: {
+                page?: number;
+                limit?: number;
+                /** @description Part of the name or of the description. */
+                search?: string;
+                source?: components["schemas"]["ZapPolicySource"];
+                status?: components["schemas"]["ZapPolicyStatus"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["ZapPolicyListItemDto"][];
+                        meta: components["schemas"]["ResponseMeta"];
+                        /** @example null */
+                        error: Record<string, never> | null;
+                    };
+                };
+            };
+            /** @description VALIDATION_ERROR */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+            /** @description FORBIDDEN */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+            /** @description AI_SERVICE_UNAVAILABLE */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+        };
+    };
+    ZapPoliciesController_stats_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["ZapPolicyStatsDto"];
+                        meta: components["schemas"]["ResponseMeta"];
+                        /** @example null */
+                        error: Record<string, never> | null;
+                    };
+                };
+            };
+            /** @description FORBIDDEN */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+            /** @description AI_SERVICE_UNAVAILABLE */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+        };
+    };
+    ZapPoliciesController_syncStatus_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["ZapPoliciesSyncDto"];
+                        meta: components["schemas"]["ResponseMeta"];
+                        /** @example null */
+                        error: Record<string, never> | null;
+                    };
+                };
+            };
+            /** @description FORBIDDEN */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+            /** @description AI_SERVICE_UNAVAILABLE */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+        };
+    };
+    ZapPoliciesController_sync_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["ZapPoliciesSyncDto"];
+                        meta: components["schemas"]["ResponseMeta"];
+                        /** @example null */
+                        error: Record<string, never> | null;
+                    };
+                };
+            };
+            /** @description FORBIDDEN */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+            /** @description NOT_FOUND: ZAP is not configured */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+            /** @description CONFLICT: ZAP is disabled, its rules were never synchronized, its settings changed meanwhile, or a synchronization is running */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+            /** @description AI_SERVICE_UNAVAILABLE */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+        };
+    };
+    ZapPoliciesController_get_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["ZapPolicyDto"];
+                        meta: components["schemas"]["ResponseMeta"];
+                        /** @example null */
+                        error: Record<string, never> | null;
+                    };
+                };
+            };
+            /** @description BAD_REQUEST */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+            /** @description FORBIDDEN */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+            /** @description NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+            /** @description AI_SERVICE_UNAVAILABLE */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+        };
+    };
+    ZapPoliciesController_rules_v1: {
+        parameters: {
+            query?: {
+                page?: number;
+                limit?: number;
+                /** @description Part of the name or of the pluginId. */
+                search?: string;
+                /** @description Whether the policy runs the rule. */
+                enabled?: boolean;
+                /** @description Whether ZAP has the rule, says the catalog of rules. */
+                available?: boolean;
+                /** @description Of one of its alerts, at least. */
+                risk?: components["schemas"]["ZapRisk"];
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["ZapPolicyRuleDto"][];
+                        meta: components["schemas"]["ResponseMeta"];
+                        /** @example null */
+                        error: Record<string, never> | null;
+                    };
+                };
+            };
+            /** @description VALIDATION_ERROR */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+            /** @description FORBIDDEN */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+            /** @description NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+            /** @description AI_SERVICE_UNAVAILABLE */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+        };
+    };
+    ZapPoliciesController_compatibility_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["ZapPolicyCompatibilityDto"];
                         meta: components["schemas"]["ResponseMeta"];
                         /** @example null */
                         error: Record<string, never> | null;

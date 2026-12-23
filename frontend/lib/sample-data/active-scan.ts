@@ -7,7 +7,6 @@ import type {
   ActiveScanPolicyDetail,
   ActiveScanPolicyRule,
   ActiveScanPolicyVersion,
-  ActiveScanPolicyVersionDiff,
   ImportOpenApiResult,
 } from "@/lib/scanning/types";
 
@@ -127,70 +126,6 @@ export const POLICIES: ActiveScanPolicyDetail[] = [
     versions: [version("apv_retired_1", 1, "ARCHIVED")],
   }),
 ];
-
-const reference = ({ id, version: number, status }: ActiveScanPolicyVersion) => ({
-  versionPublicId: id,
-  version: number,
-  status,
-});
-
-/** Two versions of one policy, compared. */
-export function comparePolicyVersions(
-  base: ActiveScanPolicyVersion,
-  target: ActiveScanPolicyVersion,
-): ActiveScanPolicyVersionDiff {
-  const scalar = (before: string, after: string) => ({
-    before,
-    after,
-    changed: before !== after,
-  });
-  const strength = scalar(
-    base.defaultAttackStrength,
-    target.defaultAttackStrength,
-  );
-  const threshold = scalar(
-    base.defaultAlertThreshold,
-    target.defaultAlertThreshold,
-  );
-  const has = (rules: ActiveScanPolicyRule[], id: string) =>
-    rules.some((item) => item.id === id);
-  const added = target.rules.filter((item) => !has(base.rules, item.id));
-  const removed = base.rules.filter((item) => !has(target.rules, item.id));
-  const changed = target.rules.flatMap((after) => {
-    const before = base.rules.find((item) => item.id === after.id);
-    return before &&
-      (before.enabled !== after.enabled ||
-        before.attackStrength !== after.attackStrength ||
-        before.alertThreshold !== after.alertThreshold)
-      ? [
-          {
-            id: after.id,
-            name: after.name,
-            category: after.category,
-            before,
-            after,
-          },
-        ]
-      : [];
-  });
-  return {
-    base: reference(base),
-    target: reference(target),
-    defaultAttackStrength: strength,
-    defaultAlertThreshold: threshold,
-    ruleCountBefore: base.ruleCount,
-    ruleCountAfter: target.ruleCount,
-    added,
-    removed,
-    changed,
-    fingerprintChanged:
-      base.inventoryFingerprint !== target.inventoryFingerprint,
-    identical:
-      !strength.changed &&
-      !threshold.changed &&
-      added.length + removed.length + changed.length === 0,
-  };
-}
 
 const guardrailVersion = (
   id: string,

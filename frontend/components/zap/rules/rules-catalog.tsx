@@ -1,7 +1,7 @@
 "use client"
 
 import * as React from "react"
-import { BookOpenCheck, RefreshCw } from "lucide-react"
+import { BookOpenCheck } from "lucide-react"
 
 import { DataCards } from "@/components/data-table/data-cards"
 import { DataTable, type Column } from "@/components/data-table/data-table"
@@ -15,18 +15,17 @@ import {
 } from "@/components/shared/badges"
 import { DateCell, RowTitle } from "@/components/shared/cells"
 import { PageHeader } from "@/components/shared/page-header"
+import { SyncButton, useCatalogSync } from "@/components/zap/catalog"
 import { RuleCard, RuleIcon } from "@/components/zap/rules/rule-card"
 import { RuleSheet } from "@/components/zap/rules/rule-sheet"
 import { RulesOverview } from "@/components/zap/rules/rules-overview"
-import { useRulesSync } from "@/components/zap/rules/use-rules-sync"
-import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { useDebounced } from "@/hooks/use-debounced"
 import { useTarget } from "@/hooks/use-target"
 import type { ZapRisk, ZapRuleItem, ZapRuleType } from "@/lib/api/models"
-import { useZapRules, useZapRuleStats } from "@/lib/api/zap-rules"
+import { useSyncZapRules, useZapRules, useZapRuleStats } from "@/lib/api/zap-rules"
 import { useSession } from "@/lib/auth/session"
-import { cn, returnFocusTo } from "@/lib/utils"
+import { returnFocusTo } from "@/lib/utils"
 
 type Availability = "AVAILABLE" | "UNAVAILABLE"
 
@@ -49,7 +48,7 @@ export function RulesCatalog() {
   const [view, setView] = React.useState<View>("table")
   const details = useTarget<ZapRuleItem>()
   const detailsTrigger = React.useRef<Element | null>(null)
-  const { sync, isSyncing } = useRulesSync()
+  const catalogSync = useCatalogSync(useSyncZapRules())
   const stats = useZapRuleStats()
 
   const list = useListState<Filters>({
@@ -73,19 +72,6 @@ export function RulesCatalog() {
     detailsTrigger.current = document.activeElement
     details.show(rule)
   }
-
-  const syncButton = (variant?: "outline") => (
-    <Button
-      size="sm"
-      variant={variant}
-      disabled={isSyncing}
-      aria-busy={isSyncing}
-      onClick={sync}
-    >
-      <RefreshCw className={cn("size-4", isSyncing && "animate-spin")} />
-      {isSyncing ? "Synchronizing…" : "Synchronize"}
-    </Button>
-  )
 
   const columns: Column<ZapRuleItem>[] = [
     {
@@ -205,7 +191,7 @@ export function RulesCatalog() {
       description: canManage
         ? "Synchronize it to read the rules installed in ZAP and their official documentation."
         : "It fills up once an administrator synchronizes it with ZAP.",
-      children: canManage ? syncButton() : undefined,
+      children: canManage ? <SyncButton {...catalogSync} /> : undefined,
     },
   }
 
@@ -216,7 +202,7 @@ export function RulesCatalog() {
         description="What the scanner looks for in your targets, and how to fix it."
       >
         <ViewToggle value={view} onChange={setView} />
-        {canManage ? syncButton("outline") : null}
+        {canManage ? <SyncButton {...catalogSync} variant="outline" /> : null}
       </PageHeader>
 
       <RulesOverview

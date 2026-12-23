@@ -12,6 +12,7 @@ import type {
   TargetScopeStatus,
   TargetStatus,
   UserStatus,
+  ZapPolicyStatus,
   ZapRisk,
   ZapRuleType,
 } from "@/lib/api/models"
@@ -148,6 +149,13 @@ export const ZapRuleTypeBadge = badgeFor<ZapRuleType>({
 
 export const AvailabilityBadge = badgeFor<"AVAILABLE" | "UNAVAILABLE">({
   AVAILABLE: "green",
+  UNAVAILABLE: "muted",
+})
+
+export const ZapPolicyStatusBadge = badgeFor<ZapPolicyStatus>({
+  AVAILABLE: "green",
+  STALE: "yellow",
+  INCOMPATIBLE: "red",
   UNAVAILABLE: "muted",
 })
 
