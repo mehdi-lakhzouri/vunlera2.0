@@ -12,6 +12,8 @@ import type {
   TargetScopeStatus,
   TargetStatus,
   UserStatus,
+  ZapRisk,
+  ZapRuleType,
 } from "@/lib/api/models"
 import { cn, humanize } from "@/lib/utils"
 
@@ -120,6 +122,33 @@ export const TargetStatusBadge = badgeFor<TargetStatus>({
 export const ScopeStatusBadge = badgeFor<TargetScopeStatus>({
   PENDING_APPROVAL: "yellow",
   APPROVED: "green",
+})
+
+const RatedRiskBadge = badgeFor<ZapRisk>({
+  HIGH: "red",
+  MEDIUM: "orange",
+  LOW: "yellow",
+  INFORMATIONAL: "sky",
+})
+
+/** Null: the documentation of the rule gives none. */
+export const ZapRiskBadge = ({ value }: { value: ZapRisk | null }) =>
+  value ? (
+    <RatedRiskBadge value={value} />
+  ) : (
+    <Badge variant="outline" className={TONES.muted}>
+      Not rated
+    </Badge>
+  )
+
+export const ZapRuleTypeBadge = badgeFor<ZapRuleType>({
+  ACTIVE: "purple",
+  PASSIVE: "blue",
+})
+
+export const AvailabilityBadge = badgeFor<"AVAILABLE" | "UNAVAILABLE">({
+  AVAILABLE: "green",
+  UNAVAILABLE: "muted",
 })
 
 export const AuditOutcomeBadge = badgeFor<AuditOutcome>({

@@ -1,3 +1,4 @@
+import * as React from "react"
 import {
   ChevronLeft,
   ChevronRight,
@@ -29,6 +30,11 @@ export function TablePagination({
 }) {
   const { page, setPage, limit, setLimit } = list
   const last = Math.max(1, Math.ceil(total / limit))
+
+  // Everything on the last page was deleted: show the one before.
+  React.useEffect(() => {
+    if (total > 0 && page > last) setPage(last)
+  }, [total, page, last, setPage])
 
   const steps = [
     { label: "First page", icon: ChevronsLeft, to: 1, disabled: page <= 1 },

@@ -2,6 +2,7 @@ import {
   Activity,
   BadgeCheck,
   Bell,
+  BookOpenCheck,
   Bug,
   Crosshair,
   FileText,
@@ -63,6 +64,12 @@ export const MAIN_NAV: readonly NavItem[] = [
     label: "OWASP ZAP",
     icon: Radar,
     tour: "The scanner that explores and tests your targets, and what it can do.",
+  },
+  {
+    href: "/zap-rules",
+    label: "ZAP Rules",
+    icon: BookOpenCheck,
+    tour: "Every weakness the scanner looks for, with its risk and how to fix it.",
   },
   {
     href: "/notifications",

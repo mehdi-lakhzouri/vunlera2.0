@@ -18,11 +18,8 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card"
-import { Skeleton } from "@/components/ui/skeleton"
 import type { ProjectSummary } from "@/lib/api/models"
 import { cn, formatRelativeTime, humanize } from "@/lib/utils"
-
-const GRID = "grid gap-4 md:grid-cols-2 xl:grid-cols-3"
 
 /** Their place in the project, or null when they only see its summary. */
 export const placeIn = ({
@@ -31,44 +28,7 @@ export const placeIn = ({
 }: Pick<ProjectSummary, "isOwner" | "memberRole">) =>
   isOwner ? "Owner" : memberRole ? humanize(memberRole) : null
 
-export function ProjectCards({
-  projects,
-  isStale,
-  actions,
-  canOpen,
-}: {
-  /** Undefined while loading. */
-  projects?: ProjectSummary[]
-  isStale: boolean
-  actions: (project: ProjectSummary) => Action[]
-  canOpen: (project: ProjectSummary) => boolean
-}) {
-  if (!projects) {
-    return (
-      <div className={GRID} aria-busy="true">
-        {Array.from({ length: 6 }, (_, index) => (
-          <Skeleton key={index} className="h-56 rounded-3xl" />
-        ))}
-      </div>
-    )
-  }
-
-  return (
-    <ul className={cn(GRID, "stagger-pop", isStale && "opacity-60")}>
-      {projects.map((project) => (
-        <li key={project.id}>
-          <ProjectCard
-            project={project}
-            actions={actions(project)}
-            canOpen={canOpen(project)}
-          />
-        </li>
-      ))}
-    </ul>
-  )
-}
-
-function ProjectCard({
+export function ProjectCard({
   project,
   actions,
   canOpen,

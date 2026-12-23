@@ -17,10 +17,12 @@ interface Row {
 function List({
   rows,
   error = null,
+  total = 25,
   onParams,
 }: {
   rows?: Row[];
   error?: unknown;
+  total?: number;
   onParams?: (params: object) => void;
 }) {
   const list = useListState<{ role: string | undefined }, "name">({
@@ -46,7 +48,7 @@ function List({
           meta: {
             requestId: "r",
             timestamp: "t",
-            pagination: { page: 1, limit: 10, total: 25, totalPages: 3 },
+            pagination: { page: 1, limit: 10, total, totalPages: 3 },
           } as never,
         },
         error,
@@ -100,6 +102,17 @@ it("lets the API sort and paginate, from page 1 after a change", () => {
   expect(
     screen.getByRole("columnheader", { name: "Name" }).getAttribute("aria-sort"),
   ).toBe("ascending");
+});
+
+it("goes back a page when the last one is emptied", () => {
+  const onParams = vi.fn();
+  const ann = { id: "1", name: "Ann" };
+  const { rerender } = render(<List rows={[ann]} total={11} onParams={onParams} />);
+  fireEvent.click(screen.getByRole("button", { name: /next page/i }));
+  expect(onParams).toHaveBeenLastCalledWith(expect.objectContaining({ page: 2 }));
+
+  rerender(<List rows={[]} total={10} onParams={onParams} />);
+  expect(onParams).toHaveBeenLastCalledWith(expect.objectContaining({ page: 1 }));
 });
 
 it("moves between the menus of the rows, and stays there after a deletion", () => {

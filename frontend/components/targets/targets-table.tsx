@@ -1,7 +1,7 @@
 "use client"
 
 import { useRouter } from "next/navigation"
-import { Crosshair, Eye, Plus } from "lucide-react"
+import { Archive, Crosshair, Eye, Plus, RotateCcw, Trash2 } from "lucide-react"
 
 import { DataTable, type Column } from "@/components/data-table/data-table"
 import { FilterSelect } from "@/components/data-table/filter-select"
@@ -47,10 +47,14 @@ export function TargetsTable({ project }: { project: ProjectSummary }) {
   const router = useRouter()
   const {
     canEdit,
+    canDelete,
     canSeeDeleted,
     dialogs,
     actionsFor,
     actionsForDeleted,
+    archiveTargets,
+    deleteTargets,
+    restoreTargets,
     createTarget,
   } = useTargetActions({ project })
 
@@ -134,6 +138,46 @@ export function TargetsTable({ project }: { project: ProjectSummary }) {
     },
   ]
 
+  /** What can be done to the selected targets at once. */
+  const bulkActions = (targets: TargetSummary[]) => {
+    if (deleted) {
+      return (
+        <Button
+          variant="outline"
+          size="sm"
+          className="h-9"
+          onClick={() => restoreTargets(targets)}
+        >
+          <RotateCcw className="size-4" /> Restore
+        </Button>
+      )
+    }
+    const active = targets.filter((target) => target.status === "ACTIVE")
+    return (
+      <>
+        <Button
+          variant="outline"
+          size="sm"
+          className="h-9"
+          disabled={active.length === 0}
+          onClick={() => archiveTargets(active)}
+        >
+          <Archive className="size-4" /> Archive
+        </Button>
+        {canDelete ? (
+          <Button
+            variant="destructive"
+            size="sm"
+            className="h-9"
+            onClick={() => deleteTargets(targets)}
+          >
+            <Trash2 className="size-4" /> Delete
+          </Button>
+        ) : null}
+      </>
+    )
+  }
+
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -156,6 +200,9 @@ export function TargetsTable({ project }: { project: ProjectSummary }) {
         searchLabel="Search by name or address"
         onRowClick={open}
         canOpenRow={() => !deleted}
+        bulkActions={
+          (deleted ? canDelete : canEdit) ? bulkActions : undefined
+        }
         filters={
           <>
             <FilterSelect

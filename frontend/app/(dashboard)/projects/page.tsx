@@ -6,18 +6,16 @@ import {
   Eye,
   FolderKanban,
   FolderOpen,
-  LayoutGrid,
   Plus,
-  Table2,
   Trash2,
 } from "lucide-react"
 
+import { DataCards } from "@/components/data-table/data-cards"
 import { DataTable, type Column } from "@/components/data-table/data-table"
 import { FilterSelect } from "@/components/data-table/filter-select"
-import { ListToolbar } from "@/components/data-table/list-toolbar"
-import { TablePagination } from "@/components/data-table/table-pagination"
 import { useListState } from "@/components/data-table/use-list-state"
-import { placeIn, ProjectCards, Tags } from "@/components/projects/project-cards"
+import { ViewToggle, type View } from "@/components/data-table/view-toggle"
+import { placeIn, ProjectCard, Tags } from "@/components/projects/project-cards"
 import { CreateProjectDialog } from "@/components/projects/project-forms"
 import { ProjectSheet } from "@/components/projects/project-sheet"
 import { useProjectActions } from "@/components/projects/use-project-actions"
@@ -28,11 +26,8 @@ import {
   ProjectVisibilityBadge,
 } from "@/components/shared/badges"
 import { DateCell, RowTitle } from "@/components/shared/cells"
-import { EmptyState, NoMatch } from "@/components/shared/empty-state"
-import { LoadError } from "@/components/shared/load-error"
 import { PageHeader } from "@/components/shared/page-header"
 import { Button } from "@/components/ui/button"
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { useTarget } from "@/hooks/use-target"
 import type {
   ProjectPriority,
@@ -61,7 +56,7 @@ const SORTABLE: SortField[] = ["name", "createdAt", "updatedAt"]
 export default function ProjectsPage() {
   const details = useTarget<ProjectSummary>()
   const detailsTrigger = React.useRef<Element | null>(null)
-  const [view, setView] = React.useState("table")
+  const [view, setView] = React.useState<View>("table")
   const [creating, setCreating] = React.useState(false)
   const {
     dialogs,
@@ -205,7 +200,15 @@ export default function ProjectsPage() {
       ? "Create your first security testing project to get started."
       : "An administrator adds you to the projects you work on.",
   }
-  const shared = { list, filters, searchLabel: "Search by name" }
+  const shared = {
+    label: "Projects",
+    query,
+    list,
+    filters,
+    empty,
+    getRowId: ({ id }: ProjectSummary) => id,
+    searchLabel: "Search by name",
+  }
 
   return (
     <div className="flex flex-col gap-6">
@@ -217,22 +220,7 @@ export default function ProjectsPage() {
             : "Projects you can access."
         }
       >
-        <ToggleGroup
-          type="single"
-          value={view}
-          onValueChange={(value) => value && setView(value)}
-          variant="outline"
-          size="sm"
-          spacing={0}
-          aria-label="View"
-        >
-          <ToggleGroupItem value="table" aria-label="Table">
-            <Table2 className="size-4" />
-          </ToggleGroupItem>
-          <ToggleGroupItem value="cards" aria-label="Cards">
-            <LayoutGrid className="size-4" />
-          </ToggleGroupItem>
-        </ToggleGroup>
+        <ViewToggle value={view} onChange={setView} />
         {canManage ? (
           <Button size="sm" onClick={() => setCreating(true)}>
             <Plus className="size-4" /> New project
@@ -243,12 +231,8 @@ export default function ProjectsPage() {
       {view === "table" ? (
         <DataTable
           {...shared}
-          label="Projects"
           columns={columns}
-          getRowId={({ id }) => id}
-          query={query}
           sortable={SORTABLE}
-          empty={empty}
           onRowClick={openDetails}
           canOpenRow={canOpen}
           bulkActions={
@@ -283,32 +267,15 @@ export default function ProjectsPage() {
           }
         />
       ) : (
-        <div className="flex flex-col gap-4">
-          <ListToolbar {...shared} />
-          {query.error && !query.data ? (
-            <LoadError
-              error={query.error}
-              onRetry={() => void query.refetch()}
-            />
-          ) : query.data?.data.length === 0 ? (
-            list.isFiltered ? (
-              <NoMatch onClear={list.reset} />
-            ) : (
-              <EmptyState {...empty} />
-            )
-          ) : (
-            <ProjectCards
-              projects={query.data?.data}
-              isStale={query.isPlaceholderData}
-              actions={actions}
-              canOpen={canOpen}
+        <DataCards {...shared}>
+          {(project) => (
+            <ProjectCard
+              project={project}
+              actions={actions(project)}
+              canOpen={canOpen(project)}
             />
           )}
-          <TablePagination
-            list={list}
-            total={query.data?.meta.pagination?.total ?? 0}
-          />
-        </div>
+        </DataCards>
       )}
 
       {details.target ? (
