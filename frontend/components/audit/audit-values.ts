@@ -27,6 +27,7 @@ export const AUDIT_RESOURCES = valuesOf<AuditResource>({
   ai_policy: true,
   target: true,
   zap_settings: true,
+  zap_rules: true,
 });
 
 export const AUDIT_ACTIONS = valuesOf<AuditAction>({
@@ -98,4 +99,5 @@ export const AUDIT_ACTIONS = valuesOf<AuditAction>({
   ZAP_ENABLED: true,
   ZAP_DISABLED: true,
   ZAP_CONNECTION_TESTED: true,
+  ZAP_RULES_SYNCED: true,
 });

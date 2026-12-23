@@ -66,6 +66,11 @@ export type ZapSettings = Schemas["ZapSettingsDto"];
 export type ZapCapabilityName = Schemas["ZapCapabilityName"];
 export type ZapCapability = Schemas["ZapCapabilityDto"];
 export type ZapAddOn = Schemas["ZapAddOnDto"];
+export type ZapRuleType = Schemas["ZapRuleType"];
+export type ZapRisk = Schemas["ZapRisk"];
+export type ZapRuleItem = Schemas["ZapRuleListItemDto"];
+export type ZapRule = Schemas["ZapRuleDto"];
+export type ZapRuleStats = Schemas["ZapRuleStatsDto"];
 
 /** Query string of an operation, by its Swagger id. */
 export type QueryOf<Id extends keyof operations> = NonNullable<

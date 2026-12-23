@@ -19,11 +19,14 @@ import { Skeleton } from "@/components/ui/skeleton"
 import type { ProjectSummary, TargetSummary } from "@/lib/api/models"
 import {
   useArchiveTarget,
+  useArchiveTargets,
   useCreateTarget,
   useDeleteTarget,
   useDeleteTargetPermanently,
+  useDeleteTargets,
   useProjectTarget,
   useRestoreTarget,
+  useRestoreTargets,
   useUnarchiveTarget,
   useUpdateTarget,
 } from "@/lib/api/targets"
@@ -67,14 +70,48 @@ export function useTargetActions({
 
   const create = useCreateTarget()
   const archive = useArchiveTarget()
+  const archiveAll = useArchiveTargets()
   const unarchive = useUnarchiveTarget()
   const remove = useDeleteTarget()
+  const removeAll = useDeleteTargets()
   const restore = useRestoreTarget()
+  const restoreAll = useRestoreTargets()
   const purge = useDeleteTargetPermanently()
+
+  const deleteTarget = (target: TargetSummary) =>
+    remove.mutate(target, { onSuccess: onGone })
+
+  const archiveTargets = (targets: TargetSummary[]) => {
+    const [first] = targets
+    const one = targets.length === 1
+    confirm({
+      icon: Archive,
+      title: `Archive ${one ? first.name : `${targets.length} targets`}?`,
+      description:
+        "An archived target is read-only and cannot be tested. You can make it active again later.",
+      confirmLabel: "Archive",
+      onConfirm: () =>
+        one ? archive.mutate(first) : archiveAll.mutate(targets),
+    })
+  }
+
+  const deleteTargets = (targets: TargetSummary[]) => {
+    const [first] = targets
+    const one = targets.length === 1
+    confirm({
+      icon: Trash2,
+      title: `Delete ${one ? first.name : `${targets.length} targets`}?`,
+      description: one
+        ? "It leaves the project at once. You can restore it from the deleted targets."
+        : "They leave the project at once. You can restore them from the deleted targets.",
+      confirmLabel: "Delete",
+      destructive: true,
+      onConfirm: () => (one ? deleteTarget(first) : removeAll.mutate(targets)),
+    })
+  }
 
   function actionsFor(target: TargetSummary): Action[] {
     const { canEdit, canDelete } = rights
-    const deleteTarget = () => remove.mutate(target, { onSuccess: onGone })
     const deletion: Action[] = canDelete
       ? [
           {
@@ -82,17 +119,8 @@ export function useTargetActions({
             icon: Trash2,
             shortcut: "Delete",
             destructive: true,
-            onHold: deleteTarget,
-            onSelect: () =>
-              confirm({
-                icon: Trash2,
-                title: `Delete ${target.name}?`,
-                description:
-                  "It leaves the project at once. You can restore it from the deleted targets.",
-                confirmLabel: "Delete",
-                destructive: true,
-                onConfirm: deleteTarget,
-              }),
+            onHold: () => deleteTarget(target),
+            onSelect: () => deleteTargets([target]),
           },
         ]
       : []
@@ -119,15 +147,7 @@ export function useTargetActions({
         label: "Archive",
         icon: Archive,
         shortcut: "A",
-        onSelect: () =>
-          confirm({
-            icon: Archive,
-            title: `Archive ${target.name}?`,
-            description:
-              "An archived target is read-only and cannot be tested. You can make it active again later.",
-            confirmLabel: "Archive",
-            onConfirm: () => archive.mutate(target),
-          }),
+        onSelect: () => archiveTargets([target]),
       },
       ...deletion,
     ]
@@ -190,6 +210,9 @@ export function useTargetActions({
     dialogs,
     actionsFor,
     actionsForDeleted,
+    archiveTargets,
+    deleteTargets,
+    restoreTargets: (targets: TargetSummary[]) => restoreAll.mutate(targets),
     createTarget: () => setForm("new"),
   }
 }
