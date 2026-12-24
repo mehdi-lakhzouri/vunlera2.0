@@ -25,16 +25,17 @@ import {
   SidebarMenuItem,
   useSidebar,
 } from "@/components/ui/sidebar"
+import { navPart } from "@/hooks/use-nav-layout"
 import { useSession } from "@/lib/auth/session"
 import {
   isCurrent,
-  SIDEBAR_NAV,
-  visibleItems,
+  MAIN_NAV,
+  visibleGroups,
   type NavGroup,
 } from "@/lib/navigation"
 import { cn } from "@/lib/utils"
 
-function SidebarSection({ label, items }: NavGroup) {
+function SidebarSection({ label, items, folded }: NavGroup) {
   const pathname = usePathname()
   const { state, isMobile, setOpenMobile } = useSidebar()
 
@@ -43,7 +44,10 @@ function SidebarSection({ label, items }: NavGroup) {
       <SidebarGroup>
         {state === "expanded" || isMobile ? (
           <SidebarGroupLabel asChild>
-            <CollapsibleTrigger className="group/trigger flex w-full items-center justify-between transition-colors hover:text-foreground">
+            <CollapsibleTrigger
+              {...(folded ? navPart(label) : null)}
+              className="group/trigger flex w-full items-center justify-between transition-colors hover:text-foreground"
+            >
               {label}
               <ChevronDown className="size-3.5 text-muted-foreground transition-transform duration-200 group-data-[state=open]/trigger:rotate-180" />
             </CollapsibleTrigger>
@@ -60,6 +64,7 @@ function SidebarSection({ label, items }: NavGroup) {
                     tooltip={item.label}
                   >
                     <Link
+                      {...navPart(item.href)}
                       href={item.href}
                       aria-current={isCurrent(item, pathname) ? "page" : undefined}
                       onClick={() => setOpenMobile(false)}
@@ -82,10 +87,6 @@ export function AppSidebar() {
   const { state, isMobile } = useSidebar()
   const { user, can } = useSession()
   const isCollapsed = state === "collapsed" && !isMobile
-  const sections = SIDEBAR_NAV.map(({ label, items }) => ({
-    label,
-    items: visibleItems(items, can),
-  })).filter(({ items }) => items.length > 0)
 
   return (
     <Sidebar collapsible="icon" variant="inset">
@@ -99,6 +100,7 @@ export function AppSidebar() {
               className="[&_svg]:size-auto"
             >
               <Link
+                {...navPart("logo")}
                 href="/dashboard"
                 aria-label="Vunlera IA dashboard"
                 className={cn(
@@ -114,7 +116,7 @@ export function AppSidebar() {
       </SidebarHeader>
 
       <SidebarContent className="gap-0">
-        {sections.map((section) => (
+        {visibleGroups(MAIN_NAV, can).map((section) => (
           <SidebarSection key={section.label} {...section} />
         ))}
       </SidebarContent>

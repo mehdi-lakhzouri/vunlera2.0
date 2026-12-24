@@ -51,13 +51,18 @@ export interface NavItem extends Restricted {
   icon: LucideIcon;
   /** The parts of the page. The first one opens by default. */
   tabs?: readonly NavTab[];
-  /** One short, concrete line for the guided tour. Without it, no step. */
+  /**
+   * One short, concrete line, for the guided tour and the menus of the top bar.
+   * Without it, no step.
+   */
   tour?: string;
 }
 
 export interface NavGroup {
   label: string;
   items: readonly NavItem[];
+  /** Across the top, its pages are in a menu: they are opened less often. */
+  folded?: boolean;
 }
 
 export const ZAP_PAGE: NavItem = {
@@ -142,8 +147,8 @@ export const ADMIN_NAV: readonly NavItem[] = [
   },
 ];
 
-/** The sidebar. */
-export const SIDEBAR_NAV: readonly NavGroup[] = [
+/** The sidebar, or the bar across the top. */
+export const MAIN_NAV: readonly NavGroup[] = [
   {
     label: "Workspace",
     items: [
@@ -168,7 +173,7 @@ export const SIDEBAR_NAV: readonly NavGroup[] = [
     ],
   },
   { label: "Engines", items: [ZAP_PAGE, AI_PAGE] },
-  { label: "Administration", items: ADMIN_NAV },
+  { label: "Administration", items: ADMIN_NAV, folded: true },
 ];
 
 /** Reached from the top bar: the bell and the account menu. */
@@ -190,7 +195,7 @@ export const SCANNING_NAV: readonly NavItem[] = [
 ];
 
 /** What the command menu offers. */
-export const MENU_GROUPS: readonly NavGroup[] = [...SIDEBAR_NAV, ACCOUNT_NAV];
+export const MENU_GROUPS: readonly NavGroup[] = [...MAIN_NAV, ACCOUNT_NAV];
 
 /** Every page, to name the one that is open. */
 export const ALL_GROUPS: readonly NavGroup[] = [
@@ -219,6 +224,12 @@ export const visibleItems = <Item extends Restricted>(
   items: readonly Item[],
   can: Can,
 ) => items.filter(({ permission }) => !permission || can(permission));
+
+/** Without the groups that this user cannot open at all. */
+export const visibleGroups = (groups: readonly NavGroup[], can: Can) =>
+  groups
+    .map((group) => ({ ...group, items: visibleItems(group.items, can) }))
+    .filter(({ items }) => items.length > 0);
 
 export const tabHref = ({ href }: NavItem, tab: string) => `${href}?tab=${tab}`;
 

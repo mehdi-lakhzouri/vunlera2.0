@@ -10,7 +10,8 @@ export function Providers({ children }: { children: React.ReactNode }) {
     <ThemeProvider>
       <TooltipProvider delayDuration={200}>
         <SessionProvider>{children}</SessionProvider>
-        <Toaster position="top-right" richColors closeButton />
+        {/* Below the top bar, which may hold the menu. */}
+        <Toaster position="top-right" offset={{ top: 64 }} richColors closeButton />
       </TooltipProvider>
     </ThemeProvider>
   );
