@@ -11,7 +11,8 @@ from sqlalchemy.pool import NullPool
 
 # Every module that defines tables is imported here, to register them on Base.
 import app.ai.tables  # pyright: ignore[reportUnusedImport]
-import app.integrations.zap.tables  # noqa: F401  # pyright: ignore[reportUnusedImport]
+import app.integrations.zap.tables  # pyright: ignore[reportUnusedImport]
+import app.modules.auth_profiles.tables  # noqa: F401  # pyright: ignore[reportUnusedImport]
 from app.core.config import load_migration_settings
 from app.core.database import Base, async_url
 
