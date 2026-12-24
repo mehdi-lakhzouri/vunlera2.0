@@ -3,7 +3,7 @@
 import type { Control } from "react-hook-form"
 import { KeyRound, UserRound, type LucideIcon } from "lucide-react"
 
-import { FormField } from "@/components/forms/fields"
+import { FormField, type FieldNeed } from "@/components/forms/fields"
 import {
   InputGroup,
   InputGroupAddon,
@@ -23,6 +23,8 @@ interface Props {
   control: Control<AuthProfileValues>
   icon: LucideIcon
   label: string
+  need: FieldNeed
+  info: React.ReactNode
   description?: string
 }
 

@@ -14,6 +14,7 @@ import {
   TextField,
 } from "@/components/forms/fields"
 import { FormDialog } from "@/components/shared/form-dialog"
+import { InfoTip } from "@/components/shared/info-tip"
 import { useReplaceAuthCredentials } from "@/lib/api/auth-profiles"
 import type { AuthMethod, AuthProfile } from "@/lib/api/models"
 import {
@@ -41,7 +42,15 @@ export function CredentialFields<T extends CredentialValues>({
           name={named("cookies")}
           icon={Cookie}
           label="Session cookies"
-          description="In your browser, sign in, open the developer tools, then copy the Cookie header of a request. They stop working when that session ends."
+          need="required"
+          info={
+            <InfoTip label="About the session cookies">
+              In your browser, sign in, press F12, open the Network tab, select a
+              request and copy its Cookie header. They stop working when that
+              session ends.
+            </InfoTip>
+          }
+          description="Like name=value; other=value."
           placeholder="SESSIONID=…; other=…"
           autoComplete="off"
           spellCheck={false}
@@ -53,6 +62,13 @@ export function CredentialFields<T extends CredentialValues>({
             name={named("username")}
             icon={UserRound}
             label="User name"
+            need="required"
+            info={
+              <InfoTip label="About the user name">
+                What is typed in the application to sign in: a name or an e-mail
+                address.
+              </InfoTip>
+            }
             autoComplete="off"
             spellCheck={false}
             maxLength={200}
@@ -62,6 +78,13 @@ export function CredentialFields<T extends CredentialValues>({
             name={named("password")}
             icon={KeyRound}
             label="Password"
+            need="required"
+            info={
+              <InfoTip label="About the password">
+                Encrypted when it is saved. Nobody can read it again, only replace
+                it.
+              </InfoTip>
+            }
             // Not the usual dots, which look like a saved one.
             placeholder=""
             autoComplete="new-password"
@@ -73,6 +96,7 @@ export function CredentialFields<T extends CredentialValues>({
         control={control}
         name={named("dedicatedAccount")}
         label="This account only exists for tests"
+        need="required"
         description="ZAP can read the password during a test, and keeps it if its cleanup fails. Never use the account of a real person."
       />
     </>

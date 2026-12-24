@@ -51,6 +51,19 @@ interface BaseProps<T extends FieldValues> {
 interface LabelledProps<T extends FieldValues> extends BaseProps<T> {
   /** Before the label, for the eye only. */
   icon?: LucideIcon;
+  /** Says whether the field may stay empty. Undefined: says nothing. */
+  need?: FieldNeed;
+}
+
+export type FieldNeed = "required" | "optional";
+
+/** Explains the marks of `need`, once per form. */
+export function RequiredNote() {
+  return (
+    <p className="text-xs text-muted-foreground">
+      <span className="text-destructive">*</span> Required
+    </p>
+  );
 }
 
 /** Around the label. */
@@ -69,6 +82,7 @@ interface FormFieldProps<T extends FieldValues>
       id: string;
       "aria-invalid": boolean;
       "aria-describedby": string | undefined;
+      "aria-required"?: true;
     },
   ) => React.ReactNode;
 }
@@ -79,6 +93,7 @@ export function FormField<T extends FieldValues>({
   name,
   icon: Icon,
   label,
+  need,
   description,
   className,
   info,
@@ -105,6 +120,13 @@ export function FormField<T extends FieldValues>({
                 ) : null}
                 {label}
               </FieldLabel>
+              {need === "required" ? (
+                <span className="text-destructive" aria-hidden="true">
+                  *
+                </span>
+              ) : need === "optional" ? (
+                <span className="text-xs text-muted-foreground">Optional</span>
+              ) : null}
               {info}
             </div>
             {action}
@@ -113,6 +135,7 @@ export function FormField<T extends FieldValues>({
             ...field,
             id,
             "aria-invalid": invalid,
+            ...(need === "required" && { "aria-required": true as const }),
             "aria-describedby":
               [description && hintId, invalid && errorId]
                 .filter(Boolean)
@@ -140,12 +163,14 @@ export function TextField<T extends FieldValues>({
   name,
   icon,
   label,
+  need,
   description,
+  info,
   className,
   ...input
-}: LabelledProps<T> & NativeProps<"input", T>) {
+}: LabelledProps<T> & Pick<Extras, "info"> & NativeProps<"input", T>) {
   return (
-    <FormField {...{ control, name, icon, label, description }}>
+    <FormField {...{ control, name, icon, label, need, description, info }}>
       {(field) => (
         <Input {...input} {...field} className={cn("h-10", className)} />
       )}
@@ -158,11 +183,13 @@ export function TextareaField<T extends FieldValues>({
   name,
   icon,
   label,
+  need,
   description,
+  info,
   ...input
-}: LabelledProps<T> & NativeProps<"textarea", T>) {
+}: LabelledProps<T> & Pick<Extras, "info"> & NativeProps<"textarea", T>) {
   return (
-    <FormField {...{ control, name, icon, label, description }}>
+    <FormField {...{ control, name, icon, label, need, description, info }}>
       {(field) => <Textarea {...input} {...field} />}
     </FormField>
   );
@@ -173,6 +200,7 @@ export function PasswordField<T extends FieldValues>({
   name,
   icon,
   label,
+  need,
   description,
   info,
   action,
@@ -181,7 +209,7 @@ export function PasswordField<T extends FieldValues>({
 }: LabelledProps<T> & Extras & NativeProps<"input", T>) {
   const [visible, setVisible] = React.useState(false);
   return (
-    <FormField {...{ control, name, icon, label, description, info, action }}>
+    <FormField {...{ control, name, icon, label, need, description, info, action }}>
       {(field) => (
         <div className="relative">
           <Input
@@ -298,9 +326,10 @@ export function CheckboxField<T extends FieldValues>({
   control,
   name,
   label,
+  need,
   description,
   disabled,
-}: BaseProps<T> & { disabled?: boolean }) {
+}: BaseProps<T> & { need?: FieldNeed; disabled?: boolean }) {
   const id = React.useId();
   return (
     <Controller
@@ -315,14 +344,20 @@ export function CheckboxField<T extends FieldValues>({
             {...field}
             id={id}
             disabled={disabled}
+            aria-required={need === "required" || undefined}
             aria-invalid={invalid}
             aria-describedby={invalid ? `${id}-error` : undefined}
             checked={value}
             onCheckedChange={(checked) => onChange(checked === true)}
           />
           <FieldContent>
-            <FieldLabel htmlFor={id} className="font-normal">
+            <FieldLabel htmlFor={id} className="gap-1.5 font-normal">
               {label}
+              {need === "required" ? (
+                <span className="text-destructive" aria-hidden="true">
+                  *
+                </span>
+              ) : null}
             </FieldLabel>
             {description ? (
               <FieldDescription className="text-xs">{description}</FieldDescription>

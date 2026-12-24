@@ -5,7 +5,7 @@ import { flushSync } from "react-dom"
 import type { FieldValues, Path, UseFormReturn } from "react-hook-form"
 import { ArrowLeft, ArrowRight, Check, type LucideIcon } from "lucide-react"
 
-import { FormAlert, SubmitButton } from "@/components/forms/fields"
+import { FormAlert, RequiredNote, SubmitButton } from "@/components/forms/fields"
 import { FormDialog } from "@/components/shared/form-dialog"
 import { Button } from "@/components/ui/button"
 import { FieldLegend, FieldSet } from "@/components/ui/field"
@@ -35,6 +35,7 @@ export function StepsDialog<T extends FieldValues>({
   className,
   submitLabel,
   keepsSize = false,
+  marksRequired = false,
   notice,
   onSubmit,
   onRefused,
@@ -49,6 +50,8 @@ export function StepsDialog<T extends FieldValues>({
   submitLabel: string
   /** For steps of a similar length: the dialog is as high as the longest. */
   keepsSize?: boolean
+  /** The fields say their `need`: explains the mark under each step. */
+  marksRequired?: boolean
   /** What saving entails, under every step. */
   notice?: React.ReactNode
   onSubmit: (values: T) => Promise<unknown>
@@ -234,6 +237,7 @@ export function StepsDialog<T extends FieldValues>({
               {question ?? title}
             </FieldLegend>
             {content}
+            {marksRequired ? <RequiredNote /> : null}
           </FieldSet>
         ))}
       </div>

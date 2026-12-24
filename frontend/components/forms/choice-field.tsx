@@ -1,7 +1,7 @@
 import type { Control, FieldPath, FieldValues } from "react-hook-form"
 import type { LucideIcon } from "lucide-react"
 
-import { FormField } from "@/components/forms/fields"
+import { FormField, type FieldNeed } from "@/components/forms/fields"
 import {
   Field,
   FieldContent,
@@ -26,6 +26,7 @@ export function ChoiceField<T extends FieldValues>({
   name,
   icon,
   label,
+  need,
   info,
   choices,
   onChoose,
@@ -34,13 +35,14 @@ export function ChoiceField<T extends FieldValues>({
   name: FieldPath<T>
   icon?: LucideIcon
   label: string
+  need?: FieldNeed
   info?: React.ReactNode
   choices: readonly Choice[]
   /** Once the form holds the new choice. */
   onChoose?: (value: string) => void
 }) {
   return (
-    <FormField {...{ control, name, icon, label, info }}>
+    <FormField {...{ control, name, icon, label, need, info }}>
       {({ value: chosen, onChange, ...field }) => (
         <RadioGroup
           {...field}

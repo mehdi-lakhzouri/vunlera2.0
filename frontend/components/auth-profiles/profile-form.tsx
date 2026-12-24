@@ -36,8 +36,13 @@ import {
 } from "@/components/auth-profiles/profile-inputs"
 import { methodIn, unavailability } from "@/components/auth-profiles/readiness"
 import { ChoiceField, type Choice } from "@/components/forms/choice-field"
-import { showErrors, TextareaField, TextField } from "@/components/forms/fields"
+import {
+  showErrors,
+  TextareaField,
+  TextField,
+} from "@/components/forms/fields"
 import { StepsDialog } from "@/components/forms/steps-dialog"
+import { InfoTip } from "@/components/shared/info-tip"
 import { MoreOptions } from "@/components/shared/more-options"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Badge } from "@/components/ui/badge"
@@ -149,6 +154,7 @@ export function AuthProfileForm({
       description={`How ZAP signs in to ${target.name}, and how to be sure that it did.`}
       submitLabel={profile ? "Save changes" : "Create profile"}
       className="sm:max-w-2xl"
+      marksRequired
       onSubmit={(values) => onSubmit(toAuthProfileBody(target, values, !profile))}
       onRefused={(error) =>
         showErrors(error, form.setError, ["name", "role", "testIdentity"], {
@@ -185,6 +191,14 @@ export function AuthProfileForm({
                 control={control}
                 name="method"
                 label="Method"
+                need="required"
+                info={
+                  <InfoTip label="About the method">
+                    How ZAP gives the account to the application. If you hesitate,
+                    sign in yourself with the Network tab of your browser open, and
+                    look at what is sent.
+                  </InfoTip>
+                }
                 // The mistakes of a method say nothing about another one.
                 onChoose={() => form.clearErrors(SIGN_IN_FIELDS)}
                 choices={METHOD_VALUES.map((value) => ({
@@ -247,8 +261,14 @@ export function AuthProfileForm({
                     control={control}
                     name="realm"
                     icon={Tag}
-                    label="Realm (optional)"
-                    description="The name that the pop-up shows. Empty: any."
+                    label="Realm"
+                    need="optional"
+                    info={
+                      <InfoTip label="About the realm">
+                        The name of the protected area, shown by the pop-up of the
+                        browser. Leave it empty to accept any.
+                      </InfoTip>
+                    }
                     maxLength={120}
                     autoComplete="off"
                   />
@@ -262,6 +282,15 @@ export function AuthProfileForm({
                     origin={origin}
                     icon={Link2}
                     label={hasBrowser(method) ? "Login page" : "Login address"}
+                    need="required"
+                    info={
+                      <InfoTip label="About the login address">
+                        For a browser, the page that a person sees. For a form or
+                        JSON, the address that receives the account, often a
+                        different one: /login shows the page, and /api/login
+                        receives it.
+                      </InfoTip>
+                    }
                     description={
                       hasBrowser(method)
                         ? "The page that shows the fields. You can paste the whole address."
@@ -278,7 +307,14 @@ export function AuthProfileForm({
                     control={control}
                     name="hint"
                     icon={MessageSquareText}
-                    label="Hint for the model (optional)"
+                    label="Hint for the model"
+                    need="optional"
+                    info={
+                      <InfoTip label="About the hint">
+                        Helps the model when the fields are hidden behind a menu or
+                        a button.
+                      </InfoTip>
+                    }
                     description="Sent to the model. Never write a user name or a password here."
                     placeholder="Example: open the menu at the top right to see the form"
                     maxLength={300}
@@ -305,6 +341,13 @@ export function AuthProfileForm({
                     name="waitSeconds"
                     icon={Hourglass}
                     label="Seconds to wait for the page"
+                    need="required"
+                    info={
+                      <InfoTip label="About the wait">
+                        How long Firefox waits for the login page before it looks
+                        for the fields.
+                      </InfoTip>
+                    }
                     description="Raise it if the application is slow to show its fields."
                     type="number"
                     min={1}
@@ -320,6 +363,14 @@ export function AuthProfileForm({
                   name="formBody"
                   icon={Braces}
                   label="What the form sends"
+                  need="required"
+                  info={
+                    <InfoTip label="About what the form sends">
+                      The names on the left of each equal sign belong to the
+                      application: copy them exactly. The two placeholders receive
+                      the test account.
+                    </InfoTip>
+                  }
                   description="Change the names of the fields to those of the application."
                 />
               ) : null}
@@ -331,6 +382,14 @@ export function AuthProfileForm({
                     name="jsonBody"
                     icon={Braces}
                     label="JSON to send"
+                    need="required"
+                    info={
+                      <InfoTip label="About the JSON">
+                        The names on the left belong to the application: copy them
+                        exactly. Some expect “email” and not “username”. The two
+                        placeholders receive the test account.
+                      </InfoTip>
+                    }
                     description="Change the names of the fields to those of the application."
                   />
                   <ChoiceField
@@ -338,6 +397,13 @@ export function AuthProfileForm({
                     name="session"
                     icon={Fingerprint}
                     label="Where the session is"
+                    need="required"
+                    info={
+                      <InfoTip label="About the session">
+                        After the sign-in, the application recognizes you by a
+                        cookie, or by a token that each request repeats in a header.
+                      </InfoTip>
+                    }
                     choices={SESSIONS}
                     onChoose={() =>
                       form.clearErrors(["tokenPath", "tokenHeader", "tokenPrefix"])
@@ -350,6 +416,14 @@ export function AuthProfileForm({
                         name="tokenPath"
                         icon={Route}
                         label="Path of the token"
+                        need="required"
+                        info={
+                          <InfoTip label="About the path of the token">
+                            Look at the Response tab of the sign-in request. From
+                            the outside to the inside, write each name that leads to
+                            the token.
+                          </InfoTip>
+                        }
                         description={
                           'The names that lead to it, separated by dots. In {"data": {"token": "…"}}, it is data.token.'
                         }
@@ -371,6 +445,13 @@ export function AuthProfileForm({
                             control={control}
                             name="tokenHeader"
                             label="Header"
+                            need="required"
+                            info={
+                              <InfoTip label="About the header">
+                                The header that carries the token in the next
+                                requests.
+                              </InfoTip>
+                            }
                             description="Authorization, almost always."
                             spellCheck={false}
                             autoComplete="off"
@@ -380,6 +461,13 @@ export function AuthProfileForm({
                             control={control}
                             name="tokenPrefix"
                             label="Written before the token"
+                            need="optional"
+                            info={
+                              <InfoTip label="About what precedes the token">
+                                Compare with the Authorization header of a request
+                                made once signed in.
+                              </InfoTip>
+                            }
                             description="“Bearer” and a space, almost always."
                             spellCheck={false}
                             autoComplete="off"
@@ -414,6 +502,13 @@ export function AuthProfileForm({
                 origin={origin}
                 icon={ScanSearch}
                 label="A page that needs an account"
+                need="required"
+                info={
+                  <InfoTip label="About this page">
+                    ZAP opens it twice, before and after signing in. It must answer
+                    without the text the first time, and with it the second.
+                  </InfoTip>
+                }
                 placeholder="Example: /account"
               />
               <TextField
@@ -421,6 +516,13 @@ export function AuthProfileForm({
                 name="loggedInText"
                 icon={TextSearch}
                 label="Text seen only when signed in"
+                need="required"
+                info={
+                  <InfoTip label="About this text">
+                    Copy it from the page itself, in the same case. Avoid a date, a
+                    counter or the name of the menu, which may change.
+                  </InfoTip>
+                }
                 placeholder="Example: My orders"
                 maxLength={200}
                 autoComplete="off"
@@ -439,6 +541,13 @@ export function AuthProfileForm({
                   name="identityText"
                   icon={Fingerprint}
                   label="Text that names the account"
+                  need="optional"
+                  info={
+                    <InfoTip label="About the name of the account">
+                      The e-mail address or the ID of the test account, as this page
+                      writes it.
+                    </InfoTip>
+                  }
                   description="On the same page. Proves that it is this account and not another one."
                   placeholder="Example: alice@example.com"
                   maxLength={200}
@@ -449,6 +558,12 @@ export function AuthProfileForm({
                   name="loggedOutText"
                   icon={TextSearch}
                   label="Text seen when signed out"
+                  need="optional"
+                  info={
+                    <InfoTip label="About the text for visitors">
+                      If ZAP still sees it after signing in, the test fails.
+                    </InfoTip>
+                  }
                   description="On the same page, such as an invitation to sign in."
                   placeholder="Example: Sign in"
                   maxLength={200}
@@ -460,6 +575,13 @@ export function AuthProfileForm({
                   origin={origin}
                   icon={LogOut}
                   label="Logout address"
+                  need="optional"
+                  info={
+                    <InfoTip label="About the logout address">
+                      Without it, the application may keep the session of a test,
+                      and make the next one uncertain.
+                    </InfoTip>
+                  }
                   description="Recommended if there is one: each test then closes its session. The scope may exclude it."
                   placeholder="Example: /logout"
                 />
@@ -487,6 +609,12 @@ export function AuthProfileForm({
                 name="name"
                 icon={PenLine}
                 label="Name of the profile"
+                need="required"
+                info={
+                  <InfoTip label="About the name">
+                    How this profile appears in Vunlera. Unique for this target.
+                  </InfoTip>
+                }
                 placeholder="Example: Shop, customer"
                 maxLength={120}
                 autoComplete="off"
@@ -497,6 +625,13 @@ export function AuthProfileForm({
                   name="role"
                   icon={Tag}
                   label="Its role in the application"
+                  need="required"
+                  info={
+                    <InfoTip label="About the role">
+                      What this account may do there: customer, administrator… Two
+                      roles need two profiles.
+                    </InfoTip>
+                  }
                   placeholder="Example: customer"
                   maxLength={80}
                   autoComplete="off"
@@ -506,6 +641,12 @@ export function AuthProfileForm({
                   name="testIdentity"
                   icon={UserRound}
                   label="Whose account it is"
+                  need="required"
+                  info={
+                    <InfoTip label="About the owner">
+                      Helps your team to recognize the account. Not its password.
+                    </InfoTip>
+                  }
                   placeholder="Example: Alice, test account"
                   maxLength={160}
                   autoComplete="off"
@@ -519,8 +660,8 @@ export function AuthProfileForm({
                       className="mt-0.5 size-3.5 shrink-0"
                       aria-hidden="true"
                     />
-                    Encrypted, and never shown again. Leave this part empty to add
-                    it later: only a test needs it.
+                    All or nothing: fill in this part now, or leave it empty and
+                    add it before the first test.
                   </FieldDescription>
                   <CredentialFields control={control} method={method} />
                 </>
