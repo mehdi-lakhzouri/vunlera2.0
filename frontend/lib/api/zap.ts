@@ -37,16 +37,19 @@ export const useZapStatus = () =>
     queryFn: () => callData(() => http.GET("/api/v1/zap/status")),
   });
 
-export const useZapCapabilities = () =>
+/** Only for administrators, as what is above: `useZapSummary` is for everyone. */
+export const useZapCapabilities = (enabled = true) =>
   useQuery({
     queryKey: zap.capabilities,
     queryFn: () => callData(() => http.GET("/api/v1/zap/capabilities")),
+    enabled,
   });
 
-export const useZapAddOns = () =>
+export const useZapAddOns = (enabled = true) =>
   useQuery({
     queryKey: zap.addOns,
     queryFn: () => callData(() => http.GET("/api/v1/zap/add-ons")),
+    enabled,
   });
 
 /** The status of ZAP is also in the AI engine's, on System Health. */

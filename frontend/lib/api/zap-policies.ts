@@ -1,6 +1,11 @@
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import {
+  keepPreviousData,
+  queryOptions,
+  useQueries,
+  useQuery,
+} from "@tanstack/react-query";
 
-import { call, callData, http } from "./http";
+import { call, callData, everyPage, http } from "./http";
 import type { QueryOf } from "./models";
 import { keys, useApiMutation } from "./query";
 
@@ -52,6 +57,26 @@ export const useZapPolicyRules = (
       ),
     placeholderData: keepPreviousData,
   });
+
+/** Only a synchronization changes it, and that one refreshes everything. */
+const ruleSet = (id: string) =>
+  queryOptions({
+    queryKey: [...zapPolicies, "rule-set", id],
+    queryFn: ({ signal }) =>
+      everyPage((page) =>
+        call(() =>
+          http.GET("/api/v1/zap/policies/{id}/rules", {
+            params: { path: { id }, query: { page, limit: 100 } },
+            signal,
+          }),
+        ),
+      ),
+    staleTime: 10 * 60_000,
+  });
+
+/** How a policy sets every rule, at once: to draw it, or to compare it. */
+export const useZapPolicyRuleSets = (ids: string[]) =>
+  useQueries({ queries: ids.map(ruleSet) });
 
 export const useZapPolicyCompatibility = (id: string) =>
   useQuery({

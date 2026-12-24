@@ -1,117 +1,113 @@
-import { ArrowUpRight, Bug, Eye, FileText } from "lucide-react"
+"use client"
 
+import { ChevronDown, FileText } from "lucide-react"
+
+import { ActionsMenu, type Action } from "@/components/shared/actions-menu"
 import {
   AvailabilityBadge,
   ZapRiskBadge,
   ZapRuleTypeBadge,
 } from "@/components/shared/badges"
+import { ListCard } from "@/components/shared/list-card"
+import { LoadError } from "@/components/shared/load-error"
+import { RULE_TYPES } from "@/components/zap/rules/rule-meta"
+import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import {
-  Card,
-  CardAction,
-  CardContent,
-  CardDescription,
-  CardFooter,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card"
-import type { ZapRuleItem, ZapRuleType } from "@/lib/api/models"
-import { cn } from "@/lib/utils"
-
-/** The same icons as the capabilities of ZAP: it attacks, or it reads. */
-export const RULE_ICONS = { ACTIVE: Bug, PASSIVE: Eye } as const
-
-export function RuleIcon({
-  type,
-  className,
-}: {
-  type: ZapRuleType
-  className?: string
-}) {
-  const Icon = RULE_ICONS[type]
-  return (
-    <span
-      className={cn(
-        "flex size-8 shrink-0 items-center justify-center rounded-xl bg-muted text-muted-foreground",
-        className
-      )}
-    >
-      <Icon className="size-4" aria-hidden="true" />
-    </span>
-  )
-}
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from "@/components/ui/collapsible"
+import { Skeleton } from "@/components/ui/skeleton"
+import type { ZapRuleItem } from "@/lib/api/models"
+import { useZapRule } from "@/lib/api/zap-rules"
+import { humanize } from "@/lib/utils"
 
 export function RuleCard({
   rule,
+  actions,
   onOpen,
 }: {
   rule: ZapRuleItem
+  actions: Action[]
   onOpen: () => void
 }) {
-  const { name, alertRef, ruleType, risk, cweId, addOnId, available } = rule
+  const { name, alertRef, ruleType, risk, available, pluginName } = rule
+  const { addOnId, cweId, wascId, maturity } = rule
+  const tags = [
+    cweId && `CWE-${cweId}`,
+    wascId && `WASC-${wascId}`,
+    addOnId,
+    maturity && humanize(maturity),
+  ].filter(Boolean)
   return (
-    <Card
-      className={cn(
-        "h-full transition-all hover:-translate-y-0.5 hover:shadow-lg hover:shadow-foreground/5",
-        !available && "bg-muted/40"
-      )}
-    >
-      <CardHeader>
-        <RuleIcon type={ruleType} className="mb-2 size-10 rounded-2xl" />
-        <CardAction>
+    <ListCard
+      icon={RULE_TYPES[ruleType].icon}
+      muted={!available}
+      title={name}
+      subtitle={`Alert ${alertRef}`}
+      menu={<ActionsMenu label={`Actions for ${name}`} actions={actions} />}
+      badges={
+        <>
           <ZapRiskBadge value={risk} />
-        </CardAction>
-        <CardTitle className="line-clamp-2 text-base" title={name}>
-          {name}
-        </CardTitle>
-        <CardDescription className="font-mono text-xs">{alertRef}</CardDescription>
-      </CardHeader>
-      <CardContent className="flex flex-1 flex-col gap-4">
-        <div className="flex flex-wrap gap-1.5">
           <ZapRuleTypeBadge value={ruleType} />
           {available ? null : <AvailabilityBadge value="UNAVAILABLE" />}
-        </div>
-        <dl className="mt-auto grid grid-cols-2 gap-3 text-xs">
-          <Fact label="CWE" value={cweId} />
-          <Fact label="Add-on" value={addOnId} />
-        </dl>
-      </CardContent>
-      <CardFooter className="gap-2">
+        </>
+      }
+      note={`Scan rule: ${pluginName}`}
+      updatedAt={rule.updatedAt}
+      footer={
         <Button
           size="sm"
-          variant="outline"
-          className="flex-1"
+          className="w-full"
           aria-label={`View details of ${name}`}
           onClick={onOpen}
         >
           <FileText className="size-4" /> View details
         </Button>
-        {rule.documentationUrl ? (
-          <Button asChild size="icon-sm" variant="ghost">
-            <a
-              href={rule.documentationUrl}
-              target="_blank"
-              rel="noreferrer"
-              aria-label={`Official documentation of ${name}`}
-            >
-              <ArrowUpRight className="size-4" />
-            </a>
+      }
+    >
+      <div className="flex flex-wrap gap-1">
+        {tags.map((tag) => (
+          <Badge key={tag} variant="secondary" className="font-normal">
+            {tag}
+          </Badge>
+        ))}
+      </div>
+      <Collapsible>
+        <CollapsibleTrigger asChild>
+          <Button
+            variant="ghost"
+            size="sm"
+            className="group -mx-2.5 w-[calc(100%+1.25rem)] justify-between"
+            aria-label={`What it detects for ${name}`}
+          >
+            What it detects
+            <ChevronDown
+              data-icon="inline-end"
+              aria-hidden="true"
+              className="group-data-[state=open]:rotate-180 motion-safe:transition-transform"
+            />
           </Button>
-        ) : null}
-      </CardFooter>
-    </Card>
+        </CollapsibleTrigger>
+        <CollapsibleContent>
+          <RulePreview id={rule.id} />
+        </CollapsibleContent>
+      </Collapsible>
+    </ListCard>
   )
 }
 
-const Fact = ({
-  label,
-  value,
-}: {
-  label: string
-  value: string | number | null
-}) => (
-  <div className="min-w-0">
-    <dt className="text-muted-foreground">{label}</dt>
-    <dd className="mt-0.5 truncate font-mono font-medium">{value ?? "—"}</dd>
-  </div>
-)
+/** Asked for once opened, and shared with the panel and the page of the rule. */
+function RulePreview({ id }: { id: string }) {
+  const { data, error, refetch } = useZapRule(id)
+  if (data) {
+    return (
+      <p className="line-clamp-6 pt-1 text-sm leading-relaxed wrap-anywhere text-muted-foreground">
+        {data.description || "ZAP publishes no description of this alert."}
+      </p>
+    )
+  }
+  if (error) return <LoadError error={error} onRetry={() => void refetch()} />
+  return <Skeleton className="h-16 w-full" aria-label="Loading description" />
+}

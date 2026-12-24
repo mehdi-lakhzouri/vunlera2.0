@@ -1,6 +1,12 @@
 // @vitest-environment jsdom
 import { QueryClientProvider } from "@tanstack/react-query"
-import { cleanup, fireEvent, render, screen } from "@testing-library/react"
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from "@testing-library/react"
 import { afterEach, beforeEach, expect, it, vi } from "vitest"
 
 import { RulesCatalog } from "@/components/zap/rules/rules-catalog"
@@ -15,6 +21,13 @@ import type {
 } from "@/lib/api/models"
 import { createQueryClient } from "@/lib/api/query"
 
+const push = vi.fn()
+let address = ""
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ push }),
+  useSearchParams: () => new URLSearchParams(address),
+}))
+
 const get = vi.spyOn(http, "GET")
 const post = vi.spyOn(http, "POST")
 
@@ -25,7 +38,10 @@ const rule = {
   name: "Cross Site Scripting (Reflected)",
   ruleType: "ACTIVE",
   risk: "HIGH",
+  pluginName: "Cross Site Scripting",
+  maturity: "release",
   cweId: 79,
+  wascId: 8,
   addOnId: "ascanrules",
   available: true,
   documentationUrl: "https://www.zaproxy.org/docs/alerts/40012/",
@@ -73,6 +89,8 @@ let state: object
 let counts: ZapRuleStats
 
 beforeEach(() => {
+  address = ""
+  push.mockReset()
   rules = [rule]
   state = synced
   counts = stats
@@ -110,7 +128,7 @@ const lastQuery = () =>
 it("filters by risk from the overview, and by CWE number", async () => {
   open("VIEWER")
   await screen.findByText(rule.name)
-  fireEvent.click(await screen.findByRole("button", { name: /High/ }))
+  fireEvent.click(await screen.findByRole("button", { name: "Only show: High risk" }))
   await vi.waitFor(() => expect(lastQuery()).toMatchObject({ risk: "HIGH" }))
 
   fireEvent.change(screen.getByLabelText("CWE number"), {
@@ -119,6 +137,31 @@ it("filters by risk from the overview, and by CWE number", async () => {
   await vi.waitFor(() =>
     expect(lastQuery()).toMatchObject({ risk: "HIGH", cwe: 79, page: 1 }),
   )
+})
+
+it("loads a card preview on demand and reuses the result in the details sheet", async () => {
+  open("VIEWER")
+  await screen.findByText(rule.name)
+  fireEvent.click(screen.getByRole("radio", { name: "Cards" }))
+  expect(screen.getByText(`Scan rule: ${rule.pluginName}`)).toBeTruthy()
+  expect(screen.getByText("Release")).toBeTruthy()
+  expect(screen.getByText("WASC-8")).toBeTruthy()
+
+  const detailCalls = () =>
+    get.mock.calls.filter((call: unknown[]) => call[0] === "/api/v1/zap/rules/{id}")
+  expect(detailCalls()).toHaveLength(0)
+  const preview = screen.getByRole("button", { name: /What it detects/ })
+  fireEvent.click(preview)
+  await screen.findByText(details.description!)
+  expect(document.querySelector("img")).toBeNull()
+  fireEvent.click(preview)
+  fireEvent.click(
+    screen.getByRole("button", { name: `View details of ${rule.name}` }),
+  )
+  // Radix changes tab on mouse down.
+  fireEvent.mouseDown(await screen.findByRole("tab", { name: /Fix/ }))
+  await screen.findByText("Encode the output.")
+  expect(detailCalls()).toHaveLength(1)
 })
 
 it("opens a rule from its card, and shows its text as text", async () => {
@@ -160,4 +203,35 @@ it("says that the last synchronization failed", async () => {
   open("ADMIN")
   await screen.findByText("The last synchronization failed")
   screen.getByText(/ZAP did not answer\./)
+})
+
+it("opens on what the address asks for, and one column per risk", async () => {
+  address = "tab=rules&view=board&type=ACTIVE&risk=NOTHING"
+  rules = [rule, { ...rule, id: "r2", name: "Cookie without a flag", risk: "LOW" }]
+  open("VIEWER")
+  const high = within(await screen.findByRole("region", { name: "High: 1" }))
+  screen.getByRole("region", { name: "Low: 1" })
+  expect(screen.queryByRole("region", { name: /Medium/ })).toBeNull()
+  // A risk that does not exist is ignored.
+  expect(lastQuery()).toMatchObject({ type: "ACTIVE", limit: 100 })
+  expect(lastQuery()).not.toHaveProperty("risk", "NOTHING")
+
+  fireEvent.click(high.getByRole("button", { name: /Cross Site/ }))
+  await screen.findByRole("dialog", { name: rule.name })
+})
+
+it("opens the panel from a row, and leads to the whole page", async () => {
+  open("VIEWER")
+  fireEvent.click(await screen.findByText(rule.name))
+  const sheet = within(await screen.findByRole("dialog", { name: rule.name }))
+  const tabs = await sheet.findAllByRole("tab")
+  expect(tabs.map((tab) => tab.textContent?.trim())).toEqual([
+    "Overview",
+    "Fix",
+    "Standards",
+    "In ZAP",
+  ])
+  expect(
+    sheet.getByRole("link", { name: /See in full page/ }).getAttribute("href"),
+  ).toBe("/zap/rules/r1")
 })

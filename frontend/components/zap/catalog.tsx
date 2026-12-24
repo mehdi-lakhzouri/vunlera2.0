@@ -73,13 +73,13 @@ export const SectionHeader = ({
   description: string
   children?: React.ReactNode
 }) => (
-  <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-    <div className="min-w-0">
+  <div className="flex flex-wrap items-center justify-between gap-3">
+    <div className="min-w-0 flex-1 basis-72">
       <h2 className="text-lg font-semibold tracking-tight">{title}</h2>
       <p className="text-sm text-muted-foreground">{description}</p>
     </div>
     {children ? (
-      <div className="flex shrink-0 flex-wrap items-center gap-2">{children}</div>
+      <div className="flex flex-wrap items-center gap-2">{children}</div>
     ) : null}
   </div>
 )
@@ -168,32 +168,17 @@ export function Breakdown<Value extends string>({
   )
 }
 
-export const Fact = ({
-  label,
-  children,
-}: {
-  label: string
-  children: React.ReactNode
-}) => (
-  <div>
-    <dt className="text-xs text-muted-foreground">{label}</dt>
-    <dd className="mt-0.5 font-medium tabular-nums">{children ?? "—"}</dd>
-  </div>
-)
-
-/** Which ZAP the catalog was read from, and when. */
-export const SyncFacts = ({ sync }: { sync?: Sync }) => (
-  <>
-    <Fact label="ZAP version">{sync?.zapVersion}</Fact>
-    <Fact label="Synchronized">
-      {sync?.lastSuccessAt ? (
-        <time
-          dateTime={sync.lastSuccessAt}
-          title={formatDateTime(sync.lastSuccessAt)}
-        >
-          {formatRelativeTime(sync.lastSuccessAt)}
-        </time>
-      ) : null}
-    </Fact>
-  </>
-)
+/** How fresh the catalog is, next to the button that refreshes it. */
+export const SyncedAt = ({ sync }: { sync?: Sync }) =>
+  sync?.lastSuccessAt ? (
+    <span className="text-xs text-muted-foreground">
+      Read{" "}
+      <time
+        dateTime={sync.lastSuccessAt}
+        title={formatDateTime(sync.lastSuccessAt)}
+      >
+        {formatRelativeTime(sync.lastSuccessAt)}
+      </time>
+      {sync.zapVersion ? ` from ZAP ${sync.zapVersion}` : null}
+    </span>
+  ) : null
