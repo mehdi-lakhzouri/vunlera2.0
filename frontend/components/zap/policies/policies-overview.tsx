@@ -1,100 +1,102 @@
 "use client"
 
-import { InfoTip } from "@/components/shared/info-tip"
-import { Breakdown, Fact, SyncFacts, SyncFailure } from "@/components/zap/catalog"
-import { LIMITS, SOURCES, STATUSES } from "@/components/zap/policies/policy-meta"
 import {
-  Accordion,
-  AccordionContent,
-  AccordionItem,
-  AccordionTrigger,
-} from "@/components/ui/accordion"
-import { Card, CardContent } from "@/components/ui/card"
-import { Skeleton } from "@/components/ui/skeleton"
-import type { ZapPolicyStats, ZapPolicyStatus } from "@/lib/api/models"
-import { useZapPoliciesSync } from "@/lib/api/zap-policies"
-import { humanize } from "@/lib/utils"
+  CircleCheck,
+  ListChecks,
+  Puzzle,
+  RefreshCw,
+  TriangleAlert,
+  Unplug,
+} from "lucide-react"
 
-/** How many policies can be trusted, and what ZAP leaves unsaid about them. */
+import { Kpi, KpiRow } from "@/components/shared/kpi"
+import type {
+  ZapPolicySource,
+  ZapPolicyStats,
+  ZapPolicyStatus,
+} from "@/lib/api/models"
+
+export type PolicyFilters = {
+  source: ZapPolicySource | undefined
+  status: ZapPolicyStatus | undefined
+}
+
+/** How many policies can be trusted. Most figures narrow the list to what they count. */
 export function PoliciesOverview({
   stats,
-  status: selected,
-  onStatusChange,
+  loading,
+  filters,
+  onFilter,
 }: {
   /** Undefined while loading, or when it failed: the list then says why. */
   stats?: ZapPolicyStats
-  status?: ZapPolicyStatus
-  onStatusChange: (status: ZapPolicyStatus | undefined) => void
+  loading: boolean
+  filters: PolicyFilters
+  onFilter: <Name extends keyof PolicyFilters>(
+    name: Name,
+    value: PolicyFilters[Name],
+  ) => void
 }) {
-  const { data: sync } = useZapPoliciesSync()
-  const failure = <SyncFailure sync={sync} isEmpty={!stats?.total} />
-  if (stats?.total === 0) return failure
+  /** Pressed again, a figure shows everything. */
+  const ofStatus = (status: ZapPolicyStatus) => ({
+    value:
+      stats &&
+      (stats.byStatus.find((entry) => entry.status === status)?.count ?? 0),
+    loading,
+    pressed: filters.status === status,
+    onPress: () =>
+      onFilter("status", filters.status === status ? undefined : status),
+  })
+  const addOns = filters.source === "ADD_ON"
 
   return (
-    <>
-      {failure}
-      {stats ? (
-        <Card>
-          <CardContent className="grid gap-6 lg:grid-cols-[1fr_auto] lg:gap-10">
-            <section aria-label="Policies by status" className="min-w-0 space-y-3">
-              <div className="flex items-baseline gap-2">
-                <span className="text-2xl font-semibold tracking-tight tabular-nums">
-                  {stats.total}
-                </span>
-                <span className="text-sm text-muted-foreground">
-                  {stats.total === 1 ? "active scan policy" : "active scan policies"}
-                </span>
-                <InfoTip label="About policies">
-                  A policy says which attacks an active scan tries, and how hard.
-                  Vunlera reads them from ZAP and never changes them.
-                </InfoTip>
-              </div>
-              <Breakdown
-                parts={stats.byStatus.map(({ status, count }) => ({
-                  value: status,
-                  label: humanize(status),
-                  count,
-                  color: STATUSES[status].color,
-                }))}
-                selected={selected}
-                onSelect={onStatusChange}
-              />
-            </section>
-
-            <dl className="grid grid-cols-2 content-start gap-x-8 gap-y-4 border-t pt-5 text-sm sm:grid-cols-4 lg:grid-cols-2 lg:border-t-0 lg:border-l lg:pt-0 lg:pl-10">
-              {stats.bySource
-                .filter(({ count }) => count > 0)
-                .map(({ source, count }) => (
-                  <Fact key={source} label={SOURCES[source].label}>
-                    {count}
-                  </Fact>
-                ))}
-              <SyncFacts sync={sync} />
-            </dl>
-          </CardContent>
-          <CardContent>
-            <Accordion type="single" collapsible>
-              <AccordionItem value="limits">
-                <AccordionTrigger>
-                  What ZAP does not tell about its policies
-                </AccordionTrigger>
-                <AccordionContent>
-                  <dl className="grid gap-4 md:grid-cols-3">
-                    {Object.values(LIMITS).map(({ title, text }) => (
-                      <div key={title}>
-                        <dt className="font-medium">{title}</dt>
-                        <dd className="mt-1 text-muted-foreground">{text}</dd>
-                      </div>
-                    ))}
-                  </dl>
-                </AccordionContent>
-              </AccordionItem>
-            </Accordion>
-          </CardContent>
-        </Card>
-      ) : (
-        <Skeleton className="h-36 rounded-3xl" aria-busy="true" />
-      )}
-    </>
+    <KpiRow>
+      <Kpi
+        title="Policies"
+        value={stats?.total}
+        loading={loading}
+        description="Ways to attack"
+        icon={ListChecks}
+      />
+      <Kpi
+        title="Ready"
+        description="All their rules can run"
+        icon={CircleCheck}
+        {...ofStatus("AVAILABLE")}
+      />
+      <Kpi
+        title="Out of date"
+        description="ZAP changed since"
+        icon={RefreshCw}
+        tone="warning"
+        {...ofStatus("STALE")}
+      />
+      <Kpi
+        title="Incomplete"
+        description="Some rules cannot run"
+        icon={TriangleAlert}
+        tone="critical"
+        {...ofStatus("INCOMPATIBLE")}
+      />
+      <Kpi
+        title="Gone from ZAP"
+        description="No longer there"
+        icon={Unplug}
+        tone="warning"
+        {...ofStatus("UNAVAILABLE")}
+      />
+      <Kpi
+        title="From add-ons"
+        value={
+          stats &&
+          (stats.bySource.find(({ source }) => source === "ADD_ON")?.count ?? 0)
+        }
+        loading={loading}
+        description="Made by the ZAP team"
+        icon={Puzzle}
+        pressed={addOns}
+        onPress={() => onFilter("source", addOns ? undefined : "ADD_ON")}
+      />
+    </KpiRow>
   )
 }

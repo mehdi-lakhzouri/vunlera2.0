@@ -1,66 +1,54 @@
-import { FileText } from "lucide-react"
+import { FileText, ListChecks } from "lucide-react"
 
+import { ActionsMenu, type Action } from "@/components/shared/actions-menu"
 import { ZapPolicyStatusBadge } from "@/components/shared/badges"
-import {
-  PolicyIcon,
-  PolicySource,
-  RuleCoverage,
-} from "@/components/zap/policies/policy-meta"
+import { ListCard } from "@/components/shared/list-card"
+import { describePolicy } from "@/components/zap/policies/policy-details"
+import { RuleCoverage, SOURCES } from "@/components/zap/policies/policy-meta"
+import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import {
-  Card,
-  CardAction,
-  CardContent,
-  CardDescription,
-  CardFooter,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card"
 import type { ZapPolicyItem } from "@/lib/api/models"
-import { cn } from "@/lib/utils"
 
 export function PolicyCard({
   policy,
+  actions,
   onOpen,
 }: {
   policy: ZapPolicyItem
+  actions: Action[]
   onOpen: () => void
 }) {
-  const { name, description, status } = policy
+  const { name, status, source, sourceName } = policy
   return (
-    <Card
-      className={cn(
-        "h-full transition-all hover:-translate-y-0.5 hover:shadow-lg hover:shadow-foreground/5",
-        status === "UNAVAILABLE" && "bg-muted/40"
-      )}
-    >
-      <CardHeader>
-        <PolicyIcon className="mb-2 size-10 rounded-2xl" />
-        <CardAction>
+    <ListCard
+      icon={ListChecks}
+      muted={status === "UNAVAILABLE"}
+      title={name}
+      subtitle={sourceName ?? "Active scan policy"}
+      menu={<ActionsMenu label={`Actions for ${name}`} actions={actions} />}
+      badges={
+        <>
           <ZapPolicyStatusBadge value={status} />
-        </CardAction>
-        <CardTitle className="truncate text-base" title={name}>
-          {name}
-        </CardTitle>
-        <CardDescription className="line-clamp-3">
-          {description ?? "ZAP publishes no description of this policy."}
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="mt-auto space-y-4 text-sm">
-        <RuleCoverage policy={policy} />
-        <PolicySource policy={policy} />
-      </CardContent>
-      <CardFooter>
+          <Badge variant="outline">{SOURCES[source].label}</Badge>
+        </>
+      }
+      note={`ZAP ${policy.zapVersion}`}
+      updatedAt={policy.updatedAt}
+      footer={
         <Button
           size="sm"
-          variant="outline"
-          className="flex-1"
+          className="w-full"
           aria-label={`View details of ${name}`}
           onClick={onOpen}
         >
           <FileText className="size-4" /> View details
         </Button>
-      </CardFooter>
-    </Card>
+      }
+    >
+      <p className="line-clamp-2 text-sm text-muted-foreground">
+        {describePolicy(policy)}
+      </p>
+      <RuleCoverage policy={policy} />
+    </ListCard>
   )
 }

@@ -17,7 +17,7 @@ import type {
   ZapPolicySource,
   ZapPolicyStatus,
 } from "@/lib/api/models"
-import { cn, humanize } from "@/lib/utils"
+import { humanize } from "@/lib/utils"
 
 export const SOURCES: Record<
   ZapPolicySource,
@@ -81,16 +81,11 @@ export const LIMITS = {
 
 /** Of a rule in a policy. ZAP does not tell what stands behind DEFAULT. */
 export const levelLabel = (
-  level: ZapPolicyRule["attackStrength"] | ZapPolicyRule["alertThreshold"]
+  level: ZapPolicyRule["attackStrength"] | ZapPolicyRule["alertThreshold"],
 ) => (level === "DEFAULT" ? "Policy default" : humanize(level))
 
-export const PolicyIcon = ({ className }: { className?: string }) => (
-  <span
-    className={cn(
-      "flex size-8 shrink-0 items-center justify-center rounded-xl bg-muted text-muted-foreground",
-      className
-    )}
-  >
+export const PolicyIcon = () => (
+  <span className="flex size-8 shrink-0 items-center justify-center rounded-xl bg-muted text-muted-foreground">
     <ListChecks className="size-4" aria-hidden="true" />
   </span>
 )
