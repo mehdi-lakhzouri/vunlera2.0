@@ -363,7 +363,7 @@ export class AuthProfilesController {
   @ApiOperation({
     summary: 'Sign in once with ZAP, to check the profile.',
     description:
-      'Answers at once: follow the test. Needs an approved scope, an open testing period and a laboratory approved in the environment of the service. Five per profile in 15 minutes.',
+      'Answers at once: follow the test. Needs an approved scope, an open testing period and a connected ZAP instance. Five per profile in 15 minutes.',
   })
   @ApiEnvelope(AuthTestDto, { status: 202 })
   @ApiErrors({

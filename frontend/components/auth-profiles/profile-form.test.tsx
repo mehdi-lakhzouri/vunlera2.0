@@ -182,11 +182,10 @@ it("returns to the step that the API refused, and opens its options", async () =
   expect(onClose).not.toHaveBeenCalled()
 })
 
-it("does not blame ZAP for the setup of Vunlera", () => {
-  open({ blockers: ["ZAP_NOT_SECURE", "NETWORK_NOT_RESTRICTED"] })
+it("allows saving a profile when ZAP is disconnected", () => {
+  open({ blockers: ["ZAP_NOT_READY"] })
   screen.getByText("You can save the profile now, and test it later")
-  screen.getByText("The link to ZAP is not encrypted")
-  screen.getByText("The network of ZAP is not limited")
+  screen.getByText("ZAP is not connected")
   expect(screen.queryByText(/cannot be tested yet/)).toBeNull()
 })
 

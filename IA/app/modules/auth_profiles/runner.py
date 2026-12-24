@@ -32,7 +32,7 @@ from app.modules.auth_profiles.enums import (
     AuthTestVerdict,
 )
 from app.modules.auth_profiles.enums import AuthTestReason as Reason
-from app.modules.auth_profiles.readiness import capabilities, fingerprint, laboratory
+from app.modules.auth_profiles.readiness import capabilities, fingerprint
 from app.modules.auth_profiles.schemas import (
     AiConfiguration,
     BrowserConfiguration,
@@ -43,6 +43,7 @@ from app.modules.auth_profiles.schemas import (
     Observations,
     PageObservation,
     Verification,
+    addresses,
     configuration_adapter,
 )
 from app.modules.auth_profiles.scripts import ScriptError, check_script, hash_of
@@ -163,6 +164,11 @@ async def _run(resources: Resources, test_id: UUID) -> None:
             # The browser needs a while, and ZAP answers once it is done.
             zap = ZapAuthentication(client, str(test_id), timeout_seconds=RUN_SECONDS)
             async with asyncio.timeout(_CLEANUP_SECONDS):
+                if (
+                    job.profile.method is AuthMethod.AI_ASSISTED
+                    and not await client.supports_file_transfer()
+                ):
+                    raise _StopError(Reason.NOT_ALLOWED)
                 if await zap.holds_foreign_work():
                     raise _StopError(Reason.ZAP_IN_USE)
             try:
@@ -221,10 +227,14 @@ async def _claim(resources: Resources, test_id: UUID) -> _Job:
         found = capabilities(settings, zap)
         ready = any(m.method is profile.method and m.available for m in found.methods)
         usable = profile.enabled and not (profile.archived_at or profile.deleted_at)
-        origins = laboratory(settings, test.allowed_origins)
+        origins = test.allowed_origins
         if zap is None or not (ready and usable and origins) or not profile.credential_ciphertext:
             raise _StopError(Reason.NOT_ALLOWED)
         if profile.revision != test.profile_revision:
+            raise _StopError(Reason.NOT_ALLOWED)
+        configuration = configuration_adapter.validate_python(profile.configuration)
+        verification = Verification.model_validate(profile.verification)
+        if any(origin_of(url) not in origins for _, url in addresses(configuration, verification)):
             raise _StopError(Reason.NOT_ALLOWED)
         try:
             cipher = CredentialCipher(settings.credential_encryption_key)
@@ -239,8 +249,8 @@ async def _claim(resources: Resources, test_id: UUID) -> _Job:
         test,
         profile,
         zap,
-        configuration_adapter.validate_python(profile.configuration),
-        Verification.model_validate(profile.verification),
+        configuration,
+        verification,
         origins,
         **json.loads(secret),
     )

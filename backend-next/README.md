@@ -320,8 +320,8 @@ routes. `ai-live.e2e-spec.ts` fails when they differ from the Python schemas.
 ## OWASP ZAP
 
 The Python service keeps the settings of one ZAP instance and is alone to call it: see
-its README for the statuses and for `ZAP_ALLOWED_ORIGINS`, the only addresses it
-accepts. This API works as for the AI settings: authorization, audit, forwarding.
+its README for the connection statuses. An administrator sets the address and API key
+on the OWASP ZAP page. This API handles authorization, audit and forwarding.
 
 - `/zap/summary` tells every role whether ZAP is available, its version and what it can
   do. The address, the errors and the add-ons are for ADMIN, and nobody reads the key.

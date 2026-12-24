@@ -16,16 +16,8 @@ START = {"allowedOrigins": [APP]}
 
 
 @pytest.fixture
-def worker(settings, tmp_path):
-    env = {
-        "LOG_FORMAT": "json",
-        "LOG_LEVEL": "INFO",
-        "ZAP_ALLOWED_ORIGINS": ",".join(settings.zap_allowed_origins),
-        "ZAP_CA_FILE": str(settings.zap_ca_file),
-        "ZAP_EGRESS_RESTRICTED": "true",
-        "AUTH_TEST_ALLOWED_ORIGINS": APP,
-        "ZAP_SCRIPT_TRANSFER_ENABLED": "true",
-    }
+def worker(tmp_path):
+    env = {"LOG_FORMAT": "json", "LOG_LEVEL": "INFO"}
 
     def start(name):
         return running(tmp_path / name, *WORKER, **env), tmp_path / name

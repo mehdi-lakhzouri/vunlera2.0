@@ -4,7 +4,9 @@ import hashlib
 import json
 
 from app.core.config import Settings
-from app.integrations.zap.address import origin_of
+from app.core.credentials import CredentialCipher
+from app.integrations.zap.client import ZapError
+from app.integrations.zap.connection import open_zap
 from app.integrations.zap.enums import ZapCheckStatus
 from app.integrations.zap.tables import ZapSettings
 from app.modules.auth_profiles.enums import AuthBlocker, AuthMethod
@@ -37,43 +39,38 @@ def fingerprint(zap: ZapSettings | None) -> str | None:
 _RELEVANT = {name for names in _ADD_ONS.values() for name in names}
 
 
-def blockers(settings: Settings, zap: ZapSettings | None) -> list[AuthBlocker]:
-    ready = zap is not None and zap.enabled and zap.last_status in _USABLE
-    secure = zap is None or (zap.base_url.startswith("https://") and settings.zap_ca_file)
-    found = {
-        AuthBlocker.ZAP_NOT_READY: not ready,
-        AuthBlocker.ZAP_NOT_SECURE: not secure,
-        AuthBlocker.NETWORK_NOT_RESTRICTED: not settings.zap_egress_restricted,
-        AuthBlocker.NO_LABORATORY: not settings.auth_test_allowed_origins,
-    }
-    return [blocker for blocker, present in found.items() if present]
-
-
-def _of_method(
-    method: AuthMethod, settings: Settings, zap: ZapSettings | None, common: list[AuthBlocker]
-) -> AuthMethodOut:
-    installed = _versions(zap)
-    missing = [name for name in _ADD_ONS.get(method, ()) if name not in installed]
-    found: list[AuthBlocker] = []
-    if missing:
-        found.append(AuthBlocker.MISSING_ADD_ONS)
-    if method is AuthMethod.AI_ASSISTED and not settings.zap_script_transfer_enabled:
-        found.append(AuthBlocker.SCRIPT_TRANSFER_DISABLED)
-    return AuthMethodOut(
-        method=method, available=not (common or found), missing_add_ons=missing, blockers=found
-    )
-
-
 def capabilities(settings: Settings, zap: ZapSettings | None) -> AuthCapabilitiesOut:
-    common = blockers(settings, zap)
-    return AuthCapabilitiesOut(
-        blockers=common,
-        methods=[_of_method(method, settings, zap, common) for method in AuthMethod],
-    )
+    ready = zap is not None and zap.enabled and zap.last_status in _USABLE
+    if zap and settings.is_production and not zap.base_url.startswith("https://"):
+        ready = False
+    common = [] if ready else [AuthBlocker.ZAP_NOT_READY]
+    installed = _versions(zap)
+    methods: list[AuthMethodOut] = []
+    for method in AuthMethod:
+        missing = [name for name in _ADD_ONS.get(method, ()) if name not in installed]
+        methods.append(
+            AuthMethodOut(
+                method=method,
+                available=ready and not missing,
+                missing_add_ons=missing,
+                blockers=[AuthBlocker.MISSING_ADD_ONS] if missing else [],
+            )
+        )
+    return AuthCapabilitiesOut(blockers=common, methods=methods)
 
 
-def laboratory(settings: Settings, allowed_origins: list[str]) -> list[str]:
-    """Where a test may go: in the scope of the target, and in the laboratory."""
-    approved = {origin_of(origin) for origin in settings.auth_test_allowed_origins}
-    wanted = {origin_of(origin) for origin in allowed_origins}
-    return sorted(origin for origin in approved & wanted if origin)
+async def check_transfer(
+    method: AuthMethodOut, zap: ZapSettings | None, cipher: CredentialCipher, settings: Settings
+) -> AuthMethodOut:
+    """Only the assisted method needs file transfer. Other methods use the cached inventory."""
+    if method.method is not AuthMethod.AI_ASSISTED or not method.available or zap is None:
+        return method
+    try:
+        async with open_zap(zap, cipher, settings) as client:
+            if await client.supports_file_transfer():
+                return method
+    except ZapError:
+        blocker = AuthBlocker.ZAP_NOT_READY
+    else:
+        blocker = AuthBlocker.SCRIPT_TRANSFER_DISABLED
+    return method.model_copy(update={"available": False, "blockers": [blocker]})

@@ -124,12 +124,12 @@ const REASONS: Record<AuthTestReason, { title: string; advice: string }> = {
   CHALLENGE: {
     title: "The application asks for a second factor or a CAPTCHA",
     advice:
-      "Vunlera never bypasses them. Use a test account without them, in the laboratory only.",
+      "Use a dedicated test account that can sign in without a second factor or CAPTCHA.",
   },
   OUT_OF_SCOPE: {
     title: "ZAP reached an address outside the scope",
     advice:
-      "The result is not kept as a proof. Check the firewall of ZAP before any other test.",
+      "Review the addresses visited during sign-in and the approved scope of the target.",
   },
   PROOF_IS_PUBLIC: {
     title: "The proof is visible without signing in",
@@ -166,7 +166,7 @@ const REASONS: Record<AuthTestReason, { title: string; advice: string }> = {
   },
   TARGET_UNREACHABLE: {
     title: "ZAP cannot reach the application",
-    advice: "Check that it runs, and that the firewall of ZAP lets it through.",
+    advice: "Check the address and make sure the application is reachable from ZAP.",
   },
   AI_UNAVAILABLE: {
     title: "The model of ZAP wrote no script",
@@ -215,31 +215,19 @@ export function describeTest({ status, verdict, reason }: AuthTest): {
   return { tone, ...REASONS[reason ?? "INTERNAL_ERROR"] }
 }
 
-/** `fix` is for an administrator: it names settings of the installation. */
+/** `fix` is for an administrator: it explains how to resolve the blocker. */
 export const BLOCKERS: Record<AuthBlocker, { title: string; fix: string }> = {
   ZAP_NOT_READY: {
     title: "ZAP is not connected",
     fix: "Connect it on the OWASP ZAP page.",
-  },
-  ZAP_NOT_SECURE: {
-    title: "The link to ZAP is not encrypted",
-    fix: "Use its https address, and give its certificate with ZAP_CA_FILE.",
-  },
-  NETWORK_NOT_RESTRICTED: {
-    title: "The network of ZAP is not limited",
-    fix: "Put a firewall around ZAP, then declare it with ZAP_EGRESS_RESTRICTED.",
-  },
-  NO_LABORATORY: {
-    title: "No laboratory application is declared",
-    fix: "List their addresses in AUTH_TEST_ALLOWED_ORIGINS.",
   },
   MISSING_ADD_ONS: {
     title: "ZAP lacks an add-on",
     fix: "Install it from the ZAP Marketplace.",
   },
   SCRIPT_TRANSFER_DISABLED: {
-    title: "Vunlera may not read scripts from ZAP",
-    fix: "Allow file transfer in ZAP, then set ZAP_SCRIPT_TRANSFER_ENABLED.",
+    title: "File transfer is disabled in ZAP",
+    fix: "Enable file transfer in ZAP under Options > API.",
   },
 }
 

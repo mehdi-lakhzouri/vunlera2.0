@@ -1,7 +1,6 @@
 """The real sequence, with a real ZAP and the application of tests/support/login_app.py.
 
-See "Authentication lab" in the README. Runs only with AUTH_LAB_ZAP_URL, AUTH_LAB_ZAP_KEY
-and AUTH_LAB_CA_FILE.
+See "Authentication lab" in the README. Runs only with AUTH_LAB_ZAP_URL and AUTH_LAB_ZAP_KEY.
 """
 
 import json
@@ -11,7 +10,7 @@ from typing import Any
 import pytest
 from pydantic import SecretStr
 
-from app.core.config import Settings, load_settings
+from app.core.config import Settings
 from app.core.credentials import CredentialCipher
 from app.integrations.zap.connection import check
 from tests.integration.auth_profiles.conftest import profile_body
@@ -20,28 +19,16 @@ from tests.support.sign_in_stub import APP
 
 URL = os.environ.get("AUTH_LAB_ZAP_URL", "")
 KEY = os.environ.get("AUTH_LAB_ZAP_KEY", "")
-CA = os.environ.get("AUTH_LAB_CA_FILE", "")
 
-pytestmark = pytest.mark.skipif(not (URL and KEY and CA), reason="needs the authentication lab")
+pytestmark = pytest.mark.skipif(not (URL and KEY), reason="needs the authentication lab")
 
 LOGOUT = f"{APP}/logout"
 WRONG = {"username": USERNAME, "password": "not-the-password", "dedicatedAccount": True}
 
 
-@pytest.fixture
-def settings() -> Settings:
-    return load_settings(
-        zap_allowed_origins=URL,
-        zap_ca_file=CA,
-        zap_egress_restricted=True,
-        auth_test_allowed_origins=APP,
-        zap_script_transfer_enabled=True,
-    )
-
-
 @pytest.fixture(autouse=True)
 async def _real_zap(db: Any, settings: Settings) -> None:
-    found = await check(URL, SecretStr(KEY), 10, settings.zap_ca_file)
+    found = await check(URL, SecretStr(KEY), 10)
     assert found.add_ons, found.message
     await db.execute(
         "UPDATE zap_settings SET base_url = $1, credential_ciphertext = $2, version = $3,"

@@ -10,7 +10,7 @@ from pydantic import AfterValidator, ConfigDict, Field, SecretStr, TypeAdapter, 
 
 from app.core.exceptions import invalid
 from app.core.responses import ApiModel, Patch, Record
-from app.integrations.zap.address import origin_of
+from app.integrations.zap.address import origin_of, parse_origin
 from app.modules.auth_profiles.enums import (
     AuthBlocker,
     AuthMethod,
@@ -269,6 +269,17 @@ class StartTestIn(ApiModel):
     authorized_until: datetime | None = Field(
         default=None, description="End of the engagement, when it has one."
     )
+
+    @field_validator("allowed_origins")
+    @classmethod
+    def _origins(cls, values: list[str]) -> list[str]:
+        origins: set[str] = set()
+        for value in values:
+            origin = parse_origin(value)
+            if origin is None:
+                raise ValueError("must contain origins only")
+            origins.add(origin)
+        return sorted(origins)
 
 
 class _Query(ApiModel):

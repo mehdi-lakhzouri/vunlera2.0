@@ -1,24 +1,23 @@
 """The sequence of a test, with a stub of ZAP that behaves as observed."""
 
 import asyncio
-import dataclasses
 import json
 import threading
 import time
 from datetime import UTC, datetime, timedelta
+from uuid import uuid4
 
-import certifi
 import pytest
 import redis
 
-from app.core.config import load_settings
 from app.modules.auth_profiles import router, runner
 from app.modules.auth_profiles.runner import run_test
 from tests.integration.auth_profiles.conftest import profile_body
+from tests.support.certificate import write_certificate
 from tests.support.environment import TEST_REDIS_URL
 from tests.support.login_app import PASSWORD, PROOF, SESSION, USERNAME
 from tests.support.sign_in_stub import APP, statement, zest
-from tests.support.zap_stub import add_on
+from tests.support.zap_stub import add_on, zap_stub
 
 WRONG = {"username": USERNAME, "password": "not-the-password", "dedicatedAccount": True}
 START = {"allowedOrigins": [APP]}
@@ -264,17 +263,11 @@ async def test_failures_of_zap_and_of_the_target(create, test_profile, lab, zap)
     assert result(await test_profile(profile)) == ("FAILED", None, "ZAP_ERROR")
 
 
-async def test_an_unknown_certificate_gets_nothing(create, data, queue, app, zap, monkeypatch):
-    """Another server at the same address must not receive the key or the password."""
-    profile = await create()
-    test = await data("POST", f"/{profile}/tests", START)
-    ca = certifi.where()
-    settings = app.state.resources.settings.model_copy(update={"zap_ca_file": ca})
-    resources = dataclasses.replace(app.state.resources, settings=settings)
-    before = len(zap.requests)
-    await run_test(resources, queue.pop())
-    assert result(await data("GET", f"/{profile}/tests/{test['id']}"))[2] == "ZAP_ERROR"
-    assert len(zap.requests) == before
+async def test_an_unknown_certificate_gets_nothing(create, test_profile, db, tmp_path):
+    with zap_stub(write_certificate(tmp_path)) as untrusted:
+        await db.execute("UPDATE zap_settings SET base_url = $1", untrusted.url)
+        assert result(await test_profile(await create()))[2] == "ZAP_ERROR"
+        assert untrusted.requests == []
 
 
 async def test_a_test_is_bounded_in_time(create, test_profile, lab, monkeypatch):
@@ -422,6 +415,10 @@ async def test_what_was_authorized_is_checked_again_by_the_worker(
         ("UPDATE auth_profiles SET enabled = false", "NOT_ALLOWED"),
         ("UPDATE auth_profiles SET revision = revision + 1", "NOT_ALLOWED"),
         ("UPDATE auth_profile_tests SET allowed_origins = '[]'", "NOT_ALLOWED"),
+        (
+            """UPDATE auth_profile_tests SET allowed_origins = '["https://other.test"]'""",
+            "NOT_ALLOWED",
+        ),
         ("UPDATE zap_settings SET enabled = false", "NOT_ALLOWED"),
     ):
         await db.execute("UPDATE auth_profiles SET enabled = true")
@@ -436,7 +433,7 @@ async def test_what_was_authorized_is_checked_again_by_the_worker(
     assert lab.calls == []
 
 
-async def test_nothing_starts_outside_the_scope_or_the_laboratory(create, api, lab):
+async def test_nothing_starts_outside_the_scope(create, api, lab):
     profile = await create()
     other = "https://customer.example"
     outside = await api("POST", f"/{profile}/tests", {"allowedOrigins": [other]})
@@ -444,12 +441,24 @@ async def test_nothing_starts_outside_the_scope_or_the_laboratory(create, api, l
     elsewhere = await create(
         name="Elsewhere", configuration={"method": "BROWSER", "loginUrl": f"{other}/login"}
     )
-    # In the scope of the target, but not in the laboratory.
-    response = await api("POST", f"/{elsewhere}/tests", {"allowedOrigins": [APP, other]})
+    response = await api("POST", f"/{elsewhere}/tests", START)
     assert response.json()["error"]["details"][0]["field"] == "configuration.loginUrl"
     over = START | {"authorizedUntil": "2020-01-01T00:00:00Z"}
     assert (await api("POST", f"/{profile}/tests", over)).status_code == 409
     assert lab.calls == []
+
+
+async def test_two_targets_use_their_own_origins_without_reconfiguration(data, test_profile, lab):
+    for origin in (APP, "http://second.lab:8080"):
+        target = str(uuid4())
+        body = profile_body(
+            configuration={"method": "BROWSER", "loginUrl": f"{origin}/login"},
+            verification=verification(proofUrl=f"{origin}/account", logoutUrl=f"{origin}/logout"),
+        )
+        profile = await data("POST", "", body, target=target)
+        test = await test_profile(profile["id"], target=target, origins=[origin])
+        assert result(test) == ("SUCCEEDED", "VERIFIED", None)
+    assert lab.calls.count("users/authenticateAsUser") == 2
 
 
 async def test_a_change_of_scope_or_of_zap_makes_a_verdict_stale(create, data, db, test_profile):
@@ -492,13 +501,31 @@ async def test_capabilities_tell_what_is_missing(data, db, app):
     assert methods["BROWSER"]["available"]
 
 
-async def test_everything_is_closed_by_default(create, data, api, app, zap):
+async def test_disabled_zap_blocks_all_methods(create, data, api, db):
     profile = await create()
-    object.__setattr__(app.state.resources, "settings", load_settings())
+    await db.execute("UPDATE zap_settings SET enabled = false")
     found = await data("GET", "/capabilities")
-    assert found["blockers"] == ["ZAP_NOT_SECURE", "NETWORK_NOT_RESTRICTED", "NO_LABORATORY"]
+    assert found["blockers"] == ["ZAP_NOT_READY"]
     assert not any(method["available"] for method in found["methods"])
     assert (await api("POST", f"/{profile}/tests", START)).status_code == 409
+
+
+async def test_only_ai_requires_file_transfer(create, api, data, lab, queue, app):
+    profile = await create("AI_ASSISTED")
+    lab.file_transfer = False
+    found = await data("GET", "/capabilities")
+    assert found["blockers"] == []
+    methods = {m["method"]: m for m in found["methods"]}
+    assert methods["AI_ASSISTED"]["blockers"] == ["SCRIPT_TRANSFER_DISABLED"]
+    assert methods["BROWSER"]["available"]
+    assert (await api("POST", f"/{profile}/tests", START)).status_code == 409
+    lab.file_transfer = True
+    test = await data("POST", f"/{profile}/tests", START)
+    lab.file_transfer = False
+    await run_test(app.state.resources, queue.pop())
+    assert result(await data("GET", f"/{profile}/tests/{test['id']}"))[2] == "NOT_ALLOWED"
+    assert "users/authenticateAsUser" not in lab.calls
+    assert lab.files == {}
 
 
 async def test_no_secret_leaves_the_encrypted_column(

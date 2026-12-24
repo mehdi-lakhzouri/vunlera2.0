@@ -1,8 +1,6 @@
-"""Where ZAP may be. The API key is sent there, and an address chosen freely would
-let its author reach the internal network through this service.
-"""
+"""Validate the address of the ZAP instance configured by an administrator."""
 
-from collections.abc import Iterable
+from ipaddress import ip_address
 from urllib.parse import urlsplit
 
 from app.core.exceptions import invalid
@@ -24,22 +22,28 @@ def origin_of(url: str) -> str | None:
     return f"{parts.scheme}://{host}{suffix}"
 
 
-def _origin(value: str) -> str | None:
+def parse_origin(value: str) -> str | None:
     """The same, for an address that holds nothing else."""
     parts = urlsplit(value.strip()) if (origin := origin_of(value)) else None
-    if parts is None or parts.path not in {"", "/"} or parts.query or parts.fragment:
+    if parts is None or parts.path not in {"", "/"} or "?" in value or "#" in value:
         return None
     return origin
 
 
-def is_approved(base_url: str, approved: Iterable[str]) -> bool:
-    return base_url in {_origin(origin) for origin in approved}
-
-
-def check_base_url(value: str, approved: Iterable[str]) -> str:
-    origin = _origin(value)
-    if origin is None:
+def check_base_url(value: str, *, production: bool) -> str:
+    origin = parse_origin(value)
+    if origin is None or any(char.isspace() or not char.isprintable() for char in value.strip()):
         raise invalid("baseUrl", "must be http(s)://host:port, without credentials, path or query")
-    if not is_approved(origin, approved):
-        raise invalid("baseUrl", "is not one of the addresses in ZAP_ALLOWED_ORIGINS")
+    if production and not origin.startswith("https://"):
+        raise invalid("baseUrl", "must use HTTPS in production")
+    parts = urlsplit(origin)
+    host = parts.hostname or ""
+    if not host or any(char in host for char in "\\%*") or parts.port == 0:
+        raise invalid("baseUrl", "must have a valid host and port")
+    try:
+        address = ip_address(host)
+    except ValueError:
+        return origin
+    if address.is_link_local or address.is_multicast or address.is_unspecified:
+        raise invalid("baseUrl", "must be a reachable ZAP host")
     return origin

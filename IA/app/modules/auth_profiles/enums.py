@@ -64,7 +64,7 @@ class AuthTestReason(StrEnum):
     IDENTITY_MISMATCH = "IDENTITY_MISMATCH"
     # A CAPTCHA or a second factor. It is never bypassed.
     CHALLENGE = "CHALLENGE"
-    # ZAP reached an address outside the scope: its firewall does not limit it.
+    # ZAP reached an address outside the scope: the test cannot prove a sign-in.
     OUT_OF_SCOPE = "OUT_OF_SCOPE"
     # Verdict INCONCLUSIVE.
     PROOF_IS_PUBLIC = "PROOF_IS_PUBLIC"
@@ -89,10 +89,6 @@ class AuthBlocker(StrEnum):
     """What prevents any test, or those of one method."""
 
     ZAP_NOT_READY = "ZAP_NOT_READY"
-    # ZAP must be configured in https, with its certificate.
-    ZAP_NOT_SECURE = "ZAP_NOT_SECURE"
-    NETWORK_NOT_RESTRICTED = "NETWORK_NOT_RESTRICTED"
-    NO_LABORATORY = "NO_LABORATORY"
     MISSING_ADD_ONS = "MISSING_ADD_ONS"
     SCRIPT_TRANSFER_DISABLED = "SCRIPT_TRANSFER_DISABLED"
 

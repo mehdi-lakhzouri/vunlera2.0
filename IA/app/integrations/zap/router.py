@@ -67,7 +67,7 @@ async def put_settings(
     resources: ResourcesDep,
     cipher: CipherDep,
 ) -> ApiResponse[ZapSettingsOut]:
-    base_url = check_base_url(body.base_url, resources.settings.zap_allowed_origins)
+    base_url = check_base_url(body.base_url, production=resources.settings.is_production)
     # There is no row to lock the first time.
     await session.execute(text("SELECT pg_advisory_xact_lock(hashtext('zap_settings'))"))
     row = await session.get(ZapSettings, 1, with_for_update=True)

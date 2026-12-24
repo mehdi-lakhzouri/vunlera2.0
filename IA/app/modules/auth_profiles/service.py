@@ -25,7 +25,7 @@ from app.modules.auth_profiles.enums import (
     AuthTestStatus,
     AuthTestVerdict,
 )
-from app.modules.auth_profiles.readiness import capabilities, fingerprint, laboratory
+from app.modules.auth_profiles.readiness import capabilities, check_transfer, fingerprint
 from app.modules.auth_profiles.runner import LOST_AFTER_SECONDS
 from app.modules.auth_profiles.schemas import (
     AuthProfileOut,
@@ -216,12 +216,12 @@ async def create_test(
         raise conflict("The profile has no credentials yet.")
     _check_hint(profile, cipher)
 
-    origins = laboratory(settings, body.allowed_origins)
+    origins = body.allowed_origins
     configuration = configuration_adapter.validate_python(profile.configuration)
     verification = Verification.model_validate(profile.verification)
     for name, url in addresses(configuration, verification):
         if origin_of(url) not in origins:
-            raise invalid(name, "is not in the scope of the target and in the laboratory")
+            raise invalid(name, "is not in the scope of the target")
 
     now = utc_now()
     until = now + timedelta(seconds=_AUTHORIZED_SECONDS)
@@ -229,6 +229,9 @@ async def create_test(
         until = min(until, body.authorized_until)
     if until <= now:
         raise conflict("The engagement is over.")
+
+    if not (await check_transfer(method, zap, cipher, settings)).available:
+        raise conflict("Check the connection and file transfer settings in ZAP.")
 
     await close_lost_tests(session, [profile.id])
     recent = AuthProfileTest.profile_id == profile.id

@@ -1014,7 +1014,7 @@ export interface paths {
         put?: never;
         /**
          * Sign in once with ZAP, to check the profile.
-         * @description Answers at once: follow the test. Needs an approved scope, an open testing period and a laboratory approved in the environment of the service. Five per profile in 15 minutes.
+         * @description Answers at once: follow the test. Needs an approved scope, an open testing period and a connected ZAP instance. Five per profile in 15 minutes.
          */
         post: operations["AuthProfilesController_startTest_v1"];
         delete?: never;
@@ -4337,7 +4337,7 @@ export interface components {
          * @description Common to every method.
          * @enum {string}
          */
-        AuthBlocker: "ZAP_NOT_READY" | "ZAP_NOT_SECURE" | "NETWORK_NOT_RESTRICTED" | "NO_LABORATORY" | "MISSING_ADD_ONS" | "SCRIPT_TRANSFER_DISABLED";
+        AuthBlocker: "ZAP_NOT_READY" | "MISSING_ADD_ONS" | "SCRIPT_TRANSFER_DISABLED";
         AuthMethodDto: {
             method: components["schemas"]["AuthMethod"];
             /** @description It can be tested now. */
@@ -4865,7 +4865,7 @@ export interface components {
         };
         PutZapSettingsDto: {
             /**
-             * @description One of the addresses in ZAP_ALLOWED_ORIGINS of the service.
+             * @description The ZAP origin. HTTPS is required in production.
              * @example http://192.0.2.10:8080
              */
             baseUrl: string;
