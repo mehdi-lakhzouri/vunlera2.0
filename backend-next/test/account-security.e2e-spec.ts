@@ -194,13 +194,6 @@ describe('Account security (e2e)', () => {
       // Deleting the account takes its factors along.
       await unscoped.user.delete({ where: { id: user.id } });
       expect(await unscoped.passkey.count({ where })).toBe(0);
-
-      await expect(
-        unscoped.authenticationPolicy.update({
-          where: { role: 'ADMIN' },
-          data: { mfaRequired: false },
-        }),
-      ).rejects.toThrow('authentication_policies_admin_mfa_check');
     });
 
     it('lets the other roles remove theirs', async () => {

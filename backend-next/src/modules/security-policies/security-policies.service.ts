@@ -44,13 +44,6 @@ export class SecurityPoliciesService {
     role: GlobalRole,
     dto: UpdateSecurityPolicyDto,
   ): Promise<SecurityPolicyDto> {
-    if (role === GlobalRole.ADMIN && dto.mfaRequired === false) {
-      throw new AppError(
-        ErrorCode.MFA_REQUIRED_BY_POLICY,
-        'Administrators always need a second factor.',
-        HttpStatus.CONFLICT,
-      );
-    }
     return this.prisma.unscoped.$transaction(async (tx) => {
       await lockRow(tx, 'authentication_policies', role);
       const policy = await tx.authenticationPolicy.findUniqueOrThrow({

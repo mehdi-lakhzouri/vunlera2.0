@@ -136,12 +136,7 @@ function PolicyForm({ policy }: { policy: SecurityPolicy }) {
               control={control}
               name="mfaRequired"
               label="Require a second factor"
-              disabled={role === "ADMIN"}
-              description={
-                role === "ADMIN"
-                  ? "Always required for administrators."
-                  : "Those without one have to set it up before anything else."
-              }
+              description="Those without one have to set it up before anything else."
             />
             <TextField
               control={control}

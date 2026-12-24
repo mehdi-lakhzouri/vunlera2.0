@@ -10,7 +10,10 @@ const MIN_MINUTES = 5;
 const MAX_MINUTES = 1440;
 
 export class UpdateSecurityPolicyDto {
-  @ApiPropertyOptional({ description: 'Cannot be false for ADMIN.' })
+  @ApiPropertyOptional({
+    description:
+      'False: a password is enough, except for the accounts that keep a factor.',
+  })
   @MayBeOmitted()
   @IsBoolean()
   mfaRequired?: boolean;

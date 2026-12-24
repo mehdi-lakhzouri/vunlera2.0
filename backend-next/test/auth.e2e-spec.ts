@@ -60,6 +60,30 @@ describe('Authentication (e2e)', () => {
       expect(await app.auditActions(user.id)).toEqual(['LOGIN_SUCCESS']);
     });
 
+    it('forgets the session with the browser, unless asked to remember', async () => {
+      const signIn = async (rememberMe: boolean) => {
+        const user = await app.createUser('VIEWER');
+        const { totpURI } = await app.signInWithMfa(user);
+        const browser = app.browser();
+        const { email } = user;
+        await browser
+          .post(`${AUTH}/sign-in/email`)
+          .send({ email, password: PASSWORD, rememberMe })
+          .expect(200);
+        // The choice made with the password still holds after the code.
+        const res = await browser
+          .post(`${AUTH}/two-factor/verify-totp`)
+          .send({ code: totpFrom(totpURI, 1) })
+          .expect(200);
+        await browser.get('/api/v1/users/me').expect(200);
+        return res
+          .get('Set-Cookie')
+          ?.find((value) => value.startsWith('vunlera.session_token='));
+      };
+      expect(await signIn(false)).not.toMatch(/Max-Age|Expires/i);
+      expect(await signIn(true)).toMatch(/Max-Age=[1-9]/i);
+    });
+
     it('locks an account after five failures, known or unknown', async () => {
       const user = await app.createUser('VIEWER');
       const emails = [user.email, `${randomUUID()}@vunlera.test`];

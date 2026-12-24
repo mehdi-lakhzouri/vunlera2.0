@@ -2,7 +2,7 @@ import type {
   AuthenticationPolicy,
   User,
 } from '../src/generated/prisma/client';
-import { codeOf, dataOf, TestApp } from './support/test-app';
+import { codeOf, dataOf, PASSWORD, TestApp } from './support/test-app';
 
 const URL_ = '/api/v1/security-policies';
 const ME = '/api/v1/users/me';
@@ -75,6 +75,27 @@ describe('Security policies (e2e)', () => {
     expect(recipients).not.toContain(adminUser.id);
   });
 
+  it('turns the second factor off and on again, for ADMIN too', async () => {
+    const user = await app.createUser('ADMIN');
+    const { browser } = await app.signInWithMfa(user);
+    const disable = () =>
+      browser
+        .post('/api/v1/auth/two-factor/disable')
+        .send({ password: PASSWORD });
+    await disable().expect(409);
+
+    await update('ADMIN', { mfaRequired: false }).expect(200);
+    await disable().expect(200);
+    const passwordOnly = app.browser();
+    await app.signIn(passwordOnly, user.email).expect(200);
+    await passwordOnly.get(URL_).expect(200);
+
+    // Nobody keeps an access that the policy no longer allows.
+    await update('ADMIN', { mfaRequired: true }).expect(200);
+    const res = await passwordOnly.get(URL_).expect(403);
+    expect(codeOf(res.body)).toBe('MFA_ENROLLMENT_REQUIRED');
+  });
+
   it('ends the open sessions that a shorter limit excludes', async () => {
     const user = await app.createUser('VIEWER');
     const browser = await app.signedInBrowser(user);
@@ -105,8 +126,6 @@ describe('Security policies (e2e)', () => {
       const res = await update('PENTESTER', body).expect(400);
       expect(codeOf(res.body)).toBe('VALIDATION_ERROR');
     }
-    const weaker = await update('ADMIN', { mfaRequired: false }).expect(409);
-    expect(codeOf(weaker.body)).toBe('MFA_REQUIRED_BY_POLICY');
     await update('OWNER', { mfaRequired: true }).expect(400);
     expect(
       await app.prisma.db.authenticationPolicy.findMany({
