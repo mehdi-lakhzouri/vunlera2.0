@@ -23,20 +23,18 @@ import {
   SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem,
-  SidebarSeparator,
   useSidebar,
 } from "@/components/ui/sidebar"
 import { useSession } from "@/lib/auth/session"
 import {
-  ADMIN_NAV,
   isCurrent,
-  MAIN_NAV,
+  SIDEBAR_NAV,
   visibleItems,
-  type NavItem,
+  type NavGroup,
 } from "@/lib/navigation"
 import { cn } from "@/lib/utils"
 
-function NavGroup({ label, items }: { label: string; items: readonly NavItem[] }) {
+function SidebarSection({ label, items }: NavGroup) {
   const pathname = usePathname()
   const { state, isMobile, setOpenMobile } = useSidebar()
 
@@ -66,7 +64,7 @@ function NavGroup({ label, items }: { label: string; items: readonly NavItem[] }
                       aria-current={isCurrent(item, pathname) ? "page" : undefined}
                       onClick={() => setOpenMobile(false)}
                     >
-                      <item.icon className="size-4" />
+                      <item.icon />
                       <span>{item.label}</span>
                     </Link>
                   </SidebarMenuButton>
@@ -84,11 +82,14 @@ export function AppSidebar() {
   const { state, isMobile } = useSidebar()
   const { user, can } = useSession()
   const isCollapsed = state === "collapsed" && !isMobile
-  const adminItems = visibleItems(ADMIN_NAV, can)
+  const sections = SIDEBAR_NAV.map(({ label, items }) => ({
+    label,
+    items: visibleItems(items, can),
+  })).filter(({ items }) => items.length > 0)
 
   return (
-    <Sidebar collapsible="icon" variant="sidebar">
-      <SidebarHeader className="border-b border-sidebar-border pb-2">
+    <Sidebar collapsible="icon" variant="inset">
+      <SidebarHeader>
         <SidebarMenu>
           <SidebarMenuItem>
             <SidebarMenuButton
@@ -113,17 +114,13 @@ export function AppSidebar() {
       </SidebarHeader>
 
       <SidebarContent className="gap-0">
-        <NavGroup label="Main" items={visibleItems(MAIN_NAV, can)} />
-        {adminItems.length > 0 ? (
-          <>
-            <SidebarSeparator />
-            <NavGroup label="Administration" items={adminItems} />
-          </>
-        ) : null}
+        {sections.map((section) => (
+          <SidebarSection key={section.label} {...section} />
+        ))}
       </SidebarContent>
 
       {user ? (
-        <SidebarFooter className="border-t border-sidebar-border p-2">
+        <SidebarFooter>
           <SidebarMenu>
             <SidebarMenuItem>
               <UserMenu user={user} side="top" align="start">

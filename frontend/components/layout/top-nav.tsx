@@ -2,7 +2,7 @@
 
 import * as React from "react"
 import Link from "next/link"
-import { usePathname } from "next/navigation"
+import { usePathname, useSearchParams } from "next/navigation"
 import { ChevronDown, Compass, Moon, Search, Sun } from "lucide-react"
 
 import { CommandMenu } from "@/components/layout/command-menu"
@@ -19,12 +19,13 @@ import {
   BreadcrumbSeparator,
 } from "@/components/ui/breadcrumb"
 import { Button } from "@/components/ui/button"
+import { Kbd, KbdGroup } from "@/components/ui/kbd"
 import { Separator } from "@/components/ui/separator"
 import { SidebarTrigger } from "@/components/ui/sidebar"
 import { useProject } from "@/lib/api/projects"
 import { useProjectTarget } from "@/lib/api/targets"
 import { useSession } from "@/lib/auth/session"
-import { ALL_NAV, isCurrent } from "@/lib/navigation"
+import { ALL_GROUPS, currentTab, isCurrent, type NavItem } from "@/lib/navigation"
 import { useTour } from "@/lib/tour/tour-context"
 
 /** Shares the request of the project page. */
@@ -39,10 +40,20 @@ function TargetName({ projectId, id }: { projectId: string; id: string }) {
   return data?.name ?? "Target"
 }
 
+/** The open tab. Nothing when the page has none for this user. */
+function TabName({ page }: { page: NavItem }) {
+  const { can } = useSession()
+  return currentTab(page, useSearchParams().get("tab"), can)?.label
+}
+
 /** The navigation entry of the page, then what it shows, if that is more. */
 function Crumbs() {
   const pathname = usePathname()
-  const entry = ALL_NAV.find((item) => isCurrent(item, pathname))
+  const { can } = useSession()
+  const group = ALL_GROUPS.find(({ items }) =>
+    items.some((item) => isCurrent(item, pathname)),
+  )
+  const entry = group?.items.find((item) => isCurrent(item, pathname))
   const [, projectId, targetId] =
     /^\/projects\/([^/]+)(?:\/targets\/([^/]+))?/.exec(pathname) ?? []
 
@@ -50,15 +61,12 @@ function Crumbs() {
   if (pathname === "/dashboard/profile") detail = "Profile"
   else if (targetId) detail = <TargetName projectId={projectId} id={targetId} />
   else if (projectId) detail = <ProjectName id={projectId} />
+  else if (entry && currentTab(entry, null, can)) detail = <TabName page={entry} />
 
   return (
     <Breadcrumb className="hidden min-w-0 md:flex">
       <BreadcrumbList className="min-w-0 flex-nowrap">
-        <BreadcrumbItem>
-          <BreadcrumbLink asChild>
-            <Link href="/dashboard">SSTM</Link>
-          </BreadcrumbLink>
-        </BreadcrumbItem>
+        {group ? <BreadcrumbItem>{group.label}</BreadcrumbItem> : null}
         {entry ? (
           <>
             <BreadcrumbSeparator />
@@ -118,20 +126,28 @@ export function TopNav() {
   return (
     <>
       <CommandMenu open={commandOpen} onOpenChange={setCommandOpen} />
-      <header className="sticky top-0 z-40 flex h-14 shrink-0 items-center gap-2 border-b bg-background/95 px-4 backdrop-blur">
+      <header className="sticky top-0 z-40 flex h-14 shrink-0 items-center gap-2 border-b bg-background/95 px-4 backdrop-blur md:rounded-t-2xl">
         <SidebarTrigger className="-ml-1" />
         <Separator orientation="vertical" className="my-auto h-4" />
-        <Crumbs />
+        <React.Suspense>
+          <Crumbs />
+        </React.Suspense>
 
         <div className="ml-auto flex items-center gap-1">
           <Button
-            variant="ghost"
-            size="icon"
+            variant="outline"
+            size="sm"
             aria-label="Search or run a command"
+            aria-keyshortcuts="Control+K Meta+K"
             onClick={() => setCommandOpen(true)}
-            className="text-muted-foreground"
+            className="mr-1 text-muted-foreground lg:w-56 lg:justify-start"
           >
-            <Search className="size-4" />
+            <Search data-icon="inline-start" />
+            <span className="hidden lg:inline">Search…</span>
+            <KbdGroup className="ml-auto hidden lg:inline-flex">
+              <Kbd>Ctrl</Kbd>
+              <Kbd>K</Kbd>
+            </KbdGroup>
           </Button>
 
           <Button

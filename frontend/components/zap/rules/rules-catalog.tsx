@@ -14,8 +14,7 @@ import {
   ZapRuleTypeBadge,
 } from "@/components/shared/badges"
 import { DateCell, RowTitle } from "@/components/shared/cells"
-import { PageHeader } from "@/components/shared/page-header"
-import { SyncButton, useCatalogSync } from "@/components/zap/catalog"
+import { SectionHeader, SyncButton, useCatalogSync } from "@/components/zap/catalog"
 import { RuleCard, RuleIcon } from "@/components/zap/rules/rule-card"
 import { RuleSheet } from "@/components/zap/rules/rule-sheet"
 import { RulesOverview } from "@/components/zap/rules/rules-overview"
@@ -196,14 +195,14 @@ export function RulesCatalog() {
   }
 
   return (
-    <div className="flex flex-col gap-6">
-      <PageHeader
-        title="ZAP rules"
+    <>
+      <SectionHeader
+        title="Rules"
         description="What the scanner looks for in your targets, and how to fix it."
       >
         <ViewToggle value={view} onChange={setView} />
         {canManage ? <SyncButton {...catalogSync} variant="outline" /> : null}
-      </PageHeader>
+      </SectionHeader>
 
       <RulesOverview
         stats={stats.data}
@@ -228,6 +227,6 @@ export function RulesCatalog() {
           onCloseAutoFocus={(event) => returnFocusTo(detailsTrigger.current)(event)}
         />
       ) : null}
-    </div>
+    </>
   )
 }

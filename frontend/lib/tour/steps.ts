@@ -1,6 +1,6 @@
 import { PartyPopper, type LucideIcon } from "lucide-react";
 
-import { MENU_NAV, visibleItems } from "@/lib/navigation";
+import { MENU_GROUPS, visibleItems } from "@/lib/navigation";
 
 /**
  * Where the step navigator sits on screen.
@@ -57,7 +57,8 @@ const FINISH: TourStep = {
 export function resolveTourSteps(
   can: Parameters<typeof visibleItems>[1],
 ): TourStep[] {
-  const steps = visibleItems(MENU_NAV, can).flatMap(
+  const pages = MENU_GROUPS.flatMap(({ items }) => items);
+  const steps = visibleItems(pages, can).flatMap(
     ({ href, label, icon, tour }) =>
       tour
         ? [{ id: href, title: label, description: tour, path: href, icon }]

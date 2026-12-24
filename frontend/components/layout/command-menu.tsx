@@ -1,7 +1,7 @@
 "use client"
 
 import * as React from "react"
-import { useRouter } from "next/navigation"
+import { usePathname, useRouter } from "next/navigation"
 import { Moon, Sun, User } from "lucide-react"
 
 import { useTheme } from "@/components/theme-provider"
@@ -15,7 +15,7 @@ import {
   CommandSeparator,
 } from "@/components/ui/command"
 import { useSession } from "@/lib/auth/session"
-import { MENU_NAV, visibleItems } from "@/lib/navigation"
+import { MENU_GROUPS, openTab, tabHref, visibleItems } from "@/lib/navigation"
 
 interface CommandMenuProps {
   open: boolean
@@ -24,8 +24,18 @@ interface CommandMenuProps {
 
 export function CommandMenu({ open, onOpenChange }: CommandMenuProps) {
   const router = useRouter()
+  const pathname = usePathname()
   const { can } = useSession()
   const { resolvedTheme, setTheme } = useTheme()
+
+  // Like a visible link. Without it, the router of Next may open the tab that was
+  // in the address when the page was first loaded.
+  React.useEffect(() => {
+    if (!open) return
+    for (const page of MENU_GROUPS.flatMap(({ items }) => items)) {
+      for (const { id } of page.tabs ?? []) router.prefetch(tabHref(page, id))
+    }
+  }, [open, router])
 
   const run = (command: () => void) => () => {
     onOpenChange(false)
@@ -37,20 +47,45 @@ export function CommandMenu({ open, onOpenChange }: CommandMenuProps) {
       <CommandInput placeholder="Search or run a command..." />
       <CommandList>
         <CommandEmpty>No results found.</CommandEmpty>
-        <CommandGroup heading="Navigate">
-          {visibleItems(MENU_NAV, can).map(({ href, label, icon: Icon }) => (
-            <CommandItem key={href} onSelect={run(() => router.push(href))}>
-              <Icon className="size-4" />
-              {label}
-            </CommandItem>
-          ))}
+        {MENU_GROUPS.map(({ label: heading, items }) => {
+          const pages = visibleItems(items, can)
+          return pages.length > 0 ? (
+            <CommandGroup key={heading} heading={heading}>
+              {pages.map((page) => (
+                <React.Fragment key={page.href}>
+                  <CommandItem onSelect={run(() => router.push(page.href))}>
+                    <page.icon />
+                    {page.label}
+                  </CommandItem>
+                  {visibleItems(page.tabs ?? [], can).map(({ id, label, icon: Icon }) => (
+                    <CommandItem
+                      key={id}
+                      value={`${page.label} ${label}`}
+                      className="pl-8"
+                      onSelect={run(() =>
+                        pathname === page.href
+                          ? openTab(page, id)
+                          : router.push(tabHref(page, id)),
+                      )}
+                    >
+                      <Icon />
+                      <span>
+                        <span className="text-muted-foreground">{page.label} / </span>
+                        {label}
+                      </span>
+                    </CommandItem>
+                  ))}
+                </React.Fragment>
+              ))}
+            </CommandGroup>
+          ) : null
+        })}
+        <CommandSeparator />
+        <CommandGroup heading="Preferences">
           <CommandItem onSelect={run(() => router.push("/dashboard/profile"))}>
             <User className="size-4" />
             Profile
           </CommandItem>
-        </CommandGroup>
-        <CommandSeparator />
-        <CommandGroup heading="Preferences">
           <CommandItem
             onSelect={run(() =>
               setTheme(resolvedTheme === "dark" ? "light" : "dark"),

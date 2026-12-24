@@ -2,40 +2,29 @@
 
 import * as React from "react"
 import {
-  Blocks,
   KeyRound,
   MoreHorizontal,
   Pencil,
   PlugZap,
   Power,
   PowerOff,
-  Puzzle,
   Radar,
-  RefreshCw,
 } from "lucide-react"
 
 import { AiLoadError } from "@/components/ai/ai-load-error"
 import { ActionsMenu, type Action } from "@/components/shared/actions-menu"
 import { useConfirm } from "@/components/shared/confirm-dialog"
 import { EmptyState } from "@/components/shared/empty-state"
-import { AddOnsTable } from "@/components/zap/add-ons-table"
-import { CapabilityList } from "@/components/zap/capability-list"
 import { ConnectionCard } from "@/components/zap/connection-card"
 import { ConnectionDialog, ReplaceKeyDialog } from "@/components/zap/zap-dialogs"
-import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import {
   useCheckZap,
-  useRefreshZapAddOns,
   useSetZapEnabled,
-  useZapAddOns,
-  useZapCapabilities,
   useZapSettings,
   useZapStatus,
 } from "@/lib/api/zap"
-import { cn, formatRelativeTime } from "@/lib/utils"
 
 /** The whole life of the connection. Only for administrators. */
 export function ZapAdmin() {
@@ -142,7 +131,6 @@ export function ZapAdmin() {
               </Button>
             )}
           </ConnectionCard>
-          <Contents enabled={enabled} />
         </>
       ) : (
         <EmptyState
@@ -178,78 +166,3 @@ export function ZapAdmin() {
     </>
   )
 }
-
-/** What ZAP is made of: read during a check, and kept since. */
-function Contents({ enabled }: { enabled: boolean }) {
-  const capabilities = useZapCapabilities()
-  const addOns = useZapAddOns()
-  const refresh = useRefreshZapAddOns()
-
-  const error = capabilities.error ?? addOns.error
-  if (!capabilities.data || !addOns.data) {
-    return error ? (
-      <AiLoadError
-        error={error}
-        onRetry={() => {
-          void capabilities.refetch()
-          void addOns.refetch()
-        }}
-      />
-    ) : (
-      <Skeleton className="h-64 rounded-3xl" aria-busy="true" />
-    )
-  }
-
-  const { retrievedAt, stale } = addOns.data
-  if (!retrievedAt) return null
-  const list = capabilities.data.capabilities
-  const usable = list.filter(({ available }) => available).length
-
-  return (
-    <Tabs defaultValue="capabilities" className="gap-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <TabsList>
-          <TabsTrigger value="capabilities" className="px-3">
-            <Blocks className="size-3.5" /> Capabilities
-            <Count>
-              {usable}/{list.length}
-            </Count>
-          </TabsTrigger>
-          <TabsTrigger value="add-ons" className="px-3">
-            <Puzzle className="size-3.5" /> Add-ons
-            <Count>{addOns.data.addOns.length}</Count>
-          </TabsTrigger>
-        </TabsList>
-        <div className="flex items-center gap-2 text-xs text-muted-foreground">
-          <span>
-            {stale ? "Last known, read " : "Read "}
-            {formatRelativeTime(retrievedAt)}
-          </span>
-          <Button
-            variant="ghost"
-            size="sm"
-            disabled={!enabled || refresh.isPending}
-            onClick={() => refresh.mutate()}
-          >
-            <RefreshCw
-              className={cn("size-3.5", refresh.isPending && "animate-spin")}
-            />
-            Read again
-          </Button>
-        </div>
-      </div>
-      <TabsContent value="capabilities">
-        <CapabilityList capabilities={list} />
-      </TabsContent>
-      <TabsContent value="add-ons">
-        <AddOnsTable addOns={addOns.data.addOns} />
-      </TabsContent>
-    </Tabs>
-  )
-}
-
-const Count = ({ children }: { children: React.ReactNode }) => (
-  <Badge variant="secondary" className="h-4.5 px-1.5 tabular-nums">
-    {children}
-  </Badge>
-)

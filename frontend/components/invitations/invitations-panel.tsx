@@ -1,13 +1,11 @@
 "use client"
 
-import * as React from "react"
 import Link from "next/link"
-import { Eye, Mail, MailWarning, Plus } from "lucide-react"
+import { Eye, Mail, MailWarning } from "lucide-react"
 
 import { DataTable, type Column } from "@/components/data-table/data-table"
 import { FilterSelect } from "@/components/data-table/filter-select"
 import { useListState } from "@/components/data-table/use-list-state"
-import { InviteDialog } from "@/components/invitations/invite-dialog"
 import { useInvitationActions } from "@/components/invitations/use-invitation-actions"
 import { ActionsMenu, type Action } from "@/components/shared/actions-menu"
 import { InvitationStatusBadge, RoleBadge } from "@/components/shared/badges"
@@ -18,7 +16,6 @@ import {
   DetailSection,
   DetailSheet,
 } from "@/components/shared/detail-sheet"
-import { PageHeader } from "@/components/shared/page-header"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -33,7 +30,8 @@ type Filters = {
   role: InvitationFilters["role"]
 }
 
-export default function InvitationsPage() {
+/** The only way to create an account: invite people, then follow their answer. */
+export function InvitationsPanel() {
   const list = useListState<Filters>({
     filters: { status: undefined, role: undefined },
   })
@@ -42,7 +40,6 @@ export default function InvitationsPage() {
   // From the list, so that the panel follows what its actions change.
   const shown = query.data?.data.find(({ id }) => id === details.target)
 
-  const [inviting, setInviting] = React.useState(false)
   const { dialogs, actionsFor } = useInvitationActions()
 
   const columns: Column<Invitation>[] = [
@@ -114,16 +111,7 @@ export default function InvitationsPage() {
   ]
 
   return (
-    <div className="space-y-6">
-      <PageHeader
-        title="Invitations"
-        description="The only way to create an account: invite people, then follow their answer."
-      >
-        <Button size="sm" onClick={() => setInviting(true)}>
-          <Plus className="size-4" /> New invitation
-        </Button>
-      </PageHeader>
-
+    <>
       <DataTable
         label="Invitations"
         columns={columns}
@@ -165,9 +153,8 @@ export default function InvitationsPage() {
           actions={actionsFor(shown)}
         />
       ) : null}
-      <InviteDialog open={inviting} onOpenChange={setInviting} />
       {dialogs}
-    </div>
+    </>
   )
 }
 

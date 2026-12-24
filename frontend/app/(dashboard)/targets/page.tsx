@@ -1,7 +1,7 @@
 "use client"
 
 import * as React from "react"
-import { useRouter, useSearchParams } from "next/navigation"
+import { useSearchParams } from "next/navigation"
 import { FolderOpen, FolderSearch } from "lucide-react"
 
 import { ProjectPicker } from "@/components/forms/search-select"
@@ -14,6 +14,7 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { isApiError } from "@/lib/api/errors"
 import { useProject, useProjects } from "@/lib/api/projects"
 import { useSession } from "@/lib/auth/session"
+import { replaceAddress } from "@/lib/navigation"
 
 export default function TargetsPage() {
   return (
@@ -25,7 +26,6 @@ export default function TargetsPage() {
 
 /** The targets of the project in the address, or of the last one that changed. */
 function Targets() {
-  const router = useRouter()
   const isAdmin = useSession().can("target:manage")
   const requested = useSearchParams().get("project")
   const recent = useProjects(
@@ -52,8 +52,7 @@ function Targets() {
               aria-label="Project"
               value={project && !gone ? { id: project.id, label: project.name } : null}
               onChange={(option) =>
-                option &&
-                router.replace(`/targets?project=${option.id}`, { scroll: false })
+                option && replaceAddress(`/targets?project=${option.id}`)
               }
               placeholder="Choose a project"
             />

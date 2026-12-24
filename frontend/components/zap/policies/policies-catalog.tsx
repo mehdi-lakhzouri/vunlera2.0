@@ -11,8 +11,7 @@ import { useListState } from "@/components/data-table/use-list-state"
 import { ViewToggle, type View } from "@/components/data-table/view-toggle"
 import { ZapPolicyStatusBadge } from "@/components/shared/badges"
 import { DateCell, RowTitle } from "@/components/shared/cells"
-import { PageHeader } from "@/components/shared/page-header"
-import { SyncButton, useCatalogSync } from "@/components/zap/catalog"
+import { SectionHeader, SyncButton, useCatalogSync } from "@/components/zap/catalog"
 import { PoliciesOverview } from "@/components/zap/policies/policies-overview"
 import { PolicyCard } from "@/components/zap/policies/policy-card"
 import {
@@ -36,6 +35,7 @@ import {
 } from "@/lib/api/zap-policies"
 import { useZapRulesSync } from "@/lib/api/zap-rules"
 import { useSession } from "@/lib/auth/session"
+import { tabHref, ZAP_PAGE } from "@/lib/navigation"
 import { returnFocusTo } from "@/lib/utils"
 
 type Filters = {
@@ -143,7 +143,7 @@ export function PoliciesCatalog() {
           : "Synchronize it to read the active scan policies of ZAP.",
       children: !canManage ? undefined : needsRules ? (
         <Button size="sm" asChild>
-          <Link href="/zap-rules">Open ZAP rules</Link>
+          <Link href={tabHref(ZAP_PAGE, "rules")}>Open ZAP rules</Link>
         </Button>
       ) : (
         <SyncButton {...catalogSync} />
@@ -152,16 +152,16 @@ export function PoliciesCatalog() {
   }
 
   return (
-    <div className="flex flex-col gap-6">
-      <PageHeader
-        title="ZAP policies"
+    <>
+      <SectionHeader
+        title="Policies"
         description="Which attacks an active scan tries, and how hard. Read from ZAP, never changed."
       >
         <ViewToggle value={view} onChange={setView} />
         {canManage && !needsRules ? (
           <SyncButton {...catalogSync} variant="outline" />
         ) : null}
-      </PageHeader>
+      </SectionHeader>
 
       <PoliciesOverview
         stats={stats.data}
@@ -188,6 +188,6 @@ export function PoliciesCatalog() {
           onCloseAutoFocus={(event) => returnFocusTo(detailsTrigger.current)(event)}
         />
       ) : null}
-    </div>
+    </>
   )
 }

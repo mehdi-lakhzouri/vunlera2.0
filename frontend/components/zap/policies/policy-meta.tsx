@@ -10,6 +10,7 @@ import {
   type LucideIcon,
 } from "lucide-react"
 
+import { Progress } from "@/components/ui/progress"
 import type {
   ZapPolicyItem,
   ZapPolicyRule,
@@ -128,15 +129,11 @@ export function RuleCoverage({
         <span className="font-medium">{enabledRules}</span>
         <span className="text-muted-foreground"> of {total} rules on</span>
       </p>
-      <div
+      <Progress
         aria-hidden="true"
-        className="h-1.5 overflow-hidden rounded-full bg-muted"
-      >
-        <div
-          className="h-full rounded-full bg-primary"
-          style={{ width: `${total ? (enabledRules / total) * 100 : 0}%` }}
-        />
-      </div>
+        className="h-1.5"
+        value={total ? (enabledRules / total) * 100 : 0}
+      />
       {missingRules > 0 ? (
         <p className="text-xs text-orange-700 dark:text-orange-400">
           {missingRules} missing in ZAP
