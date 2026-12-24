@@ -207,17 +207,58 @@ it("says that the last synchronization failed", async () => {
 
 it("opens on what the address asks for, and one column per risk", async () => {
   address = "tab=rules&view=board&type=ACTIVE&risk=NOTHING"
-  rules = [rule, { ...rule, id: "r2", name: "Cookie without a flag", risk: "LOW" }]
+  rules = [
+    rule,
+    { ...rule, id: "r2", pluginId: 10010, name: "Cookie without a flag", risk: "LOW" },
+  ]
   open("VIEWER")
-  const high = within(await screen.findByRole("region", { name: "High: 1" }))
-  screen.getByRole("region", { name: "Low: 1" })
-  expect(screen.queryByRole("region", { name: /Medium/ })).toBeNull()
+  const high = within(await screen.findByRole("region", { name: "High: 1 alert" }))
+  screen.getByRole("region", { name: "Low: 1 alert" })
+  // An empty column keeps its place, folded.
+  const medium = within(screen.getByRole("region", { name: "Medium: 0 alerts" }))
+  expect(medium.getByRole<HTMLButtonElement>("button").disabled).toBe(true)
   // A risk that does not exist is ignored.
   expect(lastQuery()).toMatchObject({ type: "ACTIVE", limit: 100 })
   expect(lastQuery()).not.toHaveProperty("risk", "NOTHING")
 
-  fireEvent.click(high.getByRole("button", { name: /Cross Site/ }))
+  fireEvent.click(high.getByRole("button", { name: rule.name }))
   await screen.findByRole("dialog", { name: rule.name })
+})
+
+it("stacks the alerts of one scan rule, and goes from card to card with the arrows", async () => {
+  address = "tab=rules&view=board"
+  const hash = { ...rule, pluginId: 10097, pluginName: "Hash Disclosure" }
+  rules = [
+    { ...hash, id: "h1", alertRef: "10097-10", name: "Hash Disclosure - MD5 Crypt" },
+    { ...hash, id: "h2", alertRef: "10097-2", name: "Hash Disclosure - BCrypt" },
+    { ...rule, id: "r2", pluginId: 10010, name: "Cookie without a flag", risk: "LOW" },
+  ]
+  open("VIEWER")
+  const stack = await screen.findByRole("button", { name: "Hash Disclosure" })
+  expect(screen.queryByText("BCrypt")).toBeNull()
+  fireEvent.click(stack)
+  const alerts = within(screen.getByRole("list", { name: "Alerts of Hash Disclosure" }))
+  expect(alerts.getAllByRole("button").map(({ textContent }) => textContent)).toEqual([
+    "BCrypt10097-2",
+    "MD5 Crypt10097-10",
+  ])
+
+  // One stop for Tab, then the arrows.
+  const cookie = screen.getByRole("button", { name: "Cookie without a flag" })
+  expect([stack.tabIndex, cookie.tabIndex]).toEqual([0, -1])
+  stack.focus()
+  fireEvent.keyDown(stack, { key: "ArrowDown" })
+  expect(document.activeElement?.textContent).toBe("BCrypt10097-2")
+  fireEvent.keyDown(document.activeElement!, { key: "ArrowRight" })
+  expect(document.activeElement).toBe(cookie)
+  expect([stack.tabIndex, cookie.tabIndex]).toEqual([-1, 0])
+
+  // Folding a column does not lose the focus.
+  fireEvent.click(screen.getByRole("button", { name: "Fold Low" }))
+  const unfold = screen.getByRole("button", { name: "Unfold Low" })
+  expect(document.activeElement).toBe(unfold)
+  fireEvent.click(unfold)
+  screen.getByRole("button", { name: "Cookie without a flag" })
 })
 
 it("opens the panel from a row, and leads to the whole page", async () => {

@@ -6,7 +6,6 @@ import { toast } from "sonner"
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
-import { Toggle } from "@/components/ui/toggle"
 import type { ZapPoliciesSync, ZapRulesSync } from "@/lib/api/models"
 import { cn, formatDateTime, formatRelativeTime } from "@/lib/utils"
 
@@ -102,71 +101,6 @@ export const SyncFailure = ({
       </AlertDescription>
     </Alert>
   ) : null
-
-/** Parts of a whole. Those with a value filter the list when pressed. */
-export function Breakdown<Value extends string>({
-  parts,
-  selected,
-  onSelect,
-}: {
-  parts: { value: Value | null; label: string; count: number; color: string }[]
-  selected?: Value
-  onSelect: (value: Value | undefined) => void
-}) {
-  const present = parts.filter(({ count }) => count > 0)
-  return (
-    <>
-      <div
-        aria-hidden="true"
-        className="flex h-2.5 gap-0.5 overflow-hidden rounded-full"
-      >
-        {present.map(({ value, count, color }) => (
-          <span
-            key={value}
-            style={{ flexGrow: count }}
-            className={cn(
-              "min-w-1 basis-0 transition-opacity",
-              color,
-              selected && selected !== value && "opacity-25"
-            )}
-          />
-        ))}
-      </div>
-      <div className="-ml-2.5 flex flex-wrap items-center gap-1">
-        {present.map(({ value, label, count, color }) => {
-          const content = (
-            <>
-              <span
-                aria-hidden="true"
-                className={cn("size-2 rounded-full", color)}
-              />
-              {label}
-              <span className="text-muted-foreground tabular-nums">{count}</span>
-            </>
-          )
-          return value ? (
-            <Toggle
-              key={value}
-              size="sm"
-              className="gap-1.5"
-              pressed={selected === value}
-              onPressedChange={(on) => onSelect(on ? value : undefined)}
-            >
-              {content}
-            </Toggle>
-          ) : (
-            <span
-              key="none"
-              className="inline-flex h-7 items-center gap-1.5 px-2.5 text-sm font-medium"
-            >
-              {content}
-            </span>
-          )
-        })}
-      </div>
-    </>
-  )
-}
 
 /** How fresh the catalog is, next to the button that refreshes it. */
 export const SyncedAt = ({ sync }: { sync?: Sync }) =>

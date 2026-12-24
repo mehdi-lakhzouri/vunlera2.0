@@ -1,7 +1,7 @@
 "use client"
 
 import * as React from "react"
-import { BookOpenCheck, Columns4 } from "lucide-react"
+import { BookOpenCheck, SquareKanban } from "lucide-react"
 
 import { DataCards } from "@/components/data-table/data-cards"
 import { DataTable, type Column } from "@/components/data-table/data-table"
@@ -23,6 +23,7 @@ import {
   SyncFailure,
   useCatalogSync,
 } from "@/components/zap/catalog"
+import { GROUPINGS, type Grouping } from "@/components/zap/rules/board-groups"
 import { RuleCard } from "@/components/zap/rules/rule-card"
 import { ruleHref } from "@/components/zap/rules/rule-details"
 import { RULE_TYPES, RuleIcon } from "@/components/zap/rules/rule-meta"
@@ -49,6 +50,7 @@ import { humanize, returnFocusTo } from "@/lib/utils"
 const VIEWS = ["table", "cards", "board"] as const satisfies (View | "board")[]
 const TYPES: ZapRuleType[] = ["ACTIVE", "PASSIVE"]
 const RISKS: ZapRisk[] = ["HIGH", "MEDIUM", "LOW", "INFORMATIONAL"]
+const GROUPING_IDS = Object.keys(GROUPINGS) as Grouping[]
 const AVAILABILITIES = ["AVAILABLE", "UNAVAILABLE"] as const
 
 /** What ZAP can detect. Everyone reads it; administrators refresh it. */
@@ -56,6 +58,9 @@ export function RulesCatalog() {
   const canManage = useSession().can("zap:manage")
   const asked = useAddressed()
   const [view, setView] = React.useState(asked.oneOf("view", VIEWS) ?? "table")
+  const [grouping, setGrouping] = React.useState(
+    asked.oneOf("group", GROUPING_IDS) ?? "risk",
+  )
   const details = useTarget<ZapRuleItem>()
   const detailsTrigger = React.useRef<Element | null>(null)
   const actionsFor = useCatalogActions()
@@ -76,6 +81,7 @@ export function RulesCatalog() {
   const { availability, cwe, page, limit, ...params } = list.params
   useKeepAddress(ZAP_PAGE, "rules", {
     view: view === "table" ? undefined : view,
+    group: view === "board" && grouping !== "risk" ? grouping : undefined,
     ...params,
     cwe,
     availability,
@@ -249,7 +255,7 @@ export function RulesCatalog() {
         <ViewToggle
           value={view}
           onChange={setView}
-          extra={{ value: "board", label: "By risk", icon: Columns4 }}
+          extra={{ value: "board", label: "Board", icon: SquareKanban }}
         />
         {canManage ? <SyncButton {...catalogSync} variant="outline" /> : null}
       </SectionHeader>
@@ -279,9 +285,12 @@ export function RulesCatalog() {
       ) : (
         <RulesBoard
           filters={filters}
+          grouping={grouping}
+          onGroupingChange={setGrouping}
           list={list}
           toolbar={toolbar}
           empty={empty}
+          actions={actions}
           onOpen={openDetails}
         />
       )}
@@ -321,6 +330,11 @@ const LESSONS: Lesson[] = [
     question: "What is the difference between a rule and an alert?",
     answer:
       "A scan rule is a test that ZAP knows how to do. An alert is one thing that this test can report. One rule can raise several alerts: each has its own line here, with its own risk and its own fix.",
+  },
+  {
+    question: "Why can't I move a card on the board?",
+    answer:
+      "The board sorts what ZAP says about its rules, and ZAP alone decides it. Group the cards by something else, fold the columns you do not need, or filter them. A stack holds the alerts of one scan rule: open it to see each of them.",
   },
   {
     question: "Active or passive?",

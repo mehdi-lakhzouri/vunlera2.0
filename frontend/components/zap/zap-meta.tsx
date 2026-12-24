@@ -102,36 +102,43 @@ export const RISK_LEVELS: {
   label: string
   /** The tone of its badge. */
   color: string
+  /** The same, behind a text. */
+  tint: string
   meaning: string
 }[] = [
   {
     risk: "HIGH",
     label: "High",
     color: "bg-red-500",
+    tint: "bg-red-500/8",
     meaning: "Can expose data or give control of the application. Fix it first.",
   },
   {
     risk: "MEDIUM",
     label: "Medium",
     color: "bg-orange-500",
+    tint: "bg-orange-500/8",
     meaning: "Weakens a protection, or helps a larger attack.",
   },
   {
     risk: "LOW",
     label: "Low",
     color: "bg-yellow-500",
+    tint: "bg-yellow-500/10",
     meaning: "Little effect on its own. Worth fixing, but not first.",
   },
   {
     risk: "INFORMATIONAL",
     label: "Informational",
     color: "bg-sky-500",
+    tint: "bg-sky-500/8",
     meaning: "Not a weakness: something useful to know about the target.",
   },
   {
     risk: null,
     label: "Not rated",
     color: "bg-muted-foreground/40",
+    tint: "bg-muted-foreground/8",
     meaning: "The official documentation gives no rating.",
   },
 ]
