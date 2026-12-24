@@ -306,12 +306,17 @@ export function CheckboxField<T extends FieldValues>({
     <Controller
       control={control}
       name={name}
-      render={({ field: { value, onChange, ...field } }) => (
-        <Field orientation="horizontal">
+      render={({
+        field: { value, onChange, ...field },
+        fieldState: { invalid, error },
+      }) => (
+        <Field orientation="horizontal" data-invalid={invalid}>
           <Checkbox
             {...field}
             id={id}
             disabled={disabled}
+            aria-invalid={invalid}
+            aria-describedby={invalid ? `${id}-error` : undefined}
             checked={value}
             onCheckedChange={(checked) => onChange(checked === true)}
           />
@@ -322,6 +327,7 @@ export function CheckboxField<T extends FieldValues>({
             {description ? (
               <FieldDescription className="text-xs">{description}</FieldDescription>
             ) : null}
+            <FieldError id={`${id}-error`}>{error?.message}</FieldError>
           </FieldContent>
         </Field>
       )}

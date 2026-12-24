@@ -6,6 +6,7 @@ import {
   Globe,
   KeyRound,
   MousePointerClick,
+  Sparkles,
   Spline,
   Waypoints,
   type LucideIcon,
@@ -143,6 +144,11 @@ export const CAPABILITIES: Record<
     label: "Authentication",
     icon: KeyRound,
     description: "Signs in, to test what is behind the login.",
+  },
+  AI_AUTHENTICATION: {
+    label: "AI sign-in",
+    icon: Sparkles,
+    description: "Lets a model find how to sign in, when nothing else does.",
   },
   OPENAPI_IMPORT: {
     label: "OpenAPI import",

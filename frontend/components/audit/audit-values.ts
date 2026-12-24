@@ -29,6 +29,7 @@ export const AUDIT_RESOURCES = valuesOf<AuditResource>({
   zap_settings: true,
   zap_rules: true,
   zap_policies: true,
+  auth_profile: true,
 });
 
 export const AUDIT_ACTIONS = valuesOf<AuditAction>({
@@ -102,4 +103,18 @@ export const AUDIT_ACTIONS = valuesOf<AuditAction>({
   ZAP_CONNECTION_TESTED: true,
   ZAP_RULES_SYNCED: true,
   ZAP_POLICIES_SYNCED: true,
+  AUTH_PROFILE_CREATED: true,
+  AUTH_PROFILE_DUPLICATED: true,
+  AUTH_PROFILE_UPDATED: true,
+  AUTH_PROFILE_CREDENTIALS_REPLACED: true,
+  AUTH_PROFILE_ENABLED: true,
+  AUTH_PROFILE_DISABLED: true,
+  AUTH_PROFILE_ARCHIVED: true,
+  AUTH_PROFILE_UNARCHIVED: true,
+  AUTH_PROFILE_DELETED: true,
+  AUTH_PROFILE_RESTORED: true,
+  AUTH_SCRIPT_APPROVED: true,
+  AUTH_SCRIPT_REMOVED: true,
+  AUTH_TEST_STARTED: true,
+  AUTH_TEST_CANCELLED: true,
 });
