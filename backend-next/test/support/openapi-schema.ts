@@ -3,6 +3,7 @@ interface Schema {
   type?: string;
   format?: string;
   enum?: string[];
+  const?: string | boolean;
   nullable?: boolean;
   anyOf?: Schema[];
   allOf?: Schema[];
@@ -54,7 +55,7 @@ export function describeSchema(
       return Object.fromEntries(
         Object.entries(schema.properties)
           // Added by backend-next itself: never asked from a client.
-          .filter(([key]) => !(key === 'id' && name.endsWith('Create')))
+          .filter(([key]) => !(key === 'id' && kind === 'request'))
           .map(([key, value]): [string, unknown] => [
             required.has(key) ? key : `${key}?`,
             describe(value),
@@ -65,7 +66,8 @@ export function describeSchema(
     return {
       type: schema.type,
       format: TEXT_FORMATS.find((format) => format === schema.format),
-      enum: schema.enum && [...schema.enum].sort(),
+      // OpenAPI 3.0 has no `const`.
+      enum: schema.const ? [schema.const] : schema.enum?.toSorted(),
       nullable: kind === 'response' && Boolean(schema.nullable),
       ...Object.fromEntries(LIMITS.map((limit) => [limit, schema[limit]])),
     };

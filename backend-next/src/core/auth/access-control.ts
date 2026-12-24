@@ -26,7 +26,7 @@ const statements = {
   project: ['create', 'read', 'update', 'delete', 'manage-members'],
   target: ['read', 'configure', 'delete'],
   scope: ['read', 'configure', 'approve'],
-  authProfile: ['read', 'configure'],
+  authProfile: ['read', 'configure', 'delete'],
   passiveScan: ['read', 'execute'],
   activeScan: ['read', 'request', 'approve'],
   scanPolicy: ['manage'],
@@ -84,6 +84,7 @@ const admin = {
   invitation: [...statements.invitation],
   project: [...statements.project],
   target: [...statements.target],
+  authProfile: [...statements.authProfile],
   // An admin may request and approve, but never approve their own request.
   // That rule needs the request itself and belongs to the scan module.
   activeScan: [...statements.activeScan],

@@ -4,7 +4,7 @@ import { ErrorCode } from '../../common/errors/error-codes';
 import { AiServiceClient } from '../../core/ai-service/ai-service.client';
 import { redactText } from '../../core/logging/redaction';
 import { PrismaService } from '../../core/prisma/prisma.service';
-import { AuditOutcome } from '../../generated/prisma/client';
+import { AuditOutcome, type Prisma } from '../../generated/prisma/client';
 import { type AuditEvent, AuditService } from '../audit/audit.service';
 
 /** The Python service may have to load its LLM library first. */
@@ -35,11 +35,7 @@ export class AuditedCallsService {
     private readonly prisma: PrismaService,
   ) {}
 
-  /**
-   * The audit entry is written first and committed last: nothing changes without
-   * one.
-   */
-  async change<T>(
+  change<T>(
     method: 'POST' | 'PUT' | 'PATCH',
     path: string,
     body: ForwardedBody,
@@ -49,14 +45,24 @@ export class AuditedCallsService {
       ...change,
       metadata: { changes: withoutCredentials(body) },
     };
+    return this.audited(event, () =>
+      this.ai.call<T>(method, path, { body, timeoutMs: CHANGE_TIMEOUT_MS }),
+    );
+  }
+
+  /**
+   * The audit entry is written first and committed last: nothing changes without
+   * one. `call` gets the transaction, to lock what its own checks depend on.
+   */
+  async audited<T>(
+    event: AuditEvent,
+    call: (tx: Prisma.TransactionClient) => Promise<T>,
+  ): Promise<T> {
     try {
       return await this.prisma.unscoped.$transaction(
         async (tx) => {
           await this.audit.record(event, tx);
-          return this.ai.call<T>(method, path, {
-            body,
-            timeoutMs: CHANGE_TIMEOUT_MS,
-          });
+          return call(tx);
         },
         { timeout: CHANGE_TIMEOUT_MS + 5_000 },
       );

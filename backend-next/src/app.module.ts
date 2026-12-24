@@ -19,6 +19,7 @@ import { RedisService } from './core/redis/redis.service';
 import { AccountSecurityModule } from './modules/account-security/account-security.module';
 import { AiModule } from './modules/ai/ai.module';
 import { AuditModule } from './modules/audit/audit.module';
+import { AuthProfilesModule } from './modules/auth-profiles/auth-profiles.module';
 import { InvitationsModule } from './modules/invitations/invitations.module';
 import { ProjectsModule } from './modules/projects/projects.module';
 import { SessionsModule } from './modules/sessions/sessions.module';
@@ -59,6 +60,7 @@ import { ZapModule } from './modules/zap/zap.module';
     TargetsModule,
     AiModule,
     ZapModule,
+    AuthProfilesModule,
   ],
   providers: [
     // Guards run in this order.
