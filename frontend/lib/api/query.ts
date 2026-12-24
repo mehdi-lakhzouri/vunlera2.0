@@ -22,6 +22,7 @@ export const keys = {
   invitations: ["invitations"],
   projects: ["projects"],
   targets: ["targets"],
+  authProfiles: ["auth-profiles"],
   policies: ["policies"],
   notifications: ["notifications"],
   auditLogs: ["audit-logs"],

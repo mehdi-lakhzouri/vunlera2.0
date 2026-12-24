@@ -6,7 +6,7 @@ import {
   CreateTargetDto,
   UpdateTargetDto,
 } from './dto/target.requests';
-import { resolveScope } from './scope';
+import { assertInScope, resolveScope } from './scope';
 import { parseOrigin, parsePath, parseTargetUrl } from './target-url';
 
 const refusedField = (work: () => unknown): string | null => {
@@ -180,6 +180,47 @@ describe('resolveScope', () => {
   it('keeps an exclusion inside an inclusion', () => {
     const fields = { includePaths: ['/api'], excludePaths: ['/api/logout'] };
     expect(resolveScope('https://h/api', scope(fields))).toMatchObject(fields);
+  });
+});
+
+describe('assertInScope', () => {
+  const scope = {
+    allowedOrigins: ['https://h', 'https://login.h'],
+    includePaths: ['/app', '/login'],
+    excludePaths: ['/app/logout'],
+  };
+  const refused = (address: string, options?: { anyPath?: boolean }) =>
+    refusedField(() => assertInScope('f', address, scope, options)) !== null;
+
+  it.each([
+    'https://h/app',
+    'HTTPS://H:443/app/orders/',
+    'https://login.h/login?next=https://evil/#/form',
+  ])('accepts %s', (address) => {
+    expect(refused(address)).toBe(false);
+  });
+
+  it.each([
+    'http://h/app',
+    'https://h',
+    'https://h/apple',
+    'https://h/app/logout/now',
+    'https://h/app/../admin',
+    'https://h/app/%6cogout',
+    'https://h.evil/app',
+    'https://h@evil/app',
+    'https://h\\@evil/app',
+    'javascript:alert(1)',
+    '?https://h/app',
+    '',
+  ])('refuses %s', (address) => {
+    expect(refused(address)).toBe(true);
+  });
+
+  it('can look at the host only', () => {
+    const anyPath = true;
+    expect(refused('https://h/app/logout', { anyPath })).toBe(false);
+    expect(refused('https://evil/app', { anyPath })).toBe(true);
   });
 });
 

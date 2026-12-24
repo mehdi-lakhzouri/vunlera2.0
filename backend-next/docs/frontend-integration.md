@@ -250,6 +250,38 @@ typed in Swagger.
 - `TARGET_ALREADY_EXISTS` gives `details.field`, `name` or `baseUrl`.
 - `DELETE /:id/permanent` is a [critical action](#critical-actions).
 
+## Authentication profiles
+
+Under `/api/v1/projects/:projectId/targets/:targetId/auth-profiles`. The screen is the
+Authentication tab of the target. A VIEWER has no access: hide the tab.
+
+| Route                                                                               | Who                                 |
+| ----------------------------------------------------------------------------------- | ----------------------------------- |
+| `GET /`, `/capabilities`, `/:id`, `/:id/script`, `/:id/tests`, `/:id/tests/:testId` | Members, except VIEWER              |
+| `POST /`, `PATCH /:id`, `PUT /:id/credentials`, `POST /:id/duplicate`               | ADMIN, the owner, PENTESTER members |
+| `POST /:id/enable`, `/disable`, `/archive`, `/unarchive`                            | ADMIN, the owner, PENTESTER members |
+| `POST /:id/script/approve`, `DELETE /:id/script`                                    | ADMIN, the owner, PENTESTER members |
+| `POST /:id/tests`, `POST /:id/tests/:testId/cancel`                                 | ADMIN, the owner, PENTESTER members |
+| `DELETE /:id`, `POST /:id/restore`                                                  | ADMIN                               |
+
+- The list has `search`, `method`, `status` and `state` (`ACTIVE`, `ARCHIVED`, `DELETED`,
+  the last for ADMIN).
+- `GET /capabilities` says which methods can be tested. `blockers` at the top stop every
+  test, those of a method only that one. A profile can be written in any case.
+- `configuration.method` decides the other fields. `configuration` and `verification` are
+  replaced whole by a `PATCH`. An address outside the scope answers `VALIDATION_ERROR`
+  with its field, such as `configuration.loginUrl`.
+- Credentials are write-only: show `hasCredentials` and `credentialsUpdatedAt`. `cookies`
+  for `MANUAL`, `username` and `password` otherwise, and `dedicatedAccount: true` once the
+  user confirmed it. `PUT /:id/credentials` is a [critical action](#critical-actions).
+- `POST /:id/tests` answers 202 at once. Poll `GET /:id/tests/:testId` until `finishedAt`:
+  up to four minutes. `status` is about the execution, `verdict` about the profile, and
+  `reason` explains both. `TARGET_SCOPE_NOT_APPROVED` and `ENGAGEMENT_NOT_OPEN` are to
+  correct on the target and on the project.
+- `VERIFIED` is about the configuration: no session stays open. `STALE` needs a new test.
+- `script` appears after a first `AI_ASSISTED` success. Show `GET /:id/script` as text, then
+  approve with its `hash`. `CONFLICT` means that it changed.
+
 ## OWASP ZAP
 
 Under `/api/v1/zap`. Every role may read `GET /summary`: `available`, `version` and

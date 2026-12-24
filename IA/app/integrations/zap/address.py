@@ -10,20 +10,26 @@ from app.core.exceptions import invalid
 _DEFAULT_PORTS = {"http": 80, "https": 443}
 
 
-def _origin(value: str) -> str | None:
-    """The canonical `scheme://host[:port]`, or None when there is more or less."""
+def origin_of(url: str) -> str | None:
+    """The canonical `scheme://host[:port]` of an address, or None when it is not one."""
     try:
-        parts = urlsplit(value.strip())
+        parts = urlsplit(url.strip())
         port = parts.port
     except ValueError:
         return None
     if parts.scheme not in _DEFAULT_PORTS or not parts.hostname or "@" in parts.netloc:
         return None
-    if parts.path not in {"", "/"} or parts.query or parts.fragment:
-        return None
     host = f"[{parts.hostname}]" if ":" in parts.hostname else parts.hostname
     suffix = "" if port in {None, _DEFAULT_PORTS[parts.scheme]} else f":{port}"
     return f"{parts.scheme}://{host}{suffix}"
+
+
+def _origin(value: str) -> str | None:
+    """The same, for an address that holds nothing else."""
+    parts = urlsplit(value.strip()) if (origin := origin_of(value)) else None
+    if parts is None or parts.path not in {"", "/"} or parts.query or parts.fragment:
+        return None
+    return origin
 
 
 def is_approved(base_url: str, approved: Iterable[str]) -> bool:

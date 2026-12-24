@@ -1,4 +1,4 @@
-"""Read-only calls to the ZAP API: https://www.zaproxy.org/docs/api/.
+"""Calls to the ZAP API: https://www.zaproxy.org/docs/api/.
 
 ZAP closes the connection without an answer when the key is wrong, and also when the
 address of the caller is not allowed. Its home page needs no key: it tells the two
@@ -6,8 +6,11 @@ apart.
 """
 
 import json
+import ssl
+from pathlib import Path
 from types import TracebackType
 from typing import Annotated, Any, Self, cast
+from urllib.parse import urlencode
 
 import httpx
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field, SecretStr, ValidationError
@@ -34,6 +37,10 @@ class ZapError(Exception):
         super().__init__(message)
         self.status = status
         self.message = message
+
+
+class ZapCallError(ZapError):
+    """ZAP understood the call, and refused it."""
 
 
 class _ConnectionClosedError(Exception):
@@ -116,12 +123,30 @@ def _error_code(body: bytes) -> object:
     return cast("dict[str, Any]", content).get("code") if isinstance(content, dict) else None
 
 
+def _pinned(ca_file: Path) -> ssl.SSLContext:
+    """Trusts the authority of this ZAP, and no other.
+
+    The name is not compared: ZAP certifies the address it gives itself, which is that of
+    its container. Only this ZAP holds the key of its authority.
+    """
+    context = ssl.create_default_context(cafile=ca_file)
+    context.check_hostname = False
+    return context
+
+
 class ZapClient:
-    def __init__(self, base_url: str, api_key: SecretStr, timeout_seconds: float) -> None:
+    def __init__(
+        self,
+        base_url: str,
+        api_key: SecretStr,
+        timeout_seconds: float,
+        ca_file: Path | None = None,
+    ) -> None:
         self._key = api_key
         self._http = httpx.AsyncClient(
             base_url=base_url,
             timeout=timeout_seconds,
+            verify=_pinned(ca_file) if ca_file else True,
             # Neither a proxy of the environment nor a redirection may get the key.
             trust_env=False,
             follow_redirects=False,
@@ -141,7 +166,7 @@ class ZapClient:
     async def ping(self) -> None:
         """Any answer will do: it proves that ZAP can be reached."""
         try:
-            await self._get("/")
+            await self._request("GET", "/")
         except _ConnectionClosedError:
             raise ZapError(
                 ZapCheckStatus.UNREACHABLE,
@@ -206,7 +231,9 @@ class ZapClient:
     ) -> bytes:
         headers = {_KEY_HEADER: self._key.get_secret_value()} if with_key else {}
         try:
-            status, body = await self._get(f"/JSON/{component}/view/{name}/", headers, params)
+            status, body = await self._request(
+                "GET", f"/JSON/{component}/view/{name}/", headers=headers, params=params
+            )
         except _ConnectionClosedError:
             raise _refused() from None
         # ZAP explains the refusal when "report permission errors" is on. A reverse
@@ -217,14 +244,34 @@ class ZapClient:
             raise _unexpected(f"ZAP answered with the status {status}.")
         return body
 
-    async def _get(
+    async def post(
         self,
         path: str,
-        headers: dict[str, str] | None = None,
-        params: dict[str, str] | None = None,
-    ) -> tuple[int, bytes]:
+        fields: dict[str, str] | None = None,
+        timeout_seconds: float | None = None,
+    ) -> bytes:
+        """Parameters go in the body: they hold credentials, and addresses are logged."""
+        headers = {
+            _KEY_HEADER: self._key.get_secret_value(),
+            # ZAP wants it even without any parameter.
+            "Content-Type": "application/x-www-form-urlencoded",
+        }
+        options: dict[str, Any] = {"timeout": timeout_seconds} if timeout_seconds else {}
         try:
-            async with self._http.stream("GET", path, headers=headers, params=params) as response:
+            status, body = await self._request(
+                "POST", path, headers=headers, content=urlencode(fields or {}), **options
+            )
+        except _ConnectionClosedError:
+            raise ZapError(ZapCheckStatus.UNREACHABLE, "ZAP closed the connection.") from None
+        if status != 200:
+            if _error_code(body) == "bad_api_key":
+                raise _refused()
+            raise ZapCallError(ZapCheckStatus.UNKNOWN_ERROR, "ZAP refused the operation.")
+        return body
+
+    async def _request(self, method: str, path: str, **options: Any) -> tuple[int, bytes]:
+        try:
+            async with self._http.stream(method, path, **options) as response:
                 body = bytearray()
                 async for chunk in response.aiter_bytes():
                     body += chunk

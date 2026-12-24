@@ -17,6 +17,7 @@ import {
 import { AuditAction } from '../audit/audit.constants';
 import { AuditService } from '../audit/audit.service';
 import { changesBetween } from '../audit/changes';
+import { AuthProfilesCleanupService } from '../auth-profiles/auth-profiles-cleanup.service';
 import { NotificationType } from '../notifications/notification-types';
 import { NotificationsService } from '../notifications/notifications.service';
 import { ProjectAccessService } from '../project-access/project-access.service';
@@ -44,6 +45,12 @@ import {
 import { slugify } from './slug';
 
 type Tx = Prisma.TransactionClient;
+/** What allows the tests of a project. */
+const AUTHORISATION_FIELDS = [
+  'authorizationReference',
+  'engagementStartsAt',
+  'engagementEndsAt',
+];
 type Window = Pick<Project, 'engagementStartsAt' | 'engagementEndsAt'>;
 
 const slugOf = (name: string): string => {
@@ -75,6 +82,7 @@ export class ProjectsService {
     private readonly access: ProjectAccessService,
     private readonly audit: AuditService,
     private readonly notifications: NotificationsService,
+    private readonly authProfiles: AuthProfilesCleanupService,
   ) {}
 
   async list(
@@ -164,6 +172,7 @@ export class ProjectsService {
     id: string,
     dto: UpdateProjectDto,
   ): Promise<ProjectDto> {
+    let newAuthorisation = false;
     await this.mutate(id, async (tx, project) => {
       if (project.status === ProjectStatus.ARCHIVED) throw projectArchived();
       assertWindow({ ...project, ...dto });
@@ -185,7 +194,9 @@ export class ProjectsService {
         changes,
         ...(approvalsWithdrawn && { approvalsWithdrawn }),
       });
+      newAuthorisation = AUTHORISATION_FIELDS.some((field) => field in changes);
     });
+    if (newAuthorisation) await this.authProfiles.cancelTests(id);
     return this.get(actor, id);
   }
 
@@ -238,6 +249,7 @@ export class ProjectsService {
         message: `"${project.name}" is archived and now read-only.`,
       });
     });
+    await this.authProfiles.cancelTests(id);
     return this.get(actor, id);
   }
 
@@ -272,6 +284,7 @@ export class ProjectsService {
       });
       await this.record(tx, AuditAction.PROJECT_DELETED, project);
     });
+    await this.authProfiles.cancelTests(id);
   }
 
   /** Comes back exactly as it was, members included. */
@@ -291,7 +304,7 @@ export class ProjectsService {
     return this.get(actor, id);
   }
 
-  /** Targets, members, invitations and notifications go too. The audit trail stays. */
+  /** Targets and all they hold, members and notifications go too. The audit trail stays. */
   async deletePermanently(id: string): Promise<void> {
     await this.inTransaction(async (tx) => {
       await lockRow(tx, 'projects', id);
@@ -308,6 +321,7 @@ export class ProjectsService {
       await this.record(tx, AuditAction.PROJECT_PERMANENTLY_DELETED, project, {
         slug: project.slug,
         ownerId: project.ownerId,
+        authProfiles: await this.authProfiles.purge(id),
       });
     });
   }

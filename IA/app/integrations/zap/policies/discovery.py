@@ -8,8 +8,8 @@ from typing import Any
 
 from app.core.config import Settings
 from app.core.credentials import CredentialCipher
-from app.integrations.zap.client import PolicyRule, ZapClient
-from app.integrations.zap.connection import api_key_of
+from app.integrations.zap.client import PolicyRule
+from app.integrations.zap.connection import open_zap
 from app.integrations.zap.tables import ZapSettings
 
 
@@ -22,8 +22,7 @@ class Discovery:
 
 
 async def discover(row: ZapSettings, cipher: CredentialCipher, settings: Settings) -> Discovery:
-    api_key = api_key_of(row, cipher, settings)
-    async with ZapClient(row.base_url, api_key, row.timeout_seconds) as zap:
+    async with open_zap(row, cipher, settings) as zap:
         await zap.ping()
         return Discovery(
             version=await zap.version(),

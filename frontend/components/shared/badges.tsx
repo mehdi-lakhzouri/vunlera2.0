@@ -1,6 +1,8 @@
 import { Badge } from "@/components/ui/badge"
 import type {
   AuditOutcome,
+  AuthProfileStatus,
+  AuthScriptStatus,
   EngagementStatus,
   GlobalRole,
   InvitationStatus,
@@ -121,6 +123,22 @@ export const TargetStatusBadge = badgeFor<TargetStatus>({
 })
 
 export const ScopeStatusBadge = badgeFor<TargetScopeStatus>({
+  PENDING_APPROVAL: "yellow",
+  APPROVED: "green",
+})
+
+/** About the configuration of a profile: no session stays open. */
+export const AuthProfileStatusBadge = badgeFor<AuthProfileStatus>({
+  NOT_TESTED: "muted",
+  TESTING: "blue",
+  VERIFIED: "green",
+  FAILED: "red",
+  INCONCLUSIVE: "orange",
+  STALE: "yellow",
+  DISABLED: "muted",
+})
+
+export const AuthScriptStatusBadge = badgeFor<AuthScriptStatus>({
   PENDING_APPROVAL: "yellow",
   APPROVED: "green",
 })

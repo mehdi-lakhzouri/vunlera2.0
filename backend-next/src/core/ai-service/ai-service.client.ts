@@ -2,12 +2,13 @@ import { HttpStatus, Injectable, Logger } from '@nestjs/common';
 import { getRequestContext } from '../../common/context/request-context';
 import { AppError } from '../../common/errors/app-error';
 import { ErrorCode } from '../../common/errors/error-codes';
+import { Paginated, PaginationQueryDto } from '../../common/http/pagination';
 import { AppConfig } from '../../config/app-config';
 import { signServiceToken } from './service-token';
 
 const DEFAULT_TIMEOUT_MS = 4_000;
 
-type Method = 'GET' | 'POST' | 'PUT' | 'PATCH';
+type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 
 interface Envelope {
   data: unknown;
@@ -17,6 +18,8 @@ interface Envelope {
 interface CallOptions {
   body?: unknown;
   timeoutMs?: number;
+  /** The project that the call is about, once the access to it is checked. */
+  projectId?: string;
 }
 
 const isEnvelope = (value: unknown): value is Envelope =>
@@ -35,13 +38,18 @@ export class AiServiceClient {
 
   constructor(private readonly config: AppConfig) {}
 
+  /** False: this installation has no Python service, so nothing is stored there. */
+  get configured(): boolean {
+    return Boolean(this.config.get('AI_SERVICE_URL', { infer: true }));
+  }
+
   /** `path` is relative to /api/v1 of the Python service. */
   async call<T>(
     method: Method,
     path: string,
-    { body, timeoutMs = DEFAULT_TIMEOUT_MS }: CallOptions = {},
+    options: CallOptions = {},
   ): Promise<T> {
-    const { status, envelope } = await this.send(method, path, body, timeoutMs);
+    const { status, envelope } = await this.send(method, path, options);
     if (status < 400) return envelope.data as T;
 
     const { error } = envelope;
@@ -53,11 +61,30 @@ export class AiServiceClient {
     throw this.unavailable({ method, path, status, errorCode: error?.code });
   }
 
+  /** A page of what the Python service has. `path` may already have a query. */
+  async search<T>(
+    path: string,
+    query: PaginationQueryDto,
+    options?: CallOptions,
+  ): Promise<Paginated<T>> {
+    const parameters = new URLSearchParams();
+    for (const [name, value] of Object.entries(query)) {
+      if (value !== undefined && value !== null && value !== '') {
+        parameters.set(name, String(value));
+      }
+    }
+    const { items, total } = await this.call<{ items: T[]; total: number }>(
+      'GET',
+      `${path}${path.includes('?') ? '&' : '?'}${parameters.toString()}`,
+      options,
+    );
+    return new Paginated(items, total, query);
+  }
+
   private async send(
     method: Method,
     path: string,
-    body: unknown,
-    timeoutMs: number,
+    { body, projectId, timeoutMs = DEFAULT_TIMEOUT_MS }: CallOptions,
   ): Promise<{ status: number; envelope: Envelope }> {
     const url = this.config.get('AI_SERVICE_URL', { infer: true });
     const secret = this.config.get('SERVICE_AUTH_SECRET', { infer: true });
@@ -68,7 +95,7 @@ export class AiServiceClient {
       const response = await fetch(new URL(`/api/v1${path}`, url), {
         method,
         headers: {
-          authorization: `Bearer ${signServiceToken(secret, { actorId: context?.principal?.userId })}`,
+          authorization: `Bearer ${signServiceToken(secret, { actorId: context?.principal?.userId, projectId })}`,
           'content-type': 'application/json',
           ...(context && { 'x-correlation-id': context.correlationId }),
         },

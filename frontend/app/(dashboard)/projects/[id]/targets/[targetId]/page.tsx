@@ -1,16 +1,20 @@
 "use client"
 
+import * as React from "react"
 import Link from "next/link"
-import { useParams, useRouter } from "next/navigation"
+import { useParams, useRouter, useSearchParams } from "next/navigation"
 import {
   Archive,
   ArrowLeft,
   Copy,
   Crosshair,
+  KeyRound,
   MoreHorizontal,
+  SquareDashedMousePointer,
 } from "lucide-react"
 import { toast } from "sonner"
 
+import { AuthProfiles } from "@/components/auth-profiles/auth-profiles"
 import { ActionsMenu } from "@/components/shared/actions-menu"
 import {
   EnvironmentBadge,
@@ -26,15 +30,21 @@ import { EmptyState } from "@/components/shared/empty-state"
 import { LoadError } from "@/components/shared/load-error"
 import { ScopeApproval } from "@/components/targets/scope-approval"
 import { ScopeCard } from "@/components/targets/scope-card"
-import { useTargetActions } from "@/components/targets/use-target-actions"
+import {
+  targetHref,
+  useTargetActions,
+} from "@/components/targets/use-target-actions"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import { Card, CardHeader } from "@/components/ui/card"
 import { Skeleton } from "@/components/ui/skeleton"
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { isApiError } from "@/lib/api/errors"
 import type { Project, Target } from "@/lib/api/models"
 import { useProject } from "@/lib/api/projects"
 import { useProjectTarget } from "@/lib/api/targets"
+import { useSession } from "@/lib/auth/session"
+import { replaceAddress } from "@/lib/navigation"
 import { formatDate, formatDateTime } from "@/lib/utils"
 
 export default function TargetPage() {
@@ -60,7 +70,11 @@ export default function TargetPage() {
     )
   }
   if (project.data && target.data) {
-    return <Workspace project={project.data} target={target.data} />
+    return (
+      <React.Suspense>
+        <Workspace project={project.data} target={target.data} />
+      </React.Suspense>
+    )
   }
   if (error) {
     return (
@@ -94,6 +108,33 @@ function Workspace({ project, target }: { project: Project; target: Target }) {
   })
   const archived = target.status === "ARCHIVED"
   const frozen = archived || project.status === "ARCHIVED"
+  const { user } = useSession()
+
+  const tabs = [
+    {
+      id: "overview",
+      label: "Overview",
+      icon: SquareDashedMousePointer,
+      content: (
+        <Overview project={project} target={target} canEdit={canEdit && !frozen} />
+      ),
+    },
+    // The API refuses it to a viewer: it says which accounts exist.
+    ...(user?.role === "VIEWER"
+      ? []
+      : [
+          {
+            id: "authentication",
+            label: "Authentication",
+            icon: KeyRound,
+            content: (
+              <AuthProfiles key={target.id} project={project} target={target} />
+            ),
+          },
+        ]),
+  ]
+  const requested = useSearchParams().get("tab")
+  const tab = tabs.find(({ id }) => id === requested)?.id ?? tabs[0].id
 
   return (
     <div className="flex flex-col gap-5">
@@ -166,38 +207,75 @@ function Workspace({ project, target }: { project: Project; target: Target }) {
         </Alert>
       ) : null}
 
-      <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
-        <ScopeCard
-          key={target.id}
-          target={target}
-          canEdit={canEdit && !frozen}
-        />
-
-        {/* What is left to do comes first on a small screen. */}
-        <div className="space-y-5 max-xl:order-first">
-          {frozen ? null : <ScopeApproval project={project} target={target} />}
-          <DetailSection title="Details">
-            <DetailField label="Description" wide>
-              {target.description ? (
-                <span className="whitespace-pre-line">{target.description}</span>
-              ) : (
-                "No description"
-              )}
-            </DetailField>
-            <DetailField label="Created by">{target.createdBy?.name}</DetailField>
-            <DetailField label="Created">
-              {formatDateTime(target.createdAt)}
-            </DetailField>
-            <DetailField label="Last change by">
-              {target.updatedBy?.name}
-            </DetailField>
-            <DetailField label="Last change">
-              {formatDateTime(target.updatedAt)}
-            </DetailField>
-          </DetailSection>
+      <Tabs
+        value={tab}
+        onValueChange={(next) =>
+          replaceAddress(`${targetHref(target)}?tab=${next}`)
+        }
+        className="gap-5"
+      >
+        <div className="overflow-x-auto overflow-y-hidden border-b">
+          <TabsList variant="line" aria-label="Target workspace">
+            {tabs.map(({ id, label, icon: Icon }) => (
+              <TabsTrigger key={id} value={id} className="px-2 sm:px-3">
+                <Icon />
+                {label}
+              </TabsTrigger>
+            ))}
+          </TabsList>
         </div>
-      </div>
+        {tabs.map(({ id, content }) => (
+          <TabsContent key={id} value={id} className="flex min-w-0 flex-col gap-4">
+            {content}
+          </TabsContent>
+        ))}
+      </Tabs>
       {dialogs}
+    </div>
+  )
+}
+
+function Overview({
+  project,
+  target,
+  canEdit,
+}: {
+  project: Project
+  target: Target
+  canEdit: boolean
+}) {
+  const frozen = target.status === "ARCHIVED" || project.status === "ARCHIVED"
+  return (
+    <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
+      <ScopeCard
+        key={target.id}
+        target={target}
+        canEdit={canEdit}
+      />
+
+      {/* What is left to do comes first on a small screen. */}
+      <div className="space-y-5 max-xl:order-first">
+        {frozen ? null : <ScopeApproval project={project} target={target} />}
+        <DetailSection title="Details">
+          <DetailField label="Description" wide>
+            {target.description ? (
+              <span className="whitespace-pre-line">{target.description}</span>
+            ) : (
+              "No description"
+            )}
+          </DetailField>
+          <DetailField label="Created by">{target.createdBy?.name}</DetailField>
+          <DetailField label="Created">
+            {formatDateTime(target.createdAt)}
+          </DetailField>
+          <DetailField label="Last change by">
+            {target.updatedBy?.name}
+          </DetailField>
+          <DetailField label="Last change">
+            {formatDateTime(target.updatedAt)}
+          </DetailField>
+        </DetailSection>
+      </div>
     </div>
   )
 }

@@ -1,10 +1,10 @@
 """The `{ data, meta, error }` envelope of every JSON response."""
 
 from datetime import UTC, datetime
-from typing import Any
+from typing import Any, ClassVar, Self
 
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 from pydantic.alias_generators import to_camel
 
 from app.core.context import get_context, new_context
@@ -27,6 +27,27 @@ class Record(ApiModel):
     """A response read from a table row."""
 
     model_config = ConfigDict(from_attributes=True)
+
+
+class Patch(ApiModel):
+    """Only the fields that were sent change. Null is refused unless listed here."""
+
+    nullable: ClassVar[frozenset[str]] = frozenset()
+
+    @model_validator(mode="after")
+    def _refuse_null(self) -> Self:
+        refused = [
+            name
+            for name in sorted(self.model_fields_set - self.nullable)
+            if getattr(self, name) is None
+        ]
+        if refused:
+            raise ValueError(f"cannot be null: {', '.join(refused)}")
+        return self
+
+    def apply_to(self, row: object, *, skip: frozenset[str] = frozenset()) -> None:
+        for name in self.model_fields_set - skip:
+            setattr(row, name, getattr(self, name))
 
 
 def _request_id() -> str:

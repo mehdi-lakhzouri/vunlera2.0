@@ -1,13 +1,19 @@
 """A ZAP on a local port. Hangs up on a wrong key, as the real one does."""
 
 import json
+import ssl
 import time
 from collections.abc import Generator
 from contextlib import contextmanager
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
 from threading import Thread
 from typing import Any
 from urllib.parse import parse_qs, urlsplit
+
+from pydantic import SecretStr
+
+from tests.support.sign_in_stub import SignInStub
 
 ZAP_KEY = "zap-test-key-0123456789"
 ESSENTIAL = ["spider", "pscan", "pscanrules", "ascanrules"]
@@ -82,15 +88,31 @@ class ZapStub:
         self.faults: dict[str, dict[str, Any]] = {}
         self.requests: list[tuple[str, str | None]] = []
         self.requires_key = True
+        self.secret = SecretStr(ZAP_KEY)
+        # Answers the POST requests: only the authentication tests make some.
+        self.sign_in: SignInStub | None = None
 
 
 @contextmanager
-def zap_stub() -> Generator[ZapStub]:
+def zap_stub(certificate: tuple[Path, Path] | None = None) -> Generator[ZapStub]:
     stub = ZapStub()
 
     class Handler(BaseHTTPRequestHandler):
         def log_message(self, format: str, *args: Any) -> None:  # noqa: A002
             pass
+
+        def do_POST(self) -> None:
+            form = self.rfile.read(int(self.headers["Content-Length"])).decode()
+            stub.requests.append((self.path, self.headers["X-ZAP-API-Key"]))
+            if stub.sign_in is None or self.headers["X-ZAP-API-Key"] != stub.key:
+                self.close_connection = True
+                return
+            status, body = stub.sign_in.post(self.path, form)
+            payload = (body if isinstance(body, str) else json.dumps(body)).encode()
+            self.send_response(status)
+            self.send_header("Content-Length", str(len(payload)))
+            self.end_headers()
+            self.wfile.write(payload)
 
         def do_GET(self) -> None:
             key = self.headers["X-ZAP-API-Key"]
@@ -132,9 +154,13 @@ def zap_stub() -> Generator[ZapStub]:
                 pass  # The caller gave up: that is what the test wanted.
 
     server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    if certificate:
+        context = ssl.create_default_context(ssl.Purpose.CLIENT_AUTH)
+        context.load_cert_chain(*certificate)
+        server.socket = context.wrap_socket(server.socket, server_side=True)
     thread = Thread(target=server.serve_forever, kwargs={"poll_interval": 0.02}, daemon=True)
     thread.start()
-    stub.url = f"http://127.0.0.1:{server.server_port}"
+    stub.url = f"{'https' if certificate else 'http'}://127.0.0.1:{server.server_port}"
     try:
         yield stub
     finally:

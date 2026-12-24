@@ -3,6 +3,7 @@
 import asyncio
 from dataclasses import dataclass
 from datetime import UTC, datetime
+from pathlib import Path
 from time import perf_counter
 
 from pydantic import SecretStr
@@ -30,9 +31,11 @@ class CheckResult:
     add_ons: list[AddOn] | None = None
 
 
-async def check(base_url: str, api_key: SecretStr, timeout_seconds: float) -> CheckResult:
+async def check(
+    base_url: str, api_key: SecretStr, timeout_seconds: float, ca_file: Path | None = None
+) -> CheckResult:
     """At most twice the timeout: once to connect, once to read the add-ons."""
-    async with ZapClient(base_url, api_key, timeout_seconds) as zap:
+    async with ZapClient(base_url, api_key, timeout_seconds, ca_file) as zap:
         try:
             async with asyncio.timeout(timeout_seconds):
                 await zap.ping()
@@ -100,6 +103,11 @@ def api_key_of(row: ZapSettings, cipher: CredentialCipher, settings: Settings) -
         ) from None
 
 
+def open_zap(row: ZapSettings, cipher: CredentialCipher, settings: Settings) -> ZapClient:
+    key = api_key_of(row, cipher, settings)
+    return ZapClient(row.base_url, key, row.timeout_seconds, settings.zap_ca_file)
+
+
 def same_instance(one: ZapSettings, other: ZapSettings) -> bool:
     return (one.base_url, one.credential_ciphertext) == (
         other.base_url,
@@ -118,7 +126,7 @@ async def check_and_store(
 
     try:
         api_key = api_key_of(row, cipher, settings)
-        result = await check(row.base_url, api_key, row.timeout_seconds)
+        result = await check(row.base_url, api_key, row.timeout_seconds, settings.zap_ca_file)
     except ZapError as error:
         result = CheckResult(error.status, error.message)
     log = logger.info if result.status is ZapCheckStatus.CONNECTED else logger.warning

@@ -1,7 +1,10 @@
 import { Injectable } from '@nestjs/common';
 import { AppError } from '../../common/errors/app-error';
 import { ErrorCode } from '../../common/errors/error-codes';
-import { Paginated, PaginationQueryDto } from '../../common/http/pagination';
+import type {
+  Paginated,
+  PaginationQueryDto,
+} from '../../common/http/pagination';
 import { AiServiceClient } from '../../core/ai-service/ai-service.client';
 import { hasPermission } from '../../core/auth/access-control';
 import { AuditOutcome, type GlobalRole } from '../../generated/prisma/client';
@@ -32,21 +35,8 @@ export class ZapCatalogService {
     return this.ai.call('GET', path);
   }
 
-  async search<T>(
-    path: string,
-    query: PaginationQueryDto,
-  ): Promise<Paginated<T>> {
-    const parameters = new URLSearchParams();
-    for (const [name, value] of Object.entries(query)) {
-      if (value !== undefined && value !== null && value !== '') {
-        parameters.set(name, String(value));
-      }
-    }
-    const { items, total } = await this.ai.call<{ items: T[]; total: number }>(
-      'GET',
-      `${path}?${parameters.toString()}`,
-    );
-    return new Paginated(items, total, query);
+  search<T>(path: string, query: PaginationQueryDto): Promise<Paginated<T>> {
+    return this.ai.search(path, query);
   }
 
   /** The reason of a failure says how ZAP is configured: only for who manages it. */

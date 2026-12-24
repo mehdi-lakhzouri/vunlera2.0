@@ -58,13 +58,33 @@ const EVERYONE = [
   'GET /api/v1/zap/policies/{id}/rules',
   'GET /api/v1/zap/policies/{id}/compatibility',
 ];
-/** The project decides the rest: see targets.e2e-spec.ts. */
+const AUTH_PROFILES =
+  '/api/v1/projects/{projectId}/targets/{targetId}/auth-profiles';
+/** The project decides the rest: see targets and auth-profiles.e2e-spec.ts. */
 const NOT_VIEWER = [
   'POST /api/v1/projects/{projectId}/targets',
   'PATCH /api/v1/projects/{projectId}/targets/{id}',
   'POST /api/v1/projects/{projectId}/targets/{id}/scope/approve',
   'POST /api/v1/projects/{projectId}/targets/{id}/archive',
   'POST /api/v1/projects/{projectId}/targets/{id}/unarchive',
+  `GET ${AUTH_PROFILES}`,
+  `POST ${AUTH_PROFILES}`,
+  `GET ${AUTH_PROFILES}/capabilities`,
+  `GET ${AUTH_PROFILES}/{id}`,
+  `PATCH ${AUTH_PROFILES}/{id}`,
+  `PUT ${AUTH_PROFILES}/{id}/credentials`,
+  `POST ${AUTH_PROFILES}/{id}/duplicate`,
+  `POST ${AUTH_PROFILES}/{id}/enable`,
+  `POST ${AUTH_PROFILES}/{id}/disable`,
+  `POST ${AUTH_PROFILES}/{id}/archive`,
+  `POST ${AUTH_PROFILES}/{id}/unarchive`,
+  `POST ${AUTH_PROFILES}/{id}/script/approve`,
+  `POST ${AUTH_PROFILES}/{id}/tests`,
+  `GET ${AUTH_PROFILES}/{id}/script`,
+  `DELETE ${AUTH_PROFILES}/{id}/script`,
+  `GET ${AUTH_PROFILES}/{id}/tests`,
+  `GET ${AUTH_PROFILES}/{id}/tests/{testId}`,
+  `POST ${AUTH_PROFILES}/{id}/tests/{testId}/cancel`,
 ];
 const ADMIN_ONLY = [
   'GET /api/v1/ai/status',
@@ -102,6 +122,8 @@ const ADMIN_ONLY = [
   'DELETE /api/v1/projects/{projectId}/targets/{id}',
   'POST /api/v1/projects/{projectId}/targets/{id}/restore',
   'DELETE /api/v1/projects/{projectId}/targets/{id}/permanent',
+  `DELETE ${AUTH_PROFILES}/{id}`,
+  `POST ${AUTH_PROFILES}/{id}/restore`,
   'GET /api/v1/security-policies',
   'PATCH /api/v1/security-policies/{role}',
   'GET /api/v1/users',
@@ -139,6 +161,7 @@ const RECENT_SIGN_IN = [
   'PATCH /api/v1/ai/policy',
   'DELETE /api/v1/projects/{id}/permanent',
   'DELETE /api/v1/projects/{projectId}/targets/{id}/permanent',
+  `PUT ${AUTH_PROFILES}/{id}/credentials`,
   'PATCH /api/v1/security-policies/{role}',
   'PUT /api/v1/users/{id}/role',
   'DELETE /api/v1/users/{id}/permanent',

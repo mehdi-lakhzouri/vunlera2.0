@@ -17,8 +17,8 @@ from app.core.config import Settings
 from app.core.credentials import CredentialCipher
 from app.core.logging import get_logger
 from app.core.resources import Resources
-from app.integrations.zap.client import InstalledRule, ZapClient, ZapError
-from app.integrations.zap.connection import api_key_of
+from app.integrations.zap.client import InstalledRule, ZapError
+from app.integrations.zap.connection import open_zap
 from app.integrations.zap.enums import ZapRuleType
 from app.integrations.zap.rules.documentation import (
     SITE,
@@ -96,8 +96,7 @@ def catalog(zap: Installation, documentation: Documentation) -> dict[str, FoundR
 
 
 async def _read_zap(row: ZapSettings, cipher: CredentialCipher, settings: Settings) -> Installation:
-    api_key = api_key_of(row, cipher, settings)
-    async with ZapClient(row.base_url, api_key, row.timeout_seconds) as zap:
+    async with open_zap(row, cipher, settings) as zap:
         await zap.ping()
         return Installation(
             version=await zap.version(),

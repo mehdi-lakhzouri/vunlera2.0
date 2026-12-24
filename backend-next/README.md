@@ -5,8 +5,8 @@ NestJS 11, TypeScript, PostgreSQL, Prisma 7, Redis and Better Auth 1.7.
 It covers identity and access: accounts, invitations, sessions, second factors,
 projects and their members, notifications and the audit trail. Projects declare the
 targets they may test, with an approved scope. An ADMIN also configures the LLM
-providers and the OWASP ZAP instance of the Python service in `IA/`. Scans and the AI
-pipelines are not here yet.
+providers and the OWASP ZAP instance of the Python service in `IA/`. Authentication
+profiles say how ZAP signs in to a target. Scans and the AI pipelines are not here yet.
 
 Building a client? See [docs/frontend-integration.md](docs/frontend-integration.md).
 
@@ -50,6 +50,7 @@ them. The seed never changes an existing ADMIN or policy.
 | `/api/v1/invitations`          | Invite, resend, revoke, accept             |
 | `/api/v1/projects`             | Projects, ownership, members               |
 | `/api/v1/projects/:id/targets` | Targets and their scope                    |
+| `…/targets/:id/auth-profiles`  | How ZAP signs in to a target, and tests    |
 | `/api/v1/notifications`        | Own notifications                          |
 | `/api/v1/security-policies`    | Session and MFA rules, ADMIN only          |
 | `/api/v1/audit-logs`           | Audit trail, ADMIN only                    |
@@ -67,7 +68,8 @@ src/config/        validated environment
 src/common/        request context, errors, response envelope, pagination
 src/core/          Prisma, Redis, logging, health, mail, auth, client of the AI service
 src/modules/       audit, security policies, users, sessions, account security, invitations,
-                   notifications, projects, project access, targets, AI settings, ZAP
+                   notifications, projects, project access, targets, authentication
+                   profiles, AI settings, ZAP
 test/              end-to-end tests
 docs/              guide for the frontend
 ```
@@ -264,6 +266,37 @@ address, not even to check that it exists.
   approval of all its targets. Moving the dates does not: a scan must check
   `engagementStatus` when it starts.
 - An archived target is read-only. In an archived project nothing can change.
+
+## Authentication profiles
+
+Under `/projects/:projectId/targets/:targetId/auth-profiles`. A profile says how ZAP
+signs in to the target, with which test account, and what proves it. The Python service
+stores the profiles, encrypts the credentials and runs the tests: see
+[its README](../IA/README.md#authentication-profiles) for the methods, the statuses and
+what must be configured first. This API decides who may do what, and on which addresses.
+
+| Action                                          | Who                                 |
+| ----------------------------------------------- | ----------------------------------- |
+| Read, history                                   | ADMIN, the owner, members           |
+| Create, change, test, approve a script, archive | ADMIN, the owner, PENTESTER members |
+| Delete, restore, list the deleted ones          | ADMIN                               |
+
+A global VIEWER has no access. The credentials are never returned, and replacing them
+needs a recent sign-in.
+
+- **Scope.** The login page and the page used as a proof must be inside the scope of the
+  target. For the logout address only the host is checked, because a scope usually
+  excludes it. This is checked when saving, and again when testing.
+- **Test.** It needs an approved scope and an `OPEN` engagement, read under the lock that
+  every change of the target takes. The service gets the approved origins and the end of
+  the engagement; what it receives is valid for two minutes.
+- **Withdrawal.** Changing the scope or the engagement, archiving or deleting the target
+  or the project stops the running tests. If the Python service is down the change is
+  still made, and the authorisation ends by itself.
+- **Permanent deletion** of a target or a project erases its profiles first, and is refused
+  while the Python service does not answer. Without `AI_SERVICE_URL` this is skipped: do
+  not remove it from an installation that has profiles.
+- **Audit.** Every change and test, without the credentials, the request body or the hint.
 
 ## AI settings
 

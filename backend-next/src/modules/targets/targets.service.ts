@@ -3,7 +3,6 @@ import type { Principal } from '../../common/context/request-context';
 import { AppError } from '../../common/errors/app-error';
 import { ErrorCode } from '../../common/errors/error-codes';
 import { Paginated, toSkipTake } from '../../common/http/pagination';
-import { lockRow } from '../../core/prisma/lock';
 import { PrismaService } from '../../core/prisma/prisma.service';
 import { restore, softDelete } from '../../core/prisma/soft-delete';
 import {
@@ -11,9 +10,9 @@ import {
   type Prisma,
   type Project,
   ProjectRole,
-  ProjectStatus,
   type Target,
 } from '../../generated/prisma/client';
+import { AuthProfilesCleanupService } from '../auth-profiles/auth-profiles-cleanup.service';
 import { AuditAction } from '../audit/audit.constants';
 import { AuditService } from '../audit/audit.service';
 import { changesBetween } from '../audit/changes';
@@ -21,7 +20,7 @@ import { NotificationType } from '../notifications/notification-types';
 import { NotificationsService } from '../notifications/notifications.service';
 import { ProjectAccessService } from '../project-access/project-access.service';
 import { EngagementStatus, engagementStatus } from '../projects/engagement';
-import { projectArchived, projectNotFound } from '../projects/projects.errors';
+import { lockOpenProject } from '../projects/lock-project';
 import { TargetScopeStatus, TargetStatus } from './dto/target.enums';
 import type {
   CreateTargetDto,
@@ -88,6 +87,7 @@ export class TargetsService {
     private readonly access: ProjectAccessService,
     private readonly audit: AuditService,
     private readonly notifications: NotificationsService,
+    private readonly authProfiles: AuthProfilesCleanupService,
   ) {}
 
   async list(
@@ -150,7 +150,7 @@ export class TargetsService {
     const data = { ...fields, ...resolveScope(baseUrl, scope) };
     await this.access.assertCanWrite(actor, projectId);
     const id = await this.prisma.unscoped.$transaction(async (tx) => {
-      const project = await this.lockProject(tx, projectId);
+      const project = await lockOpenProject(tx, projectId);
       await this.assertUnique(tx, { projectId, ...data });
       const target = await tx.target.create({
         data: {
@@ -173,6 +173,7 @@ export class TargetsService {
     id: string,
     { scope, baseUrl, ...fields }: UpdateTargetDto,
   ): Promise<TargetDto> {
+    let newScope = false;
     await this.mutate(actor, projectId, id, async (tx, target, project) => {
       if (target.archivedAt) throw targetArchived();
       const data = {
@@ -209,7 +210,9 @@ export class TargetsService {
       if (needsApproval) {
         await this.askForReview(tx, actor, updated, project, approvalWithdrawn);
       }
+      newScope = needsApproval;
     });
+    if (newScope) await this.authProfiles.cancelTests(projectId, id);
     return this.get(actor, projectId, id);
   }
 
@@ -272,6 +275,7 @@ export class TargetsService {
         archivedAt: new Date(),
       });
     });
+    await this.authProfiles.cancelTests(projectId, id);
     return this.get(actor, projectId, id);
   }
 
@@ -303,6 +307,7 @@ export class TargetsService {
         softDelete(actor.userId),
       ),
     );
+    await this.authProfiles.cancelTests(projectId, id);
   }
 
   async restore(
@@ -349,6 +354,7 @@ export class TargetsService {
         await tx.target.delete({ where: { id }, select: { id: true } });
         await this.record(tx, AuditAction.TARGET_PERMANENTLY_DELETED, target, {
           baseUrl: target.baseUrl,
+          authProfiles: await this.authProfiles.purge(projectId, id),
         });
       },
       {},
@@ -365,24 +371,13 @@ export class TargetsService {
   ): Promise<void> {
     await this.access.assertCanWrite(actor, projectId);
     await this.prisma.unscoped.$transaction(async (tx) => {
-      const project = await this.lockProject(tx, projectId);
+      const project = await lockOpenProject(tx, projectId);
       const target = await tx.target.findFirst({
         where: { ...found, id, projectId },
       });
       if (!target) throw targetNotFound();
       await work(tx, target, project);
     });
-  }
-
-  /** Reads it again: it may have been archived or deleted since the access check. */
-  private async lockProject(tx: Tx, id: string): Promise<Project> {
-    await lockRow(tx, 'projects', id);
-    const project = await tx.project.findFirst({
-      where: { id, deletedAt: null },
-    });
-    if (!project) throw projectNotFound();
-    if (project.status === ProjectStatus.ARCHIVED) throw projectArchived();
-    return project;
   }
 
   /** The lock makes it reliable. The two partial unique indexes back it up. */

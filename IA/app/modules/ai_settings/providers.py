@@ -15,17 +15,12 @@ from app.ai.service import LlmService, Origin
 from app.ai.tables import AiProvider
 from app.core.config import Settings
 from app.core.credentials import CipherDep
-from app.core.database import SessionDep
+from app.core.database import SessionDep, save
 from app.core.exceptions import conflict, invalid, not_found
 from app.core.resources import ResourcesDep
-from app.core.responses import ApiModel, ApiResponse, Record, success
+from app.core.responses import ApiModel, ApiResponse, Patch, Record, success
 from app.core.security import CallerDep
-from app.modules.ai_settings.common import (
-    Patch,
-    find_model,
-    find_provider,
-    save,
-)
+from app.modules.ai_settings.common import find_model, find_provider
 
 router = APIRouter(prefix="/providers", tags=["AI providers"])
 

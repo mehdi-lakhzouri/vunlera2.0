@@ -32,6 +32,14 @@ uv run celery -A app.workers.celery_app worker          # worker, in another ter
 uv run celery -A app.workers.celery_app call system.ping # sends a test task
 ```
 
+The worker can also run in Docker, next to PostgreSQL and Redis, with the same `.env`.
+Do not run both. From `docker/`, and again after each change of the code or of `.env`:
+
+```bash
+docker compose --profile worker up -d --build worker
+docker compose logs -f worker
+```
+
 | URL                        | Content                                     |
 | -------------------------- | ------------------------------------------- |
 | `/api/v1/health/live`      | Process is up                               |
@@ -211,8 +219,9 @@ uv run --env-file .env.live pytest -s tests/integration/ai/test_live_provider.py
 ## OWASP ZAP
 
 One instance, configured by an administrator through backend-next. Nothing here
-scans: the service only reads the version, the installed add-ons, the scan rules and
-the scan policies.
+scans: the service reads the version, the installed add-ons, the scan rules and the scan
+policies, and signs in to test applications (see
+[Authentication profiles](#authentication-profiles)).
 
 1. List its address in `ZAP_ALLOWED_ORIGINS`. The service calls no other address, and
    follows neither redirections nor the proxies of the environment.
@@ -289,6 +298,180 @@ This optional test only reads from a real ZAP and from GitHub:
 ```bash
 ZAP_LIVE_URL=http://... ZAP_LIVE_API_KEY=... uv run pytest -s tests/integration/zap/test_live_zap.py
 ```
+
+## Authentication profiles
+
+A profile says how ZAP signs in to a target, with which test account, and what proves
+that it worked. A test runs in the worker, so **a Celery worker must be running**.
+
+`ai.auth_profiles` holds the profiles, `ai.auth_profile_tests` their tests. Credentials
+are encrypted, can only be replaced, and no response, log, address or queue holds them.
+
+| Method        | How ZAP signs in                                                          |
+| ------------- | ------------------------------------------------------------------------- |
+| `BROWSER`     | Fills in the login page with Firefox. Needs `authhelper` and `selenium`   |
+| `HTTP`        | Basic, Digest or NTLM, as the server asks                                 |
+| `FORM`        | Posts a form. The session is held by cookies                              |
+| `JSON`        | Posts JSON. Cookies, or a token of the answer (needs `authhelper`)        |
+| `MANUAL`      | Uses the cookies of a session opened elsewhere                            |
+| `AI_ASSISTED` | A model finds the steps once, then a script replays them. Also needs `zest` and `llm` |
+
+One-time codes are not supported: ZAP can only be told about them in its own window. A
+CAPTCHA or a second factor fails the test with `CHALLENGE`; nothing tries to bypass it.
+
+### What a test does
+
+1. Checks again what was authorized: the profile, the scope and the time. The
+   authorization of backend-next lasts two minutes at most, and ends with the engagement.
+2. Opens a new ZAP session. If ZAP holds work that is not ours, it stops there
+   (`ZAP_IN_USE`): save that work, then start a new session in ZAP.
+3. Requests the proof page without an account. If the proof is already visible, the test
+   is `INCONCLUSIVE`.
+4. Signs in once, then requests the proof page as the user. A status 200 or the word of
+   ZAP proves nothing: the expected text decides, and the identity when it is given.
+5. Fails if ZAP reached any address outside the scope and the laboratory.
+6. Closes the session of the application when there is a logout address, and always
+   starts a new ZAP session, which drops the passwords from its history (see
+   [Limitations](#limitations)).
+
+The status of an execution (`QUEUED`, `RUNNING`, `SUCCEEDED`, `FAILED`, `CANCELLED`,
+`TIMED_OUT`) is not its verdict (`VERIFIED`, `FAILED`, `INCONCLUSIVE`). The status of a
+profile is worked out at each reading: a verdict becomes `STALE` when the profile, the
+scope or ZAP changes, and after 30 days. `VERIFIED` is about the configuration: no session
+stays open.
+
+A sign-in that has started cannot be interrupted, so a cancellation takes effect between
+two steps. One test runs at a time, five per profile in 15 minutes.
+
+**Give a logout address whenever the application has one.** The browser method of ZAP
+keeps cookies until ZAP stops, even in a new session. With an application that renews its
+sessions, a wrong password could then look right. The service replays the old cookie by
+itself: if it still opens a session, the test is `INCONCLUSIVE`
+(`PREVIOUS_SESSION_ACTIVE`). Without a logout address, wait for that session to expire or
+restart ZAP.
+
+### Before the first test
+
+Everything is off by default, and each missing point is reported by
+`GET /auth-profiles/capabilities`.
+
+**1. HTTPS.** ZAP answers in HTTPS on its usual port, with a certificate signed by its own
+authority. `ZAP_CA_FILE` is the certificate of that authority: it is public, and lets the
+service recognize this ZAP before sending it the API key and the test password. Copy it,
+then use the `https://` address in `ZAP_ALLOWED_ORIGINS` and in the settings of ZAP. Only
+this authority is trusted.
+
+```bash
+curl -H "X-ZAP-API-Key: $ZAP_KEY" http://ZAP:8080/OTHER/network/other/rootCaCert/ -o zap-ca.pem
+openssl x509 -in zap-ca.pem -noout -fingerprint -sha256
+# ZAP_CA_FILE=certs/zap-ca.pem   (in IA/certs/, ignored by Git, also read by the Docker worker)
+```
+
+The download itself is not protected, so compare that fingerprint with the one read on the
+machine of ZAP:
+
+```bash
+docker exec zap curl -s -H "X-ZAP-API-Key: $ZAP_KEY" \
+  http://127.0.0.1:8080/OTHER/network/other/rootCaCert/ | openssl x509 -noout -fingerprint -sha256
+```
+
+A container that is created again without its home folder gets a new authority: copy the
+certificate again.
+
+**2. Firewall.** The browser of ZAP follows whatever a page says, so only a firewall can
+limit it. With ZAP in a container, on its machine, where `APP_IP` and `APP_PORT` are the
+address and the port written in the target, even when Docker publishes the application on
+that same machine:
+
+```bash
+ZAP_IP=$(docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' zap)
+# Each command goes before the previous one: refuse everything, except...
+sudo iptables -I DOCKER-USER -s $ZAP_IP -j DROP
+sudo iptables -I DOCKER-USER -s $ZAP_IP -p tcp -m conntrack --ctorigdst $APP_IP --ctorigdstport $APP_PORT -j ACCEPT
+sudo iptables -I DOCKER-USER -s $ZAP_IP -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT
+# The machine itself is not behind DOCKER-USER.
+sudo iptables -I INPUT -s $ZAP_IP -m conntrack --ctstate NEW -j DROP
+sudo iptables -I INPUT -s $ZAP_IP -d $APP_IP -p tcp --dport $APP_PORT -j ACCEPT
+```
+
+Check it from ZAP. The first must print a status, the second must fail:
+
+```bash
+docker exec zap curl -s -m 5 -o /dev/null -w '%{http_code}\n' http://$APP_IP:$APP_PORT/
+docker exec zap curl -s -m 5 -o /dev/null -w '%{http_code}\n' https://1.1.1.1/
+```
+
+Only then set `ZAP_EGRESS_RESTRICTED=true`: the service cannot check the firewall, only
+notice a request that passed through it. The same commands with `-D` instead of `-I` remove
+the rules. They are lost when the machine restarts, and no longer match when the address of
+the container changes: give it a fixed address and make the rules permanent. The AI method
+also needs a rule for the model provider.
+
+**3. Laboratory.** `AUTH_TEST_ALLOWED_ORIGINS` lists the applications in which test
+accounts may sign in. An address must be there **and** in the scope of the target.
+
+**4. ZAP.** Start it with `-config insights.exitAuto=false`: otherwise the `insights`
+add-on may stop ZAP when many sign-ins fail.
+
+### Limitations
+
+- **Passwords in ZAP.** During a test, the password is readable in the history of ZAP and in
+  its session files. The new session at the end removes both; it does not wipe the disk, the
+  memory of ZAP or a backup of the machine. If ZAP or the worker stops halfway, or if the
+  cleanup fails (`zapCleaned` is false), the password stays until the next test or until
+  somebody starts a new session in ZAP. Use dedicated test accounts only.
+- **NTLM** goes through the `HTTP` method like Basic and Digest, but was never tried against
+  a real server.
+- **TOTP** and other second factors are not supported.
+- **Governance of the model.** ZAP calls it directly, outside the budgets, the limits and
+  the usage log of this service. See below.
+- **Network.** The firewall is declared, not verified. The rules above are for IPv4, and DNS
+  queries still leave through the resolver of Docker. Other containers on the network of ZAP
+  may still be reachable: give ZAP a network of its own.
+
+### AI assisted
+
+ZAP calls the model by itself. The provider and its key are configured in ZAP (*Options >
+LLM*, or an automation plan with an `llm-config` job, followed by a new session). **These
+calls are not governed by the budgets, the limits or the usage log of
+[Language models](#language-models)**: set a limit at the provider.
+
+The model receives the address, the title, the fields and an excerpt of the login pages,
+the hint, and what the page shows after the sign-in. ZAP sends it placeholders instead of
+the credentials, and a hint that holds one of them is refused.
+
+A successful sign-in produces a Zest script. The service reads it, refuses anything but
+opening the login page, typing, clicking and waiting, then replays it once in the same test
+to verify it. **It is only used again once a person has approved it**; from then on no
+model is called. Its SHA-256 is checked before each use, and a new login address or hint
+forgets it.
+
+This needs the file transfer of ZAP, which lets whoever holds its API key read and write
+one directory. Decide on it separately, and limit it to the scripts:
+
+```text
+-config api.filexfer=true
+-config api.xferdir=/home/zap/.ZAP/scripts/scripts/authentication
+# ZAP_SCRIPT_TRANSFER_ENABLED=true
+```
+
+### Authentication lab
+
+`tests/support/login_app.py` is an application with every kind of sign-in, and plays the
+model too. In a Docker network without Internet, next to a ZAP image that has the `llm`
+add-on:
+
+```bash
+docker network create --internal authlab
+docker run -d --name authlab-app --network authlab --network-alias app.lab \
+  --network-alias outside.lab -v "$PWD/tests/support/login_app.py:/app.py:ro" \
+  python:3.13-alpine python -u /app.py 8000
+# Start ZAP in the same network, with an LLM provider at http://app.lab:8000/v1, then:
+AUTH_LAB_ZAP_URL=https://127.0.0.1:8080 AUTH_LAB_ZAP_KEY=... AUTH_LAB_CA_FILE=zap-ca.pem \
+  uv run pytest tests/integration/auth_profiles/test_live_authentication.py
+```
+
+Checked with ZAP 2.17.1, `authhelper` 0.45.0 and `llm` 0.3.0. NTLM was not.
 
 ## Service authentication
 

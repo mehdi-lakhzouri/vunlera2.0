@@ -5,6 +5,7 @@ from typing import Annotated
 
 from fastapi import Depends, Request
 from sqlalchemy import MetaData, make_url, text
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import (
     AsyncEngine,
     AsyncSession,
@@ -14,6 +15,7 @@ from sqlalchemy.ext.asyncio import (
 from sqlalchemy.orm import DeclarativeBase
 
 from app.core.config import Settings
+from app.core.exceptions import conflict
 
 
 class Base(DeclarativeBase):
@@ -72,3 +74,13 @@ async def get_session(request: Request) -> AsyncIterator[AsyncSession]:
 # "function": the commit happens before the response is sent. By default FastAPI would
 # answer first, and report a success even when the commit fails.
 SessionDep = Annotated[AsyncSession, Depends(get_session, scope="function")]
+
+
+async def save(session: AsyncSession, duplicate: str) -> None:
+    """The unique constraints decide, so two parallel requests cannot both win."""
+    try:
+        await session.flush()
+    except IntegrityError as exc:
+        if getattr(exc.orig, "sqlstate", None) == "23505":
+            raise conflict(duplicate) from None
+        raise

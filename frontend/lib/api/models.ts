@@ -36,6 +36,18 @@ export type TargetSummary = Schemas["TargetSummaryDto"];
 export type Target = Schemas["TargetDto"];
 export type TargetScope = Schemas["TargetScopeDto"];
 
+export type AuthMethod = Schemas["AuthMethod"];
+export type AuthProfile = Schemas["AuthProfileDto"];
+export type AuthProfileStatus = Schemas["AuthProfileStatus"];
+export type AuthProfileState = Schemas["AuthProfileState"];
+export type AuthCredentials = Schemas["AuthCredentialsDto"];
+export type AuthCapabilities = Schemas["AuthCapabilitiesDto"];
+export type AuthBlocker = Schemas["AuthBlocker"];
+export type AuthTest = Schemas["AuthTestDto"];
+export type AuthTestStep = Schemas["AuthTestStep"];
+export type AuthTestReason = Schemas["AuthTestReason"];
+export type AuthScriptStatus = Schemas["AuthScriptStatus"];
+
 export type SecurityPolicy = Schemas["SecurityPolicyDto"];
 
 export type AppNotification = Schemas["NotificationDto"];

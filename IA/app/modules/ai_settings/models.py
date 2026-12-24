@@ -14,15 +14,10 @@ from app.ai.enums import ModelType
 from app.ai.providers import client
 from app.ai.schemas.llm import Capabilities
 from app.ai.tables import AiModel, AiProvider
-from app.core.database import SessionDep
+from app.core.database import SessionDep, save
 from app.core.exceptions import invalid
-from app.core.responses import ApiModel, ApiResponse, Record, success
-from app.modules.ai_settings.common import (
-    Patch,
-    find_model,
-    find_provider,
-    save,
-)
+from app.core.responses import ApiModel, ApiResponse, Patch, Record, success
+from app.modules.ai_settings.common import find_model, find_provider
 
 router = APIRouter(prefix="/models", tags=["AI models"])
 

@@ -22,6 +22,29 @@ export const APPROVAL_WITHDRAWN = {
 const covers = (prefix: string, path: string): boolean =>
   prefix === '/' || path === prefix || path.startsWith(`${prefix}/`);
 
+const pathInScope = (path: string, { includePaths, excludePaths }: Scope) =>
+  includePaths.some((included) => covers(included, path)) &&
+  !excludePaths.some((excluded) => covers(excluded, path));
+
+/**
+ * Whether an address may be requested. Only its host and its path decide: a query or
+ * a fragment changes neither. `anyPath` only looks at the host.
+ */
+export function assertInScope(
+  field: string,
+  address: string,
+  scope: Scope,
+  { anyPath = false } = {},
+): void {
+  const { origin, path } = parseTargetUrl(field, address.split(/[?#]/)[0]);
+  if (
+    !scope.allowedOrigins.includes(origin) ||
+    (!anyPath && !pathInScope(path, scope))
+  ) {
+    throw invalidField(field, `${field} is outside the scope of the target`);
+  }
+}
+
 /** Sorted, so that another order is not another scope. */
 const unique = (values: string[]): string[] => [...new Set(values)].sort();
 
@@ -61,10 +84,7 @@ export function resolveScope(
   if (useless) {
     throw invalidField('scope.includePaths', `${useless} is entirely excluded`);
   }
-  if (
-    !includePaths.some((included) => covers(included, base.path)) ||
-    excludePaths.some((excluded) => covers(excluded, base.path))
-  ) {
+  if (!pathInScope(base.path, { allowedOrigins, includePaths, excludePaths })) {
     throw invalidField(
       'scope.includePaths',
       `the path of baseUrl, ${base.path}, is outside the scope`,

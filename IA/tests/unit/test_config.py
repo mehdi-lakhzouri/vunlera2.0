@@ -88,6 +88,21 @@ def test_unsafe_zap_addresses_are_refused(origins):
         load_settings(zap_allowed_origins=origins)
 
 
+def test_authentication_tests_are_closed_by_default():
+    settings = load_settings()
+    assert settings.zap_ca_file is None
+    assert settings.auth_test_allowed_origins == ()
+    assert not settings.zap_egress_restricted
+    assert not settings.zap_script_transfer_enabled
+
+
+def test_the_certificate_of_zap_is_read_at_startup(tmp_path):
+    (tmp_path / "ca.pem").write_text("not a certificate")
+    for name in ("ca.pem", "missing.pem"):
+        with pytest.raises(ConfigurationError, match="ZAP_CA_FILE"):
+            load_settings(zap_ca_file=tmp_path / name)
+
+
 def test_the_soft_limit_comes_before_the_hard_one():
     with pytest.raises(ConfigurationError, match="WORKER_SOFT_TIME_LIMIT_SECONDS"):
         load_settings(worker_soft_time_limit_seconds=300, worker_time_limit_seconds=300)
