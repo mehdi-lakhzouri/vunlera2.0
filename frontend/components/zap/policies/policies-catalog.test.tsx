@@ -244,7 +244,7 @@ it("sends administrators to the rules when they were never read", async () => {
   answers["/api/v1/zap/rules/sync-status"] = never
   open("ADMIN")
   const link = await screen.findByRole("link", { name: "Open ZAP rules" })
-  expect(link.getAttribute("href")).toBe("/zap-rules")
+  expect(link.getAttribute("href")).toBe("/zap?tab=rules")
   expect(screen.queryByRole("button", { name: "Synchronize" })).toBeNull()
 })
 

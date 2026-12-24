@@ -50,6 +50,7 @@ import { isApiError } from "@/lib/api/errors"
 import type { Project } from "@/lib/api/models"
 import { useProject } from "@/lib/api/projects"
 import { useSession } from "@/lib/auth/session"
+import { replaceAddress } from "@/lib/navigation"
 import { formatDate, formatDateTime } from "@/lib/utils"
 
 export default function ProjectPage() {
@@ -223,7 +224,7 @@ function Workspace({ project }: { project: Project }) {
       <Tabs
         value={tab}
         onValueChange={(next) =>
-          router.replace(`/projects/${project.id}?tab=${next}`, { scroll: false })
+          replaceAddress(`/projects/${project.id}?tab=${next}`)
         }
         className="gap-5"
       >

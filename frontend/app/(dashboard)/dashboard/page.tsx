@@ -9,7 +9,6 @@ import {
   ShieldCheck,
   UserPlus,
   Users,
-  type LucideIcon,
 } from "lucide-react"
 
 import { SeverityIcon } from "@/components/notifications/severity-icon"
@@ -18,6 +17,7 @@ import { ProjectStatusBadge } from "@/components/shared/badges"
 import { EmptyState } from "@/components/shared/empty-state"
 import { LoadError } from "@/components/shared/load-error"
 import { PageHeader } from "@/components/shared/page-header"
+import { StatCard } from "@/components/shared/stat-card"
 import { Button } from "@/components/ui/button"
 import {
   Card,
@@ -61,14 +61,14 @@ export default function DashboardPage() {
       />
 
       <div className="stagger-pop grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <Stat
+        <StatCard
           href="/projects"
           icon={FolderOpen}
           label="Projects"
           value={projects.data?.meta.pagination?.total}
           failed={!!projects.error}
         />
-        <Stat
+        <StatCard
           href="/notifications"
           icon={Bell}
           label="Unread notifications"
@@ -125,51 +125,12 @@ export default function DashboardPage() {
   )
 }
 
-function Stat({
-  href,
-  icon: Icon,
-  label,
-  value,
-  failed,
-}: {
-  href: string
-  icon: LucideIcon
-  label: string
-  value: number | undefined
-  failed: boolean
-}) {
-  return (
-    <Link
-      href={href}
-      className="rounded-3xl outline-none focus-visible:ring-3 focus-visible:ring-ring/30"
-    >
-      <Card className="h-full transition-all hover:-translate-y-0.5 hover:shadow-lg hover:shadow-foreground/5">
-        <CardContent className="flex items-center justify-between gap-4">
-          <div>
-            <p className="text-xs font-medium text-muted-foreground">{label}</p>
-            {value === undefined && !failed ? (
-              <Skeleton className="mt-2 h-7 w-12" />
-            ) : (
-              <p className="mt-1 text-2xl font-semibold tracking-tight tabular-nums">
-                {value ?? "—"}
-              </p>
-            )}
-          </div>
-          <span className="flex size-10 items-center justify-center rounded-2xl bg-primary/10 text-primary">
-            <Icon className="size-4.5" />
-          </span>
-        </CardContent>
-      </Card>
-    </Link>
-  )
-}
-
 /* The API has no statistics: a page of one row carries the total. */
 
 function UserStat() {
   const { data, error } = useUsers({ status: "ACTIVE", limit: 1 })
   return (
-    <Stat
+    <StatCard
       href="/admin/users"
       icon={Users}
       label="Active users"
@@ -182,8 +143,8 @@ function UserStat() {
 function InvitationStat() {
   const { data, error } = useInvitations({ status: "PENDING", limit: 1 })
   return (
-    <Stat
-      href="/admin/invitations"
+    <StatCard
+      href="/admin/users?tab=invitations"
       icon={UserPlus}
       label="Pending invitations"
       value={data?.meta.pagination?.total}
