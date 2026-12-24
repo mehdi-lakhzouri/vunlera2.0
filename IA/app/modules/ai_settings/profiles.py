@@ -11,10 +11,10 @@ from sqlalchemy import select
 from app.ai.enums import ModelType, ProfileName
 from app.ai.providers import client
 from app.ai.tables import AiModel, AiModelProfile
-from app.core.database import SessionDep
+from app.core.database import SessionDep, save
 from app.core.exceptions import conflict, invalid
 from app.core.responses import ApiModel, ApiResponse, Record, success
-from app.modules.ai_settings.common import find_model, save
+from app.modules.ai_settings.common import find_model
 
 router = APIRouter(prefix="/profiles", tags=["AI profiles"])
 
