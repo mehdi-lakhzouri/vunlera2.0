@@ -2,6 +2,7 @@
 
 import * as React from "react"
 import {
+  Controller,
   useForm,
   useWatch,
   type Control,
@@ -10,7 +11,9 @@ import {
 } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
 import {
+  ArrowLeft,
   ArrowRight,
+  Check,
   CheckCircle2,
   ChevronDown,
   Globe,
@@ -59,6 +62,7 @@ import {
   Field,
   FieldContent,
   FieldDescription,
+  FieldGroup,
   FieldLabel,
   FieldTitle,
 } from "@/components/ui/field"
@@ -111,6 +115,20 @@ const createSchema = z.object({
   enabled: z.boolean(),
 })
 
+const PROVIDER_STEPS = [
+  { label: "Vendor", description: "Choose the vendor you want to connect." },
+  {
+    label: "Credentials",
+    description: "Name this connection and enter your API key.",
+  },
+  {
+    label: "Settings",
+    description: "Set availability and use a custom address if needed.",
+  },
+] as const
+
+const CREDENTIAL_FIELDS = ["name", "apiKey"] as const
+
 /**
  * Registers a provider: the vendor first, then its key. The key goes to the
  * Python service, which encrypts it; it is never shown again.
@@ -124,6 +142,10 @@ export function AddProviderDialog({
   onAdded: (provider: AiProvider) => void
 }) {
   const create = useCreateAiProvider()
+  const [step, setStep] = React.useState(0)
+  const stepHeading = React.useRef<HTMLHeadingElement>(null)
+  const previousStep = React.useRef(step)
+  const vendorGroupId = React.useId()
   const form = useForm({
     resolver: zodResolver(createSchema),
     defaultValues: {
@@ -137,102 +159,184 @@ export function AddProviderDialog({
   const { control, formState } = form
   const providerType = useWatch({ control, name: "providerType" })
   const vendor = PROVIDERS[providerType]
+  const isLastStep = step === PROVIDER_STEPS.length - 1
 
-  const submit = form.handleSubmit(async ({ baseUrl, ...values }) => {
-    try {
-      onAdded(
-        await create.mutateAsync({ ...values, baseUrl: baseUrl || null }),
-      )
-    } catch (error) {
-      showErrors(error, form.setError, ["name", "apiKey", "baseUrl"])
+  React.useEffect(() => {
+    if (previousStep.current === step) return
+    previousStep.current = step
+    stepHeading.current?.focus()
+  }, [step])
+
+  const save = form.handleSubmit(
+    async ({ baseUrl, ...values }) => {
+      try {
+        onAdded(await create.mutateAsync({ ...values, baseUrl: baseUrl || null }))
+      } catch (error) {
+        showErrors(error, form.setError, [...CREDENTIAL_FIELDS, "baseUrl"])
+        if (CREDENTIAL_FIELDS.some((field) => form.getFieldState(field).invalid)) {
+          setStep(1)
+        }
+      }
+    },
+    (errors) => {
+      if (errors.providerType) setStep(0)
+      else if (errors.name || errors.apiKey) setStep(1)
+    },
+  )
+
+  const submit: React.FormEventHandler = async (event) => {
+    event.preventDefault()
+    if (formState.isSubmitting) return
+    if (isLastStep) await save(event)
+    else if (step === 0) setStep(1)
+    else if (await form.trigger(CREDENTIAL_FIELDS, { shouldFocus: true })) {
+      setStep(2)
     }
-  })
+  }
 
   return (
     <FormDialog
       title="Add an LLM provider"
-      description="Vunlera calls the provider with your organisation's key. Only the AI engine can read it."
-      className="sm:max-w-2xl"
+      description={PROVIDER_STEPS[step].description}
+      className={cn(
+        "gap-4 sm:max-w-lg",
+        "[&_[data-slot=dialog-footer]]:flex-row [&_[data-slot=dialog-footer]]:flex-wrap [&_[data-slot=dialog-footer]]:justify-end",
+      )}
       onSubmit={submit}
       onCancel={onClose}
+      back={
+        step > 0 ? (
+          <Button
+            type="button"
+            variant="ghost"
+            disabled={formState.isSubmitting}
+            onClick={() => setStep(step - 1)}
+          >
+            <ArrowLeft data-icon="inline-start" /> Back
+          </Button>
+        ) : null
+      }
       submit={
-        <SubmitButton pending={formState.isSubmitting}>
-          Add provider
-        </SubmitButton>
+        isLastStep ? (
+          <SubmitButton key="add" pending={formState.isSubmitting}>
+            Add provider
+          </SubmitButton>
+        ) : (
+          <Button key="next" type="submit">
+            Next <ArrowRight data-icon="inline-end" />
+          </Button>
+        )
       }
     >
-      <FormAlert key={formState.submitCount}>
-        {formState.errors.root?.message}
-      </FormAlert>
-
-      <FormField control={control} name="providerType" label="Vendor">
-        {({ value, onChange, ...field }) => (
-          <RadioGroup
-            {...field}
-            aria-label="Vendor"
-            value={value as string}
-            onValueChange={(next) => {
-              onChange(next)
-              // A name that was never typed follows the vendor.
-              if (!form.getFieldState("name").isDirty) {
-                form.resetField("name", { defaultValue: "" })
-              }
-            }}
-            className="grid-cols-2 gap-2 sm:grid-cols-4"
+      <FieldGroup>
+        <div className="space-y-2">
+          <h2
+            ref={stepHeading}
+            tabIndex={-1}
+            className="flex items-center justify-between gap-2 text-sm font-medium outline-none"
           >
-            {PROVIDER_TYPES.map((type) => {
-              const id = `${field.id}-${type}`
-              return (
-                <FieldLabel key={type} htmlFor={id}>
-                  <Field className="items-center gap-2 text-center">
-                    <span className="flex justify-center">
+            <span className="text-xs text-muted-foreground">
+              Step {step + 1} of {PROVIDER_STEPS.length}
+            </span>
+            <span>{PROVIDER_STEPS[step].label}</span>
+          </h2>
+          <div aria-hidden="true" className="grid grid-cols-3 gap-1.5">
+            {PROVIDER_STEPS.map(({ label }, index) => (
+              <div
+                key={label}
+                className={cn("h-1 rounded-full", index <= step ? "bg-primary" : "bg-muted")}
+              />
+            ))}
+          </div>
+        </div>
+
+        <FormAlert key={formState.submitCount}>
+          {formState.errors.root?.message}
+        </FormAlert>
+
+        {step === 0 && (
+          <Controller
+            control={control}
+            name="providerType"
+            render={({ field: { value, onChange, ...field } }) => (
+              <RadioGroup
+                {...field}
+                aria-label="Vendor"
+                value={value}
+                onValueChange={(next) => {
+                  onChange(next)
+                  // The key and custom endpoint belong to the previous vendor.
+                  form.resetField("apiKey")
+                  form.resetField("baseUrl")
+                  form.clearErrors("root")
+                }}
+                className="grid-cols-2 gap-2"
+              >
+                {PROVIDER_TYPES.map((type) => {
+                  const id = `${vendorGroupId}-${type}`
+                  return (
+                    <FieldLabel
+                      key={type}
+                      htmlFor={id}
+                      className={cn(
+                        "relative min-h-16 w-full cursor-pointer flex-col items-center justify-center gap-1.5 rounded-2xl border p-2 pr-5 text-center",
+                        "hover:bg-muted/50 has-data-checked:border-primary has-focus-visible:ring-2 has-focus-visible:ring-ring",
+                        "sm:flex-row sm:justify-start sm:gap-2.5 sm:px-3 sm:pr-7 sm:text-left",
+                      )}
+                    >
                       <ProviderMark type={type} className="size-9" />
-                    </span>
-                    <FieldTitle className="justify-center">
-                      {PROVIDERS[type].label}
-                    </FieldTitle>
-                    <RadioGroupItem id={id} value={type} className="sr-only" />
-                  </Field>
-                </FieldLabel>
-              )
-            })}
-          </RadioGroup>
+                      <span>{PROVIDERS[type].label}</span>
+                      {value === type && (
+                        <Check
+                          aria-hidden="true"
+                          className="absolute top-2 right-2 size-3.5 text-primary sm:top-1/2 sm:-translate-y-1/2"
+                        />
+                      )}
+                      <RadioGroupItem id={id} value={type} className="sr-only" />
+                    </FieldLabel>
+                  )
+                })}
+              </RadioGroup>
+            )}
+          />
         )}
-      </FormField>
 
-      <TextField
-        control={control}
-        name="name"
-        icon={PenLine}
-        label="Name"
-        description="To tell several accounts of the same vendor apart."
-        placeholder={`${vendor.label} production`}
-        maxLength={80}
-        autoComplete="off"
-      />
+        {step === 1 && (
+          <>
+            <TextField
+              control={control}
+              name="name"
+              icon={PenLine}
+              label="Name"
+              placeholder={`${vendor.label} production`}
+              maxLength={80}
+              autoComplete="off"
+            />
+            <PasswordField
+              control={control}
+              name="apiKey"
+              icon={KeyRound}
+              label="API key"
+              description={`${vendor.keyHint}. Create one on ${vendor.console}, with a spending limit.`}
+              placeholder="Paste the key"
+              autoComplete="off"
+              spellCheck={false}
+            />
+            <p className="flex items-start gap-2 text-xs text-muted-foreground">
+              <LockKeyhole aria-hidden="true" className="size-3.5 shrink-0" />
+              Your key is encrypted and never shown after saving. Changing the
+              address later requires entering the key again.
+            </p>
+          </>
+        )}
 
-      <PasswordField
-        control={control}
-        name="apiKey"
-        icon={KeyRound}
-        label="API key"
-        description={`${vendor.keyHint}. Create one on ${vendor.console}, with a spending limit.`}
-        placeholder="Paste the key"
-        autoComplete="off"
-        spellCheck={false}
-      />
-
-      <Alert>
-        <LockKeyhole />
-        <AlertTitle>Stored encrypted, never shown again</AlertTitle>
-        <AlertDescription>
-          To change it later, you replace it. The address of the provider cannot
-          change without entering the key again.
-        </AlertDescription>
-      </Alert>
-
-      <BaseUrlField control={control} />
-      <EnabledField control={control} />
+        {isLastStep && (
+          <>
+            <BaseUrlInput control={control} />
+            <EnabledField control={control} />
+          </>
+        )}
+      </FieldGroup>
     </FormDialog>
   )
 }
@@ -262,18 +366,24 @@ function BaseUrlField<T extends FieldValues>({
         </Button>
       </CollapsibleTrigger>
       <CollapsibleContent className="pt-3">
-        <TextField
-          control={control}
-          name={"baseUrl" as FieldPath<T>}
-          icon={Globe}
-          label="Address (optional)"
-          description="A gateway or a regional endpoint. Empty: the vendor's own address."
-          placeholder="https://"
-          inputMode="url"
-          spellCheck={false}
-        />
+        <BaseUrlInput control={control} />
       </CollapsibleContent>
     </Collapsible>
+  )
+}
+
+function BaseUrlInput<T extends FieldValues>({ control }: { control: Control<T> }) {
+  return (
+    <TextField
+      control={control}
+      name={"baseUrl" as FieldPath<T>}
+      icon={Globe}
+      label="Custom address (optional)"
+      description="Leave blank to use the vendor’s default address."
+      placeholder="https://"
+      inputMode="url"
+      spellCheck={false}
+    />
   )
 }
 
