@@ -133,6 +133,7 @@ async def create_profile(
     body: AuthProfileIn, session: SessionDep, place: PlaceDep, cipher: CipherDep
 ) -> ApiResponse[AuthProfileOut]:
     profile = AuthProfile(
+        id=body.id,
         project_id=place.project_id,
         target_id=place.target_id,
         name=body.name,
@@ -197,6 +198,7 @@ async def duplicate_profile(
     names = ("project_id", "target_id", "role", "test_identity", "method", "configuration")
     copy = AuthProfile(
         **{name: getattr(source, name) for name in (*names, "verification")},
+        id=body.id,
         name=body.name,
         revision=1,
         created_by=place.actor_id,

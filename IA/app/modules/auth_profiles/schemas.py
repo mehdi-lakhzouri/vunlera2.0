@@ -230,7 +230,11 @@ class CredentialsIn(Credentials):
     )
 
 
+NewId = Annotated[UUID, Field(description="Chosen by backend-next, which audits it first.")]
+
+
 class AuthProfileIn(ApiModel):
+    id: NewId
     name: Name
     role: Role
     test_identity: Identity
@@ -250,6 +254,7 @@ class AuthProfilePatch(Patch):
 
 
 class DuplicateIn(ApiModel):
+    id: NewId
     name: Name
 
 

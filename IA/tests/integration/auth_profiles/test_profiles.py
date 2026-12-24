@@ -90,7 +90,7 @@ async def test_a_profile_only_exists_for_its_own_target_and_project(api, data):
             ("PATCH", "", {"name": "Mine"}),
             ("DELETE", "", None),
             ("PUT", "/credentials", profile_body()["credentials"]),
-            ("POST", "/duplicate", {"name": "Copy"}),
+            ("POST", "/duplicate", {"id": str(uuid4()), "name": "Copy"}),
             ("POST", "/tests", {"allowedOrigins": [APP]}),
             ("GET", "/tests", None),
             ("GET", "/script", None),
@@ -125,7 +125,7 @@ async def test_another_kind_of_method_forgets_the_credentials(data, api):
 
 async def test_a_copy_starts_without_credentials(data):
     source = await data("POST", "", profile_body())
-    copy = await data("POST", f"/{source['id']}/duplicate", {"name": "Copy"})
+    copy = await data("POST", f"/{source['id']}/duplicate", {"id": str(uuid4()), "name": "Copy"})
     assert copy["id"] != source["id"]
     assert copy["configuration"] == source["configuration"]
     assert not copy["hasCredentials"]

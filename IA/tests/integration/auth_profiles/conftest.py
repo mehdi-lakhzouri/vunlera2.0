@@ -137,6 +137,7 @@ def profile_body(method: str = "BROWSER", **changes: Any) -> dict[str, Any]:
     login = {} if method in {"HTTP", "MANUAL"} else {"loginUrl": f"{APP}/login"}
     account = {"username": USERNAME, "password": PASSWORD, "dedicatedAccount": True}
     return {
+        "id": str(uuid4()),
         "name": f"{method} profile",
         "role": "customer",
         "testIdentity": "Alice, test account",
