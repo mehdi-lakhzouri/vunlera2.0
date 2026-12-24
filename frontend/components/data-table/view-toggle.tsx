@@ -1,34 +1,49 @@
-import { LayoutGrid, Table2 } from "lucide-react"
+import { LayoutGrid, Table2, type LucideIcon } from "lucide-react"
 
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 
 export type View = "table" | "cards"
 
-/** The same list, as a table or as cards. */
-export function ViewToggle({
+interface Choice<Value extends string> {
+  value: Value
+  label: string
+  icon: LucideIcon
+}
+
+const VIEWS: Choice<View>[] = [
+  { value: "table", label: "Table", icon: Table2 },
+  { value: "cards", label: "Cards", icon: LayoutGrid },
+]
+
+/** The same list, as a table, as cards, or in a way that only suits that list. */
+export function ViewToggle<Value extends string>({
   value,
   onChange,
+  extra,
 }: {
-  value: View
-  onChange: (view: View) => void
+  value: Value
+  onChange: (view: Value) => void
+  /** With it, the names are written: its icon alone would say little. */
+  extra?: Choice<NoInfer<Value>>
 }) {
+  const choices: Choice<string>[] = extra ? [...VIEWS, extra] : VIEWS
   return (
     <ToggleGroup
       type="single"
       value={value}
       // Empty when the current view is pressed again.
-      onValueChange={(next) => next && onChange(next as View)}
+      onValueChange={(next) => next && onChange(next as Value)}
       variant="outline"
       size="sm"
       spacing={0}
       aria-label="View"
     >
-      <ToggleGroupItem value="table" aria-label="Table">
-        <Table2 className="size-4" />
-      </ToggleGroupItem>
-      <ToggleGroupItem value="cards" aria-label="Cards">
-        <LayoutGrid className="size-4" />
-      </ToggleGroupItem>
+      {choices.map(({ value, label, icon: Icon }) => (
+        <ToggleGroupItem key={value} value={value} aria-label={label}>
+          <Icon className="size-4" />
+          {extra ? <span className="max-sm:sr-only">{label}</span> : null}
+        </ToggleGroupItem>
+      ))}
     </ToggleGroup>
   )
 }
