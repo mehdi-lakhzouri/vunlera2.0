@@ -32,6 +32,14 @@ uv run celery -A app.workers.celery_app worker          # worker, in another ter
 uv run celery -A app.workers.celery_app call system.ping # sends a test task
 ```
 
+The worker can also run in Docker, next to PostgreSQL and Redis, with the same `.env`.
+Do not run both. From `docker/`, and again after each change of the code or of `.env`:
+
+```bash
+docker compose --profile worker up -d --build worker
+docker compose logs -f worker
+```
+
 | URL                        | Content                                     |
 | -------------------------- | ------------------------------------------- |
 | `/api/v1/health/live`      | Process is up                               |
@@ -356,7 +364,7 @@ this authority is trusted.
 ```bash
 curl -H "X-ZAP-API-Key: $ZAP_KEY" http://ZAP:8080/OTHER/network/other/rootCaCert/ -o zap-ca.pem
 openssl x509 -in zap-ca.pem -noout -fingerprint -sha256
-# ZAP_CA_FILE=/path/to/zap-ca.pem
+# ZAP_CA_FILE=certs/zap-ca.pem   (in IA/certs/, ignored by Git, also read by the Docker worker)
 ```
 
 The download itself is not protected, so compare that fingerprint with the one read on the

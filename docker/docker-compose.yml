@@ -63,6 +63,40 @@ services:
       timeout: 5s
       retries: 5
 
+  # The Celery worker of IA/. Started with `--profile worker` only: it needs IA/.env.
+  worker:
+    profiles: [worker]
+    build: ../IA
+    image: vunlera-ai
+    container_name: vunlera_worker
+    restart: unless-stopped
+    init: true
+    env_file: ../IA/.env
+    environment:
+      # For migrations only: a worker must not be able to change the schema.
+      DATABASE_MIGRATION_URL: ""
+    entrypoint: ["sh", "/worker.sh"]
+    command: ["celery", "-A", "app.workers.celery_app", "worker"]
+    volumes:
+      - ./worker.sh:/worker.sh:ro
+      # ZAP_CA_FILE=certs/zap-ca.pem is the same file on the machine and here.
+      - ../IA/certs:/srv/certs:ro
+    networks:
+      - vunlera
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    # Longer than SHUTDOWN_TIMEOUT_SECONDS, for the task that is running.
+    stop_grace_period: 30s
+    healthcheck:
+      test: ["CMD-SHELL", "sh /worker.sh celery -A app.workers.celery_app inspect ping -d celery@$$HOSTNAME"]
+      interval: 60s
+      timeout: 20s
+      start_period: 30s
+      retries: 3
+
 volumes:
   postgres_data:
     name: smart_security_postgres_data
