@@ -11,7 +11,8 @@ import {
   YAxis,
 } from "recharts"
 
-import { NOT_KNOWN, RISKS, type ScanStats } from "@/components/dashboard/scan-stats"
+import { RISKS, type ScanStats } from "@/components/dashboard/scan-stats"
+import { NOT_KNOWN } from "@/components/shared/kpi"
 import {
   ChartContainer,
   ChartLegend,

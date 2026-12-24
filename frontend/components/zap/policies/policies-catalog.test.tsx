@@ -22,6 +22,13 @@ import type {
 } from "@/lib/api/models"
 import { createQueryClient } from "@/lib/api/query"
 
+const push = vi.fn()
+let address = ""
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ push }),
+  useSearchParams: () => new URLSearchParams(address),
+}))
+
 const get = vi.spyOn(http, "GET")
 const post = vi.spyOn(http, "POST")
 
@@ -98,6 +105,7 @@ const API = "/api/v1/zap/policies"
 let answers: Record<string, unknown>
 
 beforeEach(() => {
+  address = ""
   answers = {
     [API]: [policy],
     [`${API}/stats`]: {
@@ -159,7 +167,7 @@ it("filters by status from the overview, and searches", async () => {
   open()
   await screen.findByText(policy.name)
   screen.getByText("of 53 rules on", { exact: false })
-  fireEvent.click(await screen.findByRole("button", { name: /Available/ }))
+  fireEvent.click(await screen.findByRole("button", { name: "Only show: Ready" }))
   await vi.waitFor(() =>
     expect(lastQuery(API)).toMatchObject({ status: "AVAILABLE", page: 1 }),
   )
@@ -214,11 +222,12 @@ it("says why a policy is not reliable, and what the check cannot see", async () 
   }
   open()
   await showTab("Compatibility")
-  await screen.findByText("ZAP was updated to another version.")
-  screen.getByText("Rule 40099, on")
-  screen.getByText("Rule 40014")
-  screen.getByText("40050")
-  screen.getByText("Compatibility covers installed rules only")
+  const sheet = within(screen.getByRole("dialog"))
+  await sheet.findByText("ZAP was updated to another version.")
+  sheet.getByText("Rule 40099, on")
+  sheet.getByText("Rule 40014")
+  sheet.getByText("40050")
+  sheet.getByText("Compatibility covers installed rules only")
 })
 
 it("lets only administrators synchronize", async () => {
@@ -257,4 +266,24 @@ it("says that the last synchronization failed", async () => {
   open("ADMIN")
   await screen.findByText("The last synchronization failed")
   screen.getByText(/ZAP did not answer\. The catalog is as it was before\./)
+})
+
+it("compares the policies rule by rule", async () => {
+  address = "tab=policies&view=map"
+  answers[`${API}/{id}/rules`] = [
+    rule,
+    { ...rule, pluginId: 40018, name: "SQL Injection", enabled: false },
+  ]
+  open()
+  await screen.findByText(rule.name!)
+  screen.getByText("On in 1 of the 1 policy below")
+  expect(
+    screen.getByRole("link", { name: "See the rule" }).getAttribute("href"),
+  ).toBe("/zap/rules/r1")
+
+  fireEvent.click(screen.getByRole("button", { name: "Next rule" }))
+  screen.getByText("SQL Injection")
+  screen.getByText("On in 0 of the 1 policy below")
+  fireEvent.click(screen.getByRole("button", { name: policy.name }))
+  await screen.findByRole("dialog", { name: policy.name })
 })

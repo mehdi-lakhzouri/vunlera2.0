@@ -5,6 +5,7 @@ import { CheckCircle, Monitor, Moon, Sun } from "lucide-react"
 
 import { useTheme, type ColorScheme } from "@/components/theme-provider"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { useNavLayout, type NavLayout } from "@/hooks/use-nav-layout"
 import { cn } from "@/lib/utils"
 
 type ThemeOption = "light" | "dark" | "system"
@@ -35,8 +36,56 @@ const colorSchemeOptions: { value: ColorScheme; label: string; description: stri
   },
 ]
 
+const navOptions: { value: NavLayout; label: string; description: string }[] = [
+  {
+    value: "sidebar",
+    label: "Sidebar",
+    description: "Vertical menu on the left. Every page stays in view.",
+  },
+  {
+    value: "navbar",
+    label: "Top navbar",
+    description: "Horizontal menu across the top. More width for tables and boards.",
+  },
+]
+
+/** The page in miniature. The menu itself is in colour. */
+function NavPreview({ layout }: { layout: NavLayout }) {
+  const onTop = layout === "navbar"
+  return (
+    <div
+      aria-hidden="true"
+      className={cn(
+        "flex h-28 w-full gap-1.5 rounded-md border bg-sidebar p-1.5",
+        onTop && "flex-col",
+      )}
+    >
+      <div className={cn("flex gap-1.5 p-1", onTop ? "items-center" : "w-1/4 flex-col")}>
+        <span className="mb-0.5 h-2 w-6 rounded-full bg-primary" />
+        {[0, 1, 2, 3].map((entry) => (
+          <span
+            key={entry}
+            className={cn(
+              "h-1.5 rounded-full",
+              onTop ? "w-6" : "w-full",
+              entry === 0 ? "bg-primary/60" : "bg-foreground/15",
+            )}
+          />
+        ))}
+      </div>
+      <div className="grid flex-1 grid-cols-3 grid-rows-[auto_1fr] gap-1.5 rounded-sm bg-background p-2 shadow-xs">
+        <span className="col-span-3 h-1.5 w-1/3 rounded-full bg-foreground/20" />
+        <span className="rounded-xs bg-foreground/8" />
+        <span className="rounded-xs bg-foreground/8" />
+        <span className="rounded-xs bg-foreground/8" />
+      </div>
+    </div>
+  )
+}
+
 export function AppearanceSettings() {
   const { theme, setTheme, colorScheme, setColorScheme } = useTheme()
+  const [navLayout, setNavLayout] = useNavLayout()
 
   return (
     <>
@@ -121,6 +170,46 @@ export function AppearanceSettings() {
                       {isActive && <CheckCircle className="size-4 text-primary animate-scale-in" />}
                     </div>
                     <p className="text-xs text-muted-foreground mt-0.5">{opt.description}</p>
+                  </div>
+                  {isActive && (
+                    <div className="absolute inset-0 rounded-lg ring-2 ring-primary/20 pointer-events-none animate-fade-in" />
+                  )}
+                </button>
+              )
+            })}
+          </div>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base">Navigation</CardTitle>
+          <CardDescription>
+            Choose where the menu is. On a phone, it always opens from the side.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <div className="grid gap-4 sm:grid-cols-2">
+            {navOptions.map(({ value, label, description }) => {
+              const isActive = navLayout === value
+              return (
+                <button
+                  key={value}
+                  type="button"
+                  aria-pressed={isActive}
+                  onClick={() => setNavLayout(value)}
+                  className={cn(
+                    "group relative flex flex-col items-start gap-3 rounded-lg border-2 p-4 text-left transition-all hover:bg-muted/50",
+                    isActive ? "border-primary bg-primary/5 shadow-sm" : "border-border"
+                  )}
+                >
+                  <NavPreview layout={value} />
+                  <div className="w-full">
+                    <div className="flex items-center justify-between">
+                      <p className="text-sm font-semibold">{label}</p>
+                      {isActive && <CheckCircle className="size-4 text-primary animate-scale-in" />}
+                    </div>
+                    <p className="mt-0.5 text-xs text-muted-foreground">{description}</p>
                   </div>
                   {isActive && (
                     <div className="absolute inset-0 rounded-lg ring-2 ring-primary/20 pointer-events-none animate-fade-in" />

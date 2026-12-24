@@ -176,7 +176,10 @@ async def test_a_result_for_other_settings_is_dropped(configure, data, zap):
 @pytest.mark.parametrize(
     ("override", "expected"),
     [
-        ({"zap_allowed_origins": ""}, "UNREACHABLE"),
+        (
+            {"app_env": "production", "redis_url": "redis://:SafeTestPassword@localhost:6379/15"},
+            "UNREACHABLE",
+        ),
         ({"credential_encryption_key": OTHER_ENCRYPTION_KEY}, "AUTHENTICATION_FAILED"),
     ],
 )
@@ -184,7 +187,7 @@ async def test_the_environment_may_change_after_the_configuration(
     configure, zap, override, expected
 ):
     await configure()
-    settings = load_settings(**{"zap_allowed_origins": zap.url} | override)
+    settings = load_settings(**override)
     database = Database(settings)
     try:
         cipher = CredentialCipher(settings.credential_encryption_key)

@@ -17,14 +17,16 @@ export function useListState<F extends Filters, Field extends string = string>({
   filters: initialFilters,
   sort: initialSort,
   limit: initialLimit = 10,
+  search: initialSearch = "",
 }: {
   filters: F;
   sort?: Sort<Field>;
   limit?: number;
+  search?: string;
 }) {
   const [page, setPage] = React.useState(1);
   const [limit, setLimit] = React.useState(initialLimit);
-  const [search, setSearch] = React.useState("");
+  const [search, setSearch] = React.useState(initialSearch);
   const [filters, setFilters] = React.useState(initialFilters);
   const [sort, setSort] = React.useState(initialSort);
   const settledSearch = useDebounced(search.trim());

@@ -1,6 +1,5 @@
 import json
 from collections.abc import AsyncIterator, Awaitable, Callable, Iterator
-from pathlib import Path
 from typing import Any
 from uuid import UUID, uuid4
 
@@ -9,11 +8,10 @@ import httpx
 import pytest
 from fastapi import FastAPI
 
-from app.core.config import Settings, load_settings
+from app.core.config import Settings
 from app.core.credentials import CredentialCipher
 from app.modules.auth_profiles import router
 from app.modules.auth_profiles.runner import run_test
-from tests.support.certificate import write_certificate
 from tests.support.environment import RUNTIME_URL
 from tests.support.login_app import PASSWORD, PROOF, USERNAME
 from tests.support.processes import ROOT, run
@@ -34,14 +32,9 @@ def _tables(services: None) -> None:
     assert result.returncode == 0, result.stderr
 
 
-@pytest.fixture(scope="session")
-def certificate(tmp_path_factory: pytest.TempPathFactory) -> tuple[Path, Path]:
-    return write_certificate(tmp_path_factory.mktemp("tls"))
-
-
 @pytest.fixture
-def zap(certificate: tuple[Path, Path]) -> Iterator[ZapStub]:
-    with zap_stub(certificate) as running:
+def zap() -> Iterator[ZapStub]:
+    with zap_stub() as running:
         running.sign_in = SignInStub()
         yield running
 
@@ -51,17 +44,6 @@ def lab(zap: ZapStub) -> SignInStub:
     """The application, and what the stub of ZAP does with it."""
     assert zap.sign_in
     return zap.sign_in
-
-
-@pytest.fixture
-def settings(zap: ZapStub, certificate: tuple[Path, Path]) -> Settings:
-    return load_settings(
-        zap_allowed_origins=zap.url,
-        zap_ca_file=certificate[0],
-        zap_egress_restricted=True,
-        auth_test_allowed_origins=APP,
-        zap_script_transfer_enabled=True,
-    )
 
 
 @pytest.fixture
@@ -152,7 +134,7 @@ def test_profile(data: Data, queue: list[UUID], app: FastAPI) -> Data:
     """Queues a test, runs it as the worker would, and returns its result."""
 
     async def execute(profile_id: str, **options: Any) -> dict[str, Any]:
-        body = {"allowedOrigins": [APP]}
+        body = {"allowedOrigins": options.pop("origins", [APP])}
         test = await data("POST", f"/{profile_id}/tests", body, **options)
         await run_test(app.state.resources, queue.pop())
         return await data("GET", f"/{profile_id}/tests/{test['id']}", **options)

@@ -63,14 +63,14 @@ async def test_the_api_key_is_encrypted_and_never_returned(
     "url",
     [
         "http://169.254.169.254",
-        "http://localhost:5432",
-        "http://127.0.0.1",
+        "http://localhost:0",
+        "http://*/",
         "{zap}/JSON/core/action/shutdown/",
         "{zap}?x=1",
         "{zap}#x",
         "{zap}@evil.example.com",
         "http://user:pass@127.0.0.1:1",
-        "https://127.0.0.1:1",
+        "http://a b:8080",
         "ftp://127.0.0.1:1",
         "file:///etc/passwd",
         "http://127.0.0.1:99999",
@@ -79,10 +79,15 @@ async def test_the_api_key_is_encrypted_and_never_returned(
         "",
     ],
 )
-async def test_only_an_approved_address_is_accepted(call, zap, url):
+async def test_invalid_addresses_are_refused(call, zap, url):
     body = {"baseUrl": url.format(zap=zap.url), "apiKey": ZAP_KEY}
     assert fields(await call("PUT", "settings", body)) == ["baseUrl"]
     assert zap.requests == []
+
+
+@pytest.mark.parametrize("address", ["http://192.0.2.10:8080", "https://zap.example"])
+async def test_an_admin_can_set_an_address_without_environment_configuration(configure, address):
+    assert (await configure(baseUrl=address))["baseUrl"] == address
 
 
 async def test_the_address_is_normalised(configure, zap):

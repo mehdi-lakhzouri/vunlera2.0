@@ -6,11 +6,10 @@ apart.
 """
 
 import json
-import ssl
-from pathlib import Path
 from types import TracebackType
 from typing import Annotated, Any, Self, cast
 from urllib.parse import urlencode
+from uuid import uuid4
 
 import httpx
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field, SecretStr, ValidationError
@@ -123,30 +122,17 @@ def _error_code(body: bytes) -> object:
     return cast("dict[str, Any]", content).get("code") if isinstance(content, dict) else None
 
 
-def _pinned(ca_file: Path) -> ssl.SSLContext:
-    """Trusts the authority of this ZAP, and no other.
-
-    The name is not compared: ZAP certifies the address it gives itself, which is that of
-    its container. Only this ZAP holds the key of its authority.
-    """
-    context = ssl.create_default_context(cafile=ca_file)
-    context.check_hostname = False
-    return context
-
-
 class ZapClient:
     def __init__(
         self,
         base_url: str,
         api_key: SecretStr,
         timeout_seconds: float,
-        ca_file: Path | None = None,
     ) -> None:
         self._key = api_key
         self._http = httpx.AsyncClient(
             base_url=base_url,
             timeout=timeout_seconds,
-            verify=_pinned(ca_file) if ca_file else True,
             # Neither a proxy of the environment nor a redirection may get the key.
             trust_env=False,
             follow_redirects=False,
@@ -244,6 +230,19 @@ class ZapClient:
             raise _unexpected(f"ZAP answered with the status {status}.")
         return body
 
+    async def supports_file_transfer(self) -> bool:
+        # ZAP 2.17 has no option view. It reports errors in the body of a 200.
+        # A random filename lets us check the option without writing a file.
+        body = await self.post(
+            "/OTHER/core/other/fileDownload/", {"fileName": f"vunlera-{uuid4()}.zst"}
+        )
+        code = _error_code(body)
+        if code == "bad_other":
+            return False
+        if code == "illegal_parameter":
+            return True
+        raise _unexpected("ZAP did not confirm file transfer.")
+
     async def post(
         self,
         path: str,
@@ -253,7 +252,6 @@ class ZapClient:
         """Parameters go in the body: they hold credentials, and addresses are logged."""
         headers = {
             _KEY_HEADER: self._key.get_secret_value(),
-            # ZAP wants it even without any parameter.
             "Content-Type": "application/x-www-form-urlencoded",
         }
         options: dict[str, Any] = {"timeout": timeout_seconds} if timeout_seconds else {}

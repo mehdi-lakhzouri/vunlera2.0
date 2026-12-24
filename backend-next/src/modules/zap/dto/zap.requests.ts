@@ -16,7 +16,7 @@ export class PutZapSettingsDto {
   @ApiProperty({
     maxLength: 300,
     example: 'http://192.0.2.10:8080',
-    description: 'One of the addresses in ZAP_ALLOWED_ORIGINS of the service.',
+    description: 'The ZAP origin. HTTPS is required in production.',
   })
   baseUrl!: string;
   @ApiPropertyOptional({

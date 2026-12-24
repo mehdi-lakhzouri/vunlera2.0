@@ -3,7 +3,6 @@
 import asyncio
 from dataclasses import dataclass
 from datetime import UTC, datetime
-from pathlib import Path
 from time import perf_counter
 
 from pydantic import SecretStr
@@ -11,8 +10,9 @@ from pydantic import SecretStr
 from app.core.config import Settings
 from app.core.credentials import CredentialCipher, CredentialError
 from app.core.database import Database
+from app.core.exceptions import AppError
 from app.core.logging import get_logger
-from app.integrations.zap.address import is_approved
+from app.integrations.zap.address import check_base_url
 from app.integrations.zap.capabilities import missing_essentials
 from app.integrations.zap.client import AddOn, ZapClient, ZapError
 from app.integrations.zap.enums import ZapCheckStatus
@@ -31,11 +31,9 @@ class CheckResult:
     add_ons: list[AddOn] | None = None
 
 
-async def check(
-    base_url: str, api_key: SecretStr, timeout_seconds: float, ca_file: Path | None = None
-) -> CheckResult:
+async def check(base_url: str, api_key: SecretStr, timeout_seconds: float) -> CheckResult:
     """At most twice the timeout: once to connect, once to read the add-ons."""
-    async with ZapClient(base_url, api_key, timeout_seconds, ca_file) as zap:
+    async with ZapClient(base_url, api_key, timeout_seconds) as zap:
         try:
             async with asyncio.timeout(timeout_seconds):
                 await zap.ping()
@@ -89,11 +87,11 @@ def _apply(row: ZapSettings, result: CheckResult) -> None:
 
 
 def api_key_of(row: ZapSettings, cipher: CredentialCipher, settings: Settings) -> SecretStr:
-    """The key, only for an address that is still approved."""
-    if not is_approved(row.base_url, settings.zap_allowed_origins):
-        raise ZapError(
-            ZapCheckStatus.UNREACHABLE, "The address is no longer in ZAP_ALLOWED_ORIGINS."
-        )
+    """Validate the stored address again, including after a switch to production."""
+    try:
+        check_base_url(row.base_url, production=settings.is_production)
+    except AppError:
+        raise ZapError(ZapCheckStatus.UNREACHABLE, "Check the configured ZAP address.") from None
     try:
         return cipher.decrypt(row.credential_ciphertext)
     except CredentialError:
@@ -105,7 +103,7 @@ def api_key_of(row: ZapSettings, cipher: CredentialCipher, settings: Settings) -
 
 def open_zap(row: ZapSettings, cipher: CredentialCipher, settings: Settings) -> ZapClient:
     key = api_key_of(row, cipher, settings)
-    return ZapClient(row.base_url, key, row.timeout_seconds, settings.zap_ca_file)
+    return ZapClient(row.base_url, key, row.timeout_seconds)
 
 
 def same_instance(one: ZapSettings, other: ZapSettings) -> bool:
@@ -126,7 +124,7 @@ async def check_and_store(
 
     try:
         api_key = api_key_of(row, cipher, settings)
-        result = await check(row.base_url, api_key, row.timeout_seconds, settings.zap_ca_file)
+        result = await check(row.base_url, api_key, row.timeout_seconds)
     except ZapError as error:
         result = CheckResult(error.status, error.message)
     log = logger.info if result.status is ZapCheckStatus.CONNECTED else logger.warning

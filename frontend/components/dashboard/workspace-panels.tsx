@@ -3,8 +3,9 @@
 import Link from "next/link"
 import { Activity, AlertTriangle, Bell, FolderOpen } from "lucide-react"
 
-import { EmptyRow, Panel, RowSkeletons } from "@/components/dashboard/parts"
+import { EmptyRow, RowSkeletons } from "@/components/dashboard/parts"
 import type { ScanStats } from "@/components/dashboard/scan-stats"
+import { Panel } from "@/components/shared/panel"
 import { LoadError } from "@/components/shared/load-error"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Badge } from "@/components/ui/badge"

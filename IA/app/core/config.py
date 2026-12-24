@@ -1,7 +1,6 @@
 """Validated environment. Nothing else in the application reads os.environ."""
 
 import re
-import ssl
 from base64 import urlsafe_b64decode
 from enum import StrEnum
 from functools import lru_cache
@@ -10,7 +9,6 @@ from urllib.parse import unquote, urlsplit
 
 from pydantic import (
     Field,
-    FilePath,
     PostgresDsn,
     RedisDsn,
     SecretStr,
@@ -108,17 +106,6 @@ class Settings(_EnvironmentSettings):
     # Encrypts the API keys of the LLM providers and of ZAP. Losing it means entering them again.
     credential_encryption_key: SecretStr
     trusted_origins: Annotated[tuple[str, ...], NoDecode] = ()
-    # The only addresses at which OWASP ZAP may be configured. Empty: none.
-    zap_allowed_origins: Annotated[tuple[str, ...], NoDecode] = ()
-    # The root certificate of ZAP, which signs its own HTTPS.
-    zap_ca_file: FilePath | None = None
-    # Authentication tests: nothing runs until these three are set.
-    # The operator states that a firewall limits what ZAP can reach. It cannot be checked from here.
-    zap_egress_restricted: bool = False
-    # The laboratory applications in which test accounts may sign in.
-    auth_test_allowed_origins: Annotated[tuple[str, ...], NoDecode] = ()
-    # Reads the scripts that the AI of ZAP writes, and sends back the approved ones.
-    zap_script_transfer_enabled: bool = False
     request_max_body_bytes: int = Field(default=1_048_576, ge=1_024)
     request_timeout_seconds: float = Field(default=30, gt=0, le=600)
 
@@ -136,16 +123,14 @@ class Settings(_EnvironmentSettings):
         }
         return defaults | values
 
-    @field_validator(
-        "trusted_origins", "zap_allowed_origins", "auth_test_allowed_origins", mode="before"
-    )
+    @field_validator("trusted_origins", mode="before")
     @classmethod
     def _split_origins(cls, value: object) -> object:
         if isinstance(value, str):
             return tuple(o.strip().rstrip("/") for o in value.split(",") if o.strip())
         return value
 
-    @field_validator("trusted_origins", "zap_allowed_origins", "auth_test_allowed_origins")
+    @field_validator("trusted_origins")
     @classmethod
     def _check_origins(cls, origins: tuple[str, ...]) -> tuple[str, ...]:
         for origin in origins:
@@ -158,16 +143,6 @@ class Settings(_EnvironmentSettings):
             ):
                 raise ValueError("must be http(s) origins without a path; '*' is refused")
         return origins
-
-    @field_validator("zap_ca_file")
-    @classmethod
-    def _check_certificate(cls, path: FilePath | None) -> FilePath | None:
-        if path is not None:
-            try:
-                ssl.create_default_context(cafile=path)
-            except OSError:
-                raise ValueError("must be a PEM certificate") from None
-        return path
 
     @field_validator("service_auth_secret", "service_auth_previous_secret")
     @classmethod

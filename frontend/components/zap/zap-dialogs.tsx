@@ -17,7 +17,6 @@ import { FormDialog } from "@/components/shared/form-dialog"
 import { InfoTip } from "@/components/shared/info-tip"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Slider } from "@/components/ui/slider"
-import { ApiError } from "@/lib/api/errors"
 import type { ZapSettings } from "@/lib/api/models"
 import { useReplaceZapKey, useSaveZapSettings } from "@/lib/api/zap"
 import { readOrigin } from "@/lib/target-scope"
@@ -32,25 +31,6 @@ const apiKey = z
 const DEFAULT_TIMEOUT = 5
 
 const WHERE_IS_THE_KEY = "In ZAP: Options, then API."
-
-/** The service names its variable; say what to do with it. */
-function explain(error: unknown): unknown {
-  if (!(error instanceof ApiError)) return error
-  const refused = error.issues.some(({ messages }) =>
-    messages.some((message) => message.includes("ZAP_ALLOWED_ORIGINS")),
-  )
-  if (!refused) return error
-  return new ApiError(error.code, error.message, error.status, {
-    details: [
-      {
-        field: "baseUrl",
-        messages: [
-          "This address is not allowed yet. Add it to ZAP_ALLOWED_ORIGINS in the AI engine's environment, then restart it.",
-        ],
-      },
-    ],
-  })
-}
 
 /** Connects a ZAP, or changes how it is reached. The key is never shown again. */
 export function ConnectionDialog({
@@ -111,7 +91,7 @@ export function ConnectionDialog({
       onClose()
       onSaved()
     } catch (error) {
-      showErrors(explain(error), form.setError, ["baseUrl", "apiKey"])
+      showErrors(error, form.setError, ["baseUrl", "apiKey"])
     }
   })
 
@@ -143,7 +123,7 @@ export function ConnectionDialog({
         name="baseUrl"
         icon={Globe}
         label="Address"
-        description="The scheme, host and port where ZAP listens."
+        description="The scheme, host and port where ZAP listens. Use HTTPS in production."
         placeholder="http://192.0.2.10:8080"
         inputMode="url"
         spellCheck={false}

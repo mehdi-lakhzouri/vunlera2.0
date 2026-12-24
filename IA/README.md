@@ -223,11 +223,12 @@ scans: the service reads the version, the installed add-ons, the scan rules and 
 policies, and signs in to test applications (see
 [Authentication profiles](#authentication-profiles)).
 
-1. List its address in `ZAP_ALLOWED_ORIGINS`. The service calls no other address, and
-   follows neither redirections nor the proxies of the environment.
-2. In ZAP, allow the address of this service (*Options > API*, or
-   `-config api.addrs.addr.name=...`).
-3. Enter the address and the API key, then test the connection.
+1. In ZAP, allow the API and worker to connect (*Options > API*).
+2. In Vunlera, open OWASP ZAP, enter its address and API key, then check the connection.
+   HTTP is available in development and sends the API key and test credentials in clear
+   text. Production requires HTTPS with a certificate trusted by the client.
+3. A change of address requires a new key. The service ignores environment proxies and
+   does not follow redirects.
 
 | Status                  | Meaning                                                      |
 | ----------------------- | ------------------------------------------------------------ |
@@ -329,7 +330,7 @@ CAPTCHA or a second factor fails the test with `CHALLENGE`; nothing tries to byp
    is `INCONCLUSIVE`.
 4. Signs in once, then requests the proof page as the user. A status 200 or the word of
    ZAP proves nothing: the expected text decides, and the identity when it is given.
-5. Fails if ZAP reached any address outside the scope and the laboratory.
+5. Fails if ZAP reached any address outside the approved origins of the target.
 6. Closes the session of the application when there is a logout address, and always
    starts a new ZAP session, which drops the passwords from its history (see
    [Limitations](#limitations)).
@@ -352,66 +353,13 @@ restart ZAP.
 
 ### Before the first test
 
-Everything is off by default, and each missing point is reported by
-`GET /auth-profiles/capabilities`.
+Connect ZAP, start the worker and approve the target scope during an open testing period.
+The API and worker use the origins sent by backend-next for each test. The login, proof
+and logout URLs must match those origins. The capabilities endpoint reports missing add-ons
+and checks whether ZAP supports file transfer for the assisted method.
 
-**1. HTTPS.** ZAP answers in HTTPS on its usual port, with a certificate signed by its own
-authority. `ZAP_CA_FILE` is the certificate of that authority: it is public, and lets the
-service recognize this ZAP before sending it the API key and the test password. Copy it,
-then use the `https://` address in `ZAP_ALLOWED_ORIGINS` and in the settings of ZAP. Only
-this authority is trusted.
-
-```bash
-curl -H "X-ZAP-API-Key: $ZAP_KEY" http://ZAP:8080/OTHER/network/other/rootCaCert/ -o zap-ca.pem
-openssl x509 -in zap-ca.pem -noout -fingerprint -sha256
-# ZAP_CA_FILE=certs/zap-ca.pem   (in IA/certs/, ignored by Git, also read by the Docker worker)
-```
-
-The download itself is not protected, so compare that fingerprint with the one read on the
-machine of ZAP:
-
-```bash
-docker exec zap curl -s -H "X-ZAP-API-Key: $ZAP_KEY" \
-  http://127.0.0.1:8080/OTHER/network/other/rootCaCert/ | openssl x509 -noout -fingerprint -sha256
-```
-
-A container that is created again without its home folder gets a new authority: copy the
-certificate again.
-
-**2. Firewall.** The browser of ZAP follows whatever a page says, so only a firewall can
-limit it. With ZAP in a container, on its machine, where `APP_IP` and `APP_PORT` are the
-address and the port written in the target, even when Docker publishes the application on
-that same machine:
-
-```bash
-ZAP_IP=$(docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' zap)
-# Each command goes before the previous one: refuse everything, except...
-sudo iptables -I DOCKER-USER -s $ZAP_IP -j DROP
-sudo iptables -I DOCKER-USER -s $ZAP_IP -p tcp -m conntrack --ctorigdst $APP_IP --ctorigdstport $APP_PORT -j ACCEPT
-sudo iptables -I DOCKER-USER -s $ZAP_IP -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT
-# The machine itself is not behind DOCKER-USER.
-sudo iptables -I INPUT -s $ZAP_IP -m conntrack --ctstate NEW -j DROP
-sudo iptables -I INPUT -s $ZAP_IP -d $APP_IP -p tcp --dport $APP_PORT -j ACCEPT
-```
-
-Check it from ZAP. The first must print a status, the second must fail:
-
-```bash
-docker exec zap curl -s -m 5 -o /dev/null -w '%{http_code}\n' http://$APP_IP:$APP_PORT/
-docker exec zap curl -s -m 5 -o /dev/null -w '%{http_code}\n' https://1.1.1.1/
-```
-
-Only then set `ZAP_EGRESS_RESTRICTED=true`: the service cannot check the firewall, only
-notice a request that passed through it. The same commands with `-D` instead of `-I` remove
-the rules. They are lost when the machine restarts, and no longer match when the address of
-the container changes: give it a fixed address and make the rules permanent. The AI method
-also needs a rule for the model provider.
-
-**3. Laboratory.** `AUTH_TEST_ALLOWED_ORIGINS` lists the applications in which test
-accounts may sign in. An address must be there **and** in the scope of the target.
-
-**4. ZAP.** Start it with `-config insights.exitAuto=false`: otherwise the `insights`
-add-on may stop ZAP when many sign-ins fail.
+Start ZAP with `-config insights.exitAuto=false` to prevent the insights add-on from
+stopping ZAP after repeated sign-in failures.
 
 ### Limitations
 
@@ -425,9 +373,8 @@ add-on may stop ZAP when many sign-ins fail.
 - **TOTP** and other second factors are not supported.
 - **Governance of the model.** ZAP calls it directly, outside the budgets, the limits and
   the usage log of this service. See below.
-- **Network.** The firewall is declared, not verified. The rules above are for IPv4, and DNS
-  queries still leave through the resolver of Docker. Other containers on the network of ZAP
-  may still be reachable: give ZAP a network of its own.
+- **Network.** ZAP can follow links and redirects. Vunlera checks recorded requests
+  after sign-in and rejects the result if ZAP reached an origin outside the scope.
 
 ### AI assisted
 
@@ -447,12 +394,12 @@ model is called. Its SHA-256 is checked before each use, and a new login address
 forgets it.
 
 This needs the file transfer of ZAP, which lets whoever holds its API key read and write
-one directory. Decide on it separately, and limit it to the scripts:
+one directory. Vunlera checks availability with a read-only request for a
+random, nonexistent file. Limit the transfer directory to scripts:
 
 ```text
 -config api.filexfer=true
 -config api.xferdir=/home/zap/.ZAP/scripts/scripts/authentication
-# ZAP_SCRIPT_TRANSFER_ENABLED=true
 ```
 
 ### Authentication lab
@@ -467,7 +414,7 @@ docker run -d --name authlab-app --network authlab --network-alias app.lab \
   --network-alias outside.lab -v "$PWD/tests/support/login_app.py:/app.py:ro" \
   python:3.13-alpine python -u /app.py 8000
 # Start ZAP in the same network, with an LLM provider at http://app.lab:8000/v1, then:
-AUTH_LAB_ZAP_URL=https://127.0.0.1:8080 AUTH_LAB_ZAP_KEY=... AUTH_LAB_CA_FILE=zap-ca.pem \
+AUTH_LAB_ZAP_URL=http://127.0.0.1:8080 AUTH_LAB_ZAP_KEY=... \
   uv run pytest tests/integration/auth_profiles/test_live_authentication.py
 ```
 

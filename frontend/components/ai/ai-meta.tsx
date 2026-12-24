@@ -1,3 +1,4 @@
+import Image from "next/image"
 import {
   Brain,
   Braces,
@@ -32,8 +33,7 @@ export const PROVIDERS: Record<
   AiProviderType,
   {
     label: string
-    monogram: string
-    tone: string
+    logo: string
     keyHint: string
     console: string
     example: string
@@ -41,32 +41,28 @@ export const PROVIDERS: Record<
 > = {
   OPENAI: {
     label: "OpenAI",
-    monogram: "OA",
-    tone: "bg-emerald-500/12 text-emerald-700 dark:text-emerald-400",
+    logo: "/branding/providers/openai.svg",
     keyHint: "Starts with sk-",
     console: "platform.openai.com",
     example: "gpt-5-mini",
   },
   ANTHROPIC: {
     label: "Anthropic",
-    monogram: "AN",
-    tone: "bg-orange-500/12 text-orange-700 dark:text-orange-400",
+    logo: "/branding/providers/anthropic.svg",
     keyHint: "Starts with sk-ant-",
     console: "console.anthropic.com",
     example: "claude-haiku-4-5",
   },
   GEMINI: {
     label: "Google Gemini",
-    monogram: "GE",
-    tone: "bg-blue-500/12 text-blue-700 dark:text-blue-400",
+    logo: "/branding/providers/gemini.svg",
     keyHint: "From Google AI Studio",
     console: "aistudio.google.com",
     example: "gemini-2.5-flash",
   },
   XAI: {
     label: "xAI",
-    monogram: "XA",
-    tone: "bg-zinc-500/15 text-zinc-700 dark:text-zinc-300",
+    logo: "/branding/providers/xai.svg",
     keyHint: "Starts with xai-",
     console: "console.x.ai",
     example: "grok-4",
@@ -80,17 +76,22 @@ export function ProviderMark({
   type: AiProviderType
   className?: string
 }) {
-  const { monogram, tone } = PROVIDERS[type]
   return (
     <span
       aria-hidden="true"
       className={cn(
-        "flex size-10 shrink-0 items-center justify-center rounded-2xl text-xs font-bold tracking-wide",
-        tone,
+        "flex size-10 shrink-0 items-center justify-center rounded-xl bg-white ring-1 ring-black/8",
         className,
       )}
     >
-      {monogram}
+      <Image
+        src={PROVIDERS[type].logo}
+        alt=""
+        width={32}
+        height={32}
+        unoptimized
+        className={cn("size-3/5 object-contain", type === "OPENAI" && "size-full")}
+      />
     </span>
   )
 }

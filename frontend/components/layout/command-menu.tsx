@@ -2,7 +2,7 @@
 
 import * as React from "react"
 import { usePathname, useRouter } from "next/navigation"
-import { Moon, Sun, User } from "lucide-react"
+import { Moon, PanelLeft, PanelTop, Sun, User } from "lucide-react"
 
 import { useTheme } from "@/components/theme-provider"
 import {
@@ -14,6 +14,7 @@ import {
   CommandList,
   CommandSeparator,
 } from "@/components/ui/command"
+import { useNavLayout } from "@/hooks/use-nav-layout"
 import { useSession } from "@/lib/auth/session"
 import { MENU_GROUPS, openTab, tabHref, visibleItems } from "@/lib/navigation"
 
@@ -27,6 +28,7 @@ export function CommandMenu({ open, onOpenChange }: CommandMenuProps) {
   const pathname = usePathname()
   const { can } = useSession()
   const { resolvedTheme, setTheme } = useTheme()
+  const [layout, setLayout] = useNavLayout()
 
   // Like a visible link. Without it, the router of Next may open the tab that was
   // in the address when the page was first loaded.
@@ -97,6 +99,17 @@ export function CommandMenu({ open, onOpenChange }: CommandMenuProps) {
               <Moon className="size-4" />
             )}
             Toggle Theme
+          </CommandItem>
+          <CommandItem
+            className="max-md:hidden"
+            onSelect={run(() =>
+              setLayout(layout === "navbar" ? "sidebar" : "navbar"),
+            )}
+          >
+            {layout === "navbar" ? <PanelLeft /> : <PanelTop />}
+            {layout === "navbar"
+              ? "Move the menu to the side"
+              : "Move the menu to the top"}
           </CommandItem>
         </CommandGroup>
       </CommandList>

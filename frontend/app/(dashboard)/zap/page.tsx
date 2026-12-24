@@ -2,7 +2,8 @@
 
 import { PageHeader } from "@/components/shared/page-header"
 import { PageTabs } from "@/components/shared/page-tabs"
-import { AddOnsPanel, CapabilitiesPanel } from "@/components/zap/contents-panels"
+import { AddOnsPanel } from "@/components/zap/add-ons-panel"
+import { CapabilitiesCatalog } from "@/components/zap/capabilities/capabilities-catalog"
 import { PoliciesCatalog } from "@/components/zap/policies/policies-catalog"
 import { RulesCatalog } from "@/components/zap/rules/rules-catalog"
 import { ZapAdmin } from "@/components/zap/zap-admin"
@@ -58,15 +59,19 @@ export default function ZapPage() {
           policies: policies.data?.total,
         }}
         panels={{
-          overview: (
+          overview: canManage ? (
+            <ZapOverview>
+              <ZapAdmin />
+            </ZapOverview>
+          ) : (
             <>
-              {canManage ? <ZapAdmin /> : <ZapSummary />}
+              <ZapSummary />
               <ZapOverview />
             </>
           ),
           rules: <RulesCatalog />,
           policies: <PoliciesCatalog />,
-          capabilities: <CapabilitiesPanel />,
+          capabilities: <CapabilitiesCatalog />,
           "add-ons": <AddOnsPanel />,
         }}
       />

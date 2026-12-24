@@ -86,6 +86,7 @@ class SignInStub:
     delays: dict[str, float] = field(default_factory=dict[str, float])
     calls: list[str] = field(default_factory=list[str])
     ai_answers: int = 0
+    file_transfer: bool = True
 
     @property
     def context(self) -> dict[str, Any]:
@@ -102,6 +103,13 @@ class SignInStub:
             return 500, {"code": "internal_error", "message": "Internal Error"}
         handler = getattr(self, f"_{kind.lower()}_{component}_{name}", None)
         params = dict(parse_qsl(body, keep_blank_values=True))
+        if name in {"fileDownload", "fileUpload"} and not self.file_transfer:
+            return 200, {"code": "bad_other", "message": "Bad Other"}
+        if name == "fileDownload" and params["fileName"] not in self.files:
+            return 200, {
+                "code": "illegal_parameter",
+                "message": "Provided parameter has illegal value",
+            }
         return 200, handler(**params) if handler else {"Result": "OK"}
 
     # Requests
@@ -197,7 +205,8 @@ class SignInStub:
             return {"Result": "OK"}
         browser = "browser" in context["method"]
         leftover = self.cookie if browser else None
-        self._send("GET", "/login", leftover)
+        login = context["config"].get("loginPageUrl", "/login")
+        self._send("GET", login, leftover)
         for url in self.also_visits:
             self._send("GET", url)
         # An entry of the site tree, which is not a request.
@@ -205,7 +214,7 @@ class SignInStub:
             {"requestHeader": f"GET {APP} HTTP/1.1", "responseHeader": "HTTP/1.0 0"}
             | {"responseBody": ""}
         )
-        self._send("POST", "/login", leftover)
+        self._send("POST", login, leftover)
         if valid:
             session = uuid4().hex
             self.sessions.add(session)

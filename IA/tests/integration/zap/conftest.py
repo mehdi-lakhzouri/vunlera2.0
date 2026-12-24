@@ -6,7 +6,6 @@ import asyncpg
 import httpx
 import pytest
 
-from app.core.config import Settings, load_settings
 from app.integrations.zap.rules import documentation
 from tests.support.documentation_stub import DocumentationStub, documentation_stub
 from tests.support.environment import RUNTIME_URL
@@ -39,11 +38,6 @@ def docs(monkeypatch: pytest.MonkeyPatch) -> Iterator[DocumentationStub]:
         monkeypatch.setattr(documentation, "_API", f"{running.url}/api")
         monkeypatch.setattr(documentation, "_FILES", f"{running.url}/files")
         yield running
-
-
-@pytest.fixture
-def settings(zap: ZapStub) -> Settings:
-    return load_settings(zap_allowed_origins=f"{zap.url},{DEAD}")
 
 
 @pytest.fixture

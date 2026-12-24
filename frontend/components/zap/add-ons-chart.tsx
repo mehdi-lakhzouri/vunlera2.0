@@ -75,17 +75,20 @@ export function AddOnsChart({ byAddOn }: Pick<ZapRuleStats, "byAddOn">) {
           </Bar>
         </BarChart>
       </ChartContainer>
-      <table className="sr-only">
-        <caption>Available alerts by ZAP add-on</caption>
-        <tbody>
-          {sorted.map(({ name, count }) => (
-            <tr key={name}>
-              <th scope="row">{name}</th>
-              <td>{count}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+      {/* A table ignores the height of `sr-only`, and would stretch the page. */}
+      <div className="sr-only">
+        <table>
+          <caption>Available alerts by ZAP add-on</caption>
+          <tbody>
+            {sorted.map(({ name, count }) => (
+              <tr key={name}>
+                <th scope="row">{name}</th>
+                <td>{count}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </>
   )
 }

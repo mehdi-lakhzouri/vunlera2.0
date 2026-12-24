@@ -7,7 +7,7 @@ import { Skeleton } from "@/components/ui/skeleton"
 import type { ResponseMeta } from "@/lib/api/models"
 import { cn } from "@/lib/utils"
 
-const GRID = "grid gap-4 md:grid-cols-2 xl:grid-cols-3"
+const GRID = "grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3"
 
 /** The same list as DataTable, one card per row. */
 export function DataCards<Row>({

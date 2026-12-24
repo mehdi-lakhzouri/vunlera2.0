@@ -21,7 +21,7 @@ from app.core.security import CallerDep
 from app.integrations.zap.tables import ZapSettings
 from app.modules.auth_profiles import service
 from app.modules.auth_profiles.enums import AuthTestReason, AuthTestStatus
-from app.modules.auth_profiles.readiness import capabilities
+from app.modules.auth_profiles.readiness import capabilities, check_transfer
 from app.modules.auth_profiles.schemas import (
     ApproveScriptIn,
     AuthCapabilitiesOut,
@@ -81,9 +81,14 @@ async def _describe(
 
 @router.get("/capabilities", summary="Which methods can be tested, and what is missing.")
 async def get_capabilities(
-    session: SessionDep, resources: ResourcesDep
+    session: SessionDep, resources: ResourcesDep, cipher: CipherDep
 ) -> ApiResponse[AuthCapabilitiesOut]:
-    return success(capabilities(resources.settings, await session.get(ZapSettings, 1)))
+    zap = await session.get(ZapSettings, 1)
+    found = capabilities(resources.settings, zap)
+    methods = [
+        await check_transfer(method, zap, cipher, resources.settings) for method in found.methods
+    ]
+    return success(AuthCapabilitiesOut(blockers=found.blockers, methods=methods))
 
 
 TargetFilter = Annotated[UUID | None, Query(alias="targetId", description="Null: all of them.")]

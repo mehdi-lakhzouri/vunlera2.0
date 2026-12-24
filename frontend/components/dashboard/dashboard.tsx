@@ -15,7 +15,6 @@ import {
   ShieldCheck,
 } from "lucide-react"
 
-import { Kpi, Panel } from "@/components/dashboard/parts"
 import {
   PendingApprovals,
   RecentScans,
@@ -30,6 +29,8 @@ import {
   ScannerIntegration,
   useActiveProjects,
 } from "@/components/dashboard/workspace-panels"
+import { Kpi, KpiRow } from "@/components/shared/kpi"
+import { Panel } from "@/components/shared/panel"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
@@ -116,7 +117,7 @@ export function Dashboard({ scans }: { scans: ScanStats | null }) {
 
       {seesZap ? <ScannerAlert /> : null}
 
-      <div className="enter-none stagger-pop grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-6">
+      <KpiRow>
         <Kpi
           title="Active Projects"
           value={projects.data?.meta.pagination?.total}
@@ -164,7 +165,7 @@ export function Dashboard({ scans }: { scans: ScanStats | null }) {
           icon={CheckCircle2}
           href={scans ? "/scans" : undefined}
         />
-      </div>
+      </KpiRow>
 
       <Tabs defaultValue="overview" className="enter-left gap-4">
         <TabsList className="max-w-full justify-start overflow-x-auto">

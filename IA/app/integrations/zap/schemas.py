@@ -40,7 +40,9 @@ def _inventory_is_stale(row: ZapSettings) -> bool:
 
 
 class ZapSettingsIn(ApiModel):
-    base_url: str = Field(max_length=300, description="One of the approved addresses.")
+    base_url: str = Field(
+        max_length=300, description="The ZAP origin. HTTPS is required in production."
+    )
     api_key: ApiKey | None = Field(
         default=None, description="Required the first time and with a new address."
     )

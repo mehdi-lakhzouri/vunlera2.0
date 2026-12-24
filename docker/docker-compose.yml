@@ -79,8 +79,6 @@ services:
     command: ["celery", "-A", "app.workers.celery_app", "worker"]
     volumes:
       - ./worker.sh:/worker.sh:ro
-      # ZAP_CA_FILE=certs/zap-ca.pem is the same file on the machine and here.
-      - ../IA/certs:/srv/certs:ro
     networks:
       - vunlera
     depends_on:

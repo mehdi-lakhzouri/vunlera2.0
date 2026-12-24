@@ -108,3 +108,15 @@ export function call<T>(
 export const callData = <T>(
   send: () => Promise<FetchResult<T>>,
 ): Promise<T> => call(send).then(({ data }) => data);
+
+/** Every page of a list, for the few screens that need it whole. */
+export async function everyPage<T>(
+  load: (page: number) => Promise<Envelope<T[]>>,
+): Promise<T[]> {
+  const rows: T[] = [];
+  for (let page = 1; ; page++) {
+    const { data, meta } = await load(page);
+    rows.push(...data);
+    if (page >= (meta.pagination?.totalPages ?? 1)) return rows;
+  }
+}

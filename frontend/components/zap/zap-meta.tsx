@@ -1,19 +1,5 @@
-import {
-  Braces,
-  Bug,
-  Eye,
-  FileCode2,
-  Globe,
-  KeyRound,
-  MousePointerClick,
-  Sparkles,
-  Spline,
-  Waypoints,
-  type LucideIcon,
-} from "lucide-react"
-
 import { Badge } from "@/components/ui/badge"
-import type { ZapCapabilityName, ZapStatusCode } from "@/lib/api/models"
+import type { ZapRisk, ZapStatusCode } from "@/lib/api/models"
 import { cn } from "@/lib/utils"
 
 type Tone = "good" | "warning" | "bad" | "idle"
@@ -110,59 +96,59 @@ export function ZapStatusBadge({ status }: { status: ZapStatusCode | null }) {
   )
 }
 
-/** In the order of a test: find the pages, sign in, look, then attack. */
-export const CAPABILITIES: Record<
-  ZapCapabilityName,
-  { label: string; icon: LucideIcon; description: string }
-> = {
-  TRADITIONAL_SPIDER: {
-    label: "Spider",
-    icon: Spline,
-    description: "Follows the links of HTML pages.",
+/** From the most serious. `null`: the official documentation gives no rating. */
+export const RISK_LEVELS: {
+  risk: ZapRisk | null
+  label: string
+  /** The tone of its badge. */
+  color: string
+  /** The same, behind a text. */
+  tint: string
+  meaning: string
+}[] = [
+  {
+    risk: "HIGH",
+    label: "High",
+    color: "bg-red-500",
+    tint: "bg-red-500/8",
+    meaning: "Can expose data or give control of the application. Fix it first.",
   },
-  AJAX_SPIDER: {
-    label: "Ajax spider",
-    icon: MousePointerClick,
-    description: "Clicks through the application in a real browser.",
+  {
+    risk: "MEDIUM",
+    label: "Medium",
+    color: "bg-orange-500",
+    tint: "bg-orange-500/8",
+    meaning: "Weakens a protection, or helps a larger attack.",
   },
-  CLIENT_SPIDER: {
-    label: "Client spider",
-    icon: Waypoints,
-    description: "Explores what JavaScript builds in the page.",
+  {
+    risk: "LOW",
+    label: "Low",
+    color: "bg-yellow-500",
+    tint: "bg-yellow-500/10",
+    meaning: "Little effect on its own. Worth fixing, but not first.",
   },
-  PASSIVE_SCAN: {
-    label: "Passive scan",
-    icon: Eye,
-    description: "Reads the answers without sending an attack.",
+  {
+    risk: "INFORMATIONAL",
+    label: "Informational",
+    color: "bg-sky-500",
+    tint: "bg-sky-500/8",
+    meaning: "Not a weakness: something useful to know about the target.",
   },
-  ACTIVE_SCAN: {
-    label: "Active scan",
-    icon: Bug,
-    description: "Sends attacks to confirm weaknesses.",
+  {
+    risk: null,
+    label: "Not rated",
+    color: "bg-muted-foreground/40",
+    tint: "bg-muted-foreground/8",
+    meaning: "The official documentation gives no rating.",
   },
-  AUTHENTICATION: {
-    label: "Authentication",
-    icon: KeyRound,
-    description: "Signs in, to test what is behind the login.",
-  },
-  AI_AUTHENTICATION: {
-    label: "AI sign-in",
-    icon: Sparkles,
-    description: "Lets a model find how to sign in, when nothing else does.",
-  },
-  OPENAPI_IMPORT: {
-    label: "OpenAPI import",
-    icon: FileCode2,
-    description: "Learns a REST API from its description.",
-  },
-  GRAPHQL_IMPORT: {
-    label: "GraphQL import",
-    icon: Braces,
-    description: "Learns a GraphQL API from its schema.",
-  },
-  SOAP_IMPORT: {
-    label: "SOAP import",
-    icon: Globe,
-    description: "Learns a SOAP service from its WSDL.",
-  },
+]
+
+export const riskLevel = (risk: ZapRisk | null) =>
+  RISK_LEVELS.find((level) => level.risk === risk) ?? RISK_LEVELS[4]
+
+/** Of a rule or an add-on, as ZAP names it. */
+export const MATURITIES: Record<string, string> = {
+  release: "The most stable level of ZAP.",
+  beta: "Usable, and still being improved.",
+  alpha: "At an early stage: expect more wrong results.",
 }

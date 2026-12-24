@@ -206,16 +206,16 @@ it("starts a test from the panel", async () => {
 })
 
 it("says why no test can run", async () => {
-  capabilities.blockers = ["NETWORK_NOT_RESTRICTED"]
+  capabilities.blockers = ["ZAP_NOT_READY"]
   open({
     project: { engagementStatus: "CLOSED" },
     target: { scopeStatus: "PENDING_APPROVAL" },
   })
-  await screen.findByText("The network of ZAP is not limited")
+  await screen.findByText("ZAP is not connected")
   screen.getByText("The scope is not approved")
   screen.getByText("The testing period is over")
   // Not the settings of the installation, which only an administrator changes.
-  expect(screen.queryByText(/ZAP_EGRESS_RESTRICTED/)).toBeNull()
+  expect(screen.queryByText("Connect it on the OWASP ZAP page.")).toBeNull()
 
   const sheet = await openSheet()
   expect(sheet.getByRole("button", { name: "Test sign-in" })).toHaveProperty(
