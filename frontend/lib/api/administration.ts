@@ -11,7 +11,8 @@ export const useSecurityPolicies = () =>
     queryFn: () => callData(() => http.GET("/api/v1/security-policies")),
   });
 
-export const useUpdateSecurityPolicy = () =>
+/** `inlineError`: a form shows the refusal itself. */
+export const useUpdateSecurityPolicy = ({ inlineError = true } = {}) =>
   useApiMutation(
     ({
       role,
@@ -29,7 +30,7 @@ export const useUpdateSecurityPolicy = () =>
     {
       invalidates: [keys.policies, keys.security],
       success: "Policy saved.",
-      inlineError: true,
+      inlineError,
     },
   );
 

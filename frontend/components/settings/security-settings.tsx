@@ -17,6 +17,7 @@ import { z } from "zod"
 import { PasskeyForm } from "@/components/auth/passkey-form"
 import { RecoveryCodes } from "@/components/auth/recovery-codes"
 import { TotpSetup } from "@/components/auth/totp-setup"
+import { MfaPolicy } from "@/components/settings/mfa-policy"
 import {
   FormAlert,
   PasswordField,
@@ -76,7 +77,7 @@ const LOW_ON_CODES = 3
 
 export function SecuritySettings() {
   const { data: security, error, refetch } = useAccountSecurity()
-  const { refresh } = useSession()
+  const { can, refresh } = useSession()
   const deletePasskey = useDeletePasskey()
   const [action, setAction] = React.useState<Action>()
   const [dialog, confirm] = useConfirm()
@@ -254,6 +255,8 @@ export function SecuritySettings() {
           )}
         </CardContent>
       </Card>
+
+      {can("security-policy:manage") ? <MfaPolicy /> : null}
 
       <ActionDialog
         action={action}

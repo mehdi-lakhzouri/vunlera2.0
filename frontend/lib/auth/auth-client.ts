@@ -50,7 +50,8 @@ const EMAIL_CHANGE_PAGE = "/confirm-email-change";
 export const signIn = {
   /** True when a code is needed before the session opens. */
   async password(
-    credentials: { email: string; password: string },
+    /** `rememberMe` also holds for the code that may follow. */
+    credentials: { email: string; password: string; rememberMe: boolean },
     captcha?: string,
   ): Promise<boolean> {
     const result = await unwrap(

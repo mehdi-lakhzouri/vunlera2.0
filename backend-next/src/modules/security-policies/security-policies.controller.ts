@@ -50,7 +50,6 @@ export class SecurityPoliciesController {
   @ApiErrors({
     400: 'VALIDATION_ERROR',
     403: 'FORBIDDEN, SESSION_NOT_FRESH',
-    409: 'MFA_REQUIRED_BY_POLICY',
   })
   update(
     @CurrentUser() actor: Principal,

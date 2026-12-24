@@ -72,6 +72,7 @@ const passwordSchema = z.object({
     .min(1, "Email is required.")
     .pipe(z.email("Enter a valid email address.")),
   password: z.string().min(1, "Password is required."),
+  rememberMe: z.boolean(),
 })
 
 function PasswordStep({
@@ -93,7 +94,7 @@ function PasswordStep({
     formState: { errors, isSubmitting, submitCount },
   } = useForm({
     resolver: zodResolver(passwordSchema),
-    defaultValues: { email: "", password: "" },
+    defaultValues: { email: "", password: "", rememberMe: false },
   })
 
   const submit = handleSubmit(async (credentials) => {
@@ -153,6 +154,13 @@ function PasswordStep({
               Forgot password?
             </Link>
           }
+        />
+
+        <CheckboxField
+          control={control}
+          name="rememberMe"
+          label="Remember me"
+          description="Stay signed in after closing the browser. Not on a shared computer."
         />
 
         {captcha.widget}

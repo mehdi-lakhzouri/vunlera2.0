@@ -164,8 +164,9 @@ Authenticator app, recovery codes and passkeys are Better Auth's, under
 One row per role: `mfaRequired`, `idleTimeoutMinutes` and `sessionMaxMinutes`
 (5 to 1440, idle at most the maximum). `PATCH /security-policies/:role` takes
 effect on the next request of every open session, is audited with the old and new
-values, and notifies the other ADMINs. MFA cannot be turned off for ADMIN, not even
-in the database.
+values, and notifies the other ADMINs. `mfaRequired: false` lets the accounts of a role
+sign in with a password alone. Those that have a factor are still asked for it, until
+they remove it.
 
 ## Notifications
 

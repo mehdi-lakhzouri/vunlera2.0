@@ -3619,7 +3619,7 @@ export interface components {
             updatedBy: components["schemas"]["UserRef"] | null;
         };
         UpdateSecurityPolicyDto: {
-            /** @description Cannot be false for ADMIN. */
+            /** @description False: a password is enough, except for the accounts that keep a factor. */
             mfaRequired?: boolean;
             /** @description At most sessionMaxMinutes. */
             idleTimeoutMinutes?: number;
@@ -5668,20 +5668,6 @@ export interface operations {
             };
             /** @description FORBIDDEN, SESSION_NOT_FRESH */
             403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        /** @example null */
-                        data: Record<string, never> | null;
-                        meta: components["schemas"]["ResponseMeta"];
-                        error: components["schemas"]["ApiErrorBody"];
-                    };
-                };
-            };
-            /** @description MFA_REQUIRED_BY_POLICY */
-            409: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -151,7 +151,7 @@ export const SIDEBAR_NAV: readonly NavGroup[] = [
         href: "/dashboard",
         label: "Overview",
         icon: LayoutDashboard,
-        tour: "This is home base: your projects, alerts and account security at a glance.",
+        tour: "This is home base: your projects, the scanner and the latest activity at a glance.",
       },
       {
         href: "/projects",
