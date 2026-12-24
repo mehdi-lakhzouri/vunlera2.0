@@ -110,14 +110,14 @@ export class AiAuthConfigurationDto {
   hint?: string;
 }
 
-const CONFIGURATIONS = [
-  BrowserAuthConfigurationDto,
-  HttpAuthConfigurationDto,
-  FormAuthConfigurationDto,
-  JsonAuthConfigurationDto,
-  ManualAuthConfigurationDto,
-  AiAuthConfigurationDto,
-];
+const CONFIGURATIONS = {
+  [AuthMethod.BROWSER]: BrowserAuthConfigurationDto,
+  [AuthMethod.HTTP]: HttpAuthConfigurationDto,
+  [AuthMethod.FORM]: FormAuthConfigurationDto,
+  [AuthMethod.JSON]: JsonAuthConfigurationDto,
+  [AuthMethod.MANUAL]: ManualAuthConfigurationDto,
+  [AuthMethod.AI_ASSISTED]: AiAuthConfigurationDto,
+};
 
 export type AuthConfigurationDto =
   | BrowserAuthConfigurationDto
@@ -127,13 +127,22 @@ export type AuthConfigurationDto =
   | ManualAuthConfigurationDto
   | AiAuthConfigurationDto;
 
+const schemaPaths = Object.fromEntries(
+  Object.entries(CONFIGURATIONS).map(([method, model]) => [
+    method,
+    getSchemaPath(model),
+  ]),
+);
+
 export const AUTH_CONFIGURATION = {
-  oneOf: CONFIGURATIONS.map((model) => ({ $ref: getSchemaPath(model) })),
-  discriminator: { propertyName: 'method' },
+  oneOf: Object.values(schemaPaths).map(($ref) => ({ $ref })),
+  // Without the mapping, a client expects the name of the schema.
+  discriminator: { propertyName: 'method', mapping: schemaPaths },
 };
 
 /** Makes the models above known to Swagger, which only sees them in `oneOf`. */
-export const ApiAuthConfigurations = () => ApiExtraModels(...CONFIGURATIONS);
+export const ApiAuthConfigurations = () =>
+  ApiExtraModels(...Object.values(CONFIGURATIONS));
 
 export class AuthVerificationInput {
   @ApiProperty({
