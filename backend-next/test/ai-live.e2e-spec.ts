@@ -177,7 +177,7 @@ const secret = process.env.TEST_AI_SERVICE_SECRET ?? '';
     await admin.get(`${AI}/usage?days=x`).expect(400);
   });
 
-  // No ZAP address is approved on this service: its own tests cover the rest.
+  // A link-local address is always refused: the tests of the service cover the rest.
   it('reads the ZAP settings and has an address refused', async () => {
     const ZAP = '/api/v1/zap';
     const settings = await admin.get(`${ZAP}/settings`).expect(200);
@@ -192,7 +192,7 @@ const secret = process.env.TEST_AI_SERVICE_SECRET ?? '';
     });
     const refused = await admin
       .put(`${ZAP}/settings`)
-      .send({ baseUrl: 'http://127.0.0.1:1', apiKey: KEY })
+      .send({ baseUrl: 'http://169.254.169.254', apiKey: KEY })
       .expect(400);
     expect(refused.body).toMatchObject({
       error: { details: [{ field: 'baseUrl' }] },
