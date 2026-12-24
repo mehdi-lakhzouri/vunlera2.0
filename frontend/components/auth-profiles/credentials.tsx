@@ -71,7 +71,7 @@ export function CredentialFields<T extends CredentialValues>({
         control={control}
         name={named("dedicatedAccount")}
         label="This account only exists for tests"
-        description="ZAP keeps what it sends in its history, the password included. Never use the account of a real person."
+        description="ZAP can read the password during a test, and keeps it if its cleanup fails. Never use the account of a real person."
       />
     </>
   )

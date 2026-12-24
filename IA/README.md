@@ -322,8 +322,9 @@ CAPTCHA or a second factor fails the test with `CHALLENGE`; nothing tries to byp
 4. Signs in once, then requests the proof page as the user. A status 200 or the word of
    ZAP proves nothing: the expected text decides, and the identity when it is given.
 5. Fails if ZAP reached any address outside the scope and the laboratory.
-6. Closes the session of the application when there is a logout address, and always the
-   one of ZAP, which erases the passwords from its history.
+6. Closes the session of the application when there is a logout address, and always
+   starts a new ZAP session, which drops the passwords from its history (see
+   [Limitations](#limitations)).
 
 The status of an execution (`QUEUED`, `RUNNING`, `SUCCEEDED`, `FAILED`, `CANCELLED`,
 `TIMED_OUT`) is not its verdict (`VERIFIED`, `FAILED`, `INCONCLUSIVE`). The status of a
@@ -346,39 +347,79 @@ restart ZAP.
 Everything is off by default, and each missing point is reported by
 `GET /auth-profiles/capabilities`.
 
-**1. HTTPS.** ZAP answers in HTTPS on its usual port, with its own authority. Copy the
-certificate, then use the `https://` address in `ZAP_ALLOWED_ORIGINS` and in the settings
-of ZAP. Only this authority is trusted. Compare the certificate with the one shown in ZAP
-(*Options > Network > Server Certificates*): the download itself is not protected.
+**1. HTTPS.** ZAP answers in HTTPS on its usual port, with a certificate signed by its own
+authority. `ZAP_CA_FILE` is the certificate of that authority: it is public, and lets the
+service recognize this ZAP before sending it the API key and the test password. Copy it,
+then use the `https://` address in `ZAP_ALLOWED_ORIGINS` and in the settings of ZAP. Only
+this authority is trusted.
 
 ```bash
 curl -H "X-ZAP-API-Key: $ZAP_KEY" http://ZAP:8080/OTHER/network/other/rootCaCert/ -o zap-ca.pem
+openssl x509 -in zap-ca.pem -noout -fingerprint -sha256
 # ZAP_CA_FILE=/path/to/zap-ca.pem
 ```
 
+The download itself is not protected, so compare that fingerprint with the one read on the
+machine of ZAP:
+
+```bash
+docker exec zap curl -s -H "X-ZAP-API-Key: $ZAP_KEY" \
+  http://127.0.0.1:8080/OTHER/network/other/rootCaCert/ | openssl x509 -noout -fingerprint -sha256
+```
+
+A container that is created again without its home folder gets a new authority: copy the
+certificate again.
+
 **2. Firewall.** The browser of ZAP follows whatever a page says, so only a firewall can
-limit it. With ZAP in a container, on its machine:
+limit it. With ZAP in a container, on its machine, where `APP_IP` and `APP_PORT` are the
+address and the port written in the target, even when Docker publishes the application on
+that same machine:
 
 ```bash
 ZAP_IP=$(docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' zap)
 # Each command goes before the previous one: refuse everything, except...
 sudo iptables -I DOCKER-USER -s $ZAP_IP -j DROP
-sudo iptables -I DOCKER-USER -s $ZAP_IP -d APPLICATION_IP -p tcp --dport 443 -j ACCEPT
+sudo iptables -I DOCKER-USER -s $ZAP_IP -p tcp -m conntrack --ctorigdst $APP_IP --ctorigdstport $APP_PORT -j ACCEPT
 sudo iptables -I DOCKER-USER -s $ZAP_IP -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT
 # The machine itself is not behind DOCKER-USER.
 sudo iptables -I INPUT -s $ZAP_IP -m conntrack --ctstate NEW -j DROP
-# ZAP_EGRESS_RESTRICTED=true
+sudo iptables -I INPUT -s $ZAP_IP -d $APP_IP -p tcp --dport $APP_PORT -j ACCEPT
 ```
 
-Give the container a fixed address, make the rules permanent, and add the model provider
-for the AI method. The service cannot check the firewall, only notice a request that
-passed through it.
+Check it from ZAP. The first must print a status, the second must fail:
+
+```bash
+docker exec zap curl -s -m 5 -o /dev/null -w '%{http_code}\n' http://$APP_IP:$APP_PORT/
+docker exec zap curl -s -m 5 -o /dev/null -w '%{http_code}\n' https://1.1.1.1/
+```
+
+Only then set `ZAP_EGRESS_RESTRICTED=true`: the service cannot check the firewall, only
+notice a request that passed through it. The same commands with `-D` instead of `-I` remove
+the rules. They are lost when the machine restarts, and no longer match when the address of
+the container changes: give it a fixed address and make the rules permanent. The AI method
+also needs a rule for the model provider.
 
 **3. Laboratory.** `AUTH_TEST_ALLOWED_ORIGINS` lists the applications in which test
 accounts may sign in. An address must be there **and** in the scope of the target.
 
 **4. ZAP.** Start it with `-config insights.exitAuto=false`: otherwise the `insights`
 add-on may stop ZAP when many sign-ins fail.
+
+### Limitations
+
+- **Passwords in ZAP.** During a test, the password is readable in the history of ZAP and in
+  its session files. The new session at the end removes both; it does not wipe the disk, the
+  memory of ZAP or a backup of the machine. If ZAP or the worker stops halfway, or if the
+  cleanup fails (`zapCleaned` is false), the password stays until the next test or until
+  somebody starts a new session in ZAP. Use dedicated test accounts only.
+- **NTLM** goes through the `HTTP` method like Basic and Digest, but was never tried against
+  a real server.
+- **TOTP** and other second factors are not supported.
+- **Governance of the model.** ZAP calls it directly, outside the budgets, the limits and
+  the usage log of this service. See below.
+- **Network.** The firewall is declared, not verified. The rules above are for IPv4, and DNS
+  queries still leave through the resolver of Docker. Other containers on the network of ZAP
+  may still be reachable: give ZAP a network of its own.
 
 ### AI assisted
 
