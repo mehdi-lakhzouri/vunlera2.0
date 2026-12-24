@@ -1,61 +1,58 @@
 "use client"
 
-import { useForm, useWatch } from "react-hook-form"
+import { useForm, useWatch, type Path } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
 import {
   Braces,
+  Cookie,
   Fingerprint,
   Hourglass,
+  KeyRound,
   Link2,
+  LogIn,
   LogOut,
   MessageSquareText,
   PenLine,
+  Route,
   ScanSearch,
+  ShieldCheck,
   Tag,
   TextSearch,
   TriangleAlert,
   UserRound,
+  Workflow,
 } from "lucide-react"
 
-import { METHODS } from "@/components/auth-profiles/auth-meta"
+import { BLOCKERS, METHODS } from "@/components/auth-profiles/auth-meta"
 import { CredentialFields } from "@/components/auth-profiles/credentials"
-import { unavailability } from "@/components/auth-profiles/readiness"
 import {
-  FormAlert,
-  FormField,
-  SelectField,
-  showErrors,
-  SubmitButton,
-  TextareaField,
-  TextField,
-} from "@/components/forms/fields"
-import { FormDialog } from "@/components/shared/form-dialog"
-import { InfoTip } from "@/components/shared/info-tip"
+  ProofGuide,
+  SignInGuide,
+  TestSummary,
+} from "@/components/auth-profiles/profile-guides"
+import {
+  AddressField,
+  TemplateField,
+} from "@/components/auth-profiles/profile-inputs"
+import { methodIn, unavailability } from "@/components/auth-profiles/readiness"
+import { ChoiceField, type Choice } from "@/components/forms/choice-field"
+import { showErrors, TextareaField, TextField } from "@/components/forms/fields"
+import { StepsDialog } from "@/components/forms/steps-dialog"
+import { MoreOptions } from "@/components/shared/more-options"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
-import {
-  Field,
-  FieldContent,
-  FieldDescription,
-  FieldGroup,
-  FieldLabel,
-  FieldLegend,
-  FieldSeparator,
-  FieldSet,
-  FieldTitle,
-} from "@/components/ui/field"
-import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
+import { Badge } from "@/components/ui/badge"
+import { FieldDescription, FieldSeparator } from "@/components/ui/field"
 import type { AuthCapabilities, AuthProfile, Target } from "@/lib/api/models"
 import {
   authProfileSchema,
   hasBrowser,
-  hasLoginUrl,
   METHOD_VALUES,
+  originOf,
   toAuthProfileBody,
   toAuthProfileValues,
   type AuthProfileValues,
 } from "@/lib/auth-profile-values"
 import { useSession } from "@/lib/auth/session"
-import { readAddress } from "@/lib/target-scope"
 
 /** The names of the API's fields in this form. */
 const FIELD_OF_API = {
@@ -71,14 +68,41 @@ const FIELD_OF_API = {
   "verification.loggedOutText": "loggedOutText",
   "verification.identityText": "identityText",
   "verification.logoutUrl": "logoutUrl",
+  "credentials.username": "username",
+  "credentials.password": "password",
+  "credentials.cookies": "cookies",
+  "credentials.dedicatedAccount": "dedicatedAccount",
 } as const
 
 /** What the AI script was written for: another value makes it useless. */
 const SCRIPT_FIELDS = ["method", "loginUrl", "hint"] as const
 
-const SESSIONS = [
-  { value: "COOKIES", label: "In a cookie" },
-  { value: "TOKEN", label: "In a token of the answer" },
+const SIGN_IN_FIELDS = [
+  "loginUrl",
+  "waitSeconds",
+  "hint",
+  "realm",
+  "formBody",
+  "jsonBody",
+  "session",
+  "tokenPath",
+  "tokenHeader",
+  "tokenPrefix",
+] as const satisfies readonly Path<AuthProfileValues>[]
+
+const SESSIONS: readonly Choice[] = [
+  {
+    value: "COOKIES",
+    label: "In a cookie",
+    icon: Cookie,
+    hint: "The application sets it. Nothing else to fill in.",
+  },
+  {
+    value: "TOKEN",
+    label: "In the answer",
+    icon: Braces,
+    hint: "The answer holds a token, sent again with each request.",
+  },
 ]
 
 /** Writes how to sign in. Nothing is sent to the application. */
@@ -98,368 +122,414 @@ export function AuthProfileForm({
   const isAdmin = useSession().can("zap:manage")
   const form = useForm<AuthProfileValues>({
     resolver: zodResolver(authProfileSchema(target)),
-    defaultValues: toAuthProfileValues(profile),
+    defaultValues: toAuthProfileValues(target, profile),
   })
   const { control, formState } = form
   const { errors, dirtyFields } = formState
-  const [method, session] = useWatch({ control, name: ["method", "session"] })
-  const origin = readAddress(target.baseUrl)?.origin ?? target.baseUrl
+  const values = useWatch({ control }) as AuthProfileValues
+  const { method } = values
+  const origin = originOf(target)
 
-  const chosen = capabilities?.methods.find((each) => each.method === method)
+  const lacks = (name: AuthProfileValues["method"]) => {
+    const found = methodIn(capabilities, name)
+    return found && found.blockers.length > 0
+  }
+  const blockers = capabilities?.blockers ?? []
   const losesCredentials =
     profile?.hasCredentials &&
     (method === "MANUAL") !== (profile.method === "MANUAL")
   const losesScript =
     profile?.script && SCRIPT_FIELDS.some((field) => dirtyFields[field])
 
-  const submit = form.handleSubmit(async (values) => {
-    try {
-      await onSubmit(toAuthProfileBody(values, !profile))
-      onClose()
-    } catch (error) {
-      showErrors(error, form.setError, ["name", "role", "testIdentity"], {
-        ...FIELD_OF_API,
-        "configuration.requestBody": method === "JSON" ? "jsonBody" : "formBody",
-      })
-    }
-  })
-
-  const address = {
-    control,
-    inputMode: "url",
-    spellCheck: false,
-    autoComplete: "off",
-    className: "font-mono text-sm",
-  } as const
-
   return (
-    <FormDialog
+    <StepsDialog
+      form={form}
+      isNew={!profile}
       title={profile ? `Edit ${profile.name}` : "New authentication profile"}
       description={`How ZAP signs in to ${target.name}, and how to be sure that it did.`}
+      submitLabel={profile ? "Save changes" : "Create profile"}
       className="sm:max-w-2xl"
-      onSubmit={submit}
-      onCancel={onClose}
-      submit={
-        <SubmitButton
-          pending={formState.isSubmitting}
-          disabled={!!profile && !formState.isDirty}
-        >
-          {profile ? "Save changes" : "Create profile"}
-        </SubmitButton>
+      onSubmit={(values) => onSubmit(toAuthProfileBody(target, values, !profile))}
+      onRefused={(error) =>
+        showErrors(error, form.setError, ["name", "role", "testIdentity"], {
+          ...FIELD_OF_API,
+          "configuration.requestBody": method === "JSON" ? "jsonBody" : "formBody",
+        })
       }
-    >
-      <FormAlert key={formState.submitCount}>{errors.root?.message}</FormAlert>
-
-      <FieldSet>
-        <FieldLegend>Who signs in</FieldLegend>
-        <FieldGroup className="gap-5">
-          <TextField
-            control={control}
-            name="name"
-            icon={PenLine}
-            label="Name"
-            placeholder="Customer"
-            maxLength={120}
-            autoComplete="off"
-            autoFocus
-          />
-          <div className="grid gap-5 sm:grid-cols-2">
-            <TextField
-              control={control}
-              name="role"
-              icon={Tag}
-              label="Role in the application"
-              placeholder="customer"
-              maxLength={80}
-              autoComplete="off"
-            />
-            <TextField
-              control={control}
-              name="testIdentity"
-              icon={UserRound}
-              label="Test account"
-              description="Whose account it is. Not its password."
-              placeholder="Alice, test account"
-              maxLength={160}
-              autoComplete="off"
-            />
-          </div>
-        </FieldGroup>
-      </FieldSet>
-
-      <FieldSeparator />
-
-      <FieldSet>
-        <FieldLegend>How it signs in</FieldLegend>
-        <FieldGroup className="gap-5">
-          <FormField control={control} name="method" label="Method">
-            {({ value, onChange, ...field }) => (
-              <RadioGroup
-                {...field}
-                aria-label="Method"
-                value={value as string}
-                onValueChange={onChange}
-                className="gap-2 sm:grid-cols-2"
-              >
-                {METHOD_VALUES.map((option) => {
-                  const { icon: Icon, label, hint } = METHODS[option]
-                  const id = `${field.id}-${option}`
-                  return (
-                    <FieldLabel key={option} htmlFor={id}>
-                      <Field orientation="horizontal" className="p-3!">
-                        <FieldContent>
-                          <FieldTitle id={`${id}-title`}>
-                            <Icon
-                              className="size-3.5 text-muted-foreground"
-                              aria-hidden="true"
-                            />
-                            {label}
-                          </FieldTitle>
-                          <FieldDescription id={`${id}-hint`} className="text-xs">
-                            {hint}
-                          </FieldDescription>
-                        </FieldContent>
-                        <RadioGroupItem
-                          id={id}
-                          value={option}
-                          aria-labelledby={`${id}-title`}
-                          aria-describedby={`${id}-hint`}
-                        />
-                      </Field>
-                    </FieldLabel>
-                  )
-                })}
-              </RadioGroup>
-            )}
-          </FormField>
-
-          {chosen && !chosen.available ? (
-            <Alert className="border-yellow-500/40 bg-yellow-500/10">
-              <TriangleAlert />
-              <AlertTitle>It can be saved, but not tested yet</AlertTitle>
-              <AlertDescription>
-                {unavailability(chosen, isAdmin)}
-              </AlertDescription>
-            </Alert>
-          ) : null}
-
-          {hasLoginUrl(method) ? (
-            <TextField
-              {...address}
-              name="loginUrl"
-              icon={Link2}
-              label={hasBrowser(method) ? "Login page" : "Login address"}
-              description={
-                hasBrowser(method)
-                  ? "The page that shows the user name and password fields."
-                  : "Where the form or the application sends the credentials."
-              }
-              placeholder={`${origin}/login`}
-            />
-          ) : null}
-
-          {hasBrowser(method) ? (
-            <TextField
-              control={control}
-              name="waitSeconds"
-              icon={Hourglass}
-              label="Seconds to wait for the page"
-              description="Raise it if the application is slow to show its fields."
-              type="number"
-              min={1}
-              max={20}
-              className="w-24"
-            />
-          ) : null}
-
-          {method === "AI_ASSISTED" ? (
+      onClose={onClose}
+      notice={
+        losesCredentials || losesScript ? (
+          <Alert role="status">
+            <TriangleAlert aria-hidden="true" />
+            <AlertTitle>Saving also removes something</AlertTitle>
+            <AlertDescription>
+              {losesCredentials
+                ? "The saved credentials do not fit this method: you will enter new ones. "
+                : null}
+              {losesScript
+                ? "The script of the AI was written for the former settings: it will be deleted."
+                : null}
+            </AlertDescription>
+          </Alert>
+        ) : null
+      }
+      steps={[
+        {
+          title: "Method",
+          icon: Workflow,
+          question: "How do people sign in to the application?",
+          fields: ["method"],
+          content: (
             <>
-              <TextareaField
+              <ChoiceField
                 control={control}
-                name="hint"
-                icon={MessageSquareText}
-                label="Hint for the model (optional)"
-                description="Sent to the model. Never write a credential here."
-                placeholder="Open the menu at the top right to see the form"
-                maxLength={300}
+                name="method"
+                label="Method"
+                // The mistakes of a method say nothing about another one.
+                onChoose={() => form.clearErrors(SIGN_IN_FIELDS)}
+                choices={METHOD_VALUES.map((value) => ({
+                  ...METHODS[value],
+                  value,
+                  mark: lacks(value) ? (
+                    <Badge variant="outline">Needs setup</Badge>
+                  ) : value === "BROWSER" ? (
+                    <Badge variant="secondary">Start here</Badge>
+                  ) : null,
+                }))}
               />
-              <Alert>
-                <Braces />
-                <AlertTitle>What the model receives</AlertTitle>
-                <AlertDescription>
-                  The address, the title and part of the login page, with your
-                  hint. Never the credentials. ZAP calls its own model: the
-                  budgets and limits of AI Settings do not apply.
-                </AlertDescription>
-              </Alert>
-            </>
-          ) : null}
-
-          {method === "HTTP" ? (
-            <TextField
-              control={control}
-              name="realm"
-              icon={Tag}
-              label="Realm (optional)"
-              description="The name that the pop-up shows. Empty: any."
-              maxLength={120}
-              autoComplete="off"
-            />
-          ) : null}
-
-          {method === "FORM" ? (
-            <TextareaField
-              control={control}
-              name="formBody"
-              icon={Braces}
-              label="What the form sends"
-              description="Use the names of its fields. ZAP replaces {%username%} and {%password%}."
-              spellCheck={false}
-              className="font-mono text-xs"
-            />
-          ) : null}
-
-          {method === "JSON" ? (
-            <>
-              <TextareaField
-                control={control}
-                name="jsonBody"
-                icon={Braces}
-                label="JSON to send"
-                description="ZAP replaces {%username%} and {%password%}."
-                spellCheck={false}
-                className="font-mono text-xs"
-              />
-              <SelectField
-                control={control}
-                name="session"
-                icon={Fingerprint}
-                label="Where the session is"
-                options={SESSIONS}
-              />
-              {session === "TOKEN" ? (
-                <div className="grid gap-5 sm:grid-cols-3">
-                  <TextField
-                    control={control}
-                    name="tokenPath"
-                    label="Path of the token"
-                    placeholder="data.token"
-                    spellCheck={false}
-                    autoComplete="off"
-                    className="font-mono text-sm"
-                  />
-                  <TextField
-                    control={control}
-                    name="tokenHeader"
-                    label="Sent in the header"
-                    spellCheck={false}
-                    autoComplete="off"
-                    className="font-mono text-sm"
-                  />
-                  <TextField
-                    control={control}
-                    name="tokenPrefix"
-                    label="After the prefix"
-                    spellCheck={false}
-                    autoComplete="off"
-                    className="font-mono text-sm"
-                  />
-                </div>
+              {lacks(method) ? (
+                <Alert role="status">
+                  <TriangleAlert aria-hidden="true" />
+                  <AlertTitle>
+                    {METHODS[method].label} cannot be tested yet
+                  </AlertTitle>
+                  <AlertDescription>
+                    {unavailability(capabilities, method, isAdmin)} You can save
+                    the profile, or choose another method.
+                  </AlertDescription>
+                </Alert>
+              ) : blockers.length > 0 ? (
+                <Alert role="status">
+                  <ShieldCheck aria-hidden="true" />
+                  <AlertTitle>You can save the profile now, and test it later</AlertTitle>
+                  <AlertDescription>
+                    Tests wait for the setup of Vunlera, whatever the method:
+                    <ul className="mt-1 flex list-disc flex-col gap-0.5 pl-4">
+                      {blockers.map((blocker) => (
+                        <li key={blocker}>{BLOCKERS[blocker].title}</li>
+                      ))}
+                    </ul>
+                  </AlertDescription>
+                </Alert>
               ) : null}
             </>
-          ) : null}
-        </FieldGroup>
-      </FieldSet>
+          ),
+        },
+        {
+          title: "Sign-in",
+          icon: LogIn,
+          question: "What does ZAP need to sign in?",
+          fields: SIGN_IN_FIELDS,
+          content: (
+            <>
+              {method === "MANUAL" ? (
+                <FieldDescription>
+                  Nothing here. You will paste the cookies of your own session in
+                  the last step.
+                </FieldDescription>
+              ) : method === "HTTP" ? (
+                <>
+                  <FieldDescription>
+                    Nothing is required: ZAP waits for the application to ask,
+                    then answers with the test account.
+                  </FieldDescription>
+                  <TextField
+                    control={control}
+                    name="realm"
+                    icon={Tag}
+                    label="Realm (optional)"
+                    description="The name that the pop-up shows. Empty: any."
+                    maxLength={120}
+                    autoComplete="off"
+                  />
+                </>
+              ) : (
+                <>
+                  <SignInGuide method={method} />
+                  <AddressField
+                    control={control}
+                    name="loginUrl"
+                    origin={origin}
+                    icon={Link2}
+                    label={hasBrowser(method) ? "Login page" : "Login address"}
+                    description={
+                      hasBrowser(method)
+                        ? "The page that shows the fields. You can paste the whole address."
+                        : "Where the application receives the account. You can paste the whole address."
+                    }
+                    placeholder="Example: /login"
+                  />
+                </>
+              )}
 
-      <FieldSeparator />
+              {method === "AI_ASSISTED" ? (
+                <>
+                  <TextareaField
+                    control={control}
+                    name="hint"
+                    icon={MessageSquareText}
+                    label="Hint for the model (optional)"
+                    description="Sent to the model. Never write a user name or a password here."
+                    placeholder="Example: open the menu at the top right to see the form"
+                    maxLength={300}
+                  />
+                  <Alert role="note">
+                    <Braces aria-hidden="true" />
+                    <AlertTitle>What the model receives</AlertTitle>
+                    <AlertDescription>
+                      The address, the title and part of the login page, with your
+                      hint. Never the credentials. ZAP calls its own model: the
+                      budgets and limits of AI Settings do not apply.
+                    </AlertDescription>
+                  </Alert>
+                </>
+              ) : null}
 
-      <FieldSet>
-        <FieldLegend className="flex items-center gap-1.5">
-          How to prove it
-          <InfoTip label="About the proof">
-            An application can answer “200 OK” to anyone. Vunlera opens this page
-            before and after signing in, and compares.
-          </InfoTip>
-        </FieldLegend>
-        <FieldGroup className="gap-5">
-          <TextField
-            {...address}
-            name="proofUrl"
-            icon={ScanSearch}
-            label="A page that needs an account"
-            placeholder={`${origin}/account`}
-          />
-          <div className="grid gap-5 sm:grid-cols-2">
-            <TextField
-              control={control}
-              name="loggedInText"
-              icon={TextSearch}
-              label="Text seen only when signed in"
-              placeholder="My orders"
-              maxLength={200}
-              autoComplete="off"
-            />
-            <TextField
-              control={control}
-              name="loggedOutText"
-              icon={TextSearch}
-              label="Text seen when signed out (optional)"
-              placeholder="Sign in"
-              maxLength={200}
-              autoComplete="off"
-            />
-          </div>
-          <TextField
-            control={control}
-            name="identityText"
-            icon={Fingerprint}
-            label="Text that names the account (optional)"
-            description="Proves that it is this account and not another one."
-            placeholder="alice@example.com"
-            maxLength={200}
-            autoComplete="off"
-          />
-          <TextField
-            {...address}
-            name="logoutUrl"
-            icon={LogOut}
-            label="Logout address (recommended)"
-            description="Opened at the end of a test, to close the session in the application. It may be excluded from the scope, but not on another host."
-            placeholder={`${origin}/logout`}
-          />
-        </FieldGroup>
-      </FieldSet>
+              {hasBrowser(method) ? (
+                <MoreOptions
+                  defaultOpen={values.waitSeconds !== "5"}
+                  hasMistake={!!errors.waitSeconds}
+                >
+                  <TextField
+                    control={control}
+                    name="waitSeconds"
+                    icon={Hourglass}
+                    label="Seconds to wait for the page"
+                    description="Raise it if the application is slow to show its fields."
+                    type="number"
+                    min={1}
+                    max={20}
+                    className="w-24"
+                  />
+                </MoreOptions>
+              ) : null}
 
-      {profile ? null : (
-        <>
-          <FieldSeparator />
-          <FieldSet>
-            <FieldLegend>Credentials</FieldLegend>
-            <FieldDescription>
-              Encrypted, and never shown again. You can leave this empty and add
-              them later: only a test needs them.
-            </FieldDescription>
-            <FieldGroup className="gap-5">
-              <CredentialFields control={control} method={method} />
-            </FieldGroup>
-          </FieldSet>
-        </>
-      )}
+              {method === "FORM" ? (
+                <TemplateField
+                  control={control}
+                  name="formBody"
+                  icon={Braces}
+                  label="What the form sends"
+                  description="Change the names of the fields to those of the application."
+                />
+              ) : null}
 
-      {losesCredentials || losesScript ? (
-        <Alert className="border-yellow-500/40 bg-yellow-500/10">
-          <TriangleAlert />
-          <AlertTitle>Saving also removes something</AlertTitle>
-          <AlertDescription>
-            {losesCredentials
-              ? "The saved credentials do not fit this method: you will enter new ones. "
-              : null}
-            {losesScript
-              ? "The script of the AI was written for the former settings: it will be deleted."
-              : null}
-          </AlertDescription>
-        </Alert>
-      ) : null}
-    </FormDialog>
+              {method === "JSON" ? (
+                <>
+                  <TemplateField
+                    control={control}
+                    name="jsonBody"
+                    icon={Braces}
+                    label="JSON to send"
+                    description="Change the names of the fields to those of the application."
+                  />
+                  <ChoiceField
+                    control={control}
+                    name="session"
+                    icon={Fingerprint}
+                    label="Where the session is"
+                    choices={SESSIONS}
+                    onChoose={() =>
+                      form.clearErrors(["tokenPath", "tokenHeader", "tokenPrefix"])
+                    }
+                  />
+                  {values.session === "TOKEN" ? (
+                    <>
+                      <TextField
+                        control={control}
+                        name="tokenPath"
+                        icon={Route}
+                        label="Path of the token"
+                        description={
+                          'The names that lead to it, separated by dots. In {"data": {"token": "…"}}, it is data.token.'
+                        }
+                        placeholder="Example: data.token"
+                        spellCheck={false}
+                        autoComplete="off"
+                        className="font-mono text-sm"
+                      />
+                      <MoreOptions
+                        label="How the token is sent"
+                        defaultOpen={
+                          values.tokenHeader !== "Authorization" ||
+                          values.tokenPrefix !== "Bearer "
+                        }
+                        hasMistake={!!errors.tokenHeader || !!errors.tokenPrefix}
+                      >
+                        <div className="grid gap-5 sm:grid-cols-2">
+                          <TextField
+                            control={control}
+                            name="tokenHeader"
+                            label="Header"
+                            description="Authorization, almost always."
+                            spellCheck={false}
+                            autoComplete="off"
+                            className="font-mono text-sm"
+                          />
+                          <TextField
+                            control={control}
+                            name="tokenPrefix"
+                            label="Written before the token"
+                            description="“Bearer” and a space, almost always."
+                            spellCheck={false}
+                            autoComplete="off"
+                            className="font-mono text-sm"
+                          />
+                        </div>
+                      </MoreOptions>
+                    </>
+                  ) : null}
+                </>
+              ) : null}
+            </>
+          ),
+        },
+        {
+          title: "Proof",
+          icon: ScanSearch,
+          question: "How will Vunlera know that it worked?",
+          fields: [
+            "proofUrl",
+            "loggedInText",
+            "identityText",
+            "loggedOutText",
+            "logoutUrl",
+          ],
+          content: (
+            <>
+              <ProofGuide />
+              <AddressField
+                control={control}
+                name="proofUrl"
+                origin={origin}
+                icon={ScanSearch}
+                label="A page that needs an account"
+                placeholder="Example: /account"
+              />
+              <TextField
+                control={control}
+                name="loggedInText"
+                icon={TextSearch}
+                label="Text seen only when signed in"
+                placeholder="Example: My orders"
+                maxLength={200}
+                autoComplete="off"
+              />
+              <MoreOptions
+                label="Stronger proof and logout (optional)"
+                defaultOpen={
+                  !!(values.identityText || values.loggedOutText || values.logoutUrl)
+                }
+                hasMistake={
+                  !!(errors.identityText || errors.loggedOutText || errors.logoutUrl)
+                }
+              >
+                <TextField
+                  control={control}
+                  name="identityText"
+                  icon={Fingerprint}
+                  label="Text that names the account"
+                  description="On the same page. Proves that it is this account and not another one."
+                  placeholder="Example: alice@example.com"
+                  maxLength={200}
+                  autoComplete="off"
+                />
+                <TextField
+                  control={control}
+                  name="loggedOutText"
+                  icon={TextSearch}
+                  label="Text seen when signed out"
+                  description="On the same page, such as an invitation to sign in."
+                  placeholder="Example: Sign in"
+                  maxLength={200}
+                  autoComplete="off"
+                />
+                <AddressField
+                  control={control}
+                  name="logoutUrl"
+                  origin={origin}
+                  icon={LogOut}
+                  label="Logout address"
+                  description="Recommended if there is one: each test then closes its session. The scope may exclude it."
+                  placeholder="Example: /logout"
+                />
+              </MoreOptions>
+            </>
+          ),
+        },
+        {
+          title: "Account",
+          icon: UserRound,
+          question: "Which test account signs in?",
+          fields: [
+            "name",
+            "role",
+            "testIdentity",
+            "username",
+            "password",
+            "cookies",
+            "dedicatedAccount",
+          ],
+          content: (
+            <>
+              <TextField
+                control={control}
+                name="name"
+                icon={PenLine}
+                label="Name of the profile"
+                placeholder="Example: Shop, customer"
+                maxLength={120}
+                autoComplete="off"
+              />
+              <div className="grid items-start gap-5 sm:grid-cols-2">
+                <TextField
+                  control={control}
+                  name="role"
+                  icon={Tag}
+                  label="Its role in the application"
+                  placeholder="Example: customer"
+                  maxLength={80}
+                  autoComplete="off"
+                />
+                <TextField
+                  control={control}
+                  name="testIdentity"
+                  icon={UserRound}
+                  label="Whose account it is"
+                  placeholder="Example: Alice, test account"
+                  maxLength={160}
+                  autoComplete="off"
+                />
+              </div>
+              {profile ? null : (
+                <>
+                  <FieldSeparator />
+                  <FieldDescription className="flex gap-2">
+                    <KeyRound
+                      className="mt-0.5 size-3.5 shrink-0"
+                      aria-hidden="true"
+                    />
+                    Encrypted, and never shown again. Leave this part empty to add
+                    it later: only a test needs it.
+                  </FieldDescription>
+                  <CredentialFields control={control} method={method} />
+                </>
+              )}
+              <TestSummary {...values} />
+            </>
+          ),
+        },
+      ]}
+    />
   )
 }

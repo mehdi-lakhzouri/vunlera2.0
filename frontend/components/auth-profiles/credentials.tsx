@@ -62,6 +62,8 @@ export function CredentialFields<T extends CredentialValues>({
             name={named("password")}
             icon={KeyRound}
             label="Password"
+            // Not the usual dots, which look like a saved one.
+            placeholder=""
             autoComplete="new-password"
             maxLength={500}
           />

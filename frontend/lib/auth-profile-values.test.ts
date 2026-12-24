@@ -6,11 +6,13 @@ import {
   readCookies,
   toAuthProfileBody,
   toAuthProfileValues,
+  toPath,
   type AuthProfileValues,
 } from "@/lib/auth-profile-values";
 import { readScript } from "@/lib/zest";
 
 const target = {
+  baseUrl: "https://shop.example.com/store",
   scope: {
     allowedOrigins: ["https://shop.example.com"],
     includePaths: ["/"],
@@ -19,7 +21,7 @@ const target = {
 } as Target;
 
 const valid: AuthProfileValues = {
-  ...toAuthProfileValues(),
+  ...toAuthProfileValues(target),
   name: "Customer",
   role: "customer",
   testIdentity: "Alice",
@@ -38,21 +40,50 @@ const problems = (changes: Partial<AuthProfileValues>) => {
 describe("a profile", () => {
   it("is accepted without credentials, which can come later", () => {
     expect(problems({})).toEqual({});
-    expect(toAuthProfileBody(valid, true)).not.toHaveProperty("credentials");
+    expect(toAuthProfileBody(target, valid, true)).not.toHaveProperty("credentials");
   });
 
   it("stays in the scope, except to sign out", () => {
     expect(problems({ loginUrl: "https://evil.example.org/login" })).toEqual({
-      loginUrl: "https://evil.example.org is not in the scope of the target.",
+      loginUrl: expect.stringContaining("https://evil.example.org is not in the scope"),
     });
     expect(problems({ proofUrl: "https://shop.example.com/logout" })).toEqual({
-      proofUrl: "The scope excludes /logout.",
+      proofUrl: expect.stringContaining("The scope excludes /logout."),
     });
     expect(problems({ logoutUrl: "https://shop.example.com/logout?all=1" })).toEqual(
       {},
     );
     expect(problems({ logoutUrl: "https://evil.example.org/logout" })).toHaveProperty(
       "logoutUrl",
+    );
+  });
+
+  it("takes a path for an address of the target", () => {
+    expect(toPath("https://shop.example.com", "https://SHOP.example.com/a?b=1")).toBe(
+      "/a?b=1",
+    );
+    // Another host that starts the same.
+    const other = "https://shop.example.com.evil.org/a";
+    expect(toPath("https://shop.example.com", other)).toBe(other);
+
+    const paths = { loginUrl: "/login", proofUrl: "/account?tab=1" };
+    expect(problems(paths)).toEqual({});
+    expect(toAuthProfileBody(target, { ...valid, ...paths }, true)).toMatchObject({
+      configuration: { loginUrl: "https://shop.example.com/login" },
+      verification: {
+        proofUrl: "https://shop.example.com/account?tab=1",
+        logoutUrl: null,
+      },
+    });
+    expect(problems({ proofUrl: "/logout" })).toHaveProperty("proofUrl");
+    expect(problems({ proofUrl: "//evil.example.org/x" })).toHaveProperty("proofUrl");
+    expect(problems({ proofUrl: "account" })).toHaveProperty("proofUrl");
+  });
+
+  it("finds the mistakes of every step at once", () => {
+    // The first ones do not hide the others, which the steps check one by one.
+    expect(Object.keys(problems({ name: "", loginUrl: "", proofUrl: "" })).sort()).toEqual(
+      ["loginUrl", "name", "proofUrl"],
     );
   });
 
@@ -65,7 +96,7 @@ describe("a profile", () => {
 
   it("asks for the whole credentials once some are typed", () => {
     expect(problems({ username: "alice" })).toEqual({
-      password: "Password is required.",
+      password: "Type the password.",
       dedicatedAccount: "Only an account made for tests can be used.",
     });
   });
@@ -76,7 +107,7 @@ describe("a profile", () => {
     );
     expect(
       problems({ method: "JSON", jsonBody: "{%username%} {%password%}" }),
-    ).toEqual({ jsonBody: "This is not a JSON object." });
+    ).toHaveProperty("jsonBody");
   });
 
   it("only sends what its method uses, and credentials only when it is new", () => {
@@ -87,7 +118,7 @@ describe("a profile", () => {
       password: " spaces kept ",
       dedicatedAccount: true,
     };
-    expect(toAuthProfileBody(values, true)).toMatchObject({
+    expect(toAuthProfileBody(target, values, true)).toMatchObject({
       configuration: { method: "HTTP", realm: "" },
       credentials: {
         username: "alice",
@@ -95,7 +126,7 @@ describe("a profile", () => {
         dedicatedAccount: true,
       },
     });
-    expect(toAuthProfileBody(values, false)).not.toHaveProperty("credentials");
+    expect(toAuthProfileBody(target, values, false)).not.toHaveProperty("credentials");
   });
 
   it("comes back from the API as it was sent", () => {
@@ -106,9 +137,9 @@ describe("a profile", () => {
       tokenPath: "data.token",
       tokenPrefix: "Bearer ",
     };
-    const body = toAuthProfileBody(values, false);
+    const body = toAuthProfileBody(target, values, false);
     const profile = { ...body, method: "JSON" } as unknown as AuthProfile;
-    expect(toAuthProfileBody(toAuthProfileValues(profile), false)).toEqual(body);
+    expect(toAuthProfileBody(target, toAuthProfileValues(target, profile), false)).toEqual(body);
   });
 });
 

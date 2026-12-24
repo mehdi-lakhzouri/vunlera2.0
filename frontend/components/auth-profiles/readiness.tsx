@@ -93,24 +93,31 @@ export function useReadiness(project: Project, target: Target): Readiness {
       if (obstacles.length > 0) return `${obstacles[0].title}.`
       const method = methodIn(capabilities, profile.method)
       if (!method) return "Checking what ZAP can do…"
-      return method.available ? undefined : unavailability(method, isAdmin)
+      return method.available
+        ? undefined
+        : unavailability(capabilities, profile.method, isAdmin)
     },
   }
 }
 
-const methodIn = (capabilities: AuthCapabilities | undefined, name: AuthMethod) =>
+export const methodIn = (capabilities: AuthCapabilities | undefined, name: AuthMethod) =>
   capabilities?.methods.find(({ method }) => method === name)
 
-/** Why ZAP cannot test this method, although it can test others. */
+/** Why this method cannot be tested: its own reason first, then that of them all. */
 export function unavailability(
-  { blockers, missingAddOns }: Omit<AuthCapabilities["methods"][number], "method">,
+  capabilities: AuthCapabilities | undefined,
+  name: AuthMethod,
   isAdmin: boolean,
 ): string {
-  if (missingAddOns.length > 0) {
-    return `ZAP lacks these add-ons: ${missingAddOns.join(", ")}.`
+  const method = methodIn(capabilities, name)
+  if (method?.missingAddOns.length) {
+    return `ZAP lacks these add-ons: ${method.missingAddOns.join(", ")}.`
   }
-  const [blocker] = blockers
-  if (!blocker) return "Not available with this ZAP."
+  const [blocker] = [
+    ...(method?.blockers ?? []),
+    ...(capabilities?.blockers ?? []),
+  ]
+  if (!blocker) return "Vunlera could not tell what ZAP can do. Reload the page."
   const { title, fix } = BLOCKERS[blocker]
   return `${title}. ${isAdmin ? fix : "An administrator takes care of it."}`
 }
@@ -185,7 +192,7 @@ export function MethodStrip({
                 <TooltipContent className="max-w-64 text-pretty">
                   {!method || method.available
                     ? hint
-                    : unavailability(method, isAdmin)}
+                    : unavailability(capabilities, name, isAdmin)}
                 </TooltipContent>
               </Tooltip>
             </li>

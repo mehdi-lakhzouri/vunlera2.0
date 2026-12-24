@@ -32,27 +32,27 @@ export const METHODS: Record<
   BROWSER: {
     label: "Browser",
     icon: AppWindow,
-    hint: "ZAP opens the login page in Firefox and fills it in. Start here.",
+    hint: "There is a login page. ZAP opens it in Firefox and fills it in.",
   },
   FORM: {
     label: "HTML form",
     icon: RectangleEllipsis,
-    hint: "Sends the login form without a browser. The session is a cookie.",
+    hint: "The login page sends a classic form. Faster, without a browser.",
   },
   JSON: {
     label: "JSON API",
     icon: Braces,
-    hint: "Sends a JSON request. The session is a cookie or a token.",
+    hint: "The application signs in with a JSON request, as most APIs do.",
   },
   HTTP: {
     label: "HTTP",
     icon: ServerCog,
-    hint: "Basic, Digest or NTLM: the pop-up that the browser itself shows.",
+    hint: "The browser itself shows a pop-up: Basic, Digest or NTLM.",
   },
   MANUAL: {
     label: "Manual session",
     icon: Cookie,
-    hint: "You sign in yourself, then paste the cookies of your session.",
+    hint: "Nothing else works. You sign in, then paste the cookies.",
   },
   AI_ASSISTED: {
     label: "AI assisted",

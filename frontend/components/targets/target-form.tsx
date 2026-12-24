@@ -14,9 +14,9 @@ import {
   SquareDashedMousePointer,
 } from "lucide-react"
 
+import { ChoiceField } from "@/components/forms/choice-field"
 import {
   FormAlert,
-  FormField,
   SelectField,
   showErrors,
   SubmitButton,
@@ -27,15 +27,7 @@ import { FormDialog } from "@/components/shared/form-dialog"
 import { InfoTip } from "@/components/shared/info-tip"
 import { ScopeRules } from "@/components/targets/scope-rules"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
-import {
-  Field,
-  FieldContent,
-  FieldDescription,
-  FieldError,
-  FieldLabel,
-  FieldTitle,
-} from "@/components/ui/field"
-import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
+import { FieldError } from "@/components/ui/field"
 import { isApiError } from "@/lib/api/errors"
 import type { Target } from "@/lib/api/models"
 import { readAddress } from "@/lib/target-scope"
@@ -48,18 +40,20 @@ import {
 } from "@/lib/target-values"
 import { humanize } from "@/lib/utils"
 
-const SCOPE_MODES = {
-  ADDRESS: {
+const SCOPE_MODES = [
+  {
+    value: "ADDRESS",
     icon: Link2,
     label: "This address and below",
     hint: "The safest choice. You can widen it later.",
   },
-  CUSTOM: {
+  {
+    value: "CUSTOM",
     icon: SlidersHorizontal,
     label: "Include and exclude rules",
     hint: "Choose what to test and what to leave out.",
   },
-} as const
+] as const
 
 /** What someone approves: changing it withdraws the approval. */
 const APPROVED_FIELDS = [
@@ -204,7 +198,7 @@ export function TargetForm({
         maxLength={5000}
       />
 
-      <FormField
+      <ChoiceField
         control={control}
         name="scopeMode"
         icon={SquareDashedMousePointer}
@@ -215,54 +209,16 @@ export function TargetForm({
             administrator approves it before anything runs.
           </InfoTip>
         }
-      >
-        {({ value, onChange, ...field }) => (
-          <RadioGroup
-            {...field}
-            aria-label="Scope"
-            value={value as string}
-            onValueChange={(next) => {
-              onChange(next)
-              setTyped("")
-              if (next === "CUSTOM" && form.getValues("includePaths").length === 0) {
-                form.setValue("includePaths", [address?.path ?? "/"], {
-                  shouldDirty: true,
-                })
-              }
-            }}
-            className="gap-2 sm:grid-cols-2"
-          >
-            {(["ADDRESS", "CUSTOM"] as const).map((mode) => {
-              const { icon: Icon, label, hint } = SCOPE_MODES[mode]
-              const id = `${field.id}-${mode}`
-              return (
-                <FieldLabel key={mode} htmlFor={id}>
-                  <Field orientation="horizontal" className="p-3!">
-                    <FieldContent>
-                      <FieldTitle id={`${id}-title`}>
-                        <Icon
-                          className="size-3.5 text-muted-foreground"
-                          aria-hidden="true"
-                        />
-                        {label}
-                      </FieldTitle>
-                      <FieldDescription id={`${id}-hint`} className="text-xs">
-                        {hint}
-                      </FieldDescription>
-                    </FieldContent>
-                    <RadioGroupItem
-                      id={id}
-                      value={mode}
-                      aria-labelledby={`${id}-title`}
-                      aria-describedby={`${id}-hint`}
-                    />
-                  </Field>
-                </FieldLabel>
-              )
-            })}
-          </RadioGroup>
-        )}
-      </FormField>
+        choices={SCOPE_MODES}
+        onChoose={(mode) => {
+          setTyped("")
+          if (mode === "CUSTOM" && form.getValues("includePaths").length === 0) {
+            form.setValue("includePaths", [address?.path ?? "/"], {
+              shouldDirty: true,
+            })
+          }
+        }}
+      />
 
       {scopeMode === "CUSTOM" ? (
         <div className="space-y-2">
