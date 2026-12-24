@@ -4,10 +4,11 @@ import { Clock, Gauge, ScanLine, ShieldCheck, Target } from "lucide-react"
 import {
   EmptyRow,
   Outcome,
-  Panel,
   StatPill,
 } from "@/components/dashboard/parts"
-import { NOT_KNOWN, type ScanStats } from "@/components/dashboard/scan-stats"
+import type { ScanStats } from "@/components/dashboard/scan-stats"
+import { NOT_KNOWN } from "@/components/shared/kpi"
+import { Panel } from "@/components/shared/panel"
 import { Badge } from "@/components/ui/badge"
 import { Progress } from "@/components/ui/progress"
 import {

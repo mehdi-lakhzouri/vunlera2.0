@@ -54,5 +54,3 @@ export const RISKS = [
   "LOW",
   "INFO",
 ] as const satisfies readonly FindingRisk[]
-
-export const NOT_KNOWN = "—"

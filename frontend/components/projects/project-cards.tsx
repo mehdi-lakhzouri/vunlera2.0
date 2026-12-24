@@ -1,5 +1,5 @@
 import Link from "next/link"
-import { Clock, FolderKanban, FolderOpen, Lock } from "lucide-react"
+import { FolderKanban, FolderOpen, Lock } from "lucide-react"
 
 import { ActionsMenu, type Action } from "@/components/shared/actions-menu"
 import {
@@ -7,19 +7,11 @@ import {
   ProjectStatusBadge,
   ProjectVisibilityBadge,
 } from "@/components/shared/badges"
+import { ListCard } from "@/components/shared/list-card"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import {
-  Card,
-  CardAction,
-  CardContent,
-  CardDescription,
-  CardFooter,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card"
 import type { ProjectSummary } from "@/lib/api/models"
-import { cn, formatRelativeTime, humanize } from "@/lib/utils"
+import { humanize } from "@/lib/utils"
 
 /** Their place in the project, or null when they only see its summary. */
 export const placeIn = ({
@@ -40,42 +32,23 @@ export function ProjectCard({
   const { id, name, slug, status, priority, visibility, tags, updatedAt } =
     project
   return (
-    <Card className="h-full transition-all hover:-translate-y-0.5 hover:shadow-lg hover:shadow-foreground/5">
-      <CardHeader>
-        <span
-          className={cn(
-            "mb-2 flex size-11 items-center justify-center rounded-2xl shadow-sm",
-            status === "ARCHIVED"
-              ? "bg-muted text-muted-foreground"
-              : "bg-primary text-primary-foreground",
-          )}
-        >
-          <FolderKanban className="size-5" />
-        </span>
-        <CardAction>
-          <ActionsMenu label={`Actions for ${name}`} actions={actions} />
-        </CardAction>
-        <CardTitle className="truncate text-base">{name}</CardTitle>
-        <CardDescription className="truncate font-mono text-xs">
-          {slug}
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="flex flex-1 flex-col gap-3">
-        <div className="flex flex-wrap gap-1.5">
+    <ListCard
+      icon={FolderKanban}
+      muted={status === "ARCHIVED"}
+      title={name}
+      subtitle={slug}
+      menu={<ActionsMenu label={`Actions for ${name}`} actions={actions} />}
+      badges={
+        <>
           <ProjectStatusBadge value={status} />
           <ProjectPriorityBadge value={priority} />
           <ProjectVisibilityBadge value={visibility} />
-        </div>
-        <Tags tags={tags} />
-        <div className="mt-auto flex items-center justify-between gap-3 text-xs text-muted-foreground">
-          <span>{placeIn(project) ?? "Not a member"}</span>
-          <span className="flex items-center gap-1">
-            <Clock className="size-3.5" /> {formatRelativeTime(updatedAt)}
-          </span>
-        </div>
-      </CardContent>
-      <CardFooter>
-        {canOpen ? (
+        </>
+      }
+      note={placeIn(project) ?? "Not a member"}
+      updatedAt={updatedAt}
+      footer={
+        canOpen ? (
           <Button asChild size="sm" className="w-full">
             <Link href={`/projects/${id}`}>
               <FolderOpen className="size-4" /> Open
@@ -85,9 +58,11 @@ export function ProjectCard({
           <Button size="sm" variant="outline" className="w-full" disabled>
             <Lock className="size-4" /> No access
           </Button>
-        )}
-      </CardFooter>
-    </Card>
+        )
+      }
+    >
+      <Tags tags={tags} />
+    </ListCard>
   )
 }
 
