@@ -10,7 +10,7 @@ from uuid import uuid4
 import pytest
 import redis
 
-from app.modules.auth_profiles import router, runner
+from app.modules.auth_profiles import router, runner, signing
 from app.modules.auth_profiles.runner import run_test
 from tests.integration.auth_profiles.conftest import profile_body
 from tests.support.certificate import write_certificate
@@ -281,7 +281,7 @@ async def test_an_unexpected_error_does_not_leak(create, test_profile, lab, monk
     def explode(*_):
         raise RuntimeError(f"password is {PASSWORD}")
 
-    monkeypatch.setattr(runner, "_look", explode)
+    monkeypatch.setattr(signing, "look", explode)
     assert result(await test_profile(await create())) == ("FAILED", None, "INTERNAL_ERROR")
     assert PASSWORD not in caplog.text
 
