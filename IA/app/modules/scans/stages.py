@@ -12,7 +12,7 @@ from app.integrations.zap.borrowing import (
     set_options,
     set_rules,
 )
-from app.integrations.zap.egress import PUBLIC_ADDRESSES, Egress, reach
+from app.integrations.zap.client import ZapCallError
 from app.integrations.zap.instance import recover, stop_everything
 from app.integrations.zap.spiders import ClientSpider, Spider, TraditionalSpider
 from app.modules.scans.configuration import ClientSpider as ClientSpiderSettings
@@ -45,8 +45,8 @@ async def prepare(run: Execution) -> None:
 
     client = configuration.client_spider
     await run.borrow(await read(zap, client_spider=client is not None and client.enabled))
-    await _check_network(run)
-    # The checks are not a part of the scan.
+    await _check_target(run)
+    # The check is not a part of the scan.
     await zap.reset()
     await set_options(zap, _options(run))
     await _set_passive_rules(run)
@@ -55,22 +55,16 @@ async def prepare(run: Execution) -> None:
     await set_mode(zap, "protect")
 
 
-async def _check_network(run: Execution) -> None:
-    zap = run.zap
-    await zap.reset()
-    await set_mode(zap, "standard")
-    # First of all, an answer: otherwise the failures below would prove nothing.
-    if await reach(run.client, run.configuration.scope.base_url) is not Egress.OPEN:
-        raise StopScanError(ScanError.TARGET_UNREACHABLE)
-    for address in PUBLIC_ADDRESSES:
-        await run.go_on()
-        match await reach(run.client, address):
-            case Egress.OPEN:
-                raise StopScanError(ScanError.NETWORK_NOT_RESTRICTED)
-            case Egress.UNKNOWN:
-                raise StopScanError(ScanError.NETWORK_NOT_VERIFIED)
-            case Egress.BLOCKED:
-                pass
+async def _check_target(run: Execution) -> None:
+    """Otherwise a spider would find nothing, and the scan would look complete."""
+    await run.zap.reset()
+    await set_mode(run.zap, "standard")
+    try:
+        await run.zap.action(
+            "core", "accessUrl", url=run.configuration.scope.base_url, followRedirects="false"
+        )
+    except ZapCallError:
+        raise StopScanError(ScanError.TARGET_UNREACHABLE) from None
 
 
 def _options(run: Execution) -> dict[str, str]:

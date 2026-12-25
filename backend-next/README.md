@@ -307,8 +307,8 @@ needs a recent sign-in.
 Under `/projects/:projectId/targets/:targetId/scans`. A scan is prepared as a `DRAFT`,
 then validated: it becomes `READY`, its configuration no longer changes, and it can run
 once. The Python service holds, checks and runs the scans: see
-[its README](../IA/README.md#scans) for the presets, the statuses, the network it needs and
-what is refused. Only `DISCOVERY` and `BASELINE` run, without signing in.
+[its README](../IA/README.md#scans) for the presets, the statuses and what is
+refused. Only `DISCOVERY` and `BASELINE` run, without signing in.
 
 | Action                             | Who                                   |
 | ---------------------------------- | ------------------------------------- |
@@ -319,8 +319,7 @@ what is refused. Only `DISCOVERY` and `BASELINE` run, without signing in.
   would prevent the validation, the scope and the testing period included.
 - **Validation** needs an approved scope and an `OPEN` engagement, read under the lock that
   every change of the target takes.
-- **Start** checks them again, and needs a target whose environment is `LOCAL` or `LAB`
-  (`TARGET_NOT_A_LAB`). It answers at once: read the scan again to follow it.
+- **Start** checks them again and answers at once: read the scan again to follow it.
 - **Withdrawal** stops the scans, as it does the sign-in tests. If the Python service is down
   the scan goes on until the end of the engagement or its own limits: cancel it then.
 - **Results**: `/:id/resources`, `/:id/site-tree?parent=` and `/:id/alerts`. The alerts are

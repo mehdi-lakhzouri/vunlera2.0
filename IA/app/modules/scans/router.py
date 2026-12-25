@@ -50,8 +50,8 @@ def belonging_to(project_id: UUID, target_id: UUID | None) -> ColumnElement[bool
 
 
 @router.get("/options", summary="Types, presets, limits, and what ZAP can do.")
-async def get_options(session: SessionDep, resources: ResourcesDep) -> ApiResponse[ScanOptionsOut]:
-    return success(await service.options(session, resources.settings))
+async def get_options(session: SessionDep) -> ApiResponse[ScanOptionsOut]:
+    return success(await service.options(session))
 
 
 @router.post("/preview", summary="The effective configuration, and what is wrong with it.")

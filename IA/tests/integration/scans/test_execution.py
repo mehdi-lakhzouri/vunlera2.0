@@ -1,7 +1,6 @@
 """A whole scan, from the queue to its results. ZAP is a stub: see scan_stub.py."""
 
 import asyncio
-import time
 from uuid import UUID, uuid4
 
 import pytest
@@ -117,8 +116,6 @@ async def test_an_origin_outside_the_scope_is_a_failure(run_scan, lab):
 @pytest.mark.parametrize(
     ("changes", "error"),
     [
-        ({"internet": True}, "NETWORK_NOT_RESTRICTED"),
-        ({"network_error": "mode_violation"}, "NETWORK_NOT_VERIFIED"),
         ({"application_answers": False}, "TARGET_UNREACHABLE"),
         ({"domains_always_in_scope": [{"value": "x.example", "enabled": "true"}]}, "NOT_ALLOWED"),
         ({"contexts": {"Default Context": {}, "Somebody": {}}}, "ZAP_IN_USE"),
@@ -136,15 +133,6 @@ async def test_refuses_to_explore(run_scan, lab, db, changes, error):
         assert "core/newSession" not in lab.called
     else:
         assert untouched(lab)
-
-
-async def test_a_slow_network_proves_nothing(run_scan, lab, monkeypatch):
-    monkeypatch.setattr("app.integrations.zap.egress.PROBE_SECONDS", 0.3)
-    # The application answers at once, the public address after our patience.
-    slow = iter((0.0, 0.8))
-    lab.hooks["core/accessUrl"] = lambda: time.sleep(next(slow))
-    scan = await run_scan()
-    assert (scan["status"], scan["error"]) == ("FAILED", "NETWORK_NOT_VERIFIED")
 
 
 async def test_the_configuration_cannot_change_after_the_validation(
@@ -416,33 +404,10 @@ async def test_starting_explains_its_refusals(zap, data, api, ready, queue, prof
     signed_in = await ready(authProfileId=await profile())
     assert "with a profile" in await refusal(signed_in)
 
-    settings = app.state.resources.settings
-    object.__setattr__(
-        app.state.resources,
-        "settings",
-        settings.model_copy(update={"scan_client_spider_enabled": False}),
-    )
-    assert "client spider is turned off" in await refusal(scan)
     fast = await ready(preset="FAST")
     await db.execute("UPDATE zap_settings SET last_status = 'UNREACHABLE'")
     assert "not connected" in await refusal(fast)
     assert not queue
-
-
-async def test_the_browser_is_off_by_default(zap, data, app):
-    settings = app.state.resources.settings
-    object.__setattr__(
-        app.state.resources,
-        "settings",
-        settings.model_copy(update={"scan_client_spider_enabled": False}),
-    )
-    preview = await data("POST", "/preview", {"type": "BASELINE", "scope": LAB_SCOPE})
-    assert [issue["field"] for issue in preview["issues"]] == ["clientSpider"]
-    body = {"type": "BASELINE", "preset": "FAST", "scope": LAB_SCOPE}
-    assert (await data("POST", "/preview", body))["issues"] == []
-    engines = {e["engine"]: e["available"] for e in (await data("GET", "/options"))["engines"]}
-    assert engines["CLIENT_SPIDER"] is False
-    assert engines["TRADITIONAL_SPIDER"] is True
 
 
 async def test_a_queue_that_does_not_answer_changes_nothing(zap, data, api, ready, monkeypatch):

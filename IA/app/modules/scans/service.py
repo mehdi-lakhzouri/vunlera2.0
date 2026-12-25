@@ -71,10 +71,8 @@ class Place:
     actor_id: UUID | None
 
 
-async def options(session: AsyncSession, settings: Settings) -> ScanOptionsOut:
+async def options(session: AsyncSession) -> ScanOptionsOut:
     available = available_engines(await session.get(ZapSettings, 1))
-    if not settings.scan_client_spider_enabled:
-        available.discard(ZapCapabilityName.CLIENT_SPIDER)
     return ScanOptionsOut(
         types=[
             ScanTypeOut(

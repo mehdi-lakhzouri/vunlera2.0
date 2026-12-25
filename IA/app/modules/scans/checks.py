@@ -37,12 +37,6 @@ def available_engines(zap: ZapSettings | None) -> set[ZapCapabilityName]:
     return {capability.name for capability in detect(installed) if capability.available}
 
 
-_CLIENT_SPIDER_OFF = (
-    "The client spider is turned off on this server: its browser may submit forms. "
-    "Choose FAST, or CUSTOM without it."
-)
-
-
 def engine_issues(
     configuration: EffectiveConfiguration, zap: ZapSettings | None, settings: Settings
 ) -> Issues:
@@ -62,8 +56,6 @@ def engine_issues(
         for name, needed in used.items()
         if needed and name not in available
     ]
-    if used[ZapCapabilityName.CLIENT_SPIDER] and not settings.scan_client_spider_enabled:
-        issues.append(("clientSpider", _CLIENT_SPIDER_OFF))
     if used[ZapCapabilityName.AJAX_SPIDER]:
         issues.append(("ajaxSpider", "The AJAX spider is not available yet."))
     return issues

@@ -55,12 +55,12 @@ export class ScanRunsController {
   @ApiOperation({
     summary: 'Run a validated scan, once.',
     description:
-      'Answers at once: read the scan again to follow it. Needs a LOCAL or LAB target, an approved scope, an open testing period, and a free ZAP that cannot reach the Internet.',
+      'Answers at once: read the scan again to follow it. Needs an approved scope, an open testing period and a free ZAP.',
   })
   @ApiEnvelope(ScanDto, { status: 202 })
   @ApiErrors({
     ...WRITE,
-    409: `TARGET_NOT_A_LAB, TARGET_SCOPE_NOT_APPROVED, ENGAGEMENT_NOT_OPEN, ${CLOSED}`,
+    409: `TARGET_SCOPE_NOT_APPROVED, ENGAGEMENT_NOT_OPEN, ${CLOSED}`,
   })
   start(
     @CurrentUser() user: Principal,

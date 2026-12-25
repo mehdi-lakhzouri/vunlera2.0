@@ -455,8 +455,7 @@ active scans exist.
   passive rule of the catalog, a disabled profile or one without credentials.
 - `max_wait_minutes` is a limit of Vunlera, not a setting of ZAP. The browser is always
   `firefox-headless`; ZAP cannot tell whether it is installed.
-- The client spider is off until `SCAN_CLIENT_SPIDER_ENABLED=true`: `BALANCED` is then
-  refused. The AJAX spider is not run at all.
+- The AJAX spider is not run at all.
 
 ### Running a scan
 
@@ -472,12 +471,8 @@ drives ZAP through its REST API, and PostgreSQL is the only place that knows the
 | `TIMEOUT`                                  | The analysis did not end in time               |
 | `FAILED`                                   | `error` says why                               |
 
-**Before the first request to the application**, the worker checks again the SHA-256 of the
-configuration, the scope and the end of the engagement, then asks ZAP to open two public
-addresses. If one answers the scan fails with `NETWORK_NOT_RESTRICTED`; if ZAP says nothing
-clear, with `NETWORK_NOT_VERIFIED`. A firewall must therefore **reject** what leaves the
-laboratory: silently dropped packets may only look like a slow network. The scope of ZAP is
-a second barrier, never the first.
+The scope is the authorisation: the worker checks again the SHA-256 of the configuration, the
+scope and the end of the engagement, and ZAP refuses what is outside its context.
 
 - **One at a time.** Scans and sign-in tests share one lock on ZAP. A session with somebody
   else's work is left alone (`ZAP_IN_USE`).

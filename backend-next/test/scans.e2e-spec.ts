@@ -69,7 +69,7 @@ describe('Scans (e2e)', () => {
   });
 
   /** A project open for tests, and a target whose scope is approved. */
-  const place = async (environment = 'LAB') => {
+  const place = async () => {
     const created = await admin
       .post(PROJECTS)
       .send({
@@ -98,7 +98,7 @@ describe('Scans (e2e)', () => {
       .send({
         name: 'Shop',
         baseUrl: APP,
-        environment,
+        environment: 'STAGING',
         scope: SCOPE,
       })
       .expect(201);
@@ -289,7 +289,7 @@ describe('Scans (e2e)', () => {
     const ID = randomUUID();
 
     it('starts with the approved scope and the end of the engagement', async () => {
-      const { projectId, targetId, project, scans } = await place('LOCAL');
+      const { projectId, targetId, project, scans } = await place();
       const { engagementEndsAt } = dataOf<{ engagementEndsAt: string }>(
         (await admin.get(project).expect(200)).body,
       );
@@ -315,18 +315,6 @@ describe('Scans (e2e)', () => {
         })),
       );
     });
-
-    it.each(['DEVELOPMENT', 'STAGING', 'PREPRODUCTION', 'PRODUCTION'])(
-      'does not start on a %s target',
-      async (environment) => {
-        const { projectId, scans } = await place(environment);
-        const res = await owner.browser.post(`${scans}/${ID}/start`);
-        expect(res.status).toBe(409);
-        expect(codeOf(res.body)).toBe('TARGET_NOT_A_LAB');
-        expect(stub.calls).toEqual([]);
-        expect(await entries(projectId)).toEqual([]);
-      },
-    );
 
     it('does not start without an approved scope or out of the period', async () => {
       const { project, target, scans } = await place();
@@ -358,7 +346,7 @@ describe('Scans (e2e)', () => {
       const steps: [() => PromiseLike<{ status: number }>, string[]][] = [
         [() => owner.browser.patch(target).send({ name: 'Renamed' }), []],
         [
-          () => owner.browser.patch(target).send({ environment: 'STAGING' }),
+          () => owner.browser.patch(target).send({ environment: 'PRODUCTION' }),
           [ofTarget],
         ],
         [() => owner.browser.post(`${target}/archive`), [ofTarget]],

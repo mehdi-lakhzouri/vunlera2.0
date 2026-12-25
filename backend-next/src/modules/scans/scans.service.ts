@@ -19,7 +19,6 @@ import type { AuditEvent } from '../audit/audit.service';
 import { ProjectAccessService } from '../project-access/project-access.service';
 import {
   findTarget,
-  laboratoryRefusal,
   lockOpenTarget,
   type Place,
   testingRefusal,
@@ -181,8 +180,7 @@ export class ScansService {
       id,
       { method: 'POST', path: `/${id}/start` },
       (target, project) => {
-        const refusal =
-          laboratoryRefusal(target) ?? testingRefusal(target, project);
+        const refusal = testingRefusal(target, project);
         if (refusal) throw refusal;
         return {
           scope: scopeOf(target),

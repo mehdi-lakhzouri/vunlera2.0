@@ -67,9 +67,6 @@ class ScanStub:
     )
     browser_pages: list[str] = field(default_factory=lambda: [f"{APP}/#/login", f"{APP}/profile"])
     application_answers: bool = True
-    internet: bool = False
-    # What ZAP answers when it cannot reach an address.
-    network_error: str = "internal_error"
 
     # ZAP
     mode: str = "attack"
@@ -199,9 +196,8 @@ class ScanStub:
     def _core_accessUrl(self, url: str, followRedirects: str) -> Any:
         if self.mode in {"safe", "protect"}:
             raise ApiError("mode_violation")
-        reached = self.application_answers if url.startswith(APP) else self.internet
-        if not reached:
-            raise ApiError(self.network_error, 500)
+        if not self.application_answers:
+            raise ApiError("internal_error", 500)
         self._request(url)
         return {"accessUrl": [{"responseHeader": "HTTP/1.1 200 OK"}]}
 

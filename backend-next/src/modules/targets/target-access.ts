@@ -2,12 +2,7 @@ import { HttpStatus } from '@nestjs/common';
 import { AppError } from '../../common/errors/app-error';
 import { ErrorCode } from '../../common/errors/error-codes';
 import type { PrismaService } from '../../core/prisma/prisma.service';
-import {
-  type Prisma,
-  type Project,
-  type Target,
-  TargetEnvironment,
-} from '../../generated/prisma/client';
+import type { Prisma, Project, Target } from '../../generated/prisma/client';
 import { EngagementStatus, engagementStatus } from '../projects/engagement';
 import { lockOpenProject } from '../projects/lock-project';
 import { targetArchived, targetNotFound } from './targets.errors';
@@ -41,24 +36,6 @@ export async function lockOpenTarget(
   if (!target) throw targetNotFound();
   if (target.archivedAt) throw targetArchived();
   return { target, project };
-}
-
-/** Scans are for laboratories only. Null: the target is one, says its owner. */
-export function laboratoryRefusal({
-  environment,
-}: Pick<Target, 'environment'>): AppError | null {
-  if (
-    environment === TargetEnvironment.LOCAL ||
-    environment === TargetEnvironment.LAB
-  ) {
-    return null;
-  }
-  return new AppError(
-    ErrorCode.TARGET_NOT_A_LAB,
-    'Scans only run on LOCAL and LAB targets.',
-    HttpStatus.CONFLICT,
-    { environment },
-  );
 }
 
 /** Why ZAP may not be used on a target now. Null: it may. */
