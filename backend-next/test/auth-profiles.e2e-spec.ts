@@ -461,7 +461,7 @@ describe('Authentication profiles (e2e)', () => {
     const cancelled = () =>
       stub.calls.filter(({ path }) => path.includes('/cancel-tests'));
 
-    it('stops the tests when what allowed them changes', async () => {
+    it('stops the tests and the scans when what allowed them changes', async () => {
       const { target, targetId, projectId } = await place();
       const project = `${PROJECTS}/${projectId}`;
       const steps: [() => PromiseLike<unknown>, boolean][] = [

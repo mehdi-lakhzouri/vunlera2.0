@@ -6,6 +6,8 @@ from typing import Any
 from app.core.config import Settings
 
 DEFAULT_QUEUE = "vunlera-ai.default"
+# A scan: three hours, the wait for ZAP and the cleaning.
+LONGEST_TASK_SECONDS = 3 * 3_600 + 900
 
 
 def celery_options(settings: Settings) -> dict[str, Any]:
@@ -17,7 +19,9 @@ def celery_options(settings: Settings) -> dict[str, Any]:
         "broker_transport_options": transport
         | {
             # A task is delivered again after this delay: it must outlast any run.
-            "visibility_timeout": max(3_600, 2 * settings.worker_time_limit_seconds),
+            "visibility_timeout": max(
+                LONGEST_TASK_SECONDS + 600, 2 * settings.worker_time_limit_seconds
+            ),
             "socket_connect_timeout": 5,
         },
         "result_backend_transport_options": transport,

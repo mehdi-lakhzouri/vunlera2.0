@@ -42,6 +42,9 @@ const EVERYONE = [
   'GET /api/v1/scan-options',
   `GET ${SCANS}`,
   `GET ${SCANS}/{id}`,
+  `GET ${SCANS}/{id}/resources`,
+  `GET ${SCANS}/{id}/site-tree`,
+  `GET ${SCANS}/{id}/alerts`,
   'GET /api/v1/sessions',
   'DELETE /api/v1/sessions',
   'DELETE /api/v1/sessions/{id}',
@@ -94,6 +97,8 @@ const NOT_VIEWER = [
   `PATCH ${SCANS}/{id}`,
   `POST ${SCANS}/{id}/validate`,
   `POST ${SCANS}/{id}/archive`,
+  `POST ${SCANS}/{id}/start`,
+  `POST ${SCANS}/{id}/cancel`,
 ];
 const ADMIN_ONLY = [
   'GET /api/v1/ai/status',

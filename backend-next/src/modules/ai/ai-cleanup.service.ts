@@ -14,18 +14,18 @@ export class AiCleanupService {
   constructor(private readonly ai: AiServiceClient) {}
 
   /**
-   * After the change is committed, so that no test can start in between. A failure is
-   * logged by the client and does not undo the change: an authorisation ends by
-   * itself after two minutes.
+   * Stops the sign-in tests and the scans. After the change is committed, so that none
+   * can start in between. A failure is logged by the client and does not undo the
+   * change: a test ends by itself after two minutes, and a scan at the end of the
+   * engagement or at its own limits, unless somebody cancels it.
    */
-  async cancelTests(projectId: string, targetId?: string): Promise<void> {
+  async cancelRuns(projectId: string, targetId?: string): Promise<void> {
     if (!this.ai.configured) return;
-    await this.call(
-      'POST',
-      '/auth-profiles/cancel-tests',
-      projectId,
-      targetId,
-    ).catch(() => null);
+    await Promise.allSettled(
+      ['/scans/cancel', '/auth-profiles/cancel-tests'].map((path) =>
+        this.call('POST', path, projectId, targetId),
+      ),
+    );
   }
 
   /** Before a permanent deletion, which must not go on when this fails. */

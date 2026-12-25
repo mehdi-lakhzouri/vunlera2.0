@@ -2,7 +2,10 @@ import { randomUUID } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import type { Principal } from '../../common/context/request-context';
 import { ErrorCode } from '../../common/errors/error-codes';
-import type { Paginated } from '../../common/http/pagination';
+import type {
+  Paginated,
+  PaginationQueryDto,
+} from '../../common/http/pagination';
 import { AiServiceClient } from '../../core/ai-service/ai-service.client';
 import { PrismaService } from '../../core/prisma/prisma.service';
 import type { Project, Target } from '../../generated/prisma/client';
@@ -12,6 +15,7 @@ import {
   redacted,
 } from '../ai/audited-calls.service';
 import { AuditAction } from '../audit/audit.constants';
+import type { AuditEvent } from '../audit/audit.service';
 import { ProjectAccessService } from '../project-access/project-access.service';
 import {
   findTarget,
@@ -20,6 +24,7 @@ import {
   testingRefusal,
 } from '../targets/target-access';
 import type { ListScansQueryDto } from './dto/scan.query';
+import type { ScanSiteNodeDto } from './dto/scan.results';
 import type {
   ScanDto,
   ScanListItemDto,
@@ -42,8 +47,8 @@ const scopeOf = (target: Target) => ({
 });
 
 /**
- * Scans, prepared and validated. The Python service holds them and checks their
- * configuration; here are the access, the scope, the engagement and the audit.
+ * The scans of the targets. The Python service holds, checks and runs them; here are
+ * the access, the scope, the engagement and the audit.
  */
 @Injectable()
 export class ScansService {
@@ -58,14 +63,37 @@ export class ScansService {
     return this.ai.call('GET', `${SCANS}/options`);
   }
 
-  async list(
+  list(
     principal: Principal,
     place: Place,
     query: ListScansQueryDto,
   ): Promise<Paginated<ScanListItemDto>> {
+    return this.search(principal, place, '', query);
+  }
+
+  /** The scans of a target, or what one of them found. */
+  async search<T>(
+    principal: Principal,
+    place: Place,
+    path: string,
+    query: PaginationQueryDto,
+  ): Promise<Paginated<T>> {
     await this.readable(principal, place);
     const { projectId } = place;
-    return this.ai.search(addressOf(place), query, { projectId });
+    return this.ai.search(addressOf(place, path), query, { projectId });
+  }
+
+  async siteTree(
+    principal: Principal,
+    place: Place,
+    id: string,
+    parent?: string,
+  ): Promise<ScanSiteNodeDto[]> {
+    await this.readable(principal, place);
+    const { projectId } = place;
+    const under = parent ? `&parent=${encodeURIComponent(parent)}` : '';
+    const address = `${addressOf(place, `/${id}/site-tree`)}${under}`;
+    return this.ai.call('GET', address, { projectId });
   }
 
   async get(principal: Principal, place: Place, id: string): Promise<ScanDto> {
@@ -143,6 +171,38 @@ export class ScansService {
     );
   }
 
+  /** Python checks the rest: the configuration, the network, and that ZAP is free. */
+  start(actor: Principal, place: Place, id: string) {
+    return this.change(
+      actor,
+      place,
+      AuditAction.SCAN_STARTED,
+      id,
+      { method: 'POST', path: `/${id}/start` },
+      (target, project) => {
+        const refusal = testingRefusal(target, project);
+        if (refusal) throw refusal;
+        return {
+          scope: scopeOf(target),
+          authorizedUntil: project.engagementEndsAt,
+        };
+      },
+    );
+  }
+
+  /** Stopping needs no open target: it must stay possible when the rest is not. */
+  async cancel(actor: Principal, place: Place, id: string): Promise<ScanDto> {
+    await this.access.assertCanWrite(actor, place.projectId);
+    await findTarget(this.prisma, place);
+    return this.calls.audited(
+      this.event(place, AuditAction.SCAN_CANCELLED, id),
+      () =>
+        this.ai.call<ScanDto>('POST', addressOf(place, `/${id}/cancel`), {
+          projectId: place.projectId,
+        }),
+    );
+  }
+
   private async readable(principal: Principal, place: Place): Promise<void> {
     await this.access.assertCanRead(principal, place.projectId);
     await findTarget(this.prisma, place);
@@ -156,19 +216,10 @@ export class ScansService {
     request: { method: 'POST' | 'PATCH'; path: string; body?: ForwardedBody },
     authorise?: (target: Target, project: Project) => ForwardedBody,
   ): Promise<ScanDto> {
-    const { projectId, targetId } = place;
+    const { projectId } = place;
     await this.access.assertCanWrite(actor, projectId);
     return this.calls.audited(
-      {
-        action,
-        resourceType: 'scan',
-        resourceId: id,
-        projectId,
-        metadata: {
-          targetId,
-          ...(request.body && { changes: redacted(request.body) }),
-        },
-      },
+      this.event(place, action, id, request.body),
       async (tx) => {
         const { target, project } = await lockOpenTarget(tx, place);
         return this.ai.call<ScanDto>(
@@ -178,5 +229,20 @@ export class ScansService {
         );
       },
     );
+  }
+
+  private event(
+    { projectId, targetId }: Place,
+    action: AuditAction,
+    id: string,
+    changes?: ForwardedBody,
+  ): AuditEvent {
+    return {
+      action,
+      resourceType: 'scan',
+      resourceId: id,
+      projectId,
+      metadata: { targetId, ...(changes && { changes: redacted(changes) }) },
+    };
   }
 }

@@ -1,9 +1,9 @@
 import pytest
 from pydantic import SecretStr
 
-from app.ai.guardrails.redaction import redact_prompt
 from app.core.config import ConfigurationError, load_settings
 from app.core.credentials import CredentialCipher, CredentialError
+from app.core.redaction import redact_content
 from tests.support.environment import ENCRYPTION_KEY
 
 OTHER_KEY = "b3RoZXItdGVzdC1rZXktb2YtdGhpcnR5LXR3by1ieXQ="
@@ -44,10 +44,10 @@ def test_the_encryption_key_is_validated(monkeypatch, key):
     ],
 )
 def test_secrets_are_hidden(text, secret):
-    assert secret not in redact_prompt(text)
+    assert secret not in redact_content(text)
 
 
 def test_the_rest_of_the_evidence_stays():
     text = "GET https://shop.example/item?id=1' OR 1=1-- from 10.0.0.5 returned 500"
-    assert redact_prompt(text) == text
-    assert redact_prompt('{"password": "x", "user": "bob"}').endswith('"user": "bob"}')
+    assert redact_content(text) == text
+    assert redact_content('{"password": "x", "user": "bob"}').endswith('"user": "bob"}')

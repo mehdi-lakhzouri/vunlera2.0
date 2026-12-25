@@ -22,7 +22,8 @@ from app.integrations.zap.enums import (
 )
 
 _KEY_HEADER = "X-ZAP-API-Key"
-_MAX_RESPONSE_BYTES = 5 * 1_048_576
+# Everything a spider found comes in one answer.
+_MAX_RESPONSE_BYTES = 20 * 1_048_576
 _SCANNERS = {ZapRuleType.ACTIVE: "ascan", ZapRuleType.PASSIVE: "pscan"}
 
 # ZAP writes 0 or -1 for "none".
@@ -40,6 +41,11 @@ class ZapError(Exception):
 
 class ZapCallError(ZapError):
     """ZAP understood the call, and refused it."""
+
+    def __init__(self, code: str | None) -> None:
+        super().__init__(ZapCheckStatus.UNKNOWN_ERROR, "ZAP refused the operation.")
+        # Of the API of ZAP, such as `internal_error`.
+        self.code = code
 
 
 class _ConnectionClosedError(Exception):
@@ -114,12 +120,13 @@ def _refused() -> ZapError:
     return ZapError(ZapCheckStatus.AUTHENTICATION_FAILED, "ZAP refused the API key.")
 
 
-def _error_code(body: bytes) -> object:
+def _error_code(body: bytes) -> str | None:
     try:
         content: object = json.loads(body)
     except ValueError:
         return None
-    return cast("dict[str, Any]", content).get("code") if isinstance(content, dict) else None
+    code = cast("dict[str, Any]", content).get("code") if isinstance(content, dict) else None
+    return code if isinstance(code, str) else None
 
 
 class ZapClient:
@@ -262,9 +269,10 @@ class ZapClient:
         except _ConnectionClosedError:
             raise ZapError(ZapCheckStatus.UNREACHABLE, "ZAP closed the connection.") from None
         if status != 200:
-            if _error_code(body) == "bad_api_key":
+            code = _error_code(body)
+            if code == "bad_api_key":
                 raise _refused()
-            raise ZapCallError(ZapCheckStatus.UNKNOWN_ERROR, "ZAP refused the operation.")
+            raise ZapCallError(code)
         return body
 
     async def _request(self, method: str, path: str, **options: Any) -> tuple[int, bytes]:

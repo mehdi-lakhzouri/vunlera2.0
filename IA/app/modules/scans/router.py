@@ -1,4 +1,4 @@
-"""Scans of a target: prepared and validated here, executed by nothing yet.
+"""Scans of a target: prepared and validated here, executed by execution_router.py.
 
 backend-next checks the user, the project, the scope and the engagement before it calls.
 """
@@ -8,13 +8,14 @@ from typing import Annotated
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Query
-from sqlalchemy import delete
+from sqlalchemy import ColumnElement, delete
 
 from app.core.database import SessionDep, save
+from app.core.exceptions import conflict
 from app.core.resources import ResourcesDep
 from app.core.responses import ApiResponse, CountOut, success
 from app.core.security import CallerDep, ProjectDep
-from app.modules.scans import service
+from app.modules.scans import lifecycle, service
 from app.modules.scans.schemas import (
     PreviewIn,
     ScanIn,
@@ -40,6 +41,12 @@ def _place(
 
 
 PlaceDep = Annotated[Place, Depends(_place)]
+TargetFilter = Annotated[UUID | None, Query(alias="targetId", description="Null: all.")]
+
+
+def belonging_to(project_id: UUID, target_id: UUID | None) -> ColumnElement[bool]:
+    which = Scan.project_id == project_id
+    return which if target_id is None else which & (Scan.target_id == target_id)
 
 
 @router.get("/options", summary="Types, presets, limits, and what ZAP can do.")
@@ -56,13 +63,10 @@ async def preview(
 
 @router.delete("", summary="Erase the scans, before a permanent deletion.")
 async def purge(
-    session: SessionDep,
-    project_id: ProjectDep,
-    target_id: Annotated[UUID | None, Query(alias="targetId", description="Null: all.")] = None,
+    session: SessionDep, project_id: ProjectDep, target_id: TargetFilter = None
 ) -> ApiResponse[CountOut]:
-    which = Scan.project_id == project_id
-    if target_id is not None:
-        which &= Scan.target_id == target_id
+    """A worker that runs one of them notices, then stops and cleans ZAP."""
+    which = belonging_to(project_id, target_id)
     erased = await session.scalars(delete(Scan).where(which).returning(Scan.id))
     return success(CountOut(count=len(erased.all())))
 
@@ -71,6 +75,7 @@ async def purge(
 async def list_scans(
     query: Annotated[ScansQuery, Query()], session: SessionDep, place: PlaceDep
 ) -> ApiResponse[ScanPageOut]:
+    await lifecycle.close_lost(session)
     scans, total = await service.search(session, place, query)
     items = [ScanListItemOut.model_validate(scan) for scan in scans]
     return success(ScanPageOut(items=items, total=total))
@@ -94,7 +99,9 @@ async def create_scan(body: ScanIn, session: SessionDep, place: PlaceDep) -> Api
 
 @router.get("/{scan_id}", summary="One scan.")
 async def get_scan(scan_id: UUID, session: SessionDep, place: PlaceDep) -> ApiResponse[ScanOut]:
-    return success(ScanOut.model_validate(await service.find(session, place, scan_id)))
+    await lifecycle.close_lost(session)
+    scan = await service.find(session, place, scan_id, to_change=False)
+    return success(ScanOut.model_validate(scan))
 
 
 @router.patch("/{scan_id}", summary="Change a draft.")
@@ -118,7 +125,9 @@ async def validate_scan(
 @router.post("/{scan_id}/archive", summary="Put a scan away.")
 async def archive_scan(scan_id: UUID, session: SessionDep, place: PlaceDep) -> ApiResponse[ScanOut]:
     scan = await service.find(session, place, scan_id)
+    if scan.status in lifecycle.ACTIVE:
+        raise conflict("The scan is running. Cancel it first.")
     if scan.archived_at is None:
-        scan.archived_at = service.utc_now()
+        scan.archived_at = lifecycle.utc_now()
         service.touch(scan, place)
     return success(ScanOut.model_validate(scan))

@@ -39,6 +39,7 @@ from app.modules.auth_profiles.schemas import (
     configuration_adapter,
 )
 from app.modules.auth_profiles.tables import AuthProfile, AuthProfileTest
+from app.modules.scans.lifecycle import zap_is_taken
 
 # How long a test may wait for a worker and for ZAP.
 _AUTHORIZED_SECONDS = 120
@@ -233,6 +234,8 @@ async def create_test(
     if not (await check_transfer(method, zap, cipher, settings)).available:
         raise conflict("Check the connection and file transfer settings in ZAP.")
 
+    if await zap_is_taken(session):
+        raise conflict("ZAP runs a scan. Wait for its end.")
     await close_lost_tests(session, [profile.id])
     recent = AuthProfileTest.profile_id == profile.id
     if await session.scalar(

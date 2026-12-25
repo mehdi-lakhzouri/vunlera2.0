@@ -1,7 +1,14 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { AuthMethod } from '../../auth-profiles/dto/auth-profile.enums';
 import { ZapCapabilityName } from '../../zap/dto/zap.enums';
-import { ScanPreset, ScanStatus, ScanType } from './scan.enums';
+import {
+  ScanError,
+  ScanPreset,
+  ScanStatus,
+  ScanStep,
+  ScanType,
+} from './scan.enums';
+import { ScanSummaryDto } from './scan.results';
 import {
   AjaxSpiderDto,
   ClientSpiderDto,
@@ -102,11 +109,47 @@ export class ScanListItemDto {
   @ApiProperty({
     enum: ScanStatus,
     enumName: 'ScanStatus',
-    description: 'READY: validated, and no longer changes.',
+    description: 'READY: validated, and its configuration no longer changes.',
   })
   status!: ScanStatus;
   @ApiProperty(NULLABLE_ID) policyId!: string | null;
   @ApiProperty(NULLABLE_ID) authProfileId!: string | null;
+  @ApiProperty({
+    enum: ScanStep,
+    enumName: 'ScanStep',
+    nullable: true,
+    description: 'Null when the scan does not run.',
+  })
+  step!: ScanStep | null;
+  @ApiProperty({
+    ...INTEGER,
+    nullable: true,
+    description:
+      'Of the step, in percent, as ZAP estimates it. Null: unknown. 100 does not mean that everything was found.',
+  })
+  progress!: number | null;
+  @ApiProperty({
+    enum: ScanError,
+    enumName: 'ScanError',
+    nullable: true,
+    description: 'Why it failed, or did not end in time.',
+  })
+  error!: ScanError | null;
+  @ApiProperty({
+    type: ScanSummaryDto,
+    nullable: true,
+    description: 'Null until it runs.',
+  })
+  summary!: ScanSummaryDto | null;
+  @ApiProperty(NULLABLE_DATE) queuedAt!: string | null;
+  @ApiProperty(NULLABLE_DATE) startedAt!: string | null;
+  @ApiProperty(NULLABLE_DATE) finishedAt!: string | null;
+  @ApiProperty({
+    ...INTEGER,
+    nullable: true,
+    description: 'So far, for a running scan.',
+  })
+  durationSeconds!: number | null;
   @ApiProperty(NULLABLE_DATE) validatedAt!: string | null;
   @ApiProperty(NULLABLE_DATE) archivedAt!: string | null;
   @ApiProperty(NULLABLE_ID) createdBy!: string | null;
@@ -130,6 +173,8 @@ export class ScanDto extends ScanListItemDto {
   })
   configurationHash!: string | null;
   @ApiProperty(NULLABLE_ID) validatedBy!: string | null;
+  @ApiProperty(NULLABLE_ID) startedBy!: string | null;
+  @ApiProperty(NULLABLE_DATE) cancelRequestedAt!: string | null;
   @ApiProperty(NULLABLE_ID) updatedBy!: string | null;
 }
 
@@ -171,7 +216,9 @@ export class ScanLimitDto {
 export class ScanEngineDto {
   @ApiProperty({ enum: ZapCapabilityName, enumName: 'ZapCapabilityName' })
   engine!: ZapCapabilityName;
-  @ApiProperty({ description: 'In ZAP, says its last check.' })
+  @ApiProperty({
+    description: 'In ZAP, says its last check, and allowed here.',
+  })
   available!: boolean;
 }
 

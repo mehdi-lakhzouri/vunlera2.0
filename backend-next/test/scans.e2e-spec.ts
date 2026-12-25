@@ -120,13 +120,21 @@ describe('Scans (e2e)', () => {
 
   describe('access', () => {
     const ID = randomUUID();
-    const READS = ['', `/${ID}`];
+    const READS = [
+      '',
+      `/${ID}`,
+      `/${ID}/resources`,
+      `/${ID}/site-tree`,
+      `/${ID}/alerts`,
+    ];
     const WRITES: [string, string][] = [
       ['post', ''],
       ['post', '/preview'],
       ['patch', `/${ID}`],
       ['post', `/${ID}/validate`],
       ['post', `/${ID}/archive`],
+      ['post', `/${ID}/start`],
+      ['post', `/${ID}/cancel`],
     ];
     let scans: string;
     let ids: { projectId: string; targetId: string };
@@ -199,7 +207,7 @@ describe('Scans (e2e)', () => {
         archived: 'true',
         search: 'week',
       });
-      for (const bad of ['type=OTHER', 'status=RUNNING', 'archived=x']) {
+      for (const bad of ['type=OTHER', 'status=OTHER', 'archived=x']) {
         await reader.browser.get(`${scans}?${bad}`).expect(400);
       }
     });
@@ -274,6 +282,124 @@ describe('Scans (e2e)', () => {
       await admin.post(`${project}/archive`).expect(200);
       const closed = await owner.browser.post(scans).send(scanBody());
       expect(codeOf(closed.body)).toBe('PROJECT_ARCHIVED');
+    });
+  });
+
+  describe('runs', () => {
+    const ID = randomUUID();
+
+    it('starts with the approved scope and the end of the engagement', async () => {
+      const { projectId, targetId, project, scans } = await place();
+      const { engagementEndsAt } = dataOf<{ engagementEndsAt: string }>(
+        (await admin.get(project).expect(200)).body,
+      );
+      const res = await pentester.browser
+        .post(`${scans}/${ID}/start`)
+        .send({ scope: {}, authorizedUntil: inDays(900) });
+      expect(res.status).toBe(202);
+      expect(stub.calls.map(pathOf)).toEqual([
+        `POST /api/v1/scans/${ID}/start?targetId=${targetId}`,
+      ]);
+      expect(stub.calls[0].body).toEqual({
+        scope: { ...SCOPE, revision: 1, baseUrl: APP },
+        authorizedUntil: engagementEndsAt,
+      });
+      await pentester.browser.post(`${scans}/${ID}/cancel`).expect(200);
+      expect(await entries(projectId)).toMatchObject(
+        ['SCAN_STARTED', 'SCAN_CANCELLED'].map((action) => ({
+          action,
+          actorId: pentester.user.id,
+          resourceId: ID,
+          outcome: 'SUCCESS',
+          metadata: { targetId },
+        })),
+      );
+    });
+
+    it('does not start without an approved scope or out of the period', async () => {
+      const { project, target, scans } = await place();
+      await admin
+        .patch(project)
+        .send({
+          engagementStartsAt: inDays(-2),
+          engagementEndsAt: inDays(-1),
+        })
+        .expect(200);
+      stub.calls.length = 0;
+      const late = await owner.browser.post(`${scans}/${ID}/start`).expect(409);
+      expect(codeOf(late.body)).toBe('ENGAGEMENT_NOT_OPEN');
+      await owner.browser
+        .patch(target)
+        .send({ scope: { ...SCOPE, excludePaths: [] } })
+        .expect(200);
+      stub.calls.length = 0;
+      const res = await owner.browser.post(`${scans}/${ID}/start`).expect(409);
+      expect(codeOf(res.body)).toBe('TARGET_SCOPE_NOT_APPROVED');
+      expect(stub.calls).toEqual([]);
+    });
+
+    it('stops the scans when what allowed them changes', async () => {
+      const { project, target, targetId, scans } = await place();
+      const cancelled = () =>
+        stub.calls.map(pathOf).filter((call) => call.includes('/scans/cancel'));
+      const ofTarget = `POST /api/v1/scans/cancel?targetId=${targetId}`;
+      const steps: [() => PromiseLike<{ status: number }>, string[]][] = [
+        [() => owner.browser.patch(target).send({ name: 'Renamed' }), []],
+        [
+          () => owner.browser.patch(target).send({ environment: 'PRODUCTION' }),
+          [ofTarget],
+        ],
+        [() => owner.browser.post(`${target}/archive`), [ofTarget]],
+        [
+          () => admin.patch(project).send({ engagementEndsAt: inDays(3) }),
+          ['POST /api/v1/scans/cancel'],
+        ],
+        [() => admin.post(`${project}/archive`), ['POST /api/v1/scans/cancel']],
+      ];
+      for (const [step, expected] of steps) {
+        stub.calls.length = 0;
+        expect((await step()).status).toBe(200);
+        expect(cancelled()).toEqual(expected);
+      }
+      const closed = await owner.browser.post(`${scans}/${ID}/start`);
+      expect(codeOf(closed.body)).toBe('PROJECT_ARCHIVED');
+    });
+
+    it('can still be stopped on an archived target', async () => {
+      const { target, scans } = await place();
+      await owner.browser.post(`${target}/archive`).expect(200);
+      const start = await owner.browser.post(`${scans}/${ID}/start`);
+      expect(codeOf(start.body)).toBe('TARGET_ARCHIVED');
+      await owner.browser.post(`${scans}/${ID}/cancel`).expect(200);
+    });
+
+    it('forwards the filters of the results, and refuses the unknown ones', async () => {
+      const { scans } = await place();
+      const parent = `${APP}/a&risk=LOW`;
+      const asked: [string, object][] = [
+        ['alerts?risk=HIGH&confidence=LOW&pluginId=0&search=x', {}],
+        ['resources?source=CLIENT_SPIDER&search=x&page=2', {}],
+        [`site-tree?parent=${encodeURIComponent(parent)}`, { parent }],
+      ];
+      for (const [path, expected] of asked) {
+        stub.calls.length = 0;
+        await reader.browser.get(`${scans}/${ID}/${path}`).expect(200);
+        const wanted = new URL(path, APP).searchParams;
+        const { searchParams } = new URL(stub.calls[0].path, APP);
+        expect(Object.fromEntries(searchParams)).toMatchObject({
+          ...Object.fromEntries(wanted),
+          ...expected,
+        });
+      }
+      for (const bad of [
+        'alerts?risk=CRITICAL',
+        'alerts?confidence=x',
+        'alerts?pluginId=-1',
+        'resources?source=AJAX',
+        `site-tree?parent=${'x'.repeat(701)}`,
+      ]) {
+        await reader.browser.get(`${scans}/${ID}/${bad}`).expect(400);
+      }
     });
   });
 

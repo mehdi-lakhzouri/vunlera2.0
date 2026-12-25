@@ -19,7 +19,6 @@ from sqlalchemy.orm import joinedload
 from app.ai.enums import ModelType, ProfileName, UsageStatus
 from app.ai.errors import FALLBACK, RETRYABLE, LlmError, LlmErrorCode
 from app.ai.guardrails.limits import read_policy, reserve, settle
-from app.ai.guardrails.redaction import redact_prompt
 from app.ai.providers import client
 from app.ai.schemas.llm import (
     Capabilities,
@@ -34,6 +33,7 @@ from app.core.context import get_context, new_context
 from app.core.credentials import CredentialCipher, CredentialError
 from app.core.database import Database
 from app.core.logging import get_logger
+from app.core.redaction import redact_content
 
 logger = get_logger(__name__)
 
@@ -77,7 +77,7 @@ class _Plan:
     models: list[AiModel]
 
     def clean(self, text: str) -> str:
-        return redact_prompt(text) if self.policy.sensitive_data_redaction else text
+        return redact_content(text) if self.policy.sensitive_data_redaction else text
 
 
 def cost_usd(model: AiModel, usage: TokenUsage) -> Decimal:

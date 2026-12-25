@@ -212,7 +212,7 @@ export class TargetsService {
       }
       newScope = needsApproval;
     });
-    if (newScope) await this.aiCleanup.cancelTests(projectId, id);
+    if (newScope) await this.aiCleanup.cancelRuns(projectId, id);
     return this.get(actor, projectId, id);
   }
 
@@ -275,7 +275,7 @@ export class TargetsService {
         archivedAt: new Date(),
       });
     });
-    await this.aiCleanup.cancelTests(projectId, id);
+    await this.aiCleanup.cancelRuns(projectId, id);
     return this.get(actor, projectId, id);
   }
 
@@ -307,7 +307,7 @@ export class TargetsService {
         softDelete(actor.userId),
       ),
     );
-    await this.aiCleanup.cancelTests(projectId, id);
+    await this.aiCleanup.cancelRuns(projectId, id);
   }
 
   async restore(
