@@ -10,6 +10,7 @@ from app.core.config import Settings
 from app.core.credentials import CredentialCipher
 from app.integrations.zap.client import PolicyRule
 from app.integrations.zap.connection import open_zap
+from app.integrations.zap.session import OWN_PREFIX
 from app.integrations.zap.tables import ZapSettings
 
 
@@ -28,7 +29,12 @@ async def discover(row: ZapSettings, cipher: CredentialCipher, settings: Setting
             version=await zap.version(),
             add_ons={add_on.id: add_on.version for add_on in await zap.installed_add_ons()},
             # One after the other: ZAP loads each policy from its file.
-            policies={name: await zap.policy_rules(name) for name in await zap.policy_names()},
+            policies={
+                name: await zap.policy_rules(name)
+                for name in await zap.policy_names()
+                # That of a running scan, which goes away with it.
+                if not name.startswith(OWN_PREFIX)
+            },
         )
 
 

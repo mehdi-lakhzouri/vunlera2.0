@@ -9,7 +9,6 @@ gets back.
 """
 
 from collections.abc import Mapping
-from typing import Any
 
 from pydantic import BaseModel, ConfigDict
 
@@ -27,13 +26,32 @@ _SPIDER = {
     "LogoutAvoidance": "Boolean",
 }
 _CLIENT_SPIDER = {"MaxDuration": "Integer", "MaxChildren": "Integer"}
-_OPTIONS = {"spider": _SPIDER, "clientSpider": _CLIENT_SPIDER}
+_ACTIVE_SCAN = {
+    "MaxScanDurationInMins": "Integer",
+    "MaxRuleDurationInMins": "Integer",
+    "MaxAlertsPerRule": "Integer",
+    "ThreadPerHost": "Integer",
+    "HostPerScan": "Integer",
+    # Sums of flags: see active.py.
+    "TargetParamsInjectable": "Integer",
+    "TargetParamsEnabledRPC": "Integer",
+    "HandleAntiCSRFTokens": "Boolean",
+    "ScanHeadersAllRequests": "Boolean",
+    "ScanNullJsonValues": "Boolean",
+    "AddQueryParam": "Boolean",
+    "EncodeCookieValues": "Boolean",
+    "InjectPluginIdInHeader": "Boolean",
+}
+_OPTIONS = {"spider": _SPIDER, "clientSpider": _CLIENT_SPIDER, "ascan": _ACTIVE_SCAN}
 # The passive scanner names its views, its actions and their parameters otherwise.
 _PASSIVE = {
     "scanOnlyInScope": ("setScanOnlyInScope", "onlyInScope"),
     "maxAlertsPerRule": ("setMaxAlertsPerRule", "maxAlerts"),
     "maxBodySizeInBytes": ("setMaxBodySizeInBytes", "maxSize"),
 }
+# The outside server that some active rules make the application call.
+CALLBACKS = "oast.ActiveScanService"
+NO_CALLBACKS = "None"
 OFF = "OFF"
 
 
@@ -44,15 +62,34 @@ class RuleState(BaseModel):
     enabled: bool
 
 
+# Its name as an expression, its type and its address.
+type ExcludedParameter = tuple[str, str, str]
+
+
 class Borrowed(BaseModel):
-    """The values that ZAP had. Stored in `zap_settings.borrowed`."""
+    """The values that ZAP had, and what the scan adds. Stored in `zap_settings.borrowed`."""
 
     mode: str
     # Such as `spider.MaxDepth`.
     options: dict[str, str]
     rules: dict[int, RuleState]
-    # A client spider that may still run: unlike the other one, ZAP cannot stop them all.
+    excluded_parameters: list[ExcludedParameter] = []
+
+    # A client spider that may still run: unlike the other ones, ZAP cannot stop them all.
     client_scan: str | None = None
+    # A browser may still send requests once everything has stopped.
+    uses_browsers: bool = False
+    # What the scan creates, by name: see additions.py.
+    policy: str | None = None
+    rate_limit: str | None = None
+    script: str | None = None
+
+    @property
+    def attacks(self) -> bool:
+        return self.uses("ascan")
+
+    def uses(self, component: str) -> bool:
+        return any(option.startswith(f"{component}.") for option in self.options)
 
 
 async def _rules(zap: ZapSession) -> dict[int, RuleState]:
@@ -67,21 +104,43 @@ async def _rules(zap: ZapSession) -> dict[int, RuleState]:
         raise unreadable() from None
 
 
-async def read(zap: ZapSession, *, client_spider: bool) -> Borrowed:
-    """What a scan will change. Without its add-on, the client spider has no options."""
+async def excluded_parameters(zap: ZapSession) -> list[ExcludedParameter]:
+    try:
+        return [
+            (item["parameter"], str(item["type"]["id"]), item["url"])
+            for item in await zap.items("ascan", "excludedParams")
+        ]
+    except (KeyError, TypeError):
+        raise unreadable() from None
+
+
+async def read(
+    zap: ZapSession, *, client_spider: bool, active_scan: bool = False, callbacks: bool = False
+) -> Borrowed:
+    """What a scan will change. Without its add-on, a component has no options."""
+    components = {"spider": True, "clientSpider": client_spider, "ascan": active_scan}
     options = {
         f"{component}.{name}": await zap.text(component, f"option{name}")
-        for component, names in _OPTIONS.items()
-        if client_spider or component != "clientSpider"
-        for name in names
+        for component, wanted in components.items()
+        if wanted
+        for name in _OPTIONS[component]
     }
     options |= {f"pscan.{name}": await zap.text("pscan", name) for name in _PASSIVE}
-    return Borrowed(mode=await zap.text("core", "mode"), options=options, rules=await _rules(zap))
+    if callbacks:
+        options[CALLBACKS] = await zap.text("oast", "getActiveScanService") or NO_CALLBACKS
+    return Borrowed(
+        mode=await zap.text("core", "mode"),
+        options=options,
+        rules=await _rules(zap),
+        excluded_parameters=await excluded_parameters(zap) if active_scan else [],
+    )
 
 
 async def _set(zap: ZapSession, option: str, value: str) -> None:
     component, _, name = option.partition(".")
-    if component == "pscan":
+    if option == CALLBACKS:
+        await zap.action(component, "setActiveScanService", name=value)
+    elif component == "pscan":
         action, parameter = _PASSIVE[name]
         await zap.action(component, action, **{parameter: value})
     else:
@@ -119,6 +178,11 @@ async def give_back(zap: ZapSession, borrowed: Borrowed) -> bool:
     await set_rules(zap, borrowed.rules)
     await zap.action("pscan", "setEnabled", enabled="true")
     await set_mode(zap, borrowed.mode)
-    client_spider = any(name.startswith("clientSpider.") for name in borrowed.options)
-    now: dict[str, Any] = (await read(zap, client_spider=client_spider)).model_dump()
-    return now == borrowed.model_dump() | {"client_scan": None}
+    now = await read(
+        zap,
+        client_spider=borrowed.uses("clientSpider"),
+        active_scan=borrowed.attacks,
+        callbacks=borrowed.uses("oast"),
+    )
+    kept = {"mode", "options", "rules", "excluded_parameters"}
+    return now.model_dump(include=kept) == borrowed.model_dump(include=kept)

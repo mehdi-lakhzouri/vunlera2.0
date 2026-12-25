@@ -10,7 +10,7 @@
 
 from typing import Any, Protocol, cast
 
-from app.integrations.zap.session import ZapSession, unreadable
+from app.integrations.zap.session import Visitor, ZapSession, unreadable
 
 _STOPPED = 100
 
@@ -19,16 +19,12 @@ def _flag(value: bool) -> str:
     return str(value).lower()
 
 
-class Spider(Protocol):
-    async def start(self, url: str, context: str) -> str:
-        """The identifier of the scan in ZAP."""
-        ...
+class Work(Protocol):
+    """Something that ZAP does on its own, once started."""
 
     async def progress(self, scan: str) -> int | None:
         """A percentage. None: it stopped."""
         ...
-
-    async def stop(self, scan: str) -> None: ...
 
 
 class _Spider:
@@ -37,8 +33,9 @@ class _Spider:
     def __init__(self, zap: ZapSession) -> None:
         self._zap = zap
 
-    async def _start(self, **params: str) -> str:
-        scan = (await self._zap.action(self.component, "scan", **params)).get("scan")
+    async def _start(self, action: str = "scan", /, **params: str) -> str:
+        # ZAP names its answer after the call.
+        scan = (await self._zap.action(self.component, action, **params)).get(action)
         if not isinstance(scan, str) or not scan.isdigit():
             raise unreadable()
         return scan
@@ -46,9 +43,6 @@ class _Spider:
     async def progress(self, scan: str) -> int | None:
         percentage = await self._zap.number(self.component, "status", scanId=scan)
         return None if percentage >= _STOPPED else max(0, percentage)
-
-    async def stop(self, scan: str) -> None:
-        await self._zap.action(self.component, "stop", scanId=scan)
 
 
 class TraditionalSpider(_Spider):
@@ -60,13 +54,17 @@ class TraditionalSpider(_Spider):
         super().__init__(zap)
         self._max_children = max_children
 
-    async def start(self, url: str, context: str) -> str:
+    async def start(self, url: str, visitor: Visitor) -> str:
+        options = {
+            "url": url,
+            "maxChildren": str(self._max_children),
+            "recurse": "true",
+            "subtreeOnly": "false",
+        }
+        if visitor.user_id is None:
+            return await self._start(contextName=visitor.context, **options)
         return await self._start(
-            url=url,
-            contextName=context,
-            maxChildren=str(self._max_children),
-            recurse="true",
-            subtreeOnly="false",
+            "scanAsUser", contextId=visitor.context_id, userId=visitor.user_id, **options
         )
 
     async def results(self, scan: str) -> list[dict[str, Any]]:
@@ -84,6 +82,10 @@ class TraditionalSpider(_Spider):
 
 
 class ClientSpider(_Spider):
+    """As a user, it signs in by itself in each browser. ZAP only does it for the methods
+    that use a browser: with another one it says nothing, and explores as anybody.
+    """
+
     component = "clientSpider"
 
     def __init__(self, zap: ZapSession, *, browser: str, max_depth: int, browsers: int) -> None:
@@ -94,13 +96,15 @@ class ClientSpider(_Spider):
             "numberOfBrowsers": str(browsers),
         }
 
-    async def start(self, url: str, context: str) -> str:
+    async def start(self, url: str, visitor: Visitor) -> str:
+        user = {} if visitor.user is None else {"userName": visitor.user}
         return await self._start(
             url=url,
-            contextName=context,
+            contextName=visitor.context,
             subtreeOnly="false",
             # Blocks what is out of the scope. By default ZAP lets the browser load it.
             scopeCheck="STRICT",
             logoutAvoidance=_flag(True),
             **self._options,
+            **user,
         )

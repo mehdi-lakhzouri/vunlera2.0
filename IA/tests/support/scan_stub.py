@@ -12,6 +12,10 @@ from dataclasses import dataclass, field
 from typing import Any
 from urllib.parse import parse_qsl, urlsplit
 
+from tests.support import attack_stub
+from tests.support.attack_stub import ApiError, AttackStub
+from tests.support.user_stub import UserStub
+
 APP = "http://app.lab:3000"
 SECRET = "hunter2-session-0123456789abcdef"
 RULES = (10038, 10020, 10010)
@@ -29,14 +33,7 @@ OPTIONS = {
     "pscan.scanOnlyInScope": "false",
     "pscan.maxAlertsPerRule": "0",
     "pscan.maxBodySizeInBytes": "0",
-}
-
-
-class ApiError(Exception):
-    def __init__(self, code: str, status: int = 400) -> None:
-        super().__init__(code)
-        self.code = code
-        self.status = status
+} | attack_stub.OPTIONS
 
 
 def alert(rule: int = 10038, url: str = f"{APP}/", **fields: str) -> dict[str, str]:
@@ -52,6 +49,7 @@ def alert(rule: int = 10038, url: str = f"{APP}/", **fields: str) -> dict[str, s
         "url": url,
         "method": "GET",
         "param": "",
+        "attack": "",
         "evidence": "",
         "other": "",
         "description": "What ZAP says.",
@@ -60,7 +58,7 @@ def alert(rule: int = 10038, url: str = f"{APP}/", **fields: str) -> dict[str, s
 
 
 @dataclass
-class ScanStub:
+class ScanStub(AttackStub, UserStub):
     # The application, and the network of the laboratory
     pages: list[str] = field(
         default_factory=lambda: [f"{APP}/", f"{APP}/about", f"{APP}/api/items"]
@@ -199,7 +197,7 @@ class ScanStub:
         if not self.application_answers:
             raise ApiError("internal_error", 500)
         self._request(url)
-        return {"accessUrl": [{"responseHeader": "HTTP/1.1 200 OK"}]}
+        return {"accessUrl": [self._exchange(url)]}
 
     def _core_sites(self) -> Any:
         origins = {"://".join(urlsplit(url)[:2]) for url in self.messages}
@@ -248,6 +246,10 @@ class ScanStub:
 
     def _spider_scan(self, url: str, contextName: str, **_: str) -> Any:
         return {"scan": self._start("spider", url, contextName, self.pages)}
+
+    def _spider_scanAsUser(self, url: str, contextId: str, userId: str, **_: str) -> Any:
+        assert (contextId, userId) == ("2", "7")
+        return {"scanAsUser": self._start("spider", url, list(self.contexts)[-1], self.pages)}
 
     def _spider_status(self, scanId: str) -> Any:
         return self._status("spider", scanId)

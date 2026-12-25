@@ -1,0 +1,128 @@
+# ruff: noqa: ARG002, N802, N803 -- the names and the parameters are those of the ZAP API.
+"""A user of ZAP during a scan, and an application whose session may end at any time. A part
+of scan_stub.py. The sign-in itself is tested with sign_in_stub.py.
+"""
+
+from dataclasses import dataclass, field
+from typing import Any
+from urllib.parse import parse_qsl
+
+from tests.support.attack_stub import OK
+from tests.support.login_app import PASSWORD, PROOF, USERNAME
+
+ACCOUNT = "/account"
+_PAGE = "HTTP/1.1 200 OK\r\nContent-Type: text/html\r\n\r\n"
+
+
+@dataclass
+class UserStub:
+    # The application
+    account_page: str = f"<h1>{PROOF}</h1>"
+    proof_is_public: bool = False
+    # Path to the address where it sends the browser.
+    redirections: dict[str, str] = field(default_factory=dict[str, str])
+    # How many times it lets the user in. None: always.
+    accepted: int | None = None
+    signed_in: bool = False
+    # How many looks at the proof page before the session ends. None: it does not.
+    looks: int | None = None
+
+    # ZAP
+    user: dict[str, Any] = field(default_factory=dict[str, Any])
+    scripts: dict[str, str] = field(default_factory=dict[str, str])
+    files: dict[str, str] = field(default_factory=dict[str, str])
+    file_transfer: bool = True
+    # What else the browser requests while it signs in.
+    also_visits: list[str] = field(default_factory=list[str])
+
+    # Given by scan_stub.py
+    messages: list[str] = field(default_factory=list[str])
+
+    def _exchange(self, url: str, *, signed_in: bool = False) -> dict[str, str]:
+        header, body = _PAGE, "<form><input name='password'></form>"
+        for path, location in self.redirections.items():
+            if url.endswith(path):
+                header, body = f"HTTP/1.1 302 Found\r\nLocation: {location}\r\n\r\n", ""
+        if url.endswith(ACCOUNT) and (signed_in or self.proof_is_public):
+            body = self.account_page
+        request = f"GET {url} HTTP/1.1\r\nHost: app.lab:3000\r\n\r\n"
+        return {"requestHeader": request, "responseHeader": header, "responseBody": body}
+
+    def _core_messages(self, baseurl: str, start: str, count: str) -> Any:
+        first = int(start) - 1
+        return {"messages": [self._exchange(u) for u in self.messages[first : first + int(count)]]}
+
+    # The context and its user
+
+    def _sessionManagement_setSessionManagementMethod(self, **method: str) -> Any:
+        self.user = {"session": method["methodName"]}
+        return OK
+
+    def _authentication_setAuthenticationMethod(self, **method: str) -> Any:
+        self.user["method"] = method["authMethodName"]
+        self.user["config"] = dict(parse_qsl(method["authMethodConfigParams"]))
+        return OK
+
+    def _authentication_setLoggedInIndicator(self, **indicator: str) -> Any:
+        text = indicator["loggedInIndicatorRegex"]
+        self.user["indicator"] = text.removeprefix("\\Q").removesuffix("\\E")
+        return OK
+
+    def _context_setContextCheckingStrategy(self, **strategy: str) -> Any:
+        self.user["poll"] = strategy["pollUrl"]
+        return OK
+
+    def _users_newUser(self, contextId: str, name: str) -> Any:
+        self.user["name"] = name
+        return {"userId": "7"}
+
+    def _users_setAuthenticationCredentials(self, **params: str) -> Any:
+        self.user |= dict(parse_qsl(params["authCredentialsConfigParams"]))
+        return OK
+
+    def _users_setUserEnabled(self, **_: str) -> Any:
+        return OK
+
+    def _users_setCookie(self, **cookie: str) -> Any:
+        self.signed_in = True
+        return OK
+
+    def _users_authenticateAsUser(self, **_: str) -> Any:
+        """Always OK, as the real one."""
+        self.messages += [self.user["config"].get("loginUrl", "http://app.lab:3000/login")]
+        self.messages += self.also_visits
+        known = (self.user["username"], self.user["password"]) == (USERNAME, PASSWORD)
+        if known and self.accepted != 0:
+            self.signed_in = True
+            self.accepted = None if self.accepted is None else self.accepted - 1
+        return OK
+
+    def _users_pollAsUser(self, contextId: str, userId: str) -> Any:
+        url = self.user["poll"]
+        if url.endswith("/logout"):
+            self.signed_in = False
+        if self.looks is not None:
+            self.looks -= 1
+            self.signed_in = self.signed_in and self.looks >= 0
+        self.messages.append(url)
+        found = self._exchange(url, signed_in=self.signed_in)
+        return found | {
+            "pollSuccessful": str(self.user["indicator"] in found["responseBody"]).lower()
+        }
+
+    # The scripts
+
+    def _core_fileDownload(self, fileName: str) -> Any:
+        return {"code": "illegal_parameter" if self.file_transfer else "bad_other"}
+
+    def _core_fileUpload(self, fileName: str, fileContents: str) -> Any:
+        self.files[fileName] = fileContents
+        return {"Uploaded": f"/scripts/{fileName}"}
+
+    def _script_load(self, scriptName: str, fileName: str, **_: str) -> Any:
+        self.scripts[scriptName] = self.files[fileName.removeprefix("/scripts/")]
+        return OK
+
+    def _script_remove(self, scriptName: str) -> Any:
+        del self.scripts[scriptName]
+        return OK
