@@ -779,287 +779,6 @@ export interface paths {
         patch: operations["ProjectsController_updateMember_v1"];
         trace?: never;
     };
-    "/api/v1/projects/{projectId}/targets/{targetId}/auth-profiles": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Search the profiles of a target, by name. */
-        get: operations["AuthProfilesController_list_v1"];
-        put?: never;
-        /**
-         * Describe how ZAP signs in.
-         * @description Nothing is sent to the application. The addresses must be in the scope of the target.
-         */
-        post: operations["AuthProfilesController_create_v1"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/projects/{projectId}/targets/{targetId}/auth-profiles/capabilities": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Which methods can be tested, and what is missing.
-         * @description From the last check of ZAP. A profile can always be written.
-         */
-        get: operations["AuthProfilesController_capabilities_v1"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/projects/{projectId}/targets/{targetId}/auth-profiles/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** One profile, without its credentials. */
-        get: operations["AuthProfilesController_get_v1"];
-        put?: never;
-        post?: never;
-        /** Delete a profile. Can be restored. Stops its test. ADMIN only. */
-        delete: operations["AuthProfilesController_remove_v1"];
-        options?: never;
-        head?: never;
-        /**
-         * Change the given fields.
-         * @description configuration and verification are replaced whole, and need a new test. Another login address or hint forgets the script of the AI.
-         */
-        patch: operations["AuthProfilesController_update_v1"];
-        trace?: never;
-    };
-    "/api/v1/projects/{projectId}/targets/{targetId}/auth-profiles/{id}/credentials": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        /**
-         * Replace the credentials.
-         * @description Encrypted, and never returned.
-         */
-        put: operations["AuthProfilesController_replaceCredentials_v1"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/projects/{projectId}/targets/{targetId}/auth-profiles/{id}/duplicate": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Copy the settings, without the credentials or the script. */
-        post: operations["AuthProfilesController_duplicate_v1"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/projects/{projectId}/targets/{targetId}/auth-profiles/{id}/enable": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Use a disabled profile again. */
-        post: operations["AuthProfilesController_enable_v1"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/projects/{projectId}/targets/{targetId}/auth-profiles/{id}/disable": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Keep the profile without using it. Stops its test. */
-        post: operations["AuthProfilesController_disable_v1"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/projects/{projectId}/targets/{targetId}/auth-profiles/{id}/archive": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Put the profile away, read-only. Stops its test. */
-        post: operations["AuthProfilesController_archive_v1"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/projects/{projectId}/targets/{targetId}/auth-profiles/{id}/unarchive": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Take the profile out of the archive. */
-        post: operations["AuthProfilesController_unarchive_v1"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/projects/{projectId}/targets/{targetId}/auth-profiles/{id}/restore": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Restore a deleted profile. ADMIN only. */
-        post: operations["AuthProfilesController_restore_v1"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/projects/{projectId}/targets/{targetId}/auth-profiles/{id}/script": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** The script written by the AI, to review it. */
-        get: operations["AuthProfilesController_script_v1"];
-        put?: never;
-        post?: never;
-        /** Forget the script. The next test asks the AI again. */
-        delete: operations["AuthProfilesController_removeScript_v1"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/projects/{projectId}/targets/{targetId}/auth-profiles/{id}/script/approve": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Replay the script that was read from now on, without AI.
-         * @description CONFLICT when it is no longer that one.
-         */
-        post: operations["AuthProfilesController_approveScript_v1"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/projects/{projectId}/targets/{targetId}/auth-profiles/{id}/tests": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** History of the tests, newest first. */
-        get: operations["AuthProfilesController_tests_v1"];
-        put?: never;
-        /**
-         * Sign in once with ZAP, to check the profile.
-         * @description Answers at once: follow the test. Needs an approved scope, an open testing period and a connected ZAP instance. Five per profile in 15 minutes.
-         */
-        post: operations["AuthProfilesController_startTest_v1"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/projects/{projectId}/targets/{targetId}/auth-profiles/{id}/tests/{testId}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Progress and result of a test. */
-        get: operations["AuthProfilesController_test_v1"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/projects/{projectId}/targets/{targetId}/auth-profiles/{id}/tests/{testId}/cancel": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Stop a test.
-         * @description At once while it waits, otherwise between two steps: a sign-in that has started ends first.
-         */
-        post: operations["AuthProfilesController_cancelTest_v1"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v1/ai/status": {
         parameters: {
             query?: never;
@@ -1831,6 +1550,511 @@ export interface paths {
          * @description Compares what is stored: the policy, the catalog of rules and the last checks of ZAP. Does not call ZAP.
          */
         get: operations["ZapPoliciesController_compatibility_v1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{projectId}/targets/{targetId}/auth-profiles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Search the profiles of a target, by name. */
+        get: operations["AuthProfilesController_list_v1"];
+        put?: never;
+        /**
+         * Describe how ZAP signs in.
+         * @description Nothing is sent to the application. The addresses must be in the scope of the target.
+         */
+        post: operations["AuthProfilesController_create_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{projectId}/targets/{targetId}/auth-profiles/capabilities": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Which methods can be tested, and what is missing.
+         * @description From the last check of ZAP. A profile can always be written.
+         */
+        get: operations["AuthProfilesController_capabilities_v1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{projectId}/targets/{targetId}/auth-profiles/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One profile, without its credentials. */
+        get: operations["AuthProfilesController_get_v1"];
+        put?: never;
+        post?: never;
+        /** Delete a profile. Can be restored. Stops its test. ADMIN only. */
+        delete: operations["AuthProfilesController_remove_v1"];
+        options?: never;
+        head?: never;
+        /**
+         * Change the given fields.
+         * @description configuration and verification are replaced whole, and need a new test. Another login address or hint forgets the script of the AI.
+         */
+        patch: operations["AuthProfilesController_update_v1"];
+        trace?: never;
+    };
+    "/api/v1/projects/{projectId}/targets/{targetId}/auth-profiles/{id}/credentials": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Replace the credentials.
+         * @description Encrypted, and never returned.
+         */
+        put: operations["AuthProfilesController_replaceCredentials_v1"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{projectId}/targets/{targetId}/auth-profiles/{id}/duplicate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Copy the settings, without the credentials or the script. */
+        post: operations["AuthProfilesController_duplicate_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{projectId}/targets/{targetId}/auth-profiles/{id}/enable": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Use a disabled profile again. */
+        post: operations["AuthProfilesController_enable_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{projectId}/targets/{targetId}/auth-profiles/{id}/disable": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Keep the profile without using it. Stops its test. */
+        post: operations["AuthProfilesController_disable_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{projectId}/targets/{targetId}/auth-profiles/{id}/archive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Put the profile away, read-only. Stops its test. */
+        post: operations["AuthProfilesController_archive_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{projectId}/targets/{targetId}/auth-profiles/{id}/unarchive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Take the profile out of the archive. */
+        post: operations["AuthProfilesController_unarchive_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{projectId}/targets/{targetId}/auth-profiles/{id}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Restore a deleted profile. ADMIN only. */
+        post: operations["AuthProfilesController_restore_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{projectId}/targets/{targetId}/auth-profiles/{id}/script": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The script written by the AI, to review it. */
+        get: operations["AuthProfilesController_script_v1"];
+        put?: never;
+        post?: never;
+        /** Forget the script. The next test asks the AI again. */
+        delete: operations["AuthProfilesController_removeScript_v1"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{projectId}/targets/{targetId}/auth-profiles/{id}/script/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Replay the script that was read from now on, without AI.
+         * @description CONFLICT when it is no longer that one.
+         */
+        post: operations["AuthProfilesController_approveScript_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{projectId}/targets/{targetId}/auth-profiles/{id}/tests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** History of the tests, newest first. */
+        get: operations["AuthProfilesController_tests_v1"];
+        put?: never;
+        /**
+         * Sign in once with ZAP, to check the profile.
+         * @description Answers at once: follow the test. Needs an approved scope, an open testing period and a connected ZAP instance. Five per profile in 15 minutes.
+         */
+        post: operations["AuthProfilesController_startTest_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{projectId}/targets/{targetId}/auth-profiles/{id}/tests/{testId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Progress and result of a test. */
+        get: operations["AuthProfilesController_test_v1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{projectId}/targets/{targetId}/auth-profiles/{id}/tests/{testId}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Stop a test.
+         * @description At once while it waits, otherwise between two steps: a sign-in that has started ends first.
+         */
+        post: operations["AuthProfilesController_cancelTest_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/scan-options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Types, presets, limits, and which engines ZAP has. */
+        get: operations["ScanOptionsController_options_v1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/scans": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Search the scans of every project that the user can open.
+         * @description Another project or target gives an empty list.
+         */
+        get: operations["ScanSearchController_search_v1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{projectId}/targets/{targetId}/scans": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Search the scans of a target, newest first. */
+        get: operations["ScansController_list_v1"];
+        put?: never;
+        /** Save a draft. Nothing is sent to ZAP. */
+        post: operations["ScansController_create_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{projectId}/targets/{targetId}/scans/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * The effective configuration, and what prevents its validation.
+         * @description Saves nothing.
+         */
+        post: operations["ScansController_preview_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{projectId}/targets/{targetId}/scans/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One scan and its configuration. */
+        get: operations["ScansController_get_v1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Change a draft. CONFLICT once it is validated. */
+        patch: operations["ScansController_update_v1"];
+        trace?: never;
+    };
+    "/api/v1/projects/{projectId}/targets/{targetId}/scans/{id}/validate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Freeze the configuration of a draft.
+         * @description Needs an approved scope and an open testing period. Starts nothing.
+         */
+        post: operations["ScansController_validate_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{projectId}/targets/{targetId}/scans/{id}/archive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Put a scan away, read-only. Not while it runs. */
+        post: operations["ScansController_archive_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{projectId}/targets/{targetId}/scans/{id}/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Run a validated scan, once.
+         * @description Answers at once: read the scan again to follow it. Needs an approved scope, an open testing period and a free ZAP.
+         */
+        post: operations["ScanRunsController_start_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{projectId}/targets/{targetId}/scans/{id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Stop a scan. What it found is kept.
+         * @description CANCEL_REQUESTED until ZAP confirms that it stopped. Can be sent again.
+         */
+        post: operations["ScanRunsController_cancel_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{projectId}/targets/{targetId}/scans/{id}/resources": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What the spiders found, inside the scope. */
+        get: operations["ScanRunsController_resources_v1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{projectId}/targets/{targetId}/scans/{id}/site-tree": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One level of the tree of the resources. */
+        get: operations["ScanRunsController_siteTree_v1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{projectId}/targets/{targetId}/scans/{id}/alerts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What ZAP reported, the most serious first.
+         * @description As ZAP gave it: nobody has reviewed these alerts.
+         */
+        get: operations["ScanRunsController_alerts_v1"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3525,11 +3749,11 @@ export interface components {
             pagination?: components["schemas"]["PaginationMeta"];
         };
         /** @enum {string} */
-        AuditAction: "LOGIN_SUCCESS" | "LOGIN_FAILED" | "ACCOUNT_LOCKED" | "LOGOUT" | "SESSION_REVOKED" | "SESSION_TERMINATED" | "REAUTHENTICATED" | "REAUTHENTICATION_FAILED" | "ACCESS_DENIED" | "MFA_ENABLED" | "MFA_DISABLED" | "MFA_FAILED" | "MFA_RESET" | "MFA_BACKUP_CODES_REGENERATED" | "PASSKEY_ADDED" | "PASSKEY_REMOVED" | "EMAIL_VERIFIED" | "EMAIL_CHANGE_REQUESTED" | "EMAIL_CHANGED" | "PASSWORD_CHANGED" | "PASSWORD_RESET_REQUESTED" | "PASSWORD_RESET" | "ACCOUNT_CREATED" | "ACCOUNT_UPDATED" | "ACCOUNT_SUSPENDED" | "ACCOUNT_REACTIVATED" | "ACCOUNT_DELETED" | "ACCOUNT_RESTORED" | "ACCOUNT_PERMANENTLY_DELETED" | "ROLE_CHANGED" | "SECURITY_POLICY_UPDATED" | "INVITATION_CREATED" | "INVITATION_RESENT" | "INVITATION_REVOKED" | "INVITATION_ACCEPTED" | "INVITATION_REFUSED" | "INVITATION_DELIVERY_FAILED" | "PROJECT_CREATED" | "PROJECT_UPDATED" | "PROJECT_OWNER_CHANGED" | "PROJECT_ARCHIVED" | "PROJECT_UNARCHIVED" | "PROJECT_DELETED" | "PROJECT_RESTORED" | "PROJECT_PERMANENTLY_DELETED" | "PROJECT_MEMBER_ADDED" | "PROJECT_MEMBER_ROLE_CHANGED" | "PROJECT_MEMBER_REMOVED" | "TARGET_CREATED" | "TARGET_UPDATED" | "TARGET_SCOPE_APPROVED" | "TARGET_ARCHIVED" | "TARGET_UNARCHIVED" | "TARGET_DELETED" | "TARGET_RESTORED" | "TARGET_PERMANENTLY_DELETED" | "AI_PROVIDER_CREATED" | "AI_PROVIDER_UPDATED" | "AI_PROVIDER_TESTED" | "AI_MODEL_CREATED" | "AI_MODEL_UPDATED" | "AI_PROFILE_UPDATED" | "AI_POLICY_UPDATED" | "ZAP_SETTINGS_UPDATED" | "ZAP_API_KEY_REPLACED" | "ZAP_ENABLED" | "ZAP_DISABLED" | "ZAP_CONNECTION_TESTED" | "ZAP_RULES_SYNCED" | "ZAP_POLICIES_SYNCED" | "AUTH_PROFILE_CREATED" | "AUTH_PROFILE_DUPLICATED" | "AUTH_PROFILE_UPDATED" | "AUTH_PROFILE_CREDENTIALS_REPLACED" | "AUTH_PROFILE_ENABLED" | "AUTH_PROFILE_DISABLED" | "AUTH_PROFILE_ARCHIVED" | "AUTH_PROFILE_UNARCHIVED" | "AUTH_PROFILE_DELETED" | "AUTH_PROFILE_RESTORED" | "AUTH_SCRIPT_APPROVED" | "AUTH_SCRIPT_REMOVED" | "AUTH_TEST_STARTED" | "AUTH_TEST_CANCELLED";
+        AuditAction: "LOGIN_SUCCESS" | "LOGIN_FAILED" | "ACCOUNT_LOCKED" | "LOGOUT" | "SESSION_REVOKED" | "SESSION_TERMINATED" | "REAUTHENTICATED" | "REAUTHENTICATION_FAILED" | "ACCESS_DENIED" | "MFA_ENABLED" | "MFA_DISABLED" | "MFA_FAILED" | "MFA_RESET" | "MFA_BACKUP_CODES_REGENERATED" | "PASSKEY_ADDED" | "PASSKEY_REMOVED" | "EMAIL_VERIFIED" | "EMAIL_CHANGE_REQUESTED" | "EMAIL_CHANGED" | "PASSWORD_CHANGED" | "PASSWORD_RESET_REQUESTED" | "PASSWORD_RESET" | "ACCOUNT_CREATED" | "ACCOUNT_UPDATED" | "ACCOUNT_SUSPENDED" | "ACCOUNT_REACTIVATED" | "ACCOUNT_DELETED" | "ACCOUNT_RESTORED" | "ACCOUNT_PERMANENTLY_DELETED" | "ROLE_CHANGED" | "SECURITY_POLICY_UPDATED" | "INVITATION_CREATED" | "INVITATION_RESENT" | "INVITATION_REVOKED" | "INVITATION_ACCEPTED" | "INVITATION_REFUSED" | "INVITATION_DELIVERY_FAILED" | "PROJECT_CREATED" | "PROJECT_UPDATED" | "PROJECT_OWNER_CHANGED" | "PROJECT_ARCHIVED" | "PROJECT_UNARCHIVED" | "PROJECT_DELETED" | "PROJECT_RESTORED" | "PROJECT_PERMANENTLY_DELETED" | "PROJECT_MEMBER_ADDED" | "PROJECT_MEMBER_ROLE_CHANGED" | "PROJECT_MEMBER_REMOVED" | "TARGET_CREATED" | "TARGET_UPDATED" | "TARGET_SCOPE_APPROVED" | "TARGET_ARCHIVED" | "TARGET_UNARCHIVED" | "TARGET_DELETED" | "TARGET_RESTORED" | "TARGET_PERMANENTLY_DELETED" | "AI_PROVIDER_CREATED" | "AI_PROVIDER_UPDATED" | "AI_PROVIDER_TESTED" | "AI_MODEL_CREATED" | "AI_MODEL_UPDATED" | "AI_PROFILE_UPDATED" | "AI_POLICY_UPDATED" | "ZAP_SETTINGS_UPDATED" | "ZAP_API_KEY_REPLACED" | "ZAP_ENABLED" | "ZAP_DISABLED" | "ZAP_CONNECTION_TESTED" | "ZAP_RULES_SYNCED" | "ZAP_POLICIES_SYNCED" | "AUTH_PROFILE_CREATED" | "AUTH_PROFILE_DUPLICATED" | "AUTH_PROFILE_UPDATED" | "AUTH_PROFILE_CREDENTIALS_REPLACED" | "AUTH_PROFILE_ENABLED" | "AUTH_PROFILE_DISABLED" | "AUTH_PROFILE_ARCHIVED" | "AUTH_PROFILE_UNARCHIVED" | "AUTH_PROFILE_DELETED" | "AUTH_PROFILE_RESTORED" | "AUTH_SCRIPT_APPROVED" | "AUTH_SCRIPT_REMOVED" | "AUTH_TEST_STARTED" | "AUTH_TEST_CANCELLED" | "SCAN_CREATED" | "SCAN_UPDATED" | "SCAN_VALIDATED" | "SCAN_ARCHIVED" | "SCAN_STARTED" | "SCAN_CANCELLED";
         /** @enum {string} */
         AuditOutcome: "SUCCESS" | "FAILURE" | "DENIED";
         /** @enum {string} */
-        AuditResource: "auth" | "session" | "user" | "route" | "invitation" | "project" | "target" | "security_policy" | "ai_provider" | "ai_model" | "ai_profile" | "ai_policy" | "zap_settings" | "zap_rules" | "zap_policies" | "auth_profile";
+        AuditResource: "auth" | "session" | "user" | "route" | "invitation" | "project" | "target" | "security_policy" | "ai_provider" | "ai_model" | "ai_profile" | "ai_policy" | "zap_settings" | "zap_rules" | "zap_policies" | "auth_profile" | "scan";
         /** @enum {string} */
         GlobalRole: "ADMIN" | "PENTESTER" | "VIEWER";
         AuditLogDto: {
@@ -4050,335 +4274,6 @@ export interface components {
         UpdateMemberDto: {
             /** @description A global VIEWER can only be a VIEWER. */
             role: components["schemas"]["ProjectRole"];
-        };
-        BrowserAuthConfigurationDto: {
-            /**
-             * @description discriminator enum property added by openapi-typescript
-             * @enum {string}
-             */
-            method: "BROWSER";
-            /** @example https://shop.example.com/login */
-            loginUrl: string;
-            /**
-             * @description Seconds left to the page to appear.
-             * @default 5
-             */
-            waitSeconds: number;
-        };
-        HttpAuthConfigurationDto: {
-            /**
-             * @description Basic, Digest or NTLM: the server says which. (enum property replaced by openapi-typescript)
-             * @enum {string}
-             */
-            method: "HTTP";
-            /**
-             * @description Empty: any.
-             * @default
-             */
-            realm: string;
-        };
-        FormAuthConfigurationDto: {
-            /**
-             * @description discriminator enum property added by openapi-typescript
-             * @enum {string}
-             */
-            method: "FORM";
-            loginUrl: string;
-            /**
-             * @description Holds {%username%} and {%password%}, never the real ones.
-             * @default username={%username%}&password={%password%}
-             */
-            requestBody: string;
-        };
-        JsonAuthConfigurationDto: {
-            /**
-             * @description discriminator enum property added by openapi-typescript
-             * @enum {string}
-             */
-            method: "JSON";
-            loginUrl: string;
-            /**
-             * @description Holds {%username%} and {%password%}, never the real ones.
-             * @default {"username": "{%username%}", "password": "{%password%}"}
-             */
-            requestBody: string;
-            /** @description Where the answer holds the token, such as data.token. Null: the session is held by cookies. */
-            tokenPath?: string | null;
-            /** @default Authorization */
-            tokenHeader: string;
-            /** @default Bearer */
-            tokenPrefix: string;
-        };
-        ManualAuthConfigurationDto: {
-            /**
-             * @description Uses the cookies of a session that a person opened. (enum property replaced by openapi-typescript)
-             * @enum {string}
-             */
-            method: "MANUAL";
-        };
-        AiAuthConfigurationDto: {
-            /**
-             * @description discriminator enum property added by openapi-typescript
-             * @enum {string}
-             */
-            method: "AI_ASSISTED";
-            loginUrl: string;
-            /**
-             * @description Seconds left to the page to appear.
-             * @default 5
-             */
-            waitSeconds: number;
-            /**
-             * @description Sent to the model of ZAP. It must hold no credential.
-             * @default
-             */
-            hint: string;
-        };
-        /** @enum {string} */
-        AuthMethod: "BROWSER" | "HTTP" | "FORM" | "JSON" | "MANUAL" | "AI_ASSISTED";
-        AuthVerificationDto: {
-            /**
-             * @description A page that needs an account.
-             * @example https://shop.example.com/account
-             */
-            proofUrl: string;
-            /**
-             * @description Only visible there once signed in.
-             * @example My orders
-             */
-            loggedInText: string;
-            /** @description Its presence means that nobody is signed in. */
-            loggedOutText: string | null;
-            /** @description Tells that it is the expected account, such as its name. */
-            identityText: string | null;
-            /** @description Closes the session after a test. A GET address, which the scope may exclude: only its host is checked. */
-            logoutUrl: string | null;
-        };
-        /**
-         * @description About the configuration: no session stays open. STALE: the profile, the scope or ZAP changed since the last test, or it is 30 days old.
-         * @enum {string}
-         */
-        AuthProfileStatus: "NOT_TESTED" | "TESTING" | "VERIFIED" | "FAILED" | "INCONCLUSIVE" | "STALE" | "DISABLED";
-        /** @enum {string} */
-        AuthScriptStatus: "PENDING_APPROVAL" | "APPROVED";
-        AuthScriptSummaryDto: {
-            status: components["schemas"]["AuthScriptStatus"];
-            /** @description SHA-256. */
-            hash: string;
-            /** Format: date-time */
-            generatedAt: string;
-            /** Format: date-time */
-            approvedAt: string | null;
-            /** Format: uuid */
-            approvedBy: string | null;
-        };
-        /**
-         * @description How the execution went. What it found is the verdict.
-         * @enum {string}
-         */
-        AuthTestStatus: "QUEUED" | "RUNNING" | "SUCCEEDED" | "FAILED" | "CANCELLED" | "TIMED_OUT";
-        /** @enum {string} */
-        AuthTestStep: "PREPARING" | "CHECKING_ANONYMOUS" | "SIGNING_IN" | "VERIFYING";
-        /** @enum {string} */
-        AuthTestVerdict: "VERIFIED" | "FAILED" | "INCONCLUSIVE";
-        /**
-         * @description Why there is no verdict, or why it is not VERIFIED.
-         * @enum {string}
-         */
-        AuthTestReason: "LOGIN_FAILED" | "IDENTITY_MISMATCH" | "CHALLENGE" | "OUT_OF_SCOPE" | "PROOF_IS_PUBLIC" | "PREVIOUS_SESSION_ACTIVE" | "NOT_ALLOWED" | "AUTHORIZATION_EXPIRED" | "CREDENTIALS_UNREADABLE" | "ZAP_BUSY" | "ZAP_IN_USE" | "ZAP_ERROR" | "TARGET_UNREACHABLE" | "AI_UNAVAILABLE" | "SCRIPT_REFUSED" | "WORKER_LOST" | "TIMED_OUT" | "INTERNAL_ERROR";
-        AuthPageObservationDto: {
-            /** @example 200 */
-            status: number;
-            loggedInText: boolean;
-            /** @description Null: not configured. */
-            loggedOutText: boolean | null;
-            /** @description Null: not configured. */
-            identityText: boolean | null;
-        };
-        AuthTestObservationsDto: {
-            anonymous: components["schemas"]["AuthPageObservationDto"] | null;
-            authenticated: components["schemas"]["AuthPageObservationDto"] | null;
-            /** @description Reached by ZAP although they are outside the scope. */
-            outOfScopeOrigins: string[];
-            usedAi: boolean;
-            /** @description Of the application. Null: no logout address, or not signed in. */
-            sessionClosed: boolean | null;
-            /** @description False: the next test cleans ZAP. */
-            zapCleaned: boolean;
-        };
-        AuthTestDto: {
-            /** Format: uuid */
-            id: string;
-            /** Format: uuid */
-            profileId: string;
-            profileRevision: number;
-            scopeRevision: number;
-            /** @description How the execution went. What it found is the verdict. */
-            status: components["schemas"]["AuthTestStatus"];
-            step: components["schemas"]["AuthTestStep"] | null;
-            verdict: components["schemas"]["AuthTestVerdict"] | null;
-            /** @description Why there is no verdict, or why it is not VERIFIED. */
-            reason: components["schemas"]["AuthTestReason"] | null;
-            observations: components["schemas"]["AuthTestObservationsDto"] | null;
-            /** Format: date-time */
-            cancelRequestedAt: string | null;
-            /** Format: uuid */
-            requestedBy: string | null;
-            /** Format: date-time */
-            createdAt: string;
-            /** Format: date-time */
-            startedAt: string | null;
-            /** Format: date-time */
-            finishedAt: string | null;
-        };
-        AuthProfileDto: {
-            /** Format: uuid */
-            id: string;
-            /** Format: uuid */
-            projectId: string;
-            /** Format: uuid */
-            targetId: string;
-            name: string;
-            role: string;
-            testIdentity: string;
-            method: components["schemas"]["AuthMethod"];
-            configuration: components["schemas"]["BrowserAuthConfigurationDto"] | components["schemas"]["HttpAuthConfigurationDto"] | components["schemas"]["FormAuthConfigurationDto"] | components["schemas"]["JsonAuthConfigurationDto"] | components["schemas"]["ManualAuthConfigurationDto"] | components["schemas"]["AiAuthConfigurationDto"];
-            verification: components["schemas"]["AuthVerificationDto"];
-            /** @description Raised by a new configuration, proof or credential. */
-            revision: number;
-            /** @description About the configuration: no session stays open. STALE: the profile, the scope or ZAP changed since the last test, or it is 30 days old. */
-            status: components["schemas"]["AuthProfileStatus"];
-            /**
-             * Format: date-time
-             * @description Of the last VERIFIED test, even if stale.
-             */
-            verifiedAt: string | null;
-            hasCredentials: boolean;
-            /** Format: date-time */
-            credentialsUpdatedAt: string | null;
-            /** @description Written by the AI of ZAP. Only used again once approved. */
-            script: components["schemas"]["AuthScriptSummaryDto"] | null;
-            lastTest: components["schemas"]["AuthTestDto"] | null;
-            enabled: boolean;
-            /** Format: date-time */
-            archivedAt: string | null;
-            /** Format: date-time */
-            deletedAt: string | null;
-            /** Format: uuid */
-            createdBy: string | null;
-            /** Format: uuid */
-            updatedBy: string | null;
-            /** Format: date-time */
-            createdAt: string;
-            /** Format: date-time */
-            updatedAt: string;
-        };
-        /** @enum {string} */
-        AuthProfileState: "ACTIVE" | "ARCHIVED" | "DELETED";
-        AuthVerificationInput: {
-            /**
-             * @description A page that needs an account.
-             * @example https://shop.example.com/account
-             */
-            proofUrl: string;
-            /**
-             * @description Only visible there once signed in.
-             * @example My orders
-             */
-            loggedInText: string;
-            /** @description Its presence means that nobody is signed in. */
-            loggedOutText?: string | null;
-            /** @description Tells that it is the expected account, such as its name. */
-            identityText?: string | null;
-            /** @description Closes the session after a test. A GET address, which the scope may exclude: only its host is checked. */
-            logoutUrl?: string | null;
-        };
-        AuthCookieDto: {
-            /** @example SESSIONID */
-            name: string;
-            /** Format: password */
-            value: string;
-        };
-        AuthCredentialsDto: {
-            /**
-             * Format: password
-             * @description With the password, for every method but MANUAL.
-             */
-            username?: string;
-            /** Format: password */
-            password?: string;
-            /** @description For MANUAL only. */
-            cookies?: components["schemas"]["AuthCookieDto"][];
-            /**
-             * @description Must be true: the caller states that this account only exists for tests.
-             * @enum {boolean}
-             */
-            dedicatedAccount: true;
-        };
-        CreateAuthProfileDto: {
-            /** @example Customer */
-            name: string;
-            /**
-             * @description Its role in the application.
-             * @example customer
-             */
-            role: string;
-            /**
-             * @description Whose account it is. Visible to those who see the profile.
-             * @example Alice, test account
-             */
-            testIdentity: string;
-            configuration: components["schemas"]["BrowserAuthConfigurationDto"] | components["schemas"]["HttpAuthConfigurationDto"] | components["schemas"]["FormAuthConfigurationDto"] | components["schemas"]["JsonAuthConfigurationDto"] | components["schemas"]["ManualAuthConfigurationDto"] | components["schemas"]["AiAuthConfigurationDto"];
-            verification: components["schemas"]["AuthVerificationInput"];
-            /** @description Encrypted, and never returned. Needed before a test. */
-            credentials?: components["schemas"]["AuthCredentialsDto"];
-        };
-        /**
-         * @description Common to every method.
-         * @enum {string}
-         */
-        AuthBlocker: "ZAP_NOT_READY" | "MISSING_ADD_ONS" | "SCRIPT_TRANSFER_DISABLED";
-        AuthMethodDto: {
-            method: components["schemas"]["AuthMethod"];
-            /** @description It can be tested now. */
-            available: boolean;
-            /** @description Of ZAP. Always empty except for ADMIN. */
-            missingAddOns: string[];
-            blockers: components["schemas"]["AuthBlocker"][];
-        };
-        AuthCapabilitiesDto: {
-            /** @description Common to every method. */
-            blockers: components["schemas"]["AuthBlocker"][];
-            methods: components["schemas"]["AuthMethodDto"][];
-        };
-        UpdateAuthProfileDto: {
-            /** @example Customer */
-            name?: string;
-            role?: string;
-            testIdentity?: string;
-            configuration?: components["schemas"]["BrowserAuthConfigurationDto"] | components["schemas"]["HttpAuthConfigurationDto"] | components["schemas"]["FormAuthConfigurationDto"] | components["schemas"]["JsonAuthConfigurationDto"] | components["schemas"]["ManualAuthConfigurationDto"] | components["schemas"]["AiAuthConfigurationDto"];
-            verification?: components["schemas"]["AuthVerificationInput"];
-        };
-        DuplicateAuthProfileDto: {
-            /** @example Customer */
-            name: string;
-        };
-        AuthScriptDto: {
-            status: components["schemas"]["AuthScriptStatus"];
-            /** @description SHA-256. */
-            hash: string;
-            /** Format: date-time */
-            generatedAt: string;
-            /** Format: date-time */
-            approvedAt: string | null;
-            /** Format: uuid */
-            approvedBy: string | null;
-            /** @description Zest, a JSON format. It holds no credential. */
-            content: string;
-        };
-        ApproveAuthScriptDto: {
-            /** @description Of the script that was read. */
-            hash: string;
         };
         /**
          * @description Of the last check. Null: not checked since the settings changed.
@@ -5343,6 +5238,842 @@ export interface components {
             policiesSyncedAt: string | null;
             /** Format: date-time */
             rulesSyncedAt: string | null;
+        };
+        BrowserAuthConfigurationDto: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            method: "BROWSER";
+            /** @example https://shop.example.com/login */
+            loginUrl: string;
+            /**
+             * @description Seconds left to the page to appear.
+             * @default 5
+             */
+            waitSeconds: number;
+        };
+        HttpAuthConfigurationDto: {
+            /**
+             * @description Basic, Digest or NTLM: the server says which. (enum property replaced by openapi-typescript)
+             * @enum {string}
+             */
+            method: "HTTP";
+            /**
+             * @description Empty: any.
+             * @default
+             */
+            realm: string;
+        };
+        FormAuthConfigurationDto: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            method: "FORM";
+            loginUrl: string;
+            /**
+             * @description Holds {%username%} and {%password%}, never the real ones.
+             * @default username={%username%}&password={%password%}
+             */
+            requestBody: string;
+        };
+        JsonAuthConfigurationDto: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            method: "JSON";
+            loginUrl: string;
+            /**
+             * @description Holds {%username%} and {%password%}, never the real ones.
+             * @default {"username": "{%username%}", "password": "{%password%}"}
+             */
+            requestBody: string;
+            /** @description Where the answer holds the token, such as data.token. Null: the session is held by cookies. */
+            tokenPath?: string | null;
+            /** @default Authorization */
+            tokenHeader: string;
+            /** @default Bearer */
+            tokenPrefix: string;
+        };
+        ManualAuthConfigurationDto: {
+            /**
+             * @description Uses the cookies of a session that a person opened. (enum property replaced by openapi-typescript)
+             * @enum {string}
+             */
+            method: "MANUAL";
+        };
+        AiAuthConfigurationDto: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            method: "AI_ASSISTED";
+            loginUrl: string;
+            /**
+             * @description Seconds left to the page to appear.
+             * @default 5
+             */
+            waitSeconds: number;
+            /**
+             * @description Sent to the model of ZAP. It must hold no credential.
+             * @default
+             */
+            hint: string;
+        };
+        /** @enum {string} */
+        AuthMethod: "BROWSER" | "HTTP" | "FORM" | "JSON" | "MANUAL" | "AI_ASSISTED";
+        AuthVerificationDto: {
+            /**
+             * @description A page that needs an account.
+             * @example https://shop.example.com/account
+             */
+            proofUrl: string;
+            /**
+             * @description Only visible there once signed in.
+             * @example My orders
+             */
+            loggedInText: string;
+            /** @description Its presence means that nobody is signed in. */
+            loggedOutText: string | null;
+            /** @description Tells that it is the expected account, such as its name. */
+            identityText: string | null;
+            /** @description Closes the session after a test. A GET address, which the scope may exclude: only its host is checked. */
+            logoutUrl: string | null;
+        };
+        /**
+         * @description About the configuration: no session stays open. STALE: the profile, the scope or ZAP changed since the last test, or it is 30 days old.
+         * @enum {string}
+         */
+        AuthProfileStatus: "NOT_TESTED" | "TESTING" | "VERIFIED" | "FAILED" | "INCONCLUSIVE" | "STALE" | "DISABLED";
+        /** @enum {string} */
+        AuthScriptStatus: "PENDING_APPROVAL" | "APPROVED";
+        AuthScriptSummaryDto: {
+            status: components["schemas"]["AuthScriptStatus"];
+            /** @description SHA-256. */
+            hash: string;
+            /** Format: date-time */
+            generatedAt: string;
+            /** Format: date-time */
+            approvedAt: string | null;
+            /** Format: uuid */
+            approvedBy: string | null;
+        };
+        /**
+         * @description How the execution went. What it found is the verdict.
+         * @enum {string}
+         */
+        AuthTestStatus: "QUEUED" | "RUNNING" | "SUCCEEDED" | "FAILED" | "CANCELLED" | "TIMED_OUT";
+        /** @enum {string} */
+        AuthTestStep: "PREPARING" | "CHECKING_ANONYMOUS" | "SIGNING_IN" | "VERIFYING";
+        /** @enum {string} */
+        AuthTestVerdict: "VERIFIED" | "FAILED" | "INCONCLUSIVE";
+        /**
+         * @description Why there is no verdict, or why it is not VERIFIED.
+         * @enum {string}
+         */
+        AuthTestReason: "LOGIN_FAILED" | "IDENTITY_MISMATCH" | "CHALLENGE" | "OUT_OF_SCOPE" | "PROOF_IS_PUBLIC" | "PREVIOUS_SESSION_ACTIVE" | "NOT_ALLOWED" | "AUTHORIZATION_EXPIRED" | "CREDENTIALS_UNREADABLE" | "ZAP_BUSY" | "ZAP_IN_USE" | "ZAP_ERROR" | "TARGET_UNREACHABLE" | "AI_UNAVAILABLE" | "SCRIPT_REFUSED" | "WORKER_LOST" | "TIMED_OUT" | "INTERNAL_ERROR";
+        AuthPageObservationDto: {
+            /** @example 200 */
+            status: number;
+            loggedInText: boolean;
+            /** @description Null: not configured. */
+            loggedOutText: boolean | null;
+            /** @description Null: not configured. */
+            identityText: boolean | null;
+        };
+        AuthTestObservationsDto: {
+            anonymous: components["schemas"]["AuthPageObservationDto"] | null;
+            authenticated: components["schemas"]["AuthPageObservationDto"] | null;
+            /** @description Reached by ZAP although they are outside the scope. */
+            outOfScopeOrigins: string[];
+            usedAi: boolean;
+            /** @description Of the application. Null: no logout address, or not signed in. */
+            sessionClosed: boolean | null;
+            /** @description False: the next test cleans ZAP. */
+            zapCleaned: boolean;
+        };
+        AuthTestDto: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            profileId: string;
+            profileRevision: number;
+            scopeRevision: number;
+            /** @description How the execution went. What it found is the verdict. */
+            status: components["schemas"]["AuthTestStatus"];
+            step: components["schemas"]["AuthTestStep"] | null;
+            verdict: components["schemas"]["AuthTestVerdict"] | null;
+            /** @description Why there is no verdict, or why it is not VERIFIED. */
+            reason: components["schemas"]["AuthTestReason"] | null;
+            observations: components["schemas"]["AuthTestObservationsDto"] | null;
+            /** Format: date-time */
+            cancelRequestedAt: string | null;
+            /** Format: uuid */
+            requestedBy: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            startedAt: string | null;
+            /** Format: date-time */
+            finishedAt: string | null;
+        };
+        AuthProfileDto: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            projectId: string;
+            /** Format: uuid */
+            targetId: string;
+            name: string;
+            role: string;
+            testIdentity: string;
+            method: components["schemas"]["AuthMethod"];
+            configuration: components["schemas"]["BrowserAuthConfigurationDto"] | components["schemas"]["HttpAuthConfigurationDto"] | components["schemas"]["FormAuthConfigurationDto"] | components["schemas"]["JsonAuthConfigurationDto"] | components["schemas"]["ManualAuthConfigurationDto"] | components["schemas"]["AiAuthConfigurationDto"];
+            verification: components["schemas"]["AuthVerificationDto"];
+            /** @description Raised by a new configuration, proof or credential. */
+            revision: number;
+            /** @description About the configuration: no session stays open. STALE: the profile, the scope or ZAP changed since the last test, or it is 30 days old. */
+            status: components["schemas"]["AuthProfileStatus"];
+            /**
+             * Format: date-time
+             * @description Of the last VERIFIED test, even if stale.
+             */
+            verifiedAt: string | null;
+            hasCredentials: boolean;
+            /** Format: date-time */
+            credentialsUpdatedAt: string | null;
+            /** @description Written by the AI of ZAP. Only used again once approved. */
+            script: components["schemas"]["AuthScriptSummaryDto"] | null;
+            lastTest: components["schemas"]["AuthTestDto"] | null;
+            enabled: boolean;
+            /** Format: date-time */
+            archivedAt: string | null;
+            /** Format: date-time */
+            deletedAt: string | null;
+            /** Format: uuid */
+            createdBy: string | null;
+            /** Format: uuid */
+            updatedBy: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        /** @enum {string} */
+        AuthProfileState: "ACTIVE" | "ARCHIVED" | "DELETED";
+        AuthVerificationInput: {
+            /**
+             * @description A page that needs an account.
+             * @example https://shop.example.com/account
+             */
+            proofUrl: string;
+            /**
+             * @description Only visible there once signed in.
+             * @example My orders
+             */
+            loggedInText: string;
+            /** @description Its presence means that nobody is signed in. */
+            loggedOutText?: string | null;
+            /** @description Tells that it is the expected account, such as its name. */
+            identityText?: string | null;
+            /** @description Closes the session after a test. A GET address, which the scope may exclude: only its host is checked. */
+            logoutUrl?: string | null;
+        };
+        AuthCookieDto: {
+            /** @example SESSIONID */
+            name: string;
+            /** Format: password */
+            value: string;
+        };
+        AuthCredentialsDto: {
+            /**
+             * Format: password
+             * @description With the password, for every method but MANUAL.
+             */
+            username?: string;
+            /** Format: password */
+            password?: string;
+            /** @description For MANUAL only. */
+            cookies?: components["schemas"]["AuthCookieDto"][];
+            /**
+             * @description Must be true: the caller states that this account only exists for tests.
+             * @enum {boolean}
+             */
+            dedicatedAccount: true;
+        };
+        CreateAuthProfileDto: {
+            /** @example Customer */
+            name: string;
+            /**
+             * @description Its role in the application.
+             * @example customer
+             */
+            role: string;
+            /**
+             * @description Whose account it is. Visible to those who see the profile.
+             * @example Alice, test account
+             */
+            testIdentity: string;
+            configuration: components["schemas"]["BrowserAuthConfigurationDto"] | components["schemas"]["HttpAuthConfigurationDto"] | components["schemas"]["FormAuthConfigurationDto"] | components["schemas"]["JsonAuthConfigurationDto"] | components["schemas"]["ManualAuthConfigurationDto"] | components["schemas"]["AiAuthConfigurationDto"];
+            verification: components["schemas"]["AuthVerificationInput"];
+            /** @description Encrypted, and never returned. Needed before a test. */
+            credentials?: components["schemas"]["AuthCredentialsDto"];
+        };
+        /**
+         * @description Common to every method.
+         * @enum {string}
+         */
+        AuthBlocker: "ZAP_NOT_READY" | "MISSING_ADD_ONS" | "SCRIPT_TRANSFER_DISABLED";
+        AuthMethodDto: {
+            method: components["schemas"]["AuthMethod"];
+            /** @description It can be tested now. */
+            available: boolean;
+            /** @description Of ZAP. Always empty except for ADMIN. */
+            missingAddOns: string[];
+            blockers: components["schemas"]["AuthBlocker"][];
+        };
+        AuthCapabilitiesDto: {
+            /** @description Common to every method. */
+            blockers: components["schemas"]["AuthBlocker"][];
+            methods: components["schemas"]["AuthMethodDto"][];
+        };
+        UpdateAuthProfileDto: {
+            /** @example Customer */
+            name?: string;
+            role?: string;
+            testIdentity?: string;
+            configuration?: components["schemas"]["BrowserAuthConfigurationDto"] | components["schemas"]["HttpAuthConfigurationDto"] | components["schemas"]["FormAuthConfigurationDto"] | components["schemas"]["JsonAuthConfigurationDto"] | components["schemas"]["ManualAuthConfigurationDto"] | components["schemas"]["AiAuthConfigurationDto"];
+            verification?: components["schemas"]["AuthVerificationInput"];
+        };
+        DuplicateAuthProfileDto: {
+            /** @example Customer */
+            name: string;
+        };
+        AuthScriptDto: {
+            status: components["schemas"]["AuthScriptStatus"];
+            /** @description SHA-256. */
+            hash: string;
+            /** Format: date-time */
+            generatedAt: string;
+            /** Format: date-time */
+            approvedAt: string | null;
+            /** Format: uuid */
+            approvedBy: string | null;
+            /** @description Zest, a JSON format. It holds no credential. */
+            content: string;
+        };
+        ApproveAuthScriptDto: {
+            /** @description Of the script that was read. */
+            hash: string;
+        };
+        /** @enum {string} */
+        ScanType: "DISCOVERY" | "BASELINE" | "ACTIVE" | "FULL";
+        ScanTypeOptionDto: {
+            type: components["schemas"]["ScanType"];
+            browserSpiders: boolean;
+            passiveScan: boolean;
+            /** @description It needs a policy. */
+            activeScan: boolean;
+            /** @description False: only a draft can be saved for now. */
+            canBeValidated: boolean;
+        };
+        /** @enum {string} */
+        ScanPreset: "FAST" | "BALANCED" | "CUSTOM";
+        TraditionalSpiderDto: {
+            enabled: boolean;
+            maxDurationMinutes: number;
+            maxDepth: number;
+            /** @description Pages below one page. */
+            maxChildren: number;
+            threadCount: number;
+            /** @description Larger pages are skipped. */
+            maxParseSizeBytes: number;
+        };
+        ClientSpiderDto: {
+            enabled: boolean;
+            /** @enum {string} */
+            browser: "firefox-headless";
+            maxDurationMinutes: number;
+            maxDepth: number;
+            /** @description Pages below one page. */
+            maxChildren: number;
+            /** @description Windows opened together. */
+            browserCount: number;
+        };
+        AjaxSpiderDto: {
+            /** @description Kept for compatibility: off by default. */
+            enabled: boolean;
+            /** @enum {string} */
+            browser: "firefox-headless";
+            maxDurationMinutes: number;
+            maxDepth: number;
+            /** @description Different pages to reach. */
+            maxStates: number;
+            /** @description Windows opened together. */
+            browserCount: number;
+        };
+        PassiveRuleDto: {
+            /** @description In the catalog of rules. */
+            pluginId: number;
+            /**
+             * @description OFF: the rule does not run.
+             * @enum {string}
+             */
+            alertThreshold: "OFF" | "LOW" | "MEDIUM" | "HIGH";
+        };
+        PassiveScanDto: {
+            /**
+             * @description Of every rule that is not in rules. LOW reports more.
+             * @enum {string}
+             */
+            alertThreshold: "LOW" | "MEDIUM" | "HIGH";
+            maxAlertsPerRule: number;
+            maxBodySizeBytes: number;
+            /** @description For the analysis to end, once the spiders have. */
+            maxWaitMinutes: number;
+            /** @description The exceptions. */
+            rules: components["schemas"]["PassiveRuleDto"][];
+        };
+        ScanSettingsDto: {
+            traditionalSpider: components["schemas"]["TraditionalSpiderDto"];
+            clientSpider: components["schemas"]["ClientSpiderDto"];
+            ajaxSpider: components["schemas"]["AjaxSpiderDto"];
+            passiveScan: components["schemas"]["PassiveScanDto"];
+        };
+        ScanPresetOptionDto: {
+            preset: components["schemas"]["ScanPreset"];
+            /** @description Where the customization starts, for CUSTOM. */
+            settings: components["schemas"]["ScanSettingsDto"];
+        };
+        ScanLimitDto: {
+            /** @example traditionalSpider.maxDepth */
+            field: string;
+            minimum: number;
+            maximum: number;
+        };
+        ScanEngineDto: {
+            engine: components["schemas"]["ZapCapabilityName"];
+            /** @description In ZAP, says its last check, and allowed here. */
+            available: boolean;
+        };
+        ScanOptionsDto: {
+            types: components["schemas"]["ScanTypeOptionDto"][];
+            presets: components["schemas"]["ScanPresetOptionDto"][];
+            limits: components["schemas"]["ScanLimitDto"][];
+            engines: components["schemas"]["ScanEngineDto"][];
+        };
+        /**
+         * @description READY: validated, and its configuration no longer changes.
+         * @enum {string}
+         */
+        ScanStatus: "DRAFT" | "READY" | "QUEUED" | "RUNNING" | "CANCEL_REQUESTED" | "COMPLETED" | "FAILED" | "CANCELLED" | "TIMEOUT";
+        /**
+         * @description Null when the scan does not run.
+         * @enum {string}
+         */
+        ScanStep: "PREPARING" | "TRADITIONAL_SPIDER" | "CLIENT_SPIDER" | "PASSIVE_SCAN" | "COLLECTING" | "CLEANING";
+        /**
+         * @description Why it failed, or did not end in time.
+         * @enum {string}
+         */
+        ScanError: "CONFIGURATION_ALTERED" | "NOT_ALLOWED" | "ZAP_BUSY" | "ZAP_IN_USE" | "ZAP_NOT_CLEAN" | "TARGET_UNREACHABLE" | "AUTHORIZATION_EXPIRED" | "BROWSER_UNAVAILABLE" | "OUT_OF_SCOPE" | "ANALYSIS_UNFINISHED" | "STOP_NOT_CONFIRMED" | "ZAP_ERROR" | "WORKER_LOST" | "INTERNAL_ERROR";
+        ScanAlertCountsDto: {
+            high: number;
+            medium: number;
+            low: number;
+            informational: number;
+        };
+        /** @enum {string} */
+        ScanWarning: "TRADITIONAL_SPIDER_TIME_LIMIT" | "CLIENT_SPIDER_TIME_LIMIT" | "EXCLUDED_PATH_REACHED" | "RESULTS_TRUNCATED" | "RESULTS_NOT_COLLECTED" | "ZAP_NOT_CLEANED";
+        ScanSummaryDto: {
+            /** @description Different addresses kept. Null until the end. */
+            resources: number | null;
+            /** @description Requests made through ZAP. */
+            messages: number | null;
+            /** @description By severity. Null: nothing was analysed. */
+            alerts: components["schemas"]["ScanAlertCountsDto"] | null;
+            /** @description Messages that ZAP has not analysed. Null: unknown. */
+            pendingAnalysis: number | null;
+            /** @description False: every step ended. It does not prove that the application was fully covered. */
+            partial: boolean;
+            warnings: components["schemas"]["ScanWarning"][];
+        };
+        ScanSearchItemDto: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            projectId: string;
+            /** Format: uuid */
+            targetId: string;
+            name: string;
+            type: components["schemas"]["ScanType"];
+            preset: components["schemas"]["ScanPreset"];
+            /** @description READY: validated, and its configuration no longer changes. */
+            status: components["schemas"]["ScanStatus"];
+            /** Format: uuid */
+            policyId: string | null;
+            /** Format: uuid */
+            authProfileId: string | null;
+            /** @description Null when the scan does not run. */
+            step: components["schemas"]["ScanStep"] | null;
+            /** @description Of the step, in percent, as ZAP estimates it. Null: unknown. 100 does not mean that everything was found. */
+            progress: number | null;
+            /** @description Why it failed, or did not end in time. */
+            error: components["schemas"]["ScanError"] | null;
+            /** @description Null until it runs. */
+            summary: components["schemas"]["ScanSummaryDto"] | null;
+            /** Format: date-time */
+            queuedAt: string | null;
+            /** Format: date-time */
+            startedAt: string | null;
+            /** Format: date-time */
+            finishedAt: string | null;
+            /** @description So far, for a running scan. */
+            durationSeconds: number | null;
+            /** Format: date-time */
+            validatedAt: string | null;
+            /** Format: date-time */
+            archivedAt: string | null;
+            /** Format: uuid */
+            createdBy: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+            projectName: string;
+            targetName: string;
+            /** @description Null: a deleted account. */
+            creator: components["schemas"]["UserRef"] | null;
+            /** @description Whether the user may change or run the scans of this target. */
+            canEdit: boolean;
+        };
+        ScanListItemDto: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            projectId: string;
+            /** Format: uuid */
+            targetId: string;
+            name: string;
+            type: components["schemas"]["ScanType"];
+            preset: components["schemas"]["ScanPreset"];
+            /** @description READY: validated, and its configuration no longer changes. */
+            status: components["schemas"]["ScanStatus"];
+            /** Format: uuid */
+            policyId: string | null;
+            /** Format: uuid */
+            authProfileId: string | null;
+            /** @description Null when the scan does not run. */
+            step: components["schemas"]["ScanStep"] | null;
+            /** @description Of the step, in percent, as ZAP estimates it. Null: unknown. 100 does not mean that everything was found. */
+            progress: number | null;
+            /** @description Why it failed, or did not end in time. */
+            error: components["schemas"]["ScanError"] | null;
+            /** @description Null until it runs. */
+            summary: components["schemas"]["ScanSummaryDto"] | null;
+            /** Format: date-time */
+            queuedAt: string | null;
+            /** Format: date-time */
+            startedAt: string | null;
+            /** Format: date-time */
+            finishedAt: string | null;
+            /** @description So far, for a running scan. */
+            durationSeconds: number | null;
+            /** Format: date-time */
+            validatedAt: string | null;
+            /** Format: date-time */
+            archivedAt: string | null;
+            /** Format: uuid */
+            createdBy: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        ScanScopeDto: {
+            revision: number;
+            baseUrl: string;
+            allowedOrigins: string[];
+            includePaths: string[];
+            excludePaths: string[];
+        };
+        ScanPolicyReferenceDto: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            /** @description Of the policy when the scan was validated. */
+            configurationHash: string;
+        };
+        ScanProfileReferenceDto: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            method: components["schemas"]["AuthMethod"];
+            revision: number;
+        };
+        ScanSafeguardsDto: {
+            /** @enum {boolean} */
+            onlyInScope: true;
+            /** @enum {string} */
+            scopeCheck: "STRICT";
+            /** @description Always false. */
+            submitForms: boolean;
+            /** @enum {boolean} */
+            avoidLogout: true;
+        };
+        EffectiveScanConfigurationDto: {
+            /** @enum {integer} */
+            version: 1;
+            type: components["schemas"]["ScanType"];
+            preset: components["schemas"]["ScanPreset"];
+            scope: components["schemas"]["ScanScopeDto"];
+            traditionalSpider: components["schemas"]["TraditionalSpiderDto"];
+            /** @description Null: not for this type. */
+            clientSpider: components["schemas"]["ClientSpiderDto"] | null;
+            /** @description Null: not for this type. */
+            ajaxSpider: components["schemas"]["AjaxSpiderDto"] | null;
+            /** @description Null: not for this type. */
+            passiveScan: components["schemas"]["PassiveScanDto"] | null;
+            activePolicy: components["schemas"]["ScanPolicyReferenceDto"] | null;
+            /** @description Null: anonymous. */
+            authentication: components["schemas"]["ScanProfileReferenceDto"] | null;
+            safeguards: components["schemas"]["ScanSafeguardsDto"];
+            /** @description Of the ZAP it was checked against. */
+            zapVersion: string | null;
+        };
+        ScanDto: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            projectId: string;
+            /** Format: uuid */
+            targetId: string;
+            name: string;
+            type: components["schemas"]["ScanType"];
+            preset: components["schemas"]["ScanPreset"];
+            /** @description READY: validated, and its configuration no longer changes. */
+            status: components["schemas"]["ScanStatus"];
+            /** Format: uuid */
+            policyId: string | null;
+            /** Format: uuid */
+            authProfileId: string | null;
+            /** @description Null when the scan does not run. */
+            step: components["schemas"]["ScanStep"] | null;
+            /** @description Of the step, in percent, as ZAP estimates it. Null: unknown. 100 does not mean that everything was found. */
+            progress: number | null;
+            /** @description Why it failed, or did not end in time. */
+            error: components["schemas"]["ScanError"] | null;
+            /** @description Null until it runs. */
+            summary: components["schemas"]["ScanSummaryDto"] | null;
+            /** Format: date-time */
+            queuedAt: string | null;
+            /** Format: date-time */
+            startedAt: string | null;
+            /** Format: date-time */
+            finishedAt: string | null;
+            /** @description So far, for a running scan. */
+            durationSeconds: number | null;
+            /** Format: date-time */
+            validatedAt: string | null;
+            /** Format: date-time */
+            archivedAt: string | null;
+            /** Format: uuid */
+            createdBy: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+            customization: components["schemas"]["ScanSettingsDto"] | null;
+            /** @description Null until the validation, and never changed after it. */
+            effectiveConfiguration: components["schemas"]["EffectiveScanConfigurationDto"] | null;
+            /** @description SHA-256 of the effective configuration. */
+            configurationHash: string | null;
+            /** Format: uuid */
+            validatedBy: string | null;
+            /** Format: uuid */
+            startedBy: string | null;
+            /** Format: date-time */
+            cancelRequestedAt: string | null;
+            /** Format: uuid */
+            updatedBy: string | null;
+        };
+        TraditionalSpiderInput: {
+            enabled?: boolean;
+            maxDurationMinutes?: number;
+            maxDepth?: number;
+            /** @description Pages below one page. */
+            maxChildren?: number;
+            threadCount?: number;
+            /** @description Larger pages are skipped. */
+            maxParseSizeBytes?: number;
+        };
+        ClientSpiderInput: {
+            enabled?: boolean;
+            /** @enum {string} */
+            browser?: "firefox-headless";
+            maxDurationMinutes?: number;
+            maxDepth?: number;
+            /** @description Pages below one page. */
+            maxChildren?: number;
+            /** @description Windows opened together. */
+            browserCount?: number;
+        };
+        AjaxSpiderInput: {
+            /** @description Kept for compatibility: off by default. */
+            enabled?: boolean;
+            /** @enum {string} */
+            browser?: "firefox-headless";
+            maxDurationMinutes?: number;
+            maxDepth?: number;
+            /** @description Different pages to reach. */
+            maxStates?: number;
+            /** @description Windows opened together. */
+            browserCount?: number;
+        };
+        PassiveScanInput: {
+            /**
+             * @description Of every rule that is not in rules. LOW reports more.
+             * @enum {string}
+             */
+            alertThreshold?: "LOW" | "MEDIUM" | "HIGH";
+            maxAlertsPerRule?: number;
+            maxBodySizeBytes?: number;
+            /** @description For the analysis to end, once the spiders have. */
+            maxWaitMinutes?: number;
+            /** @description The exceptions. */
+            rules?: components["schemas"]["PassiveRuleDto"][];
+        };
+        ScanSettingsInput: {
+            traditionalSpider?: components["schemas"]["TraditionalSpiderInput"];
+            clientSpider?: components["schemas"]["ClientSpiderInput"];
+            ajaxSpider?: components["schemas"]["AjaxSpiderInput"];
+            passiveScan?: components["schemas"]["PassiveScanInput"];
+        };
+        CreateScanDto: {
+            /** @example Weekly check */
+            name: string;
+            /** @description ACTIVE and FULL can be saved, but not validated yet. */
+            type: components["schemas"]["ScanType"];
+            /** @default BALANCED */
+            preset: components["schemas"]["ScanPreset"];
+            /** @description For CUSTOM only. What is left out is as in BALANCED. */
+            customization?: components["schemas"]["ScanSettingsInput"] | null;
+            /**
+             * Format: uuid
+             * @description Of the catalog of policies. For ACTIVE and FULL only.
+             */
+            policyId?: string | null;
+            /**
+             * Format: uuid
+             * @description Of the same target. Null: anonymous.
+             */
+            authProfileId?: string | null;
+        };
+        ScanIssueDto: {
+            field: string;
+            message: string;
+        };
+        ScanPreviewDto: {
+            configuration: components["schemas"]["EffectiveScanConfigurationDto"];
+            /** @description What prevents the validation. Empty: nothing. */
+            issues: components["schemas"]["ScanIssueDto"][];
+        };
+        PreviewScanDto: {
+            /** @description ACTIVE and FULL can be saved, but not validated yet. */
+            type: components["schemas"]["ScanType"];
+            /** @default BALANCED */
+            preset: components["schemas"]["ScanPreset"];
+            /** @description For CUSTOM only. What is left out is as in BALANCED. */
+            customization?: components["schemas"]["ScanSettingsInput"] | null;
+            /**
+             * Format: uuid
+             * @description Of the catalog of policies. For ACTIVE and FULL only.
+             */
+            policyId?: string | null;
+            /**
+             * Format: uuid
+             * @description Of the same target. Null: anonymous.
+             */
+            authProfileId?: string | null;
+        };
+        UpdateScanDto: {
+            /** @example Weekly check */
+            name?: string;
+            /** @description ACTIVE and FULL can be saved, but not validated yet. */
+            type?: components["schemas"]["ScanType"];
+            /** @default BALANCED */
+            preset: components["schemas"]["ScanPreset"];
+            /** @description For CUSTOM only. What is left out is as in BALANCED. */
+            customization?: components["schemas"]["ScanSettingsInput"] | null;
+            /**
+             * Format: uuid
+             * @description Of the catalog of policies. For ACTIVE and FULL only.
+             */
+            policyId?: string | null;
+            /**
+             * Format: uuid
+             * @description Of the same target. Null: anonymous.
+             */
+            authProfileId?: string | null;
+        };
+        /**
+         * @description The spider that found it first.
+         * @enum {string}
+         */
+        ScanResourceSource: "TRADITIONAL_SPIDER" | "CLIENT_SPIDER";
+        ScanResourceDto: {
+            /** Format: uuid */
+            id: string;
+            /** @description The spider that found it first. */
+            source: components["schemas"]["ScanResourceSource"];
+            /** @description Its secrets are masked. */
+            url: string;
+            /** @description Null: found by a browser. */
+            method: string | null;
+            statusCode: number | null;
+        };
+        ScanSiteNodeDto: {
+            name: string;
+            /** @description To send back as `parent`. */
+            path: string;
+            /** @description Under it, itself included. */
+            resources: number;
+            hasChildren: boolean;
+        };
+        /**
+         * @description As ZAP gave it.
+         * @enum {string}
+         */
+        ScanAlertConfidence: "FALSE_POSITIVE" | "LOW" | "MEDIUM" | "HIGH" | "CONFIRMED";
+        ScanAlertDto: {
+            /** Format: uuid */
+            id: string;
+            pluginId: number;
+            /**
+             * @description Of the catalog of rules.
+             * @example 10038-1
+             */
+            alertRef: string;
+            name: string;
+            /** @description As ZAP gave it. */
+            risk: components["schemas"]["ZapRisk"];
+            /** @description As ZAP gave it. */
+            confidence: components["schemas"]["ScanAlertConfidence"];
+            cweId: number | null;
+            wascId: number | null;
+            url: string;
+            method: string;
+            param: string | null;
+            /** @description A short extract, whose secrets are masked. */
+            evidence: string | null;
+            details: string | null;
+            /** @description Of the rule. Null: the catalog has no documentation. */
+            description: string | null;
+            remediation: string | null;
+            referenceUrls: string[];
+            documentationUrl: string | null;
         };
     };
     responses: never;
@@ -8245,1913 +8976,6 @@ export interface operations {
             };
             /** @description PROJECT_ARCHIVED */
             409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        /** @example null */
-                        data: Record<string, never> | null;
-                        meta: components["schemas"]["ResponseMeta"];
-                        error: components["schemas"]["ApiErrorBody"];
-                    };
-                };
-            };
-        };
-    };
-    AuthProfilesController_list_v1: {
-        parameters: {
-            query?: {
-                page?: number;
-                limit?: number;
-                /** @description Part of the name, of the role or of the test identity. */
-                search?: string;
-                method?: components["schemas"]["AuthMethod"];
-                status?: components["schemas"]["AuthProfileStatus"];
-                /** @description DELETED is for ADMIN. */
-                state?: components["schemas"]["AuthProfileState"];
-            };
-            header?: never;
-            path: {
-                projectId: string;
-                targetId: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        data: components["schemas"]["AuthProfileDto"][];
-                        meta: components["schemas"]["ResponseMeta"];
-                        /** @example null */
-                        error: Record<string, never> | null;
-                    };
-                };
-            };
-            /** @description VALIDATION_ERROR */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        /** @example null */
-                        data: Record<string, never> | null;
-                        meta: components["schemas"]["ResponseMeta"];
-                        error: components["schemas"]["ApiErrorBody"];
-                    };
-                };
-            };
-            /** @description FORBIDDEN, PROJECT_ACCESS_DENIED */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        /** @example null */
-                        data: Record<string, never> | null;
-                        meta: components["schemas"]["ResponseMeta"];
-                        error: components["schemas"]["ApiErrorBody"];
-                    };
-                };
-            };
-            /** @description NOT_FOUND, TARGET_NOT_FOUND, PROJECT_NOT_FOUND */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        /** @example null */
-                        data: Record<string, never> | null;
-                        meta: components["schemas"]["ResponseMeta"];
-                        error: components["schemas"]["ApiErrorBody"];
-                    };
-                };
-            };
-            /** @description AI_SERVICE_UNAVAILABLE */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        /** @example null */
-                        data: Record<string, never> | null;
-                        meta: components["schemas"]["ResponseMeta"];
-                        error: components["schemas"]["ApiErrorBody"];
-                    };
-                };
-            };
-        };
-    };
-    AuthProfilesController_create_v1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                projectId: string;
-                targetId: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["CreateAuthProfileDto"];
-            };
-        };
-        responses: {
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        data: components["schemas"]["AuthProfileDto"];
-                        meta: components["schemas"]["ResponseMeta"];
-                        /** @example null */
-                        error: Record<string, never> | null;
-                    };
-                };
-            };
-            /** @description VALIDATION_ERROR */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        /** @example null */
-                        data: Record<string, never> | null;
-                        meta: components["schemas"]["ResponseMeta"];
-                        error: components["schemas"]["ApiErrorBody"];
-                    };
-                };
-            };
-            /** @description FORBIDDEN, PROJECT_ACCESS_DENIED */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        /** @example null */
-                        data: Record<string, never> | null;
-                        meta: components["schemas"]["ResponseMeta"];
-                        error: components["schemas"]["ApiErrorBody"];
-                    };
-                };
-            };
-            /** @description NOT_FOUND, TARGET_NOT_FOUND, PROJECT_NOT_FOUND */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        /** @example null */
-                        data: Record<string, never> | null;
-                        meta: components["schemas"]["ResponseMeta"];
-                        error: components["schemas"]["ApiErrorBody"];
-                    };
-                };
-            };
-            /** @description CONFLICT, TARGET_ARCHIVED, PROJECT_ARCHIVED */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        /** @example null */
-                        data: Record<string, never> | null;
-                        meta: components["schemas"]["ResponseMeta"];
-                        error: components["schemas"]["ApiErrorBody"];
-                    };
-                };
-            };
-            /** @description AI_SERVICE_UNAVAILABLE */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        /** @example null */
-                        data: Record<string, never> | null;
-                        meta: components["schemas"]["ResponseMeta"];
-                        error: components["schemas"]["ApiErrorBody"];
-                    };
-                };
-            };
-        };
-    };
-    AuthProfilesController_capabilities_v1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                projectId: string;
-                targetId: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        data: components["schemas"]["AuthCapabilitiesDto"];
-                        meta: components["schemas"]["ResponseMeta"];
-                        /** @example null */
-                        error: Record<string, never> | null;
-                    };
-                };
-            };
-            /** @description BAD_REQUEST */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        /** @example null */
-                        data: Record<string, never> | null;
-                        meta: components["schemas"]["ResponseMeta"];
-                        error: components["schemas"]["ApiErrorBody"];
-                    };
-                };
-            };
-            /** @description FORBIDDEN, PROJECT_ACCESS_DENIED */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        /** @example null */
-                        data: Record<string, never> | null;
-                        meta: components["schemas"]["ResponseMeta"];
-                        error: components["schemas"]["ApiErrorBody"];
-                    };
-                };
-            };
-            /** @description NOT_FOUND, TARGET_NOT_FOUND, PROJECT_NOT_FOUND */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        /** @example null */
-                        data: Record<string, never> | null;
-                        meta: components["schemas"]["ResponseMeta"];
-                        error: components["schemas"]["ApiErrorBody"];
-                    };
-                };
-            };
-            /** @description AI_SERVICE_UNAVAILABLE */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        /** @example null */
-                        data: Record<string, never> | null;
-                        meta: components["schemas"]["ResponseMeta"];
-                        error: components["schemas"]["ApiErrorBody"];
-                    };
-                };
-            };
-        };
-    };
-    AuthProfilesController_get_v1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                projectId: string;
-                targetId: string;
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        data: components["schemas"]["AuthProfileDto"];
-                        meta: components["schemas"]["ResponseMeta"];
-                        /** @example null */
-                        error: Record<string, never> | null;
-                    };
-                };
-            };
-            /** @description BAD_REQUEST */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        /** @example null */
-                        data: Record<string, never> | null;
-                        meta: components["schemas"]["ResponseMeta"];
-                        error: components["schemas"]["ApiErrorBody"];
-                    };
-                };
-            };
-            /** @description FORBIDDEN, PROJECT_ACCESS_DENIED */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        /** @example null */
-                        data: Record<string, never> | null;
-                        meta: components["schemas"]["ResponseMeta"];
-                        error: components["schemas"]["ApiErrorBody"];
-                    };
-                };
-            };
-            /** @description NOT_FOUND, TARGET_NOT_FOUND, PROJECT_NOT_FOUND */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        /** @example null */
-                        data: Record<string, never> | null;
-                        meta: components["schemas"]["ResponseMeta"];
-                        error: components["schemas"]["ApiErrorBody"];
-                    };
-                };
-            };
-            /** @description AI_SERVICE_UNAVAILABLE */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        /** @example null */
-                        data: Record<string, never> | null;
-                        meta: components["schemas"]["ResponseMeta"];
-                        error: components["schemas"]["ApiErrorBody"];
-                    };
-                };
-            };
-        };
-    };
-    AuthProfilesController_remove_v1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                projectId: string;
-                targetId: string;
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        data: components["schemas"]["AuthProfileDto"];
-                        meta: components["schemas"]["ResponseMeta"];
-                        /** @example null */
-                        error: Record<string, never> | null;
-                    };
-                };
-            };
-            /** @description VALIDATION_ERROR */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        /** @example null */
-                        data: Record<string, never> | null;
-                        meta: components["schemas"]["ResponseMeta"];
-                        error: components["schemas"]["ApiErrorBody"];
-                    };
-                };
-            };
-            /** @description FORBIDDEN, PROJECT_ACCESS_DENIED */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        /** @example null */
-                        data: Record<string, never> | null;
-                        meta: components["schemas"]["ResponseMeta"];
-                        error: components["schemas"]["ApiErrorBody"];
-                    };
-                };
-            };
-            /** @description NOT_FOUND, TARGET_NOT_FOUND, PROJECT_NOT_FOUND */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        /** @example null */
-                        data: Record<string, never> | null;
-                        meta: components["schemas"]["ResponseMeta"];
-                        error: components["schemas"]["ApiErrorBody"];
-                    };
-                };
-            };
-            /** @description CONFLICT, TARGET_ARCHIVED, PROJECT_ARCHIVED */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        /** @example null */
-                        data: Record<string, never> | null;
-                        meta: components["schemas"]["ResponseMeta"];
-                        error: components["schemas"]["ApiErrorBody"];
-                    };
-                };
-            };
-            /** @description AI_SERVICE_UNAVAILABLE */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        /** @example null */
-                        data: Record<string, never> | null;
-                        meta: components["schemas"]["ResponseMeta"];
-                        error: components["schemas"]["ApiErrorBody"];
-                    };
-                };
-            };
-        };
-    };
-    AuthProfilesController_update_v1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                projectId: string;
-                targetId: string;
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["UpdateAuthProfileDto"];
-            };
-        };
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        data: components["schemas"]["AuthProfileDto"];
-                        meta: components["schemas"]["ResponseMeta"];
-                        /** @example null */
-                        error: Record<string, never> | null;
-                    };
-                };
-            };
-            /** @description VALIDATION_ERROR */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        /** @example null */
-                        data: Record<string, never> | null;
-                        meta: components["schemas"]["ResponseMeta"];
-                        error: components["schemas"]["ApiErrorBody"];
-                    };
-                };
-            };
-            /** @description FORBIDDEN, PROJECT_ACCESS_DENIED */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        /** @example null */
-                        data: Record<string, never> | null;
-                        meta: components["schemas"]["ResponseMeta"];
-                        error: components["schemas"]["ApiErrorBody"];
-                    };
-                };
-            };
-            /** @description NOT_FOUND, TARGET_NOT_FOUND, PROJECT_NOT_FOUND */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        /** @example null */
-                        data: Record<string, never> | null;
-                        meta: components["schemas"]["ResponseMeta"];
-                        error: components["schemas"]["ApiErrorBody"];
-                    };
-                };
-            };
-            /** @description CONFLICT, TARGET_ARCHIVED, PROJECT_ARCHIVED */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        /** @example null */
-                        data: Record<string, never> | null;
-                        meta: components["schemas"]["ResponseMeta"];
-                        error: components["schemas"]["ApiErrorBody"];
-                    };
-                };
-            };
-            /** @description AI_SERVICE_UNAVAILABLE */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        /** @example null */
-                        data: Record<string, never> | null;
-                        meta: components["schemas"]["ResponseMeta"];
-                        error: components["schemas"]["ApiErrorBody"];
-                    };
-                };
-            };
-        };
-    };
-    AuthProfilesController_replaceCredentials_v1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                projectId: string;
-                targetId: string;
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["AuthCredentialsDto"];
-            };
-        };
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        data: components["schemas"]["AuthProfileDto"];
-                        meta: components["schemas"]["ResponseMeta"];
-                        /** @example null */
-                        error: Record<string, never> | null;
-                    };
-                };
-            };
-            /** @description VALIDATION_ERROR */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        /** @example null */
-                        data: Record<string, never> | null;
-                        meta: components["schemas"]["ResponseMeta"];
-                        error: components["schemas"]["ApiErrorBody"];
-                    };
-                };
-            };
-            /** @description FORBIDDEN, PROJECT_ACCESS_DENIED, SESSION_NOT_FRESH */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        /** @example null */
-                        data: Record<string, never> | null;
-                        meta: components["schemas"]["ResponseMeta"];
-                        error: components["schemas"]["ApiErrorBody"];
-                    };
-                };
-            };
-            /** @description NOT_FOUND, TARGET_NOT_FOUND, PROJECT_NOT_FOUND */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        /** @example null */
-                        data: Record<string, never> | null;
-                        meta: components["schemas"]["ResponseMeta"];
-                        error: components["schemas"]["ApiErrorBody"];
-                    };
-                };
-            };
-            /** @description CONFLICT, TARGET_ARCHIVED, PROJECT_ARCHIVED */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        /** @example null */
-                        data: Record<string, never> | null;
-                        meta: components["schemas"]["ResponseMeta"];
-                        error: components["schemas"]["ApiErrorBody"];
-                    };
-                };
-            };
-            /** @description AI_SERVICE_UNAVAILABLE */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        /** @example null */
-                        data: Record<string, never> | null;
-                        meta: components["schemas"]["ResponseMeta"];
-                        error: components["schemas"]["ApiErrorBody"];
-                    };
-                };
-            };
-        };
-    };
-    AuthProfilesController_duplicate_v1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                projectId: string;
-                targetId: string;
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["DuplicateAuthProfileDto"];
-            };
-        };
-        responses: {
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        data: components["schemas"]["AuthProfileDto"];
-                        meta: components["schemas"]["ResponseMeta"];
-                        /** @example null */
-                        error: Record<string, never> | null;
-                    };
-                };
-            };
-            /** @description VALIDATION_ERROR */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        /** @example null */
-                        data: Record<string, never> | null;
-                        meta: components["schemas"]["ResponseMeta"];
-                        error: components["schemas"]["ApiErrorBody"];
-                    };
-                };
-            };
-            /** @description FORBIDDEN, PROJECT_ACCESS_DENIED */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        /** @example null */
-                        data: Record<string, never> | null;
-                        meta: components["schemas"]["ResponseMeta"];
-                        error: components["schemas"]["ApiErrorBody"];
-                    };
-                };
-            };
-            /** @description NOT_FOUND, TARGET_NOT_FOUND, PROJECT_NOT_FOUND */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        /** @example null */
-                        data: Record<string, never> | null;
-                        meta: components["schemas"]["ResponseMeta"];
-                        error: components["schemas"]["ApiErrorBody"];
-                    };
-                };
-            };
-            /** @description CONFLICT, TARGET_ARCHIVED, PROJECT_ARCHIVED */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        /** @example null */
-                        data: Record<string, never> | null;
-                        meta: components["schemas"]["ResponseMeta"];
-                        error: components["schemas"]["ApiErrorBody"];
-                    };
-                };
-            };
-            /** @description AI_SERVICE_UNAVAILABLE */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        /** @example null */
-                        data: Record<string, never> | null;
-                        meta: components["schemas"]["ResponseMeta"];
-                        error: components["schemas"]["ApiErrorBody"];
-                    };
-                };
-            };
-        };
-    };
-    AuthProfilesController_enable_v1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                projectId: string;
-                targetId: string;
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        data: components["schemas"]["AuthProfileDto"];
-                        meta: components["schemas"]["ResponseMeta"];
-                        /** @example null */
-                        error: Record<string, never> | null;
-                    };
-                };
-            };
-            /** @description VALIDATION_ERROR */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        /** @example null */
-                        data: Record<string, never> | null;
-                        meta: components["schemas"]["ResponseMeta"];
-                        error: components["schemas"]["ApiErrorBody"];
-                    };
-                };
-            };
-            /** @description FORBIDDEN, PROJECT_ACCESS_DENIED */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        /** @example null */
-                        data: Record<string, never> | null;
-                        meta: components["schemas"]["ResponseMeta"];
-                        error: components["schemas"]["ApiErrorBody"];
-                    };
-                };
-            };
-            /** @description NOT_FOUND, TARGET_NOT_FOUND, PROJECT_NOT_FOUND */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        /** @example null */
-                        data: Record<string, never> | null;
-                        meta: components["schemas"]["ResponseMeta"];
-                        error: components["schemas"]["ApiErrorBody"];
-                    };
-                };
-            };
-            /** @description CONFLICT, TARGET_ARCHIVED, PROJECT_ARCHIVED */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        /** @example null */
-                        data: Record<string, never> | null;
-                        meta: components["schemas"]["ResponseMeta"];
-                        error: components["schemas"]["ApiErrorBody"];
-                    };
-                };
-            };
-            /** @description AI_SERVICE_UNAVAILABLE */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        /** @example null */
-                        data: Record<string, never> | null;
-                        meta: components["schemas"]["ResponseMeta"];
-                        error: components["schemas"]["ApiErrorBody"];
-                    };
-                };
-            };
-        };
-    };
-    AuthProfilesController_disable_v1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                projectId: string;
-                targetId: string;
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        data: components["schemas"]["AuthProfileDto"];
-                        meta: components["schemas"]["ResponseMeta"];
-                        /** @example null */
-                        error: Record<string, never> | null;
-                    };
-                };
-            };
-            /** @description VALIDATION_ERROR */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        /** @example null */
-                        data: Record<string, never> | null;
-                        meta: components["schemas"]["ResponseMeta"];
-                        error: components["schemas"]["ApiErrorBody"];
-                    };
-                };
-            };
-            /** @description FORBIDDEN, PROJECT_ACCESS_DENIED */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        /** @example null */
-                        data: Record<string, never> | null;
-                        meta: components["schemas"]["ResponseMeta"];
-                        error: components["schemas"]["ApiErrorBody"];
-                    };
-                };
-            };
-            /** @description NOT_FOUND, TARGET_NOT_FOUND, PROJECT_NOT_FOUND */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        /** @example null */
-                        data: Record<string, never> | null;
-                        meta: components["schemas"]["ResponseMeta"];
-                        error: components["schemas"]["ApiErrorBody"];
-                    };
-                };
-            };
-            /** @description CONFLICT, TARGET_ARCHIVED, PROJECT_ARCHIVED */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        /** @example null */
-                        data: Record<string, never> | null;
-                        meta: components["schemas"]["ResponseMeta"];
-                        error: components["schemas"]["ApiErrorBody"];
-                    };
-                };
-            };
-            /** @description AI_SERVICE_UNAVAILABLE */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        /** @example null */
-                        data: Record<string, never> | null;
-                        meta: components["schemas"]["ResponseMeta"];
-                        error: components["schemas"]["ApiErrorBody"];
-                    };
-                };
-            };
-        };
-    };
-    AuthProfilesController_archive_v1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                projectId: string;
-                targetId: string;
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        data: components["schemas"]["AuthProfileDto"];
-                        meta: components["schemas"]["ResponseMeta"];
-                        /** @example null */
-                        error: Record<string, never> | null;
-                    };
-                };
-            };
-            /** @description VALIDATION_ERROR */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        /** @example null */
-                        data: Record<string, never> | null;
-                        meta: components["schemas"]["ResponseMeta"];
-                        error: components["schemas"]["ApiErrorBody"];
-                    };
-                };
-            };
-            /** @description FORBIDDEN, PROJECT_ACCESS_DENIED */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        /** @example null */
-                        data: Record<string, never> | null;
-                        meta: components["schemas"]["ResponseMeta"];
-                        error: components["schemas"]["ApiErrorBody"];
-                    };
-                };
-            };
-            /** @description NOT_FOUND, TARGET_NOT_FOUND, PROJECT_NOT_FOUND */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        /** @example null */
-                        data: Record<string, never> | null;
-                        meta: components["schemas"]["ResponseMeta"];
-                        error: components["schemas"]["ApiErrorBody"];
-                    };
-                };
-            };
-            /** @description CONFLICT, TARGET_ARCHIVED, PROJECT_ARCHIVED */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        /** @example null */
-                        data: Record<string, never> | null;
-                        meta: components["schemas"]["ResponseMeta"];
-                        error: components["schemas"]["ApiErrorBody"];
-                    };
-                };
-            };
-            /** @description AI_SERVICE_UNAVAILABLE */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        /** @example null */
-                        data: Record<string, never> | null;
-                        meta: components["schemas"]["ResponseMeta"];
-                        error: components["schemas"]["ApiErrorBody"];
-                    };
-                };
-            };
-        };
-    };
-    AuthProfilesController_unarchive_v1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                projectId: string;
-                targetId: string;
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        data: components["schemas"]["AuthProfileDto"];
-                        meta: components["schemas"]["ResponseMeta"];
-                        /** @example null */
-                        error: Record<string, never> | null;
-                    };
-                };
-            };
-            /** @description VALIDATION_ERROR */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        /** @example null */
-                        data: Record<string, never> | null;
-                        meta: components["schemas"]["ResponseMeta"];
-                        error: components["schemas"]["ApiErrorBody"];
-                    };
-                };
-            };
-            /** @description FORBIDDEN, PROJECT_ACCESS_DENIED */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        /** @example null */
-                        data: Record<string, never> | null;
-                        meta: components["schemas"]["ResponseMeta"];
-                        error: components["schemas"]["ApiErrorBody"];
-                    };
-                };
-            };
-            /** @description NOT_FOUND, TARGET_NOT_FOUND, PROJECT_NOT_FOUND */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        /** @example null */
-                        data: Record<string, never> | null;
-                        meta: components["schemas"]["ResponseMeta"];
-                        error: components["schemas"]["ApiErrorBody"];
-                    };
-                };
-            };
-            /** @description CONFLICT, TARGET_ARCHIVED, PROJECT_ARCHIVED */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        /** @example null */
-                        data: Record<string, never> | null;
-                        meta: components["schemas"]["ResponseMeta"];
-                        error: components["schemas"]["ApiErrorBody"];
-                    };
-                };
-            };
-            /** @description AI_SERVICE_UNAVAILABLE */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        /** @example null */
-                        data: Record<string, never> | null;
-                        meta: components["schemas"]["ResponseMeta"];
-                        error: components["schemas"]["ApiErrorBody"];
-                    };
-                };
-            };
-        };
-    };
-    AuthProfilesController_restore_v1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                projectId: string;
-                targetId: string;
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        data: components["schemas"]["AuthProfileDto"];
-                        meta: components["schemas"]["ResponseMeta"];
-                        /** @example null */
-                        error: Record<string, never> | null;
-                    };
-                };
-            };
-            /** @description VALIDATION_ERROR */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        /** @example null */
-                        data: Record<string, never> | null;
-                        meta: components["schemas"]["ResponseMeta"];
-                        error: components["schemas"]["ApiErrorBody"];
-                    };
-                };
-            };
-            /** @description FORBIDDEN, PROJECT_ACCESS_DENIED */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        /** @example null */
-                        data: Record<string, never> | null;
-                        meta: components["schemas"]["ResponseMeta"];
-                        error: components["schemas"]["ApiErrorBody"];
-                    };
-                };
-            };
-            /** @description NOT_FOUND, TARGET_NOT_FOUND, PROJECT_NOT_FOUND */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        /** @example null */
-                        data: Record<string, never> | null;
-                        meta: components["schemas"]["ResponseMeta"];
-                        error: components["schemas"]["ApiErrorBody"];
-                    };
-                };
-            };
-            /** @description CONFLICT, TARGET_ARCHIVED, PROJECT_ARCHIVED */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        /** @example null */
-                        data: Record<string, never> | null;
-                        meta: components["schemas"]["ResponseMeta"];
-                        error: components["schemas"]["ApiErrorBody"];
-                    };
-                };
-            };
-            /** @description AI_SERVICE_UNAVAILABLE */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        /** @example null */
-                        data: Record<string, never> | null;
-                        meta: components["schemas"]["ResponseMeta"];
-                        error: components["schemas"]["ApiErrorBody"];
-                    };
-                };
-            };
-        };
-    };
-    AuthProfilesController_script_v1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                projectId: string;
-                targetId: string;
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        data: components["schemas"]["AuthScriptDto"];
-                        meta: components["schemas"]["ResponseMeta"];
-                        /** @example null */
-                        error: Record<string, never> | null;
-                    };
-                };
-            };
-            /** @description BAD_REQUEST */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        /** @example null */
-                        data: Record<string, never> | null;
-                        meta: components["schemas"]["ResponseMeta"];
-                        error: components["schemas"]["ApiErrorBody"];
-                    };
-                };
-            };
-            /** @description FORBIDDEN, PROJECT_ACCESS_DENIED */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        /** @example null */
-                        data: Record<string, never> | null;
-                        meta: components["schemas"]["ResponseMeta"];
-                        error: components["schemas"]["ApiErrorBody"];
-                    };
-                };
-            };
-            /** @description NOT_FOUND, TARGET_NOT_FOUND, PROJECT_NOT_FOUND */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        /** @example null */
-                        data: Record<string, never> | null;
-                        meta: components["schemas"]["ResponseMeta"];
-                        error: components["schemas"]["ApiErrorBody"];
-                    };
-                };
-            };
-            /** @description AI_SERVICE_UNAVAILABLE */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        /** @example null */
-                        data: Record<string, never> | null;
-                        meta: components["schemas"]["ResponseMeta"];
-                        error: components["schemas"]["ApiErrorBody"];
-                    };
-                };
-            };
-        };
-    };
-    AuthProfilesController_removeScript_v1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                projectId: string;
-                targetId: string;
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        data: components["schemas"]["AuthProfileDto"];
-                        meta: components["schemas"]["ResponseMeta"];
-                        /** @example null */
-                        error: Record<string, never> | null;
-                    };
-                };
-            };
-            /** @description VALIDATION_ERROR */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        /** @example null */
-                        data: Record<string, never> | null;
-                        meta: components["schemas"]["ResponseMeta"];
-                        error: components["schemas"]["ApiErrorBody"];
-                    };
-                };
-            };
-            /** @description FORBIDDEN, PROJECT_ACCESS_DENIED */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        /** @example null */
-                        data: Record<string, never> | null;
-                        meta: components["schemas"]["ResponseMeta"];
-                        error: components["schemas"]["ApiErrorBody"];
-                    };
-                };
-            };
-            /** @description NOT_FOUND, TARGET_NOT_FOUND, PROJECT_NOT_FOUND */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        /** @example null */
-                        data: Record<string, never> | null;
-                        meta: components["schemas"]["ResponseMeta"];
-                        error: components["schemas"]["ApiErrorBody"];
-                    };
-                };
-            };
-            /** @description CONFLICT, TARGET_ARCHIVED, PROJECT_ARCHIVED */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        /** @example null */
-                        data: Record<string, never> | null;
-                        meta: components["schemas"]["ResponseMeta"];
-                        error: components["schemas"]["ApiErrorBody"];
-                    };
-                };
-            };
-            /** @description AI_SERVICE_UNAVAILABLE */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        /** @example null */
-                        data: Record<string, never> | null;
-                        meta: components["schemas"]["ResponseMeta"];
-                        error: components["schemas"]["ApiErrorBody"];
-                    };
-                };
-            };
-        };
-    };
-    AuthProfilesController_approveScript_v1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                projectId: string;
-                targetId: string;
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ApproveAuthScriptDto"];
-            };
-        };
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        data: components["schemas"]["AuthProfileDto"];
-                        meta: components["schemas"]["ResponseMeta"];
-                        /** @example null */
-                        error: Record<string, never> | null;
-                    };
-                };
-            };
-            /** @description VALIDATION_ERROR */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        /** @example null */
-                        data: Record<string, never> | null;
-                        meta: components["schemas"]["ResponseMeta"];
-                        error: components["schemas"]["ApiErrorBody"];
-                    };
-                };
-            };
-            /** @description FORBIDDEN, PROJECT_ACCESS_DENIED */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        /** @example null */
-                        data: Record<string, never> | null;
-                        meta: components["schemas"]["ResponseMeta"];
-                        error: components["schemas"]["ApiErrorBody"];
-                    };
-                };
-            };
-            /** @description NOT_FOUND, TARGET_NOT_FOUND, PROJECT_NOT_FOUND */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        /** @example null */
-                        data: Record<string, never> | null;
-                        meta: components["schemas"]["ResponseMeta"];
-                        error: components["schemas"]["ApiErrorBody"];
-                    };
-                };
-            };
-            /** @description CONFLICT, TARGET_ARCHIVED, PROJECT_ARCHIVED */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        /** @example null */
-                        data: Record<string, never> | null;
-                        meta: components["schemas"]["ResponseMeta"];
-                        error: components["schemas"]["ApiErrorBody"];
-                    };
-                };
-            };
-            /** @description AI_SERVICE_UNAVAILABLE */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        /** @example null */
-                        data: Record<string, never> | null;
-                        meta: components["schemas"]["ResponseMeta"];
-                        error: components["schemas"]["ApiErrorBody"];
-                    };
-                };
-            };
-        };
-    };
-    AuthProfilesController_tests_v1: {
-        parameters: {
-            query?: {
-                page?: number;
-                limit?: number;
-            };
-            header?: never;
-            path: {
-                projectId: string;
-                targetId: string;
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        data: components["schemas"]["AuthTestDto"][];
-                        meta: components["schemas"]["ResponseMeta"];
-                        /** @example null */
-                        error: Record<string, never> | null;
-                    };
-                };
-            };
-            /** @description VALIDATION_ERROR */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        /** @example null */
-                        data: Record<string, never> | null;
-                        meta: components["schemas"]["ResponseMeta"];
-                        error: components["schemas"]["ApiErrorBody"];
-                    };
-                };
-            };
-            /** @description FORBIDDEN, PROJECT_ACCESS_DENIED */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        /** @example null */
-                        data: Record<string, never> | null;
-                        meta: components["schemas"]["ResponseMeta"];
-                        error: components["schemas"]["ApiErrorBody"];
-                    };
-                };
-            };
-            /** @description NOT_FOUND, TARGET_NOT_FOUND, PROJECT_NOT_FOUND */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        /** @example null */
-                        data: Record<string, never> | null;
-                        meta: components["schemas"]["ResponseMeta"];
-                        error: components["schemas"]["ApiErrorBody"];
-                    };
-                };
-            };
-            /** @description AI_SERVICE_UNAVAILABLE */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        /** @example null */
-                        data: Record<string, never> | null;
-                        meta: components["schemas"]["ResponseMeta"];
-                        error: components["schemas"]["ApiErrorBody"];
-                    };
-                };
-            };
-        };
-    };
-    AuthProfilesController_startTest_v1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                projectId: string;
-                targetId: string;
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            202: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        data: components["schemas"]["AuthTestDto"];
-                        meta: components["schemas"]["ResponseMeta"];
-                        /** @example null */
-                        error: Record<string, never> | null;
-                    };
-                };
-            };
-            /** @description VALIDATION_ERROR */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        /** @example null */
-                        data: Record<string, never> | null;
-                        meta: components["schemas"]["ResponseMeta"];
-                        error: components["schemas"]["ApiErrorBody"];
-                    };
-                };
-            };
-            /** @description FORBIDDEN, PROJECT_ACCESS_DENIED */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        /** @example null */
-                        data: Record<string, never> | null;
-                        meta: components["schemas"]["ResponseMeta"];
-                        error: components["schemas"]["ApiErrorBody"];
-                    };
-                };
-            };
-            /** @description NOT_FOUND, TARGET_NOT_FOUND, PROJECT_NOT_FOUND */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        /** @example null */
-                        data: Record<string, never> | null;
-                        meta: components["schemas"]["ResponseMeta"];
-                        error: components["schemas"]["ApiErrorBody"];
-                    };
-                };
-            };
-            /** @description TARGET_SCOPE_NOT_APPROVED, ENGAGEMENT_NOT_OPEN, CONFLICT, TARGET_ARCHIVED, PROJECT_ARCHIVED */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        /** @example null */
-                        data: Record<string, never> | null;
-                        meta: components["schemas"]["ResponseMeta"];
-                        error: components["schemas"]["ApiErrorBody"];
-                    };
-                };
-            };
-            /** @description AI_SERVICE_UNAVAILABLE */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        /** @example null */
-                        data: Record<string, never> | null;
-                        meta: components["schemas"]["ResponseMeta"];
-                        error: components["schemas"]["ApiErrorBody"];
-                    };
-                };
-            };
-        };
-    };
-    AuthProfilesController_test_v1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                projectId: string;
-                targetId: string;
-                id: string;
-                testId: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        data: components["schemas"]["AuthTestDto"];
-                        meta: components["schemas"]["ResponseMeta"];
-                        /** @example null */
-                        error: Record<string, never> | null;
-                    };
-                };
-            };
-            /** @description BAD_REQUEST */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        /** @example null */
-                        data: Record<string, never> | null;
-                        meta: components["schemas"]["ResponseMeta"];
-                        error: components["schemas"]["ApiErrorBody"];
-                    };
-                };
-            };
-            /** @description FORBIDDEN, PROJECT_ACCESS_DENIED */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        /** @example null */
-                        data: Record<string, never> | null;
-                        meta: components["schemas"]["ResponseMeta"];
-                        error: components["schemas"]["ApiErrorBody"];
-                    };
-                };
-            };
-            /** @description NOT_FOUND, TARGET_NOT_FOUND, PROJECT_NOT_FOUND */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        /** @example null */
-                        data: Record<string, never> | null;
-                        meta: components["schemas"]["ResponseMeta"];
-                        error: components["schemas"]["ApiErrorBody"];
-                    };
-                };
-            };
-            /** @description AI_SERVICE_UNAVAILABLE */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        /** @example null */
-                        data: Record<string, never> | null;
-                        meta: components["schemas"]["ResponseMeta"];
-                        error: components["schemas"]["ApiErrorBody"];
-                    };
-                };
-            };
-        };
-    };
-    AuthProfilesController_cancelTest_v1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                projectId: string;
-                targetId: string;
-                id: string;
-                testId: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        data: components["schemas"]["AuthTestDto"];
-                        meta: components["schemas"]["ResponseMeta"];
-                        /** @example null */
-                        error: Record<string, never> | null;
-                    };
-                };
-            };
-            /** @description VALIDATION_ERROR */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        /** @example null */
-                        data: Record<string, never> | null;
-                        meta: components["schemas"]["ResponseMeta"];
-                        error: components["schemas"]["ApiErrorBody"];
-                    };
-                };
-            };
-            /** @description FORBIDDEN, PROJECT_ACCESS_DENIED */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        /** @example null */
-                        data: Record<string, never> | null;
-                        meta: components["schemas"]["ResponseMeta"];
-                        error: components["schemas"]["ApiErrorBody"];
-                    };
-                };
-            };
-            /** @description NOT_FOUND, TARGET_NOT_FOUND, PROJECT_NOT_FOUND */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        /** @example null */
-                        data: Record<string, never> | null;
-                        meta: components["schemas"]["ResponseMeta"];
-                        error: components["schemas"]["ApiErrorBody"];
-                    };
-                };
-            };
-            /** @description CONFLICT, TARGET_ARCHIVED, PROJECT_ARCHIVED */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        /** @example null */
-                        data: Record<string, never> | null;
-                        meta: components["schemas"]["ResponseMeta"];
-                        error: components["schemas"]["ApiErrorBody"];
-                    };
-                };
-            };
-            /** @description AI_SERVICE_UNAVAILABLE */
-            503: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -13317,6 +12141,3175 @@ export interface operations {
                 };
             };
             /** @description NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+            /** @description AI_SERVICE_UNAVAILABLE */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+        };
+    };
+    AuthProfilesController_list_v1: {
+        parameters: {
+            query?: {
+                page?: number;
+                limit?: number;
+                /** @description Part of the name, of the role or of the test identity. */
+                search?: string;
+                method?: components["schemas"]["AuthMethod"];
+                status?: components["schemas"]["AuthProfileStatus"];
+                /** @description DELETED is for ADMIN. */
+                state?: components["schemas"]["AuthProfileState"];
+            };
+            header?: never;
+            path: {
+                projectId: string;
+                targetId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["AuthProfileDto"][];
+                        meta: components["schemas"]["ResponseMeta"];
+                        /** @example null */
+                        error: Record<string, never> | null;
+                    };
+                };
+            };
+            /** @description VALIDATION_ERROR */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+            /** @description FORBIDDEN, PROJECT_ACCESS_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+            /** @description NOT_FOUND, TARGET_NOT_FOUND, PROJECT_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+            /** @description AI_SERVICE_UNAVAILABLE */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+        };
+    };
+    AuthProfilesController_create_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                targetId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateAuthProfileDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["AuthProfileDto"];
+                        meta: components["schemas"]["ResponseMeta"];
+                        /** @example null */
+                        error: Record<string, never> | null;
+                    };
+                };
+            };
+            /** @description VALIDATION_ERROR */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+            /** @description FORBIDDEN, PROJECT_ACCESS_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+            /** @description NOT_FOUND, TARGET_NOT_FOUND, PROJECT_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+            /** @description CONFLICT, TARGET_ARCHIVED, PROJECT_ARCHIVED */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+            /** @description AI_SERVICE_UNAVAILABLE */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+        };
+    };
+    AuthProfilesController_capabilities_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                targetId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["AuthCapabilitiesDto"];
+                        meta: components["schemas"]["ResponseMeta"];
+                        /** @example null */
+                        error: Record<string, never> | null;
+                    };
+                };
+            };
+            /** @description BAD_REQUEST */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+            /** @description FORBIDDEN, PROJECT_ACCESS_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+            /** @description NOT_FOUND, TARGET_NOT_FOUND, PROJECT_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+            /** @description AI_SERVICE_UNAVAILABLE */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+        };
+    };
+    AuthProfilesController_get_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                targetId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["AuthProfileDto"];
+                        meta: components["schemas"]["ResponseMeta"];
+                        /** @example null */
+                        error: Record<string, never> | null;
+                    };
+                };
+            };
+            /** @description BAD_REQUEST */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+            /** @description FORBIDDEN, PROJECT_ACCESS_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+            /** @description NOT_FOUND, TARGET_NOT_FOUND, PROJECT_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+            /** @description AI_SERVICE_UNAVAILABLE */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+        };
+    };
+    AuthProfilesController_remove_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                targetId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["AuthProfileDto"];
+                        meta: components["schemas"]["ResponseMeta"];
+                        /** @example null */
+                        error: Record<string, never> | null;
+                    };
+                };
+            };
+            /** @description VALIDATION_ERROR */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+            /** @description FORBIDDEN, PROJECT_ACCESS_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+            /** @description NOT_FOUND, TARGET_NOT_FOUND, PROJECT_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+            /** @description CONFLICT, TARGET_ARCHIVED, PROJECT_ARCHIVED */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+            /** @description AI_SERVICE_UNAVAILABLE */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+        };
+    };
+    AuthProfilesController_update_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                targetId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateAuthProfileDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["AuthProfileDto"];
+                        meta: components["schemas"]["ResponseMeta"];
+                        /** @example null */
+                        error: Record<string, never> | null;
+                    };
+                };
+            };
+            /** @description VALIDATION_ERROR */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+            /** @description FORBIDDEN, PROJECT_ACCESS_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+            /** @description NOT_FOUND, TARGET_NOT_FOUND, PROJECT_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+            /** @description CONFLICT, TARGET_ARCHIVED, PROJECT_ARCHIVED */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+            /** @description AI_SERVICE_UNAVAILABLE */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+        };
+    };
+    AuthProfilesController_replaceCredentials_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                targetId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AuthCredentialsDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["AuthProfileDto"];
+                        meta: components["schemas"]["ResponseMeta"];
+                        /** @example null */
+                        error: Record<string, never> | null;
+                    };
+                };
+            };
+            /** @description VALIDATION_ERROR */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+            /** @description FORBIDDEN, PROJECT_ACCESS_DENIED, SESSION_NOT_FRESH */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+            /** @description NOT_FOUND, TARGET_NOT_FOUND, PROJECT_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+            /** @description CONFLICT, TARGET_ARCHIVED, PROJECT_ARCHIVED */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+            /** @description AI_SERVICE_UNAVAILABLE */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+        };
+    };
+    AuthProfilesController_duplicate_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                targetId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DuplicateAuthProfileDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["AuthProfileDto"];
+                        meta: components["schemas"]["ResponseMeta"];
+                        /** @example null */
+                        error: Record<string, never> | null;
+                    };
+                };
+            };
+            /** @description VALIDATION_ERROR */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+            /** @description FORBIDDEN, PROJECT_ACCESS_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+            /** @description NOT_FOUND, TARGET_NOT_FOUND, PROJECT_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+            /** @description CONFLICT, TARGET_ARCHIVED, PROJECT_ARCHIVED */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+            /** @description AI_SERVICE_UNAVAILABLE */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+        };
+    };
+    AuthProfilesController_enable_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                targetId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["AuthProfileDto"];
+                        meta: components["schemas"]["ResponseMeta"];
+                        /** @example null */
+                        error: Record<string, never> | null;
+                    };
+                };
+            };
+            /** @description VALIDATION_ERROR */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+            /** @description FORBIDDEN, PROJECT_ACCESS_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+            /** @description NOT_FOUND, TARGET_NOT_FOUND, PROJECT_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+            /** @description CONFLICT, TARGET_ARCHIVED, PROJECT_ARCHIVED */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+            /** @description AI_SERVICE_UNAVAILABLE */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+        };
+    };
+    AuthProfilesController_disable_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                targetId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["AuthProfileDto"];
+                        meta: components["schemas"]["ResponseMeta"];
+                        /** @example null */
+                        error: Record<string, never> | null;
+                    };
+                };
+            };
+            /** @description VALIDATION_ERROR */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+            /** @description FORBIDDEN, PROJECT_ACCESS_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+            /** @description NOT_FOUND, TARGET_NOT_FOUND, PROJECT_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+            /** @description CONFLICT, TARGET_ARCHIVED, PROJECT_ARCHIVED */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+            /** @description AI_SERVICE_UNAVAILABLE */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+        };
+    };
+    AuthProfilesController_archive_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                targetId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["AuthProfileDto"];
+                        meta: components["schemas"]["ResponseMeta"];
+                        /** @example null */
+                        error: Record<string, never> | null;
+                    };
+                };
+            };
+            /** @description VALIDATION_ERROR */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+            /** @description FORBIDDEN, PROJECT_ACCESS_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+            /** @description NOT_FOUND, TARGET_NOT_FOUND, PROJECT_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+            /** @description CONFLICT, TARGET_ARCHIVED, PROJECT_ARCHIVED */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+            /** @description AI_SERVICE_UNAVAILABLE */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+        };
+    };
+    AuthProfilesController_unarchive_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                targetId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["AuthProfileDto"];
+                        meta: components["schemas"]["ResponseMeta"];
+                        /** @example null */
+                        error: Record<string, never> | null;
+                    };
+                };
+            };
+            /** @description VALIDATION_ERROR */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+            /** @description FORBIDDEN, PROJECT_ACCESS_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+            /** @description NOT_FOUND, TARGET_NOT_FOUND, PROJECT_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+            /** @description CONFLICT, TARGET_ARCHIVED, PROJECT_ARCHIVED */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+            /** @description AI_SERVICE_UNAVAILABLE */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+        };
+    };
+    AuthProfilesController_restore_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                targetId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["AuthProfileDto"];
+                        meta: components["schemas"]["ResponseMeta"];
+                        /** @example null */
+                        error: Record<string, never> | null;
+                    };
+                };
+            };
+            /** @description VALIDATION_ERROR */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+            /** @description FORBIDDEN, PROJECT_ACCESS_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+            /** @description NOT_FOUND, TARGET_NOT_FOUND, PROJECT_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+            /** @description CONFLICT, TARGET_ARCHIVED, PROJECT_ARCHIVED */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+            /** @description AI_SERVICE_UNAVAILABLE */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+        };
+    };
+    AuthProfilesController_script_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                targetId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["AuthScriptDto"];
+                        meta: components["schemas"]["ResponseMeta"];
+                        /** @example null */
+                        error: Record<string, never> | null;
+                    };
+                };
+            };
+            /** @description BAD_REQUEST */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+            /** @description FORBIDDEN, PROJECT_ACCESS_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+            /** @description NOT_FOUND, TARGET_NOT_FOUND, PROJECT_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+            /** @description AI_SERVICE_UNAVAILABLE */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+        };
+    };
+    AuthProfilesController_removeScript_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                targetId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["AuthProfileDto"];
+                        meta: components["schemas"]["ResponseMeta"];
+                        /** @example null */
+                        error: Record<string, never> | null;
+                    };
+                };
+            };
+            /** @description VALIDATION_ERROR */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+            /** @description FORBIDDEN, PROJECT_ACCESS_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+            /** @description NOT_FOUND, TARGET_NOT_FOUND, PROJECT_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+            /** @description CONFLICT, TARGET_ARCHIVED, PROJECT_ARCHIVED */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+            /** @description AI_SERVICE_UNAVAILABLE */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+        };
+    };
+    AuthProfilesController_approveScript_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                targetId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ApproveAuthScriptDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["AuthProfileDto"];
+                        meta: components["schemas"]["ResponseMeta"];
+                        /** @example null */
+                        error: Record<string, never> | null;
+                    };
+                };
+            };
+            /** @description VALIDATION_ERROR */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+            /** @description FORBIDDEN, PROJECT_ACCESS_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+            /** @description NOT_FOUND, TARGET_NOT_FOUND, PROJECT_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+            /** @description CONFLICT, TARGET_ARCHIVED, PROJECT_ARCHIVED */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+            /** @description AI_SERVICE_UNAVAILABLE */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+        };
+    };
+    AuthProfilesController_tests_v1: {
+        parameters: {
+            query?: {
+                page?: number;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                projectId: string;
+                targetId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["AuthTestDto"][];
+                        meta: components["schemas"]["ResponseMeta"];
+                        /** @example null */
+                        error: Record<string, never> | null;
+                    };
+                };
+            };
+            /** @description VALIDATION_ERROR */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+            /** @description FORBIDDEN, PROJECT_ACCESS_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+            /** @description NOT_FOUND, TARGET_NOT_FOUND, PROJECT_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+            /** @description AI_SERVICE_UNAVAILABLE */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+        };
+    };
+    AuthProfilesController_startTest_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                targetId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["AuthTestDto"];
+                        meta: components["schemas"]["ResponseMeta"];
+                        /** @example null */
+                        error: Record<string, never> | null;
+                    };
+                };
+            };
+            /** @description VALIDATION_ERROR */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+            /** @description FORBIDDEN, PROJECT_ACCESS_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+            /** @description NOT_FOUND, TARGET_NOT_FOUND, PROJECT_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+            /** @description TARGET_SCOPE_NOT_APPROVED, ENGAGEMENT_NOT_OPEN, CONFLICT, TARGET_ARCHIVED, PROJECT_ARCHIVED */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+            /** @description AI_SERVICE_UNAVAILABLE */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+        };
+    };
+    AuthProfilesController_test_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                targetId: string;
+                id: string;
+                testId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["AuthTestDto"];
+                        meta: components["schemas"]["ResponseMeta"];
+                        /** @example null */
+                        error: Record<string, never> | null;
+                    };
+                };
+            };
+            /** @description BAD_REQUEST */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+            /** @description FORBIDDEN, PROJECT_ACCESS_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+            /** @description NOT_FOUND, TARGET_NOT_FOUND, PROJECT_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+            /** @description AI_SERVICE_UNAVAILABLE */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+        };
+    };
+    AuthProfilesController_cancelTest_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                targetId: string;
+                id: string;
+                testId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["AuthTestDto"];
+                        meta: components["schemas"]["ResponseMeta"];
+                        /** @example null */
+                        error: Record<string, never> | null;
+                    };
+                };
+            };
+            /** @description VALIDATION_ERROR */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+            /** @description FORBIDDEN, PROJECT_ACCESS_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+            /** @description NOT_FOUND, TARGET_NOT_FOUND, PROJECT_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+            /** @description CONFLICT, TARGET_ARCHIVED, PROJECT_ARCHIVED */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+            /** @description AI_SERVICE_UNAVAILABLE */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+        };
+    };
+    ScanOptionsController_options_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["ScanOptionsDto"];
+                        meta: components["schemas"]["ResponseMeta"];
+                        /** @example null */
+                        error: Record<string, never> | null;
+                    };
+                };
+            };
+            /** @description FORBIDDEN */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+            /** @description AI_SERVICE_UNAVAILABLE */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+        };
+    };
+    ScanSearchController_search_v1: {
+        parameters: {
+            query?: {
+                page?: number;
+                limit?: number;
+                /** @description Part of the name. */
+                search?: string;
+                type?: components["schemas"]["ScanType"];
+                /** @description Only archived scans. */
+                archived?: boolean;
+                projectId?: string;
+                targetId?: string;
+                preset?: components["schemas"]["ScanPreset"];
+                /** @description Any of them. */
+                status?: components["schemas"]["ScanStatus"][];
+                /** @description By startedAt, those that never started come last. */
+                sortBy?: "createdAt" | "startedAt" | "name";
+                sortOrder?: "asc" | "desc";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["ScanSearchItemDto"][];
+                        meta: components["schemas"]["ResponseMeta"];
+                        /** @example null */
+                        error: Record<string, never> | null;
+                    };
+                };
+            };
+            /** @description VALIDATION_ERROR */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+            /** @description FORBIDDEN */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+            /** @description AI_SERVICE_UNAVAILABLE */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+        };
+    };
+    ScansController_list_v1: {
+        parameters: {
+            query?: {
+                page?: number;
+                limit?: number;
+                /** @description Part of the name. */
+                search?: string;
+                type?: components["schemas"]["ScanType"];
+                /** @description Only archived scans. */
+                archived?: boolean;
+                status?: components["schemas"]["ScanStatus"];
+            };
+            header?: never;
+            path: {
+                projectId: string;
+                targetId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["ScanListItemDto"][];
+                        meta: components["schemas"]["ResponseMeta"];
+                        /** @example null */
+                        error: Record<string, never> | null;
+                    };
+                };
+            };
+            /** @description VALIDATION_ERROR */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+            /** @description FORBIDDEN, PROJECT_ACCESS_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+            /** @description NOT_FOUND, TARGET_NOT_FOUND, PROJECT_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+            /** @description AI_SERVICE_UNAVAILABLE */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+        };
+    };
+    ScansController_create_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                targetId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateScanDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["ScanDto"];
+                        meta: components["schemas"]["ResponseMeta"];
+                        /** @example null */
+                        error: Record<string, never> | null;
+                    };
+                };
+            };
+            /** @description VALIDATION_ERROR */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+            /** @description FORBIDDEN, PROJECT_ACCESS_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+            /** @description NOT_FOUND, TARGET_NOT_FOUND, PROJECT_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+            /** @description CONFLICT, TARGET_ARCHIVED, PROJECT_ARCHIVED */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+            /** @description AI_SERVICE_UNAVAILABLE */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+        };
+    };
+    ScansController_preview_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                targetId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PreviewScanDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["ScanPreviewDto"];
+                        meta: components["schemas"]["ResponseMeta"];
+                        /** @example null */
+                        error: Record<string, never> | null;
+                    };
+                };
+            };
+            /** @description VALIDATION_ERROR */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+            /** @description FORBIDDEN, PROJECT_ACCESS_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+            /** @description NOT_FOUND, TARGET_NOT_FOUND, PROJECT_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+            /** @description AI_SERVICE_UNAVAILABLE */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+        };
+    };
+    ScansController_get_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                targetId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["ScanDto"];
+                        meta: components["schemas"]["ResponseMeta"];
+                        /** @example null */
+                        error: Record<string, never> | null;
+                    };
+                };
+            };
+            /** @description VALIDATION_ERROR */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+            /** @description FORBIDDEN, PROJECT_ACCESS_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+            /** @description NOT_FOUND, TARGET_NOT_FOUND, PROJECT_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+            /** @description AI_SERVICE_UNAVAILABLE */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+        };
+    };
+    ScansController_update_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                targetId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateScanDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["ScanDto"];
+                        meta: components["schemas"]["ResponseMeta"];
+                        /** @example null */
+                        error: Record<string, never> | null;
+                    };
+                };
+            };
+            /** @description VALIDATION_ERROR */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+            /** @description FORBIDDEN, PROJECT_ACCESS_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+            /** @description NOT_FOUND, TARGET_NOT_FOUND, PROJECT_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+            /** @description CONFLICT, TARGET_ARCHIVED, PROJECT_ARCHIVED */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+            /** @description AI_SERVICE_UNAVAILABLE */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+        };
+    };
+    ScansController_validate_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                targetId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["ScanDto"];
+                        meta: components["schemas"]["ResponseMeta"];
+                        /** @example null */
+                        error: Record<string, never> | null;
+                    };
+                };
+            };
+            /** @description VALIDATION_ERROR */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+            /** @description FORBIDDEN, PROJECT_ACCESS_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+            /** @description NOT_FOUND, TARGET_NOT_FOUND, PROJECT_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+            /** @description TARGET_SCOPE_NOT_APPROVED, ENGAGEMENT_NOT_OPEN, CONFLICT, TARGET_ARCHIVED, PROJECT_ARCHIVED */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+            /** @description AI_SERVICE_UNAVAILABLE */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+        };
+    };
+    ScansController_archive_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                targetId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["ScanDto"];
+                        meta: components["schemas"]["ResponseMeta"];
+                        /** @example null */
+                        error: Record<string, never> | null;
+                    };
+                };
+            };
+            /** @description VALIDATION_ERROR */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+            /** @description FORBIDDEN, PROJECT_ACCESS_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+            /** @description NOT_FOUND, TARGET_NOT_FOUND, PROJECT_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+            /** @description CONFLICT, TARGET_ARCHIVED, PROJECT_ARCHIVED */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+            /** @description AI_SERVICE_UNAVAILABLE */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+        };
+    };
+    ScanRunsController_start_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                targetId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["ScanDto"];
+                        meta: components["schemas"]["ResponseMeta"];
+                        /** @example null */
+                        error: Record<string, never> | null;
+                    };
+                };
+            };
+            /** @description VALIDATION_ERROR */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+            /** @description FORBIDDEN, PROJECT_ACCESS_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+            /** @description NOT_FOUND, TARGET_NOT_FOUND, PROJECT_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+            /** @description TARGET_SCOPE_NOT_APPROVED, ENGAGEMENT_NOT_OPEN, CONFLICT, TARGET_ARCHIVED, PROJECT_ARCHIVED */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+            /** @description AI_SERVICE_UNAVAILABLE */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+        };
+    };
+    ScanRunsController_cancel_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                targetId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["ScanDto"];
+                        meta: components["schemas"]["ResponseMeta"];
+                        /** @example null */
+                        error: Record<string, never> | null;
+                    };
+                };
+            };
+            /** @description VALIDATION_ERROR */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+            /** @description FORBIDDEN, PROJECT_ACCESS_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+            /** @description NOT_FOUND, TARGET_NOT_FOUND, PROJECT_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+            /** @description CONFLICT, PROJECT_ARCHIVED */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+            /** @description AI_SERVICE_UNAVAILABLE */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+        };
+    };
+    ScanRunsController_resources_v1: {
+        parameters: {
+            query?: {
+                page?: number;
+                limit?: number;
+                /** @description Part of the address. */
+                search?: string;
+                source?: components["schemas"]["ScanResourceSource"];
+            };
+            header?: never;
+            path: {
+                projectId: string;
+                targetId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["ScanResourceDto"][];
+                        meta: components["schemas"]["ResponseMeta"];
+                        /** @example null */
+                        error: Record<string, never> | null;
+                    };
+                };
+            };
+            /** @description VALIDATION_ERROR */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+            /** @description FORBIDDEN, PROJECT_ACCESS_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+            /** @description NOT_FOUND, TARGET_NOT_FOUND, PROJECT_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+            /** @description AI_SERVICE_UNAVAILABLE */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+        };
+    };
+    ScanRunsController_siteTree_v1: {
+        parameters: {
+            query?: {
+                /** @description The path of a node. Left out: the top of the tree. */
+                parent?: string;
+            };
+            header?: never;
+            path: {
+                projectId: string;
+                targetId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["ScanSiteNodeDto"][];
+                        meta: components["schemas"]["ResponseMeta"];
+                        /** @example null */
+                        error: Record<string, never> | null;
+                    };
+                };
+            };
+            /** @description VALIDATION_ERROR */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+            /** @description FORBIDDEN, PROJECT_ACCESS_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+            /** @description NOT_FOUND, TARGET_NOT_FOUND, PROJECT_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+            /** @description AI_SERVICE_UNAVAILABLE */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+        };
+    };
+    ScanRunsController_alerts_v1: {
+        parameters: {
+            query?: {
+                page?: number;
+                limit?: number;
+                /** @description Part of the name or of the address. */
+                search?: string;
+                risk?: components["schemas"]["ZapRisk"];
+                confidence?: components["schemas"]["ScanAlertConfidence"];
+                /** @description Of the rule. */
+                pluginId?: number;
+            };
+            header?: never;
+            path: {
+                projectId: string;
+                targetId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["ScanAlertDto"][];
+                        meta: components["schemas"]["ResponseMeta"];
+                        /** @example null */
+                        error: Record<string, never> | null;
+                    };
+                };
+            };
+            /** @description VALIDATION_ERROR */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+            /** @description FORBIDDEN, PROJECT_ACCESS_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+            /** @description NOT_FOUND, TARGET_NOT_FOUND, PROJECT_NOT_FOUND */
             404: {
                 headers: {
                     [name: string]: unknown;

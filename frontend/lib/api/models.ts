@@ -93,6 +93,31 @@ export type ZapPolicyCompatibility = Schemas["ZapPolicyCompatibilityDto"];
 export type ZapPolicyStats = Schemas["ZapPolicyStatsDto"];
 export type ZapPoliciesSync = Schemas["ZapPoliciesSyncDto"];
 
+export type ScanType = Schemas["ScanType"];
+export type ScanPreset = Schemas["ScanPreset"];
+export type ScanStatus = Schemas["ScanStatus"];
+export type ScanStep = Schemas["ScanStep"];
+export type ScanError = Schemas["ScanError"];
+export type ScanWarning = Schemas["ScanWarning"];
+export type ScanSummary = Schemas["ScanSummaryDto"];
+export type ScanItem = Schemas["ScanListItemDto"];
+/** With the names of what it belongs to: across the projects. */
+export type ScanSearchItem = Schemas["ScanSearchItemDto"];
+export type Scan = Schemas["ScanDto"];
+export type ScanSettings = Schemas["ScanSettingsDto"];
+export type ScanSettingsInput = Schemas["ScanSettingsInput"];
+export type ScanConfiguration = Schemas["EffectiveScanConfigurationDto"];
+export type ScanOptions = Schemas["ScanOptionsDto"];
+export type ScanLimit = Schemas["ScanLimitDto"];
+export type ScanIssue = Schemas["ScanIssueDto"];
+export type ScanPreview = Schemas["ScanPreviewDto"];
+export type ScanResource = Schemas["ScanResourceDto"];
+export type ScanResourceSource = Schemas["ScanResourceSource"];
+export type ScanSiteNode = Schemas["ScanSiteNodeDto"];
+export type ScanAlert = Schemas["ScanAlertDto"];
+export type ScanAlertConfidence = Schemas["ScanAlertConfidence"];
+export type PassiveRule = Schemas["PassiveRuleDto"];
+
 /** Query string of an operation, by its Swagger id. */
 export type QueryOf<Id extends keyof operations> = NonNullable<
   operations[Id]["parameters"]["query"]

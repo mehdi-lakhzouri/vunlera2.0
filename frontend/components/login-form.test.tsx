@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { QueryClientProvider } from "@tanstack/react-query"
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react"
-import { afterEach, beforeAll, expect, it, vi } from "vitest"
+import { afterAll, afterEach, beforeAll, expect, it, vi } from "vitest"
 
 import { LoginForm } from "@/components/login-form"
 import { http } from "@/lib/api/http"
@@ -28,6 +28,8 @@ beforeAll(() => {
   vi.spyOn(http, "GET").mockRejectedValue(new Error("offline"))
 })
 afterEach(cleanup)
+// input-otp never clears its timers, the last one after 50 ms. They need `window`.
+afterAll(() => new Promise((resolve) => setTimeout(resolve, 60)))
 
 it.each([false, true])("sends the choice to be remembered: %s", async (remember) => {
   const password = vi.spyOn(signIn, "password").mockReset().mockResolvedValue(true)

@@ -222,6 +222,44 @@ async def test_searches_archives_and_erases(api, data):
     assert (await data("GET"))["total"] == 0
 
 
+async def test_searches_several_targets(data, place, db):
+    here, there, hidden = place["targetId"], str(uuid4()), str(uuid4())
+    beta = await data("POST", "", scan_body(name="beta", type="DISCOVERY"))
+    alpha = await data("POST", "", scan_body(name="Alpha", preset="FAST"), target=there)
+    await data("POST", "", scan_body(name="Hidden"), target=hidden)
+    await db.execute(
+        "UPDATE scans SET status = 'CANCELLED', started_at = now(), finished_at = now(),"
+        " authorized_until = now(), validated_at = now(), configuration_hash = 'x',"
+        " effective_configuration = '{}' WHERE id = $1",
+        UUID(beta["id"]),
+    )
+
+    async def found(**query) -> list[str]:
+        body = {"targetIds": [here, there]} | query
+        page = await data("POST", "/search", body, project=None, target=None)
+        assert page["total"] == len(page["items"])
+        return [scan["name"] for scan in page["items"]]
+
+    # The newest first, and never the scans of a target that is not listed.
+    assert await found() == ["Alpha", "beta"]
+    assert await found(targetIds=[there]) == ["Alpha"]
+    assert await found(targetIds=[]) == []
+    # Alphabetical, whatever the case.
+    assert await found(sortBy="name", sortOrder="asc") == ["Alpha", "beta"]
+    assert await found(sortBy="name") == ["beta", "Alpha"]
+    # Those that never started come last, in both orders.
+    assert await found(sortBy="startedAt") == ["beta", "Alpha"]
+    assert await found(sortBy="startedAt", sortOrder="asc") == ["beta", "Alpha"]
+    assert await found(preset="FAST") == ["Alpha"]
+    assert await found(type="DISCOVERY", search="BET") == ["beta"]
+    assert await found(statuses=["CANCELLED", "FAILED"]) == ["beta"]
+    assert await found(statuses=["DRAFT", "CANCELLED"]) == ["Alpha", "beta"]
+
+    await data("POST", f"/{alpha['id']}/archive", target=there)
+    assert await found() == ["beta"]
+    assert await found(archived=True) == ["Alpha"]
+
+
 async def test_the_database_refuses_a_ready_scan_without_configuration(data, db):
     scan = await data("POST", "", scan_body())
     with pytest.raises(asyncpg.CheckViolationError):

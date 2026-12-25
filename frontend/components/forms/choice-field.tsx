@@ -10,6 +10,7 @@ import {
   FieldTitle,
 } from "@/components/ui/field"
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
+import { cn } from "@/lib/utils"
 
 export interface Choice {
   value: string
@@ -18,6 +19,8 @@ export interface Choice {
   hint: string
   /** After its label, such as a `Badge`. */
   mark?: React.ReactNode
+  /** Shown, but not to be chosen: its hint says why. */
+  disabled?: boolean
 }
 
 /** A few choices that each need an explanation, as cards. */
@@ -29,6 +32,7 @@ export function ChoiceField<T extends FieldValues>({
   need,
   info,
   choices,
+  columns = "sm:grid-cols-2",
   onChoose,
 }: {
   control: Control<T>
@@ -38,6 +42,7 @@ export function ChoiceField<T extends FieldValues>({
   need?: FieldNeed
   info?: React.ReactNode
   choices: readonly Choice[]
+  columns?: string
   /** Once the form holds the new choice. */
   onChoose?: (value: string) => void
 }) {
@@ -52,13 +57,17 @@ export function ChoiceField<T extends FieldValues>({
             onChange(next)
             onChoose?.(next)
           }}
-          className="gap-2 sm:grid-cols-2"
+          className={cn("gap-2", columns)}
         >
-          {choices.map(({ value, label, icon: Icon, hint, mark }) => {
+          {choices.map(({ value, label, icon: Icon, hint, mark, disabled }) => {
             const id = `${field.id}-${value}`
             return (
               <FieldLabel key={value} htmlFor={id}>
-                <Field orientation="horizontal" className="p-3!">
+                <Field
+                  orientation="horizontal"
+                  className="p-3!"
+                  data-disabled={disabled}
+                >
                   <FieldContent>
                     <FieldTitle id={`${id}-title`}>
                       <Icon
@@ -75,6 +84,7 @@ export function ChoiceField<T extends FieldValues>({
                   <RadioGroupItem
                     id={id}
                     value={value}
+                    disabled={disabled}
                     aria-labelledby={`${id}-title`}
                     aria-describedby={`${id}-hint`}
                   />

@@ -1,7 +1,7 @@
 import * as React from "react";
 import { useSearchParams } from "next/navigation";
 
-import { replaceAddress, tabHref, type NavItem } from "@/lib/navigation";
+import { replaceAddress, type NavItem } from "@/lib/navigation";
 
 type Values = Record<string, string | undefined>;
 
@@ -19,16 +19,21 @@ export function useAddressed() {
 }
 
 /**
- * Keeps in the address what a tab shows: its view, its search and its filters.
+ * Keeps in the address what a page shows: its tab, its view, its search and its
+ * filters.
  * One can then link to it, reload it, and come back to it from another page.
  */
-export function useKeepAddress(page: NavItem, tab: string, values: Values) {
+export function useKeepAddress(
+  { href: path }: Pick<NavItem, "href">,
+  tab: string | undefined,
+  values: Values,
+) {
   const query = new URLSearchParams(
-    Object.entries(values).flatMap(([name, value]) =>
+    Object.entries({ tab, ...values }).flatMap(([name, value]) =>
       value ? [[name, value]] : [],
     ),
   ).toString();
-  const href = tabHref(page, tab) + (query && `&${query}`);
+  const href = path + (query && `?${query}`);
 
   React.useEffect(() => replaceAddress(href), [href]);
 }

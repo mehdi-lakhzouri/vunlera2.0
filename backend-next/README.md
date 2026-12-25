@@ -53,6 +53,7 @@ them. The seed never changes an existing ADMIN or policy.
 | `/api/v1/projects/:id/targets` | Targets and their scope                    |
 | `…/targets/:id/auth-profiles`  | How ZAP signs in to a target, and tests    |
 | `…/targets/:id/scans`          | Scans: prepare, run, stop, results         |
+| `/api/v1/scans`                | Scans of every project one can open        |
 | `/api/v1/scan-options`         | Types, presets and limits of the scans     |
 | `/api/v1/notifications`        | Own notifications                          |
 | `/api/v1/security-policies`    | Session and MFA rules, ADMIN only          |
@@ -312,9 +313,12 @@ refused. Only `DISCOVERY` and `BASELINE` run, without signing in.
 
 | Action                             | Who                                   |
 | ---------------------------------- | ------------------------------------- |
-| Read; `GET /scan-options`          | ADMIN, the owner, members; every role |
+| Read, search                       | ADMIN, the owner, members             |
+| `GET /scan-options`                | Every role                            |
 | Everything else                    | ADMIN, the owner, PENTESTER members   |
 
+- **Search.** `GET /api/v1/scans` lists the scans of every project one can open, with the names
+  of the project, the target and the creator. Another project gives an empty list.
 - **Preview** saves nothing. It answers the effective configuration, and `issues`: all that
   would prevent the validation, the scope and the testing period included.
 - **Validation** needs an approved scope and an `OPEN` engagement, read under the lock that

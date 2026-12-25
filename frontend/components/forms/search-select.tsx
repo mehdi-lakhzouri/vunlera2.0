@@ -21,6 +21,7 @@ import { useDebounced } from "@/hooks/use-debounced"
 import { errorMessage } from "@/lib/api/errors"
 import type { GlobalRole, ProjectStatus } from "@/lib/api/models"
 import { useProjects } from "@/lib/api/projects"
+import { useTargets } from "@/lib/api/targets"
 import { useUsers } from "@/lib/api/users"
 import { useSession } from "@/lib/auth/session"
 import { cn } from "@/lib/utils"
@@ -39,6 +40,7 @@ interface PickerProps {
   onBlur?: () => void
   placeholder: string
   clearable?: boolean
+  disabled?: boolean
   "aria-label"?: string
   "aria-invalid"?: boolean
   "aria-describedby"?: string
@@ -51,18 +53,22 @@ function SearchSelect({
   placeholder,
   clearable,
   useOptions,
+  within = "",
   onBlur,
   ...field
 }: PickerProps & {
   useOptions: (
     search: string | undefined,
     enabled: boolean,
+    within: string,
   ) => { options?: Option[]; error: unknown }
+  /** The resource that holds the options, when they are not everywhere. */
+  within?: string
 }) {
   const [open, setOpen] = React.useState(false)
   const [search, setSearch] = React.useState("")
   const settled = useDebounced(search.trim())
-  const { options, error } = useOptions(settled || undefined, open)
+  const { options, error } = useOptions(settled || undefined, open, within)
 
   return (
     <div className="flex items-center gap-2">
@@ -77,7 +83,8 @@ function SearchSelect({
             aria-expanded={open}
             onBlur={onBlur}
             className={cn(
-              "h-10 min-w-0 flex-1 justify-between font-normal",
+              // As the other fields.
+              "h-10 min-w-0 flex-1 justify-between rounded-2xl border-transparent bg-input/50 px-3 font-normal hover:bg-input/50 aria-expanded:bg-input/50 dark:bg-input/50",
               !value && "text-muted-foreground",
             )}
           >
@@ -160,6 +167,37 @@ function useProjectOptions(search: string | undefined, enabled: boolean) {
 
 export const ProjectPicker = (props: PickerProps) => (
   <SearchSelect {...props} useOptions={useProjectOptions} />
+)
+
+/** Those that can be tested: an archived target is read-only. */
+function useTargetOptions(
+  search: string | undefined,
+  enabled: boolean,
+  projectId: string,
+) {
+  const { data, error } = useTargets(
+    projectId,
+    { search, status: "ACTIVE", limit: 20, sortBy: "name", sortOrder: "asc" },
+    enabled && !!projectId,
+  )
+  const options = data?.data.map(({ id, name, baseUrl }) => ({
+    id,
+    label: name,
+    hint: baseUrl,
+  }))
+  return { options, error }
+}
+
+export const TargetPicker = ({
+  projectId,
+  ...props
+}: PickerProps & { projectId: string | undefined }) => (
+  <SearchSelect
+    {...props}
+    disabled={props.disabled || !projectId}
+    useOptions={useTargetOptions}
+    within={projectId}
+  />
 )
 
 const OWNERS: GlobalRole[] = ["ADMIN", "PENTESTER"]

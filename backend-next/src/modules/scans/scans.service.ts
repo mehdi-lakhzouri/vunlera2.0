@@ -2,10 +2,11 @@ import { randomUUID } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import type { Principal } from '../../common/context/request-context';
 import { ErrorCode } from '../../common/errors/error-codes';
-import type {
+import {
   Paginated,
-  PaginationQueryDto,
+  type PaginationQueryDto,
 } from '../../common/http/pagination';
+import { USER_REF } from '../../common/http/user-ref';
 import { AiServiceClient } from '../../core/ai-service/ai-service.client';
 import { PrismaService } from '../../core/prisma/prisma.service';
 import type { Project, Target } from '../../generated/prisma/client';
@@ -23,13 +24,14 @@ import {
   type Place,
   testingRefusal,
 } from '../targets/target-access';
-import type { ListScansQueryDto } from './dto/scan.query';
+import type { ListScansQueryDto, SearchScansQueryDto } from './dto/scan.query';
 import type { ScanSiteNodeDto } from './dto/scan.results';
 import type {
   ScanDto,
   ScanListItemDto,
   ScanOptionsDto,
   ScanPreviewDto,
+  ScanSearchItemDto,
 } from './dto/scan.responses';
 
 const SCANS = '/scans';
@@ -61,6 +63,72 @@ export class ScansService {
 
   options(): Promise<ScanOptionsDto> {
     return this.ai.call('GET', `${SCANS}/options`);
+  }
+
+  /** The scans of every target that the user can open. */
+  async searchAll(
+    principal: Principal,
+    query: SearchScansQueryDto,
+  ): Promise<Paginated<ScanSearchItemDto>> {
+    const { projectId, targetId, status, ...filters } = query;
+    const targets = await this.prisma.db.target.findMany({
+      where: {
+        id: targetId,
+        projectId,
+        project: this.access.readable(principal),
+      },
+      select: {
+        id: true,
+        name: true,
+        archivedAt: true,
+        project: {
+          include: {
+            members: {
+              where: { userId: principal.userId, deletedAt: null },
+              select: { role: true },
+            },
+          },
+        },
+      },
+    });
+    if (targets.length === 0) return new Paginated([], 0, query);
+
+    const { items, total } = await this.ai.call<{
+      items: ScanListItemDto[];
+      total: number;
+    }>('POST', `${SCANS}/search`, {
+      body: {
+        ...filters,
+        statuses: status,
+        targetIds: targets.map(({ id }) => id),
+      },
+    });
+    const creators = await this.prisma.db.user.findMany({
+      where: { id: { in: items.flatMap(({ createdBy }) => createdBy ?? []) } },
+      select: USER_REF,
+    });
+    const placeOf = new Map(
+      targets.map(({ id, name, archivedAt, project }) => [
+        id,
+        {
+          projectName: project.name,
+          targetName: name,
+          canEdit:
+            !archivedAt &&
+            this.access.canWrite(principal, project, project.members[0]?.role),
+        },
+      ]),
+    );
+    const userOf = new Map(creators.map((user) => [user.id, user]));
+    return new Paginated(
+      items.flatMap((scan) => {
+        const place = placeOf.get(scan.targetId);
+        const creator = userOf.get(scan.createdBy ?? '') ?? null;
+        return place ? [{ ...scan, ...place, creator }] : [];
+      }),
+      total,
+      query,
+    );
   }
 
   list(

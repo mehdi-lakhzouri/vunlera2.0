@@ -5,6 +5,7 @@ import { ErrorCode } from '../../common/errors/error-codes';
 import { PrismaService } from '../../core/prisma/prisma.service';
 import {
   GlobalRole,
+  type Prisma,
   type Project,
   ProjectRole,
   ProjectStatus,
@@ -33,6 +34,34 @@ export interface ProjectAccess {
 export class ProjectAccessService {
   constructor(private readonly prisma: PrismaService) {}
 
+  /** The projects that `assertCanRead` accepts, for a list. */
+  readable({
+    userId,
+    role,
+  }: Pick<Principal, 'userId' | 'role'>): Prisma.ProjectWhereInput {
+    if (role === GlobalRole.ADMIN) return { deletedAt: null };
+    return {
+      deletedAt: null,
+      OR: [
+        { ownerId: userId },
+        { members: { some: { userId, deletedAt: null } } },
+      ],
+    };
+  }
+
+  /** The rule of `assertCanWrite`, for the rows of a list. */
+  canWrite(
+    { userId, role }: Pick<Principal, 'userId' | 'role'>,
+    project: Pick<Project, 'ownerId' | 'status'>,
+    memberRole: ProjectRole | undefined,
+  ): boolean {
+    const privileged = role === GlobalRole.ADMIN || project.ownerId === userId;
+    return (
+      project.status !== ProjectStatus.ARCHIVED &&
+      this.changes(role, privileged, memberRole)
+    );
+  }
+
   async assertCanRead(
     principal: Pick<Principal, 'userId' | 'role'>,
     projectId: string,
@@ -49,14 +78,22 @@ export class ProjectAccessService {
     const { access, privileged } = await this.resolve(principal, projectId);
     const { project, memberRole } = access;
     if (!privileged && !memberRole) throw this.denied(project);
-    if (
-      principal.role === GlobalRole.VIEWER ||
-      (!privileged && memberRole !== ProjectRole.PENTESTER)
-    ) {
+    if (!this.changes(principal.role, privileged, memberRole)) {
       throw this.forbidden();
     }
     if (project.status === ProjectStatus.ARCHIVED) throw projectArchived();
     return access;
+  }
+
+  private changes(
+    role: GlobalRole,
+    privileged: boolean,
+    memberRole: ProjectRole | null | undefined,
+  ): boolean {
+    return (
+      role !== GlobalRole.VIEWER &&
+      (privileged || memberRole === ProjectRole.PENTESTER)
+    );
   }
 
   private async resolve(

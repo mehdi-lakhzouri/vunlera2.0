@@ -1,5 +1,5 @@
 from datetime import datetime
-from typing import Annotated, ClassVar
+from typing import Annotated, ClassVar, Literal
 from uuid import UUID
 
 from pydantic import AwareDatetime, ConfigDict, Field, StringConstraints
@@ -64,16 +64,33 @@ class StartIn(ApiModel):
     authorized_until: AwareDatetime = Field(description="The end of the engagement.")
 
 
-class ScansQuery(ApiModel):
-    # The target comes in the same query.
-    model_config = ConfigDict(extra="ignore")
-
+class _ScanFilters(ApiModel):
     page: int = Field(default=1, ge=1, le=1_000)
     limit: int = Field(default=20, ge=1, le=100)
     search: str | None = Field(default=None, max_length=120, description="Part of the name.")
     type: ScanType | None = None
-    status: ScanStatus | None = None
     archived: bool = False
+
+
+class ScansQuery(_ScanFilters):
+    # The target comes in the same query.
+    model_config = ConfigDict(extra="ignore")
+
+    status: ScanStatus | None = None
+
+
+class ScansSearchIn(_ScanFilters):
+    """In a body: a user can reach more targets than an address can hold."""
+
+    target_ids: list[UUID] = Field(
+        max_length=20_000, description="Those of the user, says backend-next."
+    )
+    preset: ScanPreset | None = None
+    statuses: list[ScanStatus] = Field(
+        default_factory=list[ScanStatus], description="One of them. Empty: any."
+    )
+    sort_by: Literal["createdAt", "startedAt", "name"] = "createdAt"
+    sort_order: Literal["asc", "desc"] = "desc"
 
 
 class ScanAlertCounts(Record):

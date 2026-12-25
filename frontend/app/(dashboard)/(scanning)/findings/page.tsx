@@ -11,7 +11,7 @@ import {
 } from "@/components/findings/list/findings-filters-toolbar";
 import { FindingsDataTable } from "@/components/findings/list/findings-table";
 import { FindingCardsView } from "@/components/findings/list/findings-cards-view";
-import { findingsApi, scanExecutionsApi } from "@/lib/sample-data";
+import { findingsApi, findingScansApi } from "@/lib/sample-data";
 import type {
   FindingConfidence,
   FindingRisk,
@@ -65,7 +65,7 @@ export default function FindingsPage() {
 
   const { data: scans } = useQuery({
     queryKey: ["scanning", "scans"],
-    queryFn: () => scanExecutionsApi.list(),
+    queryFn: () => findingScansApi.list(),
   });
 
   /** Another filter starts again from the first page. */

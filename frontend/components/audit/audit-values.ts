@@ -30,6 +30,7 @@ export const AUDIT_RESOURCES = valuesOf<AuditResource>({
   zap_rules: true,
   zap_policies: true,
   auth_profile: true,
+  scan: true,
 });
 
 export const AUDIT_ACTIONS = valuesOf<AuditAction>({
@@ -117,4 +118,10 @@ export const AUDIT_ACTIONS = valuesOf<AuditAction>({
   AUTH_SCRIPT_REMOVED: true,
   AUTH_TEST_STARTED: true,
   AUTH_TEST_CANCELLED: true,
+  SCAN_CREATED: true,
+  SCAN_UPDATED: true,
+  SCAN_VALIDATED: true,
+  SCAN_ARCHIVED: true,
+  SCAN_STARTED: true,
+  SCAN_CANCELLED: true,
 });

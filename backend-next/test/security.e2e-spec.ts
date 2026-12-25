@@ -40,6 +40,7 @@ const EVERYONE = [
   'GET /api/v1/projects/{projectId}/targets',
   'GET /api/v1/projects/{projectId}/targets/{id}',
   'GET /api/v1/scan-options',
+  'GET /api/v1/scans',
   `GET ${SCANS}`,
   `GET ${SCANS}/{id}`,
   `GET ${SCANS}/{id}/resources`,

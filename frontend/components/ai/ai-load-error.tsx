@@ -18,7 +18,7 @@ export function AiLoadError({
     <EmptyState
       icon={ServerOff}
       title="The AI engine is not reachable"
-      description="The API cannot reach the Python service. Settings come back as soon as it runs again."
+      description="The API cannot reach the Python service. This page comes back as soon as it runs again."
     >
       <Button variant="outline" size="sm" onClick={onRetry}>
         Try again

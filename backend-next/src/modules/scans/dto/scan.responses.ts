@@ -1,4 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
+import { UserRef } from '../../../common/http/user-ref';
 import { AuthMethod } from '../../auth-profiles/dto/auth-profile.enums';
 import { ZapCapabilityName } from '../../zap/dto/zap.enums';
 import {
@@ -155,6 +156,22 @@ export class ScanListItemDto {
   @ApiProperty(NULLABLE_ID) createdBy!: string | null;
   @ApiProperty({ type: Date }) createdAt!: string;
   @ApiProperty({ type: Date }) updatedAt!: string;
+}
+
+/** Out of its target, a scan says where it belongs. */
+export class ScanSearchItemDto extends ScanListItemDto {
+  @ApiProperty() projectName!: string;
+  @ApiProperty() targetName!: string;
+  @ApiProperty({
+    type: UserRef,
+    nullable: true,
+    description: 'Null: a deleted account.',
+  })
+  creator!: UserRef | null;
+  @ApiProperty({
+    description: 'Whether the user may change or run the scans of this target.',
+  })
+  canEdit!: boolean;
 }
 
 export class ScanDto extends ScanListItemDto {

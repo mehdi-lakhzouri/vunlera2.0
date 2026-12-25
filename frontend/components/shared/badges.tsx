@@ -10,6 +10,8 @@ import type {
   ProjectPriority,
   ProjectStatus,
   ProjectVisibility,
+  ScanAlertConfidence,
+  ScanStatus,
   TargetEnvironment,
   TargetScopeStatus,
   TargetStatus,
@@ -38,7 +40,11 @@ const TONES = {
 type Tone = keyof typeof TONES
 
 /** One badge per enumeration of the API: its tone says how much it matters. */
-function badgeFor<Value extends string>(tones: Record<Value, Tone>) {
+function badgeFor<Value extends string>(
+  tones: Record<Value, Tone>,
+  /** Where the name of the value would mislead. */
+  labels: Partial<Record<Value, string>> = {},
+) {
   return function ValueBadge({
     value,
     className,
@@ -48,7 +54,7 @@ function badgeFor<Value extends string>(tones: Record<Value, Tone>) {
   }) {
     return (
       <Badge variant="outline" className={cn(TONES[tones[value]], className)}>
-        {humanize(value)}
+        {labels[value] ?? humanize(value)}
       </Badge>
     )
   }
@@ -176,6 +182,44 @@ export const ZapPolicyStatusBadge = badgeFor<ZapPolicyStatus>({
   INCOMPATIBLE: "red",
   UNAVAILABLE: "muted",
 })
+
+/**
+ * PARTIAL is not a status of the API: a completed scan that left something out
+ * must not look like one that did everything.
+ */
+export const ScanStatusBadge = badgeFor<ScanStatus | "PARTIAL">(
+  {
+    DRAFT: "muted",
+    READY: "sky",
+    QUEUED: "blue",
+    RUNNING: "blue",
+    CANCEL_REQUESTED: "orange",
+    COMPLETED: "green",
+    PARTIAL: "yellow",
+    FAILED: "red",
+    CANCELLED: "muted",
+    TIMEOUT: "orange",
+  },
+  {
+    READY: "Ready to start",
+    CANCEL_REQUESTED: "Stopping",
+    PARTIAL: "Partly completed",
+    CANCELLED: "Stopped",
+    TIMEOUT: "Out of time",
+  },
+);
+
+/** How sure ZAP says it is. Nobody has confirmed anything. */
+export const ConfidenceBadge = badgeFor<ScanAlertConfidence>(
+  {
+    FALSE_POSITIVE: "muted",
+    LOW: "muted",
+    MEDIUM: "sky",
+    HIGH: "blue",
+    CONFIRMED: "purple",
+  },
+  { CONFIRMED: "Confirmed by ZAP", FALSE_POSITIVE: "False positive in ZAP" },
+)
 
 export const AuditOutcomeBadge = badgeFor<AuditOutcome>({
   SUCCESS: "green",

@@ -26,6 +26,7 @@ from app.modules.scans.schemas import (
     ScanPatch,
     ScanPreviewOut,
     ScansQuery,
+    ScansSearchIn,
     ValidateIn,
 )
 from app.modules.scans.service import Place
@@ -76,9 +77,18 @@ async def list_scans(
     query: Annotated[ScansQuery, Query()], session: SessionDep, place: PlaceDep
 ) -> ApiResponse[ScanPageOut]:
     await lifecycle.close_lost(session)
-    scans, total = await service.search(session, place, query)
-    items = [ScanListItemOut.model_validate(scan) for scan in scans]
-    return success(ScanPageOut(items=items, total=total))
+    return success(_page(*await service.of_target(session, place, query)))
+
+
+@router.post("/search", summary="Search the scans of several targets.")
+async def search_scans(body: ScansSearchIn, session: SessionDep) -> ApiResponse[ScanPageOut]:
+    """Changes nothing: the body is only there for the length of the list of targets."""
+    await lifecycle.close_lost(session)
+    return success(_page(*await service.of_targets(session, body)))
+
+
+def _page(scans: list[Scan], total: int) -> ScanPageOut:
+    return ScanPageOut(items=[ScanListItemOut.model_validate(scan) for scan in scans], total=total)
 
 
 @router.post("", summary="Save a draft.", status_code=HTTPStatus.CREATED)

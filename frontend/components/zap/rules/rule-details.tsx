@@ -194,7 +194,7 @@ function References({ references }: { references: Reference[] }) {
 const LONG = 900
 
 /** The text comes from the ZAP project: React shows it as text, never as HTML. */
-function Prose({ children, none }: { children: string | null; none: string }) {
+export function Prose({ children, none }: { children: string | null; none: string }) {
   const [open, setOpen] = React.useState(false)
   if (!children) return <p className="text-sm text-muted-foreground">{none}</p>
   const long = children.length > LONG
@@ -226,7 +226,7 @@ function Prose({ children, none }: { children: string | null; none: string }) {
   )
 }
 
-const CweLink = ({ id }: { id: number | null }) =>
+export const CweLink = ({ id }: { id: number | null }) =>
   id ? (
     <ExternalLink href={`https://cwe.mitre.org/data/definitions/${id}.html`}>
       CWE-{id}
@@ -235,7 +235,7 @@ const CweLink = ({ id }: { id: number | null }) =>
     "—"
   )
 
-const ExternalLink = ({
+export const ExternalLink = ({
   href,
   children,
 }: {

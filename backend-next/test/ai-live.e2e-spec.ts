@@ -296,6 +296,14 @@ const secret = process.env.TEST_AI_SERVICE_SECRET ?? '';
     expect(page.body).toMatchObject({
       data: [{ name: 'Monthly', status: 'DRAFT' }],
     });
+    const everywhere = await admin
+      .get(
+        '/api/v1/scans?status=DRAFT&status=READY&preset=CUSTOM&sortBy=startedAt',
+      )
+      .expect(200);
+    expect(everywhere.body).toMatchObject({
+      data: [{ name: 'Monthly', targetName: 'Shop', creator: {} }],
+    });
     // Python understands these requests: it refuses the state of the scan.
     for (const step of ['start', 'cancel']) {
       const early = await admin.post(`${scan}/${step}`).expect(409);

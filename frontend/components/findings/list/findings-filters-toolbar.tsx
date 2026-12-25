@@ -15,7 +15,6 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import type {
   FindingConfidence,
   FindingRisk,
-  ScanExecution,
   ZapFindingStatus,
 } from "@/lib/scanning/types";
 import { RISKS } from "./findings-summary-cards";
@@ -80,7 +79,7 @@ export function FindingsFiltersToolbar({
   ) => void;
   scanId: string;
   onScanIdChange: (value: string) => void;
-  scans: ScanExecution[];
+  scans: { id: string; label: string }[];
   projectId: string;
   onProjectIdChange: (value: string) => void;
   targetId: string;
@@ -162,7 +161,7 @@ export function FindingsFiltersToolbar({
                 <SelectItem value="ALL">All scan batches</SelectItem>
                 {scans.map((scan) => (
                   <SelectItem key={scan.id} value={scan.id}>
-                    {scan.scanProfile.name} · {scan.findingsCount} · {scan.id.slice(-8)}
+                    {scan.label}
                   </SelectItem>
                 ))}
               </SelectContent>

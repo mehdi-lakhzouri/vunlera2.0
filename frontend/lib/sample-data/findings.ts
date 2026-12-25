@@ -60,6 +60,11 @@ const agentVerdict = (
   decidedAt: SEEN,
 });
 
+export const FINDING_SCANS = [
+  { id: "scn_active", label: "Active scan, 1 finding" },
+  { id: "scn_passive", label: "Passive scan, 5 findings" },
+];
+
 /** The only one with a verdict, an evidence, a plan and decisions. */
 export const DOCUMENTED_FINDING_ID = "fnd_sql_injection";
 

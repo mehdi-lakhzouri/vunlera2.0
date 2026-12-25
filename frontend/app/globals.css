@@ -468,6 +468,15 @@ html.nav-moving::view-transition-new(nav-tools) {
     }
   }
 
+  @keyframes working {
+    from {
+      background-position: -80% 0;
+    }
+    to {
+      background-position: 180% 0;
+    }
+  }
+
   @keyframes slide-in-left {
     from {
       opacity: 0;
@@ -552,6 +561,18 @@ html.nav-moving::view-transition-new(nav-tools) {
     animation: scale-in 0.25s cubic-bezier(0.16, 1, 0.3, 1) both;
   }
 
+  /* A step of a scan whose progress nobody knows. */
+  .animate-working {
+    background-image: linear-gradient(
+      90deg,
+      transparent,
+      var(--primary) 50%,
+      transparent
+    );
+    background-size: 45% 100%;
+    background-repeat: no-repeat;
+    animation: working 1.8s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  }
   .animate-shake {
     animation: shake 0.4s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
   }
@@ -637,6 +658,7 @@ html.nav-moving::view-transition-new(nav-tools) {
   .animate-fade-in-down,
   .animate-fade-in,
   .animate-scale-in,
+  .animate-working,
   .animate-shake,
   .dashboard-enter > *,
   .stagger-pop > *,

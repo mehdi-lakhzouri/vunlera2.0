@@ -1,0 +1,153 @@
+import { z } from "zod"
+
+import type { ScanBody } from "@/lib/api/scans"
+import type {
+  Scan,
+  ScanOptions,
+  ScanPreset,
+  ScanSettings,
+  ScanType,
+} from "@/lib/api/models"
+import {
+  customizationOf,
+  formatSetting,
+  limitOf,
+  sectionsOf,
+  SETTINGS,
+  settingValue,
+} from "@/lib/scan-settings"
+import { formatDate } from "@/lib/utils"
+
+/** The label travels with the id, as in the pickers. */
+interface Place {
+  id: string
+  label: string
+  hint?: string
+}
+
+export interface ScanValues {
+  /** Empty: `suggestedName`. */
+  name: string
+  project: Place | null
+  target: Place | null
+  type: ScanType
+  preset: ScanPreset
+  /** Of CUSTOM. The other presets have their own, which nobody changes. */
+  settings: ScanSettings
+  /** The user may test this application. Never sent: the API checks the scope. */
+  authorised: boolean
+}
+
+const NAME_MAX = 120
+
+/** The bounds are those of the API, so that they cannot differ from it. */
+export const scanSchema = ({ limits }: Pick<ScanOptions, "limits">) =>
+  z
+    .custom<ScanValues>()
+    .superRefine(({ name, project, target, type, preset, settings }, context) => {
+      const refuse = (path: string, message: string) =>
+        context.addIssue({ code: "custom", path: path.split("."), message })
+
+      if (name.trim().length > NAME_MAX) {
+        refuse("name", `Use at most ${NAME_MAX} characters.`)
+      }
+      if (!project) refuse("project", "Choose a project.")
+      if (!target) refuse("target", "Choose a target.")
+      if (preset !== "CUSTOM") return
+
+      const { traditionalSpider, clientSpider } = settings
+      if (!traditionalSpider.enabled && !clientSpider.enabled) {
+        refuse(
+          "settings.traditionalSpider.enabled",
+          "Keep at least one spider: without it, there is nothing to look at.",
+        )
+      }
+      for (const setting of SETTINGS) {
+        const { section, key } = setting
+        if (!sectionsOf(type).includes(section)) continue
+        if (section !== "passiveScan" && !settings[section].enabled) continue
+        const limit = limitOf(limits, setting)
+        const value = settingValue(settings, setting)
+        if (!limit) continue
+        const { minimum, maximum } = limit
+        if (
+          value === undefined ||
+          !Number.isInteger(value) ||
+          value < minimum ||
+          value > maximum
+        ) {
+          refuse(
+            `settings.${section}.${key}`,
+            `From ${formatSetting(setting, minimum)} to ${formatSetting(setting, maximum)}.`,
+          )
+        }
+      }
+    })
+
+const settingsFor = ({ presets }: ScanOptions, preset: ScanPreset) => {
+  const found = presets.find((option) => option.preset === preset)
+  if (!found) throw new Error(`The API has no preset ${preset}.`)
+  return found.settings
+}
+
+/** The settings that a scan would run with. */
+export const chosenSettings = (
+  { preset, settings }: Pick<ScanValues, "preset" | "settings">,
+  options: ScanOptions,
+): ScanSettings => (preset === "CUSTOM" ? settings : settingsFor(options, preset))
+
+/** Where a customization starts from. */
+export const startingSettings = (options: ScanOptions) => settingsFor(options, "CUSTOM")
+
+/** A new scan, a draft to finish, or a copy of a former scan. */
+export function toScanValues(
+  options: ScanOptions,
+  {
+    project = null,
+    target = null,
+    scan,
+    copied = false,
+  }: {
+    project?: Place | null
+    target?: Place | null
+    scan?: Scan
+    copied?: boolean
+  } = {},
+): ScanValues {
+  // A former scan may be of a type that cannot run: the form does not offer it.
+  const runs = options.types.some(
+    ({ type, canBeValidated }) => type === scan?.type && canBeValidated,
+  )
+  return {
+    name: scan && !copied ? scan.name : "",
+    project,
+    target,
+    type: scan && runs ? scan.type : "BASELINE",
+    preset: scan?.preset ?? "BALANCED",
+    settings: scan?.customization ?? startingSettings(options),
+    authorised: false,
+  }
+}
+
+export const suggestedName = (type: ScanType): string =>
+  `${type === "DISCOVERY" ? "Discovery" : "Baseline"} scan, ${formatDate(new Date().toISOString())}`
+
+/** What the preview and the save have in common. */
+export function toChoices(
+  { type, preset, settings }: Pick<ScanValues, "type" | "preset" | "settings">,
+  options: ScanOptions,
+): Omit<ScanBody, "name"> {
+  return {
+    type,
+    preset,
+    customization:
+      preset === "CUSTOM"
+        ? customizationOf(settings, startingSettings(options), type)
+        : null,
+  }
+}
+
+export const toScanBody = (values: ScanValues, options: ScanOptions): ScanBody => ({
+  name: values.name.trim() || suggestedName(values.type),
+  ...toChoices(values, options),
+})

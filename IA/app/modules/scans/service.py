@@ -2,6 +2,7 @@
 
 from dataclasses import dataclass
 from datetime import timedelta
+from typing import Any
 from uuid import UUID
 
 from sqlalchemy import ColumnElement, func, select
@@ -48,6 +49,7 @@ from app.modules.scans.schemas import (
     ScanPresetOut,
     ScanPreviewOut,
     ScansQuery,
+    ScansSearchIn,
     ScanTypeOut,
     StartIn,
 )
@@ -117,23 +119,53 @@ async def find_draft(session: AsyncSession, place: Place, scan_id: UUID) -> Scan
     return scan
 
 
-async def search(session: AsyncSession, place: Place, query: ScansQuery) -> tuple[list[Scan], int]:
+async def of_target(
+    session: AsyncSession, place: Place, query: ScansQuery
+) -> tuple[list[Scan], int]:
     where: list[ColumnElement[bool]] = [
         Scan.project_id == place.project_id,
         Scan.target_id == place.target_id,
-        Scan.archived_at.is_not(None) if query.archived else Scan.archived_at.is_(None),
     ]
+    if query.status is not None:
+        where.append(Scan.status == query.status)
+    return await _page(session, query, where, Scan.created_at.desc())
+
+
+async def of_targets(session: AsyncSession, query: ScansSearchIn) -> tuple[list[Scan], int]:
+    where: list[ColumnElement[bool]] = [Scan.target_id.in_(query.target_ids)]
+    if query.preset is not None:
+        where.append(Scan.preset == query.preset)
+    if query.statuses:
+        where.append(Scan.status.in_(query.statuses))
+    column = _SORTED_BY[query.sort_by]
+    order = column.asc() if query.sort_order == "asc" else column.desc()
+    # Those that never started come last, whatever the order.
+    return await _page(session, query, where, order.nulls_last())
+
+
+_SORTED_BY: dict[str, ColumnElement[Any]] = {
+    "createdAt": Scan.created_at.expression,
+    "startedAt": Scan.started_at.expression,
+    "name": func.lower(Scan.name),
+}
+
+
+async def _page(
+    session: AsyncSession,
+    query: ScansQuery | ScansSearchIn,
+    where: list[ColumnElement[bool]],
+    order: ColumnElement[Any],
+) -> tuple[list[Scan], int]:
+    where.append(Scan.archived_at.is_not(None) if query.archived else Scan.archived_at.is_(None))
     if query.search and (words := query.search.strip()):
         where.append(Scan.name.icontains(words, autoescape=True))
     if query.type is not None:
         where.append(Scan.type == query.type)
-    if query.status is not None:
-        where.append(Scan.status == query.status)
     total = await session.scalar(select(func.count()).select_from(Scan).where(*where))
     page = await session.scalars(
         select(Scan)
         .where(*where)
-        .order_by(Scan.created_at.desc(), Scan.id)
+        .order_by(order, Scan.id)
         .offset((query.page - 1) * query.limit)
         .limit(query.limit)
     )

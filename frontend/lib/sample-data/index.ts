@@ -1,49 +1,29 @@
 /**
- * Stands in for the scanning API, which does not exist yet. It only reads: the
- * screens keep their write buttons disabled. Delete this folder with it.
+ * Stands in for the API of the findings, the reports and the active scans, which does
+ * not exist yet. It only reads: the screens keep their write buttons disabled. Delete
+ * this folder with it.
  */
 import { ApiError } from "@/lib/api/errors";
 import type {
   ActiveScanGuardrail,
-  ActiveScanPolicyStatus,
-  AuthProfileStatus,
   FindingConfidence,
   FindingRisk,
   PaginationMeta,
-  ScanExecutionStatus,
   TargetEnvironment,
   ZapFindingStatus,
 } from "@/lib/scanning/types";
-import {
-  APPROVALS,
-  DISCOVERY_SOURCES,
-  GUARDRAILS,
-  LAUNCH_INTENT,
-  OPENAPI_IMPORT,
-  POLICIES,
-} from "./active-scan";
+import { APPROVALS, GUARDRAILS } from "./active-scan";
 import {
   AI_EXPLANATION,
   AI_STATUS,
   DECISIONS,
   DOCUMENTED_FINDING_ID,
   FINDINGS,
+  FINDING_SCANS,
   HTTP_EVIDENCE,
   VERIFICATION_PLAN,
 } from "./findings";
-import { DISCOVERED_URLS, REPORTS, SCAN_LOGS, SCANS, ZAP_PLANS } from "./scans";
-import {
-  AUTH_PROFILES,
-  AUTH_PROOF,
-  PASSIVE_SCANNERS,
-  PROJECTS,
-  SCAN_PROFILE_CONFIG,
-  SCAN_PROFILES,
-  SCOPES,
-  TARGETS,
-  VALIDATION_RUNS,
-  ZAP_HEALTH,
-} from "./targets";
+import { REPORTS } from "./reports";
 
 const reply = async <T>(data: T) => ({ data });
 
@@ -85,107 +65,8 @@ const contains = (wanted: string | undefined, ...values: string[]) =>
   !wanted ||
   values.some((value) => value.toLowerCase().includes(wanted.toLowerCase()));
 
-export const projectsApi = {
-  list: () => reply(PROJECTS),
-  detail: (id: string) => byId(PROJECTS, id, "Project"),
-};
-
-export const targetsApi = {
-  detail: (id: string) => byId(TARGETS, id, "Target"),
-};
-
-export const zapApi = { health: () => reply(ZAP_HEALTH) };
-
-export const scopesApi = {
-  list: (targetId: string) =>
-    reply(SCOPES.filter((scope) => scope.targetId === targetId)),
-};
-
-/** The last validation of a scope that found something to say. */
-export const lastValidationRun = (scopeId: string) =>
-  VALIDATION_RUNS.find((run) => run.scopeId === scopeId) ?? null;
-
-export const scanProfilesApi = {
-  list: () => reply(SCAN_PROFILES),
-  config: () => reply(SCAN_PROFILE_CONFIG),
-  passiveScanners: () => reply(PASSIVE_SCANNERS),
-};
-
-export const authProfilesApi = {
-  list: ({
-    targetId,
-    status,
-  }: {
-    targetId: string;
-    status?: AuthProfileStatus;
-  }) =>
-    reply(
-      AUTH_PROFILES.filter(
-        (profile) =>
-          profile.targetId === targetId && accepts(status, profile.status),
-      ),
-    ),
-};
-
-/** The last test of a version that proved the sign-in. */
-export const authProof = (versionId: string) =>
-  AUTH_PROOF.profile.versionId === versionId ? AUTH_PROOF : null;
-
-export const scanExecutionsApi = {
-  list: (
-    filters: {
-      projectId?: string;
-      targetId?: string;
-      status?: ScanExecutionStatus;
-      /** ISO dates. */
-      from?: string;
-      to?: string;
-    } = {},
-  ) =>
-    reply(
-      SCANS.filter(
-        (scan) =>
-          accepts(filters.projectId, scan.projectId) &&
-          accepts(filters.targetId, scan.target.id) &&
-          accepts(filters.status, scan.status) &&
-          (!filters.from || scan.queuedAt >= filters.from) &&
-          (!filters.to || scan.queuedAt <= filters.to),
-      ),
-    ),
-  detail: (id: string) => byId(SCANS, id, "Scan"),
-  logs: (id: string, page?: { limit?: number }) =>
-    paged(SCAN_LOGS[id] ?? [], page),
-  discoveredUrls: (
-    id: string,
-    {
-      inScope,
-      source,
-      search,
-      ...page
-    }: {
-      inScope?: boolean;
-      source?: string;
-      search?: string;
-      page?: number;
-      limit?: number;
-    } = {},
-  ) =>
-    paged(
-      (DISCOVERED_URLS[id] ?? []).filter(
-        (row) =>
-          accepts(inScope, row.inScope) &&
-          accepts(source, row.source) &&
-          contains(search, row.url),
-      ),
-      page,
-    ),
-  zapPlan: (id: string) =>
-    one(
-      ZAP_PLANS.find((plan) => plan.scanExecutionId === id),
-      "ZAP plan",
-    ),
-  findings: (id: string) => findingsApi.list({ scanId: id }),
-};
+/** The scans that a finding may come from, to filter the list. */
+export const findingScansApi = { list: () => reply(FINDING_SCANS) };
 
 export const findingsApi = {
   list: ({
@@ -260,11 +141,6 @@ export const activeScanApprovalsApi = {
   detail: (id: string) => byId(APPROVALS, id, "Approval"),
 };
 
-export const activeScanPoliciesApi = {
-  list: ({ status }: { status?: ActiveScanPolicyStatus } = {}) =>
-    reply(POLICIES.filter((policy) => accepts(status, policy.status))),
-};
-
 export const activeScanGuardrailsApi = {
   list: ({
     status,
@@ -287,10 +163,3 @@ export const activeScanGuardrailsApi = {
     ),
   detail: (id: string) => byId(GUARDRAILS, id, "Guardrail"),
 };
-
-export const activeScanLaunchIntentsApi = {
-  discoverySources: ({ scopeId }: { scopeId: string }) =>
-    reply(scopeId === LAUNCH_INTENT.scope.id ? DISCOVERY_SOURCES : []),
-};
-
-export { LAUNCH_INTENT, OPENAPI_IMPORT };
