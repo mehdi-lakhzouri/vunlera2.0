@@ -1925,7 +1925,7 @@ export interface paths {
         put?: never;
         /**
          * Keep the report of a scan that ran in another ZAP.
-         * @description It becomes a COMPLETED scan with the alerts that are inside the approved scope.
+         * @description It becomes a COMPLETED scan with the alerts that are inside the approved scope. The file itself is stored too.
          */
         post: operations["ScansController_import_v1"];
         delete?: never;
