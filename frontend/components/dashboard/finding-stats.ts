@@ -10,14 +10,6 @@ export interface FindingStats {
   findingsToReview: number
   riskTrend: ({ month: string } & Record<FindingRisk, number>)[]
   findingsBySeverity: Record<FindingRisk, number>
-  pendingApprovals: {
-    id: string
-    target: string
-    policy: string
-    riskLevel: string
-    candidates: number
-    requestedAt: string
-  }[]
   coverage: {
     percentage: number
     scannedTargets30d: number

@@ -50,8 +50,6 @@ const COLUMNS: { title: string; links: FooterLink[] }[] = [
     title: "Governance",
     links: [
       { label: "Active scan policies", href: "/zap?tab=policies" },
-      { label: "Guardrails", href: "/active-scan-guardrails" },
-      { label: "Approvals", href: "/active-scan-approvals" },
       { label: "Audit logs", href: "/admin/audit-logs" },
     ],
   },

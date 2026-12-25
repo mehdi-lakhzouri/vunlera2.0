@@ -1,6 +1,5 @@
 import {
   Activity,
-  BadgeCheck,
   Bell,
   Blocks,
   BookOpenCheck,
@@ -23,7 +22,6 @@ import {
   ScrollText,
   Server,
   Settings,
-  ShieldAlert,
   ShieldCheck,
   Sparkles,
   UserPlus,
@@ -197,8 +195,6 @@ const ACCOUNT_NAV: NavGroup = {
 export const SCANNING_NAV: readonly NavItem[] = [
   { href: "/findings", label: "Findings", icon: Bug },
   { href: "/reports", label: "Reports", icon: FileText },
-  { href: "/active-scan-guardrails", label: "Guardrails", icon: ShieldAlert },
-  { href: "/active-scan-approvals", label: "Approvals", icon: BadgeCheck },
 ];
 
 /** What the command menu offers. */

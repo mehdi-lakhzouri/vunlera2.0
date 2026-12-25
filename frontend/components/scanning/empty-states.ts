@@ -1,10 +1,8 @@
 import {
   Bug,
-  CheckSquare,
   FileText,
   Link2,
   ScanLine,
-  ShieldAlert,
   type LucideIcon,
 } from "lucide-react";
 
@@ -29,16 +27,6 @@ export const SCANNING_EMPTY_STATES = {
     icon: FileText,
     title: "No reports generated",
     description: "Generate a security report from a finding or a scan.",
-  },
-  approvals: {
-    icon: CheckSquare,
-    title: "No approvals",
-    description: "No active scan is waiting for a decision.",
-  },
-  guardrails: {
-    icon: ShieldAlert,
-    title: "No active scan guardrails",
-    description: "No guardrail matches the current filters.",
   },
 } satisfies Record<
   string,

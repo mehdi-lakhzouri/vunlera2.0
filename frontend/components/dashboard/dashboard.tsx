@@ -12,11 +12,10 @@ import {
   Play,
   RefreshCw,
   ScanLine,
-  ShieldCheck,
+  TriangleAlert,
 } from "lucide-react"
 
 import {
-  PendingApprovals,
   RecentScans,
   ScanOutcomes,
   TargetCoverage,
@@ -151,12 +150,12 @@ export function Dashboard({ findings }: { findings: FindingStats | null }) {
           href={findings ? "/findings" : undefined}
         />
         <Kpi
-          title="Pending Approvals"
-          value={findings?.pendingApprovals.length}
-          description="Awaiting a decision"
-          icon={ShieldCheck}
+          title="Failed Scans"
+          value={figures.failed}
+          description="Or out of time"
+          icon={TriangleAlert}
           tone="warning"
-          href={findings ? "/active-scan-approvals" : undefined}
+          href="/scans?status=failed"
         />
         <Kpi
           title="Scans Completed"
@@ -171,7 +170,6 @@ export function Dashboard({ findings }: { findings: FindingStats | null }) {
         <TabsList className="max-w-full justify-start overflow-x-auto">
           <TabsTrigger value="overview">Risk Overview</TabsTrigger>
           <TabsTrigger value="scans">Recent Scans</TabsTrigger>
-          <TabsTrigger value="approvals">Pending Approvals</TabsTrigger>
           <TabsTrigger value="activity">Activity</TabsTrigger>
         </TabsList>
 
@@ -196,9 +194,6 @@ export function Dashboard({ findings }: { findings: FindingStats | null }) {
         </TabsContent>
         <TabsContent value="scans">
           <RecentScans />
-        </TabsContent>
-        <TabsContent value="approvals">
-          <PendingApprovals findings={findings} />
         </TabsContent>
         <TabsContent value="activity">
           <RecentActivity />

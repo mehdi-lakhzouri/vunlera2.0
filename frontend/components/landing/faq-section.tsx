@@ -32,7 +32,7 @@ const FAQS = [
   },
   {
     q: "Which scanner is under the hood?",
-    a: "OWASP ZAP, driven as a daemon through a phase state machine: one isolated session per scan, its own context, three discovery engines, passive rules, then active rules if the launch was approved for them. Alerts are imported and normalised into project-scoped findings.",
+    a: "OWASP ZAP, driven as a daemon through a phase state machine: one isolated session per scan, its own context, three discovery engines, passive rules, then active rules when the type of the scan asks for them. Alerts are imported and normalised into project-scoped findings.",
   },
   {
     q: "Does anything leave my network?",
@@ -40,7 +40,7 @@ const FAQS = [
   },
   {
     q: "Can it be pointed at production?",
-    a: "Targets are classified LOCAL through PROD, and an active scan will not start without a scope, a policy, a guardrail set and an approval bound to that specific launch intent. An approval cannot be replayed against a different launch, so nothing attacks a host because a form was submitted twice.",
+    a: "Targets are classified LOCAL through PROD, and no scan starts without an approved scope and an open testing period. An active scan also needs an attack policy, a role that may launch it, and a person who confirms the attack: on production, the screen says it plainly first.",
   },
   {
     q: "What if an analyst disagrees with a verdict?",

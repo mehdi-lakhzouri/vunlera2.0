@@ -1,18 +1,14 @@
 /**
- * Stands in for the API of the findings, the reports and the active scans, which does
- * not exist yet. It only reads: the screens keep their write buttons disabled. Delete
- * this folder with it.
+ * Stands in for the API of the findings and the reports, which does not exist yet. It
+ * only reads: the screens keep their write buttons disabled. Delete this folder with it.
  */
 import { ApiError } from "@/lib/api/errors";
 import type {
-  ActiveScanGuardrail,
   FindingConfidence,
   FindingRisk,
   PaginationMeta,
-  TargetEnvironment,
   ZapFindingStatus,
 } from "@/lib/scanning/types";
-import { APPROVALS, GUARDRAILS } from "./active-scan";
 import {
   AI_EXPLANATION,
   AI_STATUS,
@@ -135,31 +131,3 @@ export const analystDecisionsApi = {
 };
 
 export const reportsApi = { list: () => reply(REPORTS) };
-
-export const activeScanApprovalsApi = {
-  list: () => reply(APPROVALS),
-  detail: (id: string) => byId(APPROVALS, id, "Approval"),
-};
-
-export const activeScanGuardrailsApi = {
-  list: ({
-    status,
-    environment,
-    policyFamily,
-  }: {
-    status?: ActiveScanGuardrail["status"];
-    environment?: TargetEnvironment;
-    policyFamily?: string;
-  } = {}) =>
-    reply<ActiveScanGuardrail[]>(
-      GUARDRAILS.filter(
-        ({ status: current, latestVersion }) =>
-          accepts(status, current) &&
-          (!environment ||
-            latestVersion?.permittedEnvironments.includes(environment)) &&
-          (!policyFamily ||
-            latestVersion?.compatiblePolicyFamilies.includes(policyFamily)),
-      ),
-    ),
-  detail: (id: string) => byId(GUARDRAILS, id, "Guardrail"),
-};
