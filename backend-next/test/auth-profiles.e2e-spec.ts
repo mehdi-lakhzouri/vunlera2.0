@@ -512,7 +512,7 @@ describe('Authentication profiles (e2e)', () => {
       await owner.browser.post(`${target}/archive`).expect(200);
     });
 
-    it('erases the profiles with their target, or keeps both', async () => {
+    it('erases the profiles and the scans with their target, or keeps both', async () => {
       const { target, targetId } = await place();
       await admin.delete(target).expect(200);
       stub.calls.length = 0;
@@ -524,29 +524,36 @@ describe('Authentication profiles (e2e)', () => {
 
       stub.reply = () => ({ status: 200, data: { count: 2 } });
       await admin.delete(`${target}/permanent`).expect(200);
-      expect(stub.calls.map(pathOf).at(-1)).toBe(
-        `DELETE /api/v1/auth-profiles?targetId=${targetId}`,
+      // The service was asked twice: once down, once up.
+      expect(new Set(stub.calls.map(pathOf))).toEqual(
+        new Set([
+          `DELETE /api/v1/scans?targetId=${targetId}`,
+          `DELETE /api/v1/auth-profiles?targetId=${targetId}`,
+        ]),
       );
       expect(await app.prisma.unscoped.target.count({ where })).toBe(0);
       const log = await app.prisma.unscoped.auditLog.findFirst({
         where: { resourceId: targetId, action: 'TARGET_PERMANENTLY_DELETED' },
       });
-      expect(log?.metadata).toMatchObject({ authProfiles: 2 });
+      expect(log?.metadata).toMatchObject({ authProfiles: 2, scans: 2 });
     });
 
-    it('erases the profiles with their project, or keeps both', async () => {
+    it('erases the profiles and the scans with their project, or keeps both', async () => {
       const { projectId } = await place();
       const project = `${PROJECTS}/${projectId}`;
       await admin.delete(project).expect(200);
       stub.reply = () => ({ status: 503 });
       await admin.delete(`${project}/permanent`).expect(503);
+      stub.calls.length = 0;
       stub.reply = () => ({ status: 200, data: { count: 3 } });
       await admin.delete(`${project}/permanent`).expect(200);
-      expect(stub.calls.at(-1)).toMatchObject({
-        method: 'DELETE',
-        path: '/api/v1/auth-profiles',
-        claims: { projectId },
-      });
+      expect(stub.calls.map(pathOf).sort()).toEqual([
+        'DELETE /api/v1/auth-profiles',
+        'DELETE /api/v1/scans',
+      ]);
+      for (const { claims } of stub.calls) {
+        expect(claims).toMatchObject({ projectId });
+      }
     });
   });
 });

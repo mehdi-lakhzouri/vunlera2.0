@@ -33,7 +33,8 @@ import {
 } from '../../core/auth/decorators';
 import type { ForwardedBody } from '../ai/audited-calls.service';
 import { AuditAction } from '../audit/audit.constants';
-import { AuthProfilesService, type Place } from './auth-profiles.service';
+import type { Place } from '../targets/target-access';
+import { AuthProfilesService } from './auth-profiles.service';
 import { ListAuthProfilesQueryDto } from './dto/auth-profile.query';
 import {
   ApproveAuthScriptDto,

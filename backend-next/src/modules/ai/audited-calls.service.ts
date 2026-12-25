@@ -15,16 +15,19 @@ export type ForwardedBody = Record<string, unknown>;
 export type Change = Pick<AuditEvent, 'action' | 'resourceType' | 'resourceId'>;
 
 /**
- * Keys are redacted by the audit service. This is for a credential pasted into an
- * address, which may be written before the Python service refuses it.
+ * For the audit trail. Keys are redacted by the audit service. This is for a credential
+ * pasted into an address, which may be written before the Python service refuses it.
  */
-const withoutCredentials = (body: ForwardedBody): ForwardedBody =>
-  Object.fromEntries(
-    Object.entries(body).map(([key, value]) => [
-      key,
-      typeof value === 'string' ? redactText(value) : value,
-    ]),
-  );
+export const redacted = (
+  body: object,
+  omitted: readonly string[] = [],
+): ForwardedBody =>
+  JSON.parse(
+    JSON.stringify(body, (key, value: unknown) => {
+      if (omitted.includes(key)) return undefined;
+      return typeof value === 'string' ? redactText(value) : value;
+    }),
+  ) as ForwardedBody;
 
 /** Changes that the Python service makes, and that the audit trail records here. */
 @Injectable()
@@ -43,7 +46,7 @@ export class AuditedCallsService {
   ): Promise<T> {
     const event = {
       ...change,
-      metadata: { changes: withoutCredentials(body) },
+      metadata: { changes: redacted(body) },
     };
     return this.audited(event, () =>
       this.ai.call<T>(method, path, { body, timeoutMs: CHANGE_TIMEOUT_MS }),

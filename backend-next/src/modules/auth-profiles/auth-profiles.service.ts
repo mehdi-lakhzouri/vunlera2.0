@@ -6,25 +6,26 @@ import { ErrorCode } from '../../common/errors/error-codes';
 import type { Paginated } from '../../common/http/pagination';
 import { AiServiceClient } from '../../core/ai-service/ai-service.client';
 import { hasPermission } from '../../core/auth/access-control';
-import { redactText } from '../../core/logging/redaction';
 import { PrismaService } from '../../core/prisma/prisma.service';
 import {
   GlobalRole,
-  type Prisma,
   type Project,
   type Target,
 } from '../../generated/prisma/client';
 import {
   AuditedCallsService,
   type ForwardedBody,
+  redacted,
 } from '../ai/audited-calls.service';
 import { AuditAction } from '../audit/audit.constants';
 import { ProjectAccessService } from '../project-access/project-access.service';
-import { EngagementStatus, engagementStatus } from '../projects/engagement';
-import { lockOpenProject } from '../projects/lock-project';
 import { assertInScope } from '../targets/scope';
-import { targetArchived, targetNotFound } from '../targets/targets.errors';
-import { engagementNotOpen, scopeNotApproved } from './auth-profiles.errors';
+import {
+  findTarget,
+  lockOpenTarget,
+  type Place,
+  testingRefusal,
+} from '../targets/target-access';
 import { AuthProfileState } from './dto/auth-profile.enums';
 import type { ListAuthProfilesQueryDto } from './dto/auth-profile.query';
 import type { PaginationQueryDto } from '../../common/http/pagination';
@@ -39,11 +40,6 @@ const PROFILES = '/auth-profiles';
 /** As for the other changes: see AuditedCallsService. */
 const TIMEOUT_MS = 15_000;
 
-export interface Place {
-  projectId: string;
-  targetId: string;
-}
-
 interface Request {
   method: 'POST' | 'PUT' | 'PATCH' | 'DELETE';
   path: string;
@@ -52,14 +48,6 @@ interface Request {
 
 /** Fields where a real credential could be typed by mistake, and the credentials. */
 const NOT_AUDITED = ['credentials', 'requestBody', 'hint'];
-
-const auditable = (body: ForwardedBody): unknown =>
-  JSON.parse(
-    JSON.stringify(body, (key, value: unknown) => {
-      if (NOT_AUDITED.includes(key)) return undefined;
-      return typeof value === 'string' ? redactText(value) : value;
-    }),
-  );
 
 /** The addresses of a profile. The Python service refuses what is not text. */
 function assertAddressesInScope(body: ForwardedBody, target: Target): void {
@@ -254,13 +242,8 @@ export class AuthProfilesService {
       place,
       { action: AuditAction.AUTH_TEST_STARTED, id },
       async (target, project) => {
-        if (target.scopeApprovedRevision !== target.scopeRevision) {
-          throw scopeNotApproved();
-        }
-        const engagement = engagementStatus(project);
-        if (engagement !== EngagementStatus.OPEN) {
-          throw engagementNotOpen(engagement);
-        }
+        const refusal = testingRefusal(target, project);
+        if (refusal) throw refusal;
         // The scope may have changed since the profile was written.
         const profile = await this.ai.call<AuthProfileDto>(
           'GET',
@@ -303,25 +286,19 @@ export class AuthProfilesService {
     });
   }
 
-  private async readable(
-    principal: Principal,
-    { projectId, targetId }: Place,
-  ): Promise<Target> {
-    await this.access.assertCanRead(principal, projectId);
-    const target = await this.prisma.db.target.findUnique({
-      where: { id: targetId, projectId },
-    });
-    if (!target) throw targetNotFound();
-    return target;
+  private async readable(principal: Principal, place: Place): Promise<Target> {
+    await this.access.assertCanRead(principal, place.projectId);
+    return findTarget(this.prisma, place);
   }
 
   /** `prepare` runs under the lock, and says what to ask the Python service. */
   private async change<T>(
     actor: Principal,
-    { projectId, targetId }: Place,
+    place: Place,
     { action, id, body }: { action: AuditAction; id: string; body?: object },
     prepare: (target: Target, project: Project) => Request | Promise<Request>,
   ): Promise<T> {
+    const { projectId, targetId } = place;
     await this.access.assertCanWrite(actor, projectId);
     return this.calls.audited(
       {
@@ -331,11 +308,11 @@ export class AuthProfilesService {
         projectId,
         metadata: {
           targetId,
-          ...(body && { changes: auditable(body as ForwardedBody) }),
+          ...(body && { changes: redacted(body, NOT_AUDITED) }),
         },
       },
       async (tx) => {
-        const { target, project } = await this.locked(tx, projectId, targetId);
+        const { target, project } = await lockOpenTarget(tx, place);
         const request = await prepare(target, project);
         return this.ai.call<T>(
           request.method,
@@ -344,20 +321,6 @@ export class AuthProfilesService {
         );
       },
     );
-  }
-
-  private async locked(
-    tx: Prisma.TransactionClient,
-    projectId: string,
-    id: string,
-  ): Promise<{ target: Target; project: Project }> {
-    const project = await lockOpenProject(tx, projectId);
-    const target = await tx.target.findFirst({
-      where: { id, projectId, deletedAt: null },
-    });
-    if (!target) throw targetNotFound();
-    if (target.archivedAt) throw targetArchived();
-    return { target, project };
   }
 
   private address({ id, scopeRevision }: Target, path: string): string {

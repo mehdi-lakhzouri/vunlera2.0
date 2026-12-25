@@ -17,7 +17,7 @@ import {
 import { AuditAction } from '../audit/audit.constants';
 import { AuditService } from '../audit/audit.service';
 import { changesBetween } from '../audit/changes';
-import { AuthProfilesCleanupService } from '../auth-profiles/auth-profiles-cleanup.service';
+import { AiCleanupService } from '../ai/ai-cleanup.service';
 import { NotificationType } from '../notifications/notification-types';
 import { NotificationsService } from '../notifications/notifications.service';
 import { ProjectAccessService } from '../project-access/project-access.service';
@@ -82,7 +82,7 @@ export class ProjectsService {
     private readonly access: ProjectAccessService,
     private readonly audit: AuditService,
     private readonly notifications: NotificationsService,
-    private readonly authProfiles: AuthProfilesCleanupService,
+    private readonly aiCleanup: AiCleanupService,
   ) {}
 
   async list(
@@ -196,7 +196,7 @@ export class ProjectsService {
       });
       newAuthorisation = AUTHORISATION_FIELDS.some((field) => field in changes);
     });
-    if (newAuthorisation) await this.authProfiles.cancelTests(id);
+    if (newAuthorisation) await this.aiCleanup.cancelTests(id);
     return this.get(actor, id);
   }
 
@@ -249,7 +249,7 @@ export class ProjectsService {
         message: `"${project.name}" is archived and now read-only.`,
       });
     });
-    await this.authProfiles.cancelTests(id);
+    await this.aiCleanup.cancelTests(id);
     return this.get(actor, id);
   }
 
@@ -284,7 +284,7 @@ export class ProjectsService {
       });
       await this.record(tx, AuditAction.PROJECT_DELETED, project);
     });
-    await this.authProfiles.cancelTests(id);
+    await this.aiCleanup.cancelTests(id);
   }
 
   /** Comes back exactly as it was, members included. */
@@ -321,7 +321,7 @@ export class ProjectsService {
       await this.record(tx, AuditAction.PROJECT_PERMANENTLY_DELETED, project, {
         slug: project.slug,
         ownerId: project.ownerId,
-        authProfiles: await this.authProfiles.purge(id),
+        ...(await this.aiCleanup.purge(id)),
       });
     });
   }
