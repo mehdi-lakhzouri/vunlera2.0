@@ -98,6 +98,12 @@ const secret = process.env.TEST_AI_SERVICE_SECRET ?? '';
     ['request', 'JsonAuthConfigurationDto', 'JsonConfiguration-Input'],
     ['request', 'ManualAuthConfigurationDto', 'ManualConfiguration'],
     ['request', 'AiAuthConfigurationDto', 'AiConfiguration-Input'],
+    ['response', 'ScanDto', 'ScanOut'],
+    ['response', 'ScanListItemDto', 'ScanListItemOut'],
+    ['response', 'ScanPreviewDto', 'ScanPreviewOut'],
+    ['response', 'ScanOptionsDto', 'ScanOptionsOut'],
+    ['request', 'CreateScanDto', 'ScanIn'],
+    ['request', 'UpdateScanDto', 'ScanPatch'],
     ['request', 'PutZapSettingsDto', 'ZapSettingsIn'],
     ['request', 'ReplaceZapApiKeyDto', 'ZapApiKeyIn'],
   ] as const)(
@@ -213,5 +219,83 @@ const secret = process.env.TEST_AI_SERVICE_SECRET ?? '';
     expect(dataOf(state.body)).toMatchObject({ status: null });
     await admin.get(`${RULES}/${randomUUID()}`).expect(404);
     await admin.post(`${RULES}/sync`).expect(404);
+  });
+
+  it('prepares a scan, and does not validate it without ZAP', async () => {
+    const DAY = 86_400_000;
+    const inDays = (days: number) =>
+      new Date(Date.now() + days * DAY).toISOString();
+    const project = await admin
+      .post('/api/v1/projects')
+      .send({
+        name: `Live ${randomUUID()}`,
+        authorizationReference: 'PO-1',
+        engagementStartsAt: inDays(-1),
+        engagementEndsAt: inDays(1),
+      })
+      .expect(201);
+    const at = `/api/v1/projects/${dataOf<{ id: string }>(project.body).id}`;
+    const created = await admin
+      .post(`${at}/targets`)
+      .send({
+        name: 'Shop',
+        baseUrl: 'https://shop.example.com',
+        environment: 'STAGING',
+        scope: {
+          allowedOrigins: ['https://shop.example.com'],
+          includePaths: ['/'],
+          excludePaths: ['/logout'],
+        },
+      })
+      .expect(201);
+    const target = `${at}/targets/${dataOf<{ id: string }>(created.body).id}`;
+    await admin
+      .post(`${target}/scope/approve`)
+      .send({ scopeRevision: 1 })
+      .expect(200);
+
+    const options = await admin.get('/api/v1/scan-options').expect(200);
+    expect(dataOf(options.body)).toMatchObject({
+      presets: [
+        { preset: 'FAST' },
+        { preset: 'BALANCED' },
+        { preset: 'CUSTOM' },
+      ],
+    });
+    const body = {
+      type: 'BASELINE',
+      preset: 'CUSTOM',
+      customization: { traditionalSpider: { maxDepth: 3 } },
+    };
+    const preview = await admin
+      .post(`${target}/scans/preview`)
+      .send(body)
+      .expect(200);
+    expect(dataOf(preview.body)).toMatchObject({
+      configuration: {
+        traditionalSpider: { maxDepth: 3 },
+        scope: { revision: 1, excludePaths: ['/logout'] },
+      },
+      issues: [{ field: 'zap' }],
+    });
+    const draft = await admin
+      .post(`${target}/scans`)
+      .send({ ...body, name: 'Weekly' })
+      .expect(201);
+    const scan = `${target}/scans/${dataOf<{ id: string }>(draft.body).id}`;
+    await admin.patch(scan).send({ name: 'Monthly' }).expect(200);
+    await admin.patch(scan).send({ status: 'READY' }).expect(400);
+    const refused = await admin.post(`${scan}/validate`).expect(400);
+    expect(refused.body).toMatchObject({
+      error: { details: [{ field: 'zap' }] },
+    });
+    const page = await admin.get(`${target}/scans?status=DRAFT`).expect(200);
+    expect(page.body).toMatchObject({
+      data: [{ name: 'Monthly', status: 'DRAFT' }],
+    });
+    await admin.post(`${scan}/archive`).expect(200);
+
+    await admin.delete(target).expect(200);
+    await admin.delete(`${target}/permanent`).expect(200);
   });
 });

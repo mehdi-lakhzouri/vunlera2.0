@@ -51,6 +51,8 @@ them. The seed never changes an existing ADMIN or policy.
 | `/api/v1/projects`             | Projects, ownership, members               |
 | `/api/v1/projects/:id/targets` | Targets and their scope                    |
 | `…/targets/:id/auth-profiles`  | How ZAP signs in to a target, and tests    |
+| `…/targets/:id/scans`          | Scans, prepared and validated; none starts |
+| `/api/v1/scan-options`         | Types, presets and limits of the scans     |
 | `/api/v1/notifications`        | Own notifications                          |
 | `/api/v1/security-policies`    | Session and MFA rules, ADMIN only          |
 | `/api/v1/audit-logs`           | Audit trail, ADMIN only                    |
@@ -69,7 +71,7 @@ src/common/        request context, errors, response envelope, pagination
 src/core/          Prisma, Redis, logging, health, mail, auth, client of the AI service
 src/modules/       audit, security policies, users, sessions, account security, invitations,
                    notifications, projects, project access, targets, authentication
-                   profiles, AI settings, ZAP
+                   profiles, scans, AI settings, ZAP
 test/              end-to-end tests
 docs/              guide for the frontend
 ```
@@ -294,10 +296,29 @@ needs a recent sign-in.
 - **Withdrawal.** Changing the scope or the engagement, archiving or deleting the target
   or the project stops the running tests. If the Python service is down the change is
   still made, and the authorisation ends by itself.
-- **Permanent deletion** of a target or a project erases its profiles first, and is refused
-  while the Python service does not answer. Without `AI_SERVICE_URL` this is skipped: do
-  not remove it from an installation that has profiles.
+- **Permanent deletion** of a target or a project erases its profiles and its scans first, and
+  is refused while the Python service does not answer. Without `AI_SERVICE_URL` this is
+  skipped: do not remove it from an installation that has some.
 - **Audit.** Every change and test, without the credentials, the request body or the hint.
+
+## Scans
+
+Under `/projects/:projectId/targets/:targetId/scans`. A scan is prepared as a `DRAFT`,
+then validated: it becomes `READY` and no longer changes. **Nothing starts a scan yet.**
+The Python service holds the scans and checks their configuration: see
+[its README](../IA/README.md#scans) for the presets, the limits and what is refused.
+
+| Action                             | Who                                   |
+| ---------------------------------- | ------------------------------------- |
+| Read; `GET /scan-options`          | ADMIN, the owner, members; every role |
+| Create, preview, validate, archive | ADMIN, the owner, PENTESTER members   |
+
+- **Preview** saves nothing. It answers the effective configuration, and `issues`: all that
+  would prevent the validation, the scope and the testing period included.
+- **Validation** needs an approved scope and an `OPEN` engagement, read under the lock that
+  every change of the target takes. Execution will have to check them again.
+- **Scope.** The service gets the scope of the target. One sent in a request is ignored.
+- **Audit.** `SCAN_CREATED`, `SCAN_UPDATED`, `SCAN_VALIDATED`, `SCAN_ARCHIVED`.
 
 ## AI settings
 

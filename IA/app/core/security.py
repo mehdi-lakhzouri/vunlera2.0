@@ -17,7 +17,7 @@ from redis.asyncio import Redis
 from redis.exceptions import RedisError
 
 from app.core.config import Settings
-from app.core.exceptions import AppError, ErrorCode
+from app.core.exceptions import AppError, ErrorCode, invalid
 from app.core.logging import get_logger
 from app.core.resources import ResourcesDep
 from app.core.responses import ApiModel
@@ -115,3 +115,12 @@ async def require_service(
 
 
 CallerDep = Annotated[ServiceCaller, Depends(require_service)]
+
+
+def _project(caller: CallerDep) -> UUID:
+    if caller.project_id is None:
+        raise invalid("projectId", "is missing from the service token")
+    return caller.project_id
+
+
+ProjectDep = Annotated[UUID, Depends(_project)]

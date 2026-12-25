@@ -63,6 +63,10 @@ class ResponseMeta(ApiModel):
     timestamp: str = Field(default_factory=_timestamp)
 
 
+class CountOut(ApiModel):
+    count: int
+
+
 class ApiErrorBody(ApiModel):
     code: str = Field(examples=["VALIDATION_ERROR"])
     message: str

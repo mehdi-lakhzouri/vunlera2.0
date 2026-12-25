@@ -404,7 +404,3 @@ class AuthCapabilitiesOut(ApiModel):
 
     blockers: list[AuthBlocker] = Field(description="Common to every method.")
     methods: list[AuthMethodOut]
-
-
-class CountOut(ApiModel):
-    count: int

@@ -1,0 +1,350 @@
+import { randomUUID } from 'node:crypto';
+import type { GlobalRole, User } from '../src/generated/prisma/client';
+import {
+  AiServiceStub,
+  type ReceivedCall,
+  SERVICE_SECRET,
+} from './support/ai-service-stub';
+import { codeOf, dataOf, TestApp } from './support/test-app';
+
+const PROJECTS = '/api/v1/projects';
+const APP = 'https://shop.example.com';
+const DAY = 86_400_000;
+const inDays = (days: number) =>
+  new Date(Date.now() + days * DAY).toISOString();
+
+type Browser = ReturnType<TestApp['browser']>;
+
+const SCOPE = {
+  allowedOrigins: [APP],
+  includePaths: ['/'],
+  excludePaths: ['/admin', '/logout'],
+};
+const scanBody = (changes: object = {}) => ({
+  name: 'Weekly',
+  type: 'BASELINE',
+  preset: 'FAST',
+  ...changes,
+});
+
+/** The configuration itself is checked by Python: see its tests and ai-live. */
+describe('Scans (e2e)', () => {
+  let app: TestApp;
+  let stub: AiServiceStub;
+  let admin: Browser;
+  let owner: { user: User; browser: Browser };
+  let pentester: { user: User; browser: Browser };
+  let reader: { user: User; browser: Browser };
+  let viewer: { user: User; browser: Browser };
+  let outsider: { user: User; browser: Browser };
+
+  const signedIn = async (role: GlobalRole) => {
+    const user = await app.createUser(role);
+    return { user, browser: await app.signedInBrowser(user) };
+  };
+
+  beforeAll(async () => {
+    stub = await AiServiceStub.start();
+    app = await TestApp.start({
+      AI_SERVICE_URL: stub.url,
+      SERVICE_AUTH_SECRET: SERVICE_SECRET,
+    });
+    admin = (await signedIn('ADMIN')).browser;
+    owner = await signedIn('PENTESTER');
+    pentester = await signedIn('PENTESTER');
+    reader = await signedIn('PENTESTER');
+    viewer = await signedIn('VIEWER');
+    outsider = await signedIn('PENTESTER');
+  });
+  beforeEach(() => {
+    stub.calls.length = 0;
+    stub.reply = () => ({
+      status: 200,
+      data: { items: [], total: 0, configuration: {}, issues: [] },
+    });
+  });
+  afterAll(async () => {
+    await app.stop();
+    await stub.stop();
+  });
+
+  /** A project open for tests, and a target whose scope is approved. */
+  const place = async () => {
+    const created = await admin
+      .post(PROJECTS)
+      .send({
+        name: `Scans ${randomUUID()}`,
+        ownerId: owner.user.id,
+        visibility: 'PRIVATE',
+        authorizationReference: 'PO-1',
+        engagementStartsAt: inDays(-1),
+        engagementEndsAt: inDays(1),
+      })
+      .expect(201);
+    const { id: projectId } = dataOf<{ id: string }>(created.body);
+    const project = `${PROJECTS}/${projectId}`;
+    await admin
+      .post(`${project}/members`)
+      .send({
+        members: [
+          { userId: pentester.user.id, role: 'PENTESTER' },
+          { userId: reader.user.id, role: 'VIEWER' },
+          { userId: viewer.user.id, role: 'VIEWER' },
+        ],
+      })
+      .expect(201);
+    const res = await owner.browser
+      .post(`${project}/targets`)
+      .send({
+        name: 'Shop',
+        baseUrl: APP,
+        environment: 'STAGING',
+        scope: SCOPE,
+      })
+      .expect(201);
+    const { id: targetId } = dataOf<{ id: string }>(res.body);
+    const target = `${project}/targets/${targetId}`;
+    await owner.browser
+      .post(`${target}/scope/approve`)
+      .send({ scopeRevision: 1 })
+      .expect(200);
+    stub.calls.length = 0;
+    return { projectId, project, targetId, target, scans: `${target}/scans` };
+  };
+  const entries = (projectId: string) =>
+    app.prisma.unscoped.auditLog.findMany({
+      where: { projectId, resourceType: 'scan' },
+      orderBy: { createdAt: 'asc' },
+    });
+  const pathOf = ({ method, path }: ReceivedCall) => `${method} ${path}`;
+
+  describe('access', () => {
+    const ID = randomUUID();
+    const READS = ['', `/${ID}`];
+    const WRITES: [string, string][] = [
+      ['post', ''],
+      ['post', '/preview'],
+      ['patch', `/${ID}`],
+      ['post', `/${ID}/validate`],
+      ['post', `/${ID}/archive`],
+    ];
+    let scans: string;
+    let ids: { projectId: string; targetId: string };
+    beforeAll(async () => {
+      ({ scans, ...ids } = await place());
+    });
+    const send = (browser: Browser, method: string, path: string) =>
+      browser[method as 'post'](`${scans}${path}`);
+
+    it('lets every member read, for this project and target only', async () => {
+      for (const { browser } of [reader, viewer, pentester, owner]) {
+        for (const path of READS) {
+          await browser.get(`${scans}${path}`).expect(200);
+        }
+      }
+      expect(stub.calls).toHaveLength(READS.length * 4);
+      for (const { claims, path } of stub.calls) {
+        expect(claims).toMatchObject({ projectId: ids.projectId });
+        const { searchParams } = new URL(path, APP);
+        expect(searchParams.get('targetId')).toBe(ids.targetId);
+      }
+    });
+
+    it('lets the owner, a PENTESTER member and ADMIN prepare', async () => {
+      for (const browser of [owner.browser, pentester.browser, admin]) {
+        for (const [method, path] of WRITES) {
+          const res = await send(browser, method, path).send({});
+          expect([path, res.status < 300]).toEqual([path, true]);
+        }
+      }
+    });
+
+    it('refuses everybody else before calling the service', async () => {
+      for (const [method, path] of WRITES) {
+        await send(reader.browser, method, path).send({}).expect(403);
+        await send(viewer.browser, method, path).send({}).expect(403);
+        // A private project does not exist for who is not in it.
+        await send(outsider.browser, method, path).send({}).expect(404);
+      }
+      for (const path of READS) {
+        await outsider.browser.get(`${scans}${path}`).expect(404);
+        await app.browser().get(`${scans}${path}`).expect(401);
+      }
+      expect(stub.calls).toEqual([]);
+    });
+
+    it('does not find a target through another project', async () => {
+      const other = await place();
+      const mixed = `${other.project}/targets/${ids.targetId}/scans`;
+      const read = await admin.get(mixed).expect(404);
+      expect(codeOf(read.body)).toBe('TARGET_NOT_FOUND');
+      for (const [method, path] of WRITES) {
+        await admin[method as 'post'](`${mixed}${path}`).send({}).expect(404);
+      }
+      expect(stub.calls).toEqual([]);
+    });
+
+    it('gives the options to every role', async () => {
+      await viewer.browser.get('/api/v1/scan-options').expect(200);
+      expect(stub.calls.map(pathOf)).toEqual(['GET /api/v1/scans/options']);
+    });
+
+    it('forwards the filters, and refuses the unknown ones', async () => {
+      const query = 'type=BASELINE&status=DRAFT&archived=true&search=week';
+      await reader.browser.get(`${scans}?${query}`).expect(200);
+      const { searchParams } = new URL(stub.calls[0].path, APP);
+      expect(Object.fromEntries(searchParams)).toMatchObject({
+        type: 'BASELINE',
+        status: 'DRAFT',
+        archived: 'true',
+        search: 'week',
+      });
+      for (const bad of ['type=OTHER', 'status=RUNNING', 'archived=x']) {
+        await reader.browser.get(`${scans}?${bad}`).expect(400);
+      }
+    });
+  });
+
+  describe('changes', () => {
+    it('records who did what', async () => {
+      const { projectId, targetId, scans } = await place();
+      await pentester.browser.post(scans).send(scanBody()).expect(201);
+      const { id } = stub.calls[0].body as { id: string };
+      const scan = `${scans}/${id}`;
+      await pentester.browser.patch(scan).send({ name: 'Other' }).expect(200);
+      await pentester.browser.post(`${scan}/validate`).expect(200);
+      await pentester.browser.post(`${scan}/archive`).expect(200);
+
+      const logs = await entries(projectId);
+      expect(logs.map(({ action }) => action)).toEqual([
+        'SCAN_CREATED',
+        'SCAN_UPDATED',
+        'SCAN_VALIDATED',
+        'SCAN_ARCHIVED',
+      ]);
+      for (const log of logs) {
+        expect(log).toMatchObject({
+          actorId: pentester.user.id,
+          resourceId: id,
+          outcome: 'SUCCESS',
+          metadata: { targetId },
+        });
+      }
+    });
+
+    it('chooses the identifier itself', async () => {
+      const { scans } = await place();
+      const id = randomUUID();
+      await owner.browser.post(scans).send(scanBody({ id })).expect(201);
+      expect(stub.calls[0].body).not.toMatchObject({ id });
+    });
+
+    it('returns the refusals of the service, without an audit entry', async () => {
+      const { projectId, scans } = await place();
+      const details = [{ field: 'preset', message: 'unknown' }];
+      stub.reply = () => ({
+        status: 400,
+        error: { code: 'VALIDATION_ERROR', message: 'Invalid.', details },
+      });
+      const res = await owner.browser
+        .post(scans)
+        .send(scanBody({ preset: 'DEEP' }))
+        .expect(400);
+      expect(res.body).toMatchObject({ error: { details } });
+      expect(await entries(projectId)).toEqual([]);
+    });
+
+    it('keeps a failure entry when the service does not answer', async () => {
+      const { projectId, scans } = await place();
+      stub.reply = () => ({ status: 503 });
+      const res = await owner.browser.post(scans).send(scanBody()).expect(503);
+      expect(codeOf(res.body)).toBe('AI_SERVICE_UNAVAILABLE');
+      expect(await entries(projectId)).toMatchObject([
+        { action: 'SCAN_CREATED', outcome: 'FAILURE' },
+      ]);
+    });
+
+    it('changes nothing in an archived target or project', async () => {
+      const { target, project, scans } = await place();
+      await owner.browser.post(`${target}/archive`).expect(200);
+      const archived = await owner.browser.post(scans).send(scanBody());
+      expect(codeOf(archived.body)).toBe('TARGET_ARCHIVED');
+      await owner.browser.get(scans).expect(200);
+      await owner.browser.post(`${target}/unarchive`).expect(200);
+      await admin.post(`${project}/archive`).expect(200);
+      const closed = await owner.browser.post(scans).send(scanBody());
+      expect(codeOf(closed.body)).toBe('PROJECT_ARCHIVED');
+    });
+  });
+
+  describe('scope and testing period', () => {
+    const ID = randomUUID();
+    const issuesOf = async (scans: string) => {
+      const res = await owner.browser
+        .post(`${scans}/preview`)
+        .send(scanBody())
+        .expect(200);
+      const { issues } = dataOf<{ issues: { field: string }[] }>(res.body);
+      return issues.map(({ field }) => field);
+    };
+
+    it('always gives the scope of the target, never one from the request', async () => {
+      const { scans } = await place();
+      const scope = { ...SCOPE, allowedOrigins: ['https://evil.example'] };
+      for (const path of ['/preview', `/${ID}/validate`]) {
+        await owner.browser
+          .post(`${scans}${path}`)
+          .send({ ...scanBody(), scope })
+          .expect(200);
+        expect(stub.calls.at(-1)?.body).toMatchObject({
+          scope: { ...SCOPE, revision: 1, baseUrl: APP },
+        });
+      }
+      expect(await issuesOf(scans)).toEqual([]);
+    });
+
+    it('needs an approved scope to validate, not to prepare', async () => {
+      const { projectId, target, scans } = await place();
+      await owner.browser
+        .patch(target)
+        .send({ environment: 'PRODUCTION' })
+        .expect(200);
+      await owner.browser.post(scans).send(scanBody()).expect(201);
+      expect(await issuesOf(scans)).toEqual(['scope']);
+      stub.calls.length = 0;
+      const res = await owner.browser.post(`${scans}/${ID}/validate`);
+      expect(res.status).toBe(409);
+      expect(codeOf(res.body)).toBe('TARGET_SCOPE_NOT_APPROVED');
+      expect(stub.calls).toEqual([]);
+      const actions = (await entries(projectId)).map(({ action }) => action);
+      expect(actions).toEqual(['SCAN_CREATED']);
+    });
+
+    it.each([
+      ['UPCOMING', 1, 2],
+      ['CLOSED', -2, -1],
+    ])(
+      'does not validate when the engagement is %s',
+      async (status, start, end) => {
+        const { project, scans } = await place();
+        await admin
+          .patch(project)
+          .send({
+            engagementStartsAt: inDays(start),
+            engagementEndsAt: inDays(end),
+          })
+          .expect(200);
+        expect(await issuesOf(scans)).toEqual(['engagement']);
+        stub.calls.length = 0;
+        const res = await owner.browser.post(`${scans}/${ID}/validate`);
+        expect(res.body).toMatchObject({
+          error: {
+            code: 'ENGAGEMENT_NOT_OPEN',
+            details: { engagementStatus: status },
+          },
+        });
+        expect(stub.calls).toEqual([]);
+      },
+    );
+  });
+});

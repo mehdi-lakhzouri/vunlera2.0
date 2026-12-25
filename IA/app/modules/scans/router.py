@@ -1,0 +1,124 @@
+"""Scans of a target: prepared and validated here, executed by nothing yet.
+
+backend-next checks the user, the project, the scope and the engagement before it calls.
+"""
+
+from http import HTTPStatus
+from typing import Annotated
+from uuid import UUID
+
+from fastapi import APIRouter, Depends, Query
+from sqlalchemy import delete
+
+from app.core.database import SessionDep, save
+from app.core.resources import ResourcesDep
+from app.core.responses import ApiResponse, CountOut, success
+from app.core.security import CallerDep, ProjectDep
+from app.modules.scans import service
+from app.modules.scans.schemas import (
+    PreviewIn,
+    ScanIn,
+    ScanListItemOut,
+    ScanOptionsOut,
+    ScanOut,
+    ScanPageOut,
+    ScanPatch,
+    ScanPreviewOut,
+    ScansQuery,
+    ValidateIn,
+)
+from app.modules.scans.service import Place
+from app.modules.scans.tables import Scan
+
+router = APIRouter(prefix="/scans", tags=["Scans"])
+
+
+def _place(
+    project_id: ProjectDep, caller: CallerDep, target_id: Annotated[UUID, Query(alias="targetId")]
+) -> Place:
+    return Place(project_id, target_id, caller.actor_id)
+
+
+PlaceDep = Annotated[Place, Depends(_place)]
+
+
+@router.get("/options", summary="Types, presets, limits, and what ZAP can do.")
+async def get_options(session: SessionDep) -> ApiResponse[ScanOptionsOut]:
+    return success(await service.options(session))
+
+
+@router.post("/preview", summary="The effective configuration, and what is wrong with it.")
+async def preview(
+    body: PreviewIn, session: SessionDep, place: PlaceDep, resources: ResourcesDep
+) -> ApiResponse[ScanPreviewOut]:
+    return success(await service.preview(session, place, body, body.scope, resources.settings))
+
+
+@router.delete("", summary="Erase the scans, before a permanent deletion.")
+async def purge(
+    session: SessionDep,
+    project_id: ProjectDep,
+    target_id: Annotated[UUID | None, Query(alias="targetId", description="Null: all.")] = None,
+) -> ApiResponse[CountOut]:
+    which = Scan.project_id == project_id
+    if target_id is not None:
+        which &= Scan.target_id == target_id
+    erased = await session.scalars(delete(Scan).where(which).returning(Scan.id))
+    return success(CountOut(count=len(erased.all())))
+
+
+@router.get("", summary="Search the scans of a target, newest first.")
+async def list_scans(
+    query: Annotated[ScansQuery, Query()], session: SessionDep, place: PlaceDep
+) -> ApiResponse[ScanPageOut]:
+    scans, total = await service.search(session, place, query)
+    items = [ScanListItemOut.model_validate(scan) for scan in scans]
+    return success(ScanPageOut(items=items, total=total))
+
+
+@router.post("", summary="Save a draft.", status_code=HTTPStatus.CREATED)
+async def create_scan(body: ScanIn, session: SessionDep, place: PlaceDep) -> ApiResponse[ScanOut]:
+    scan = Scan(
+        id=body.id,
+        project_id=place.project_id,
+        target_id=place.target_id,
+        name=body.name,
+        created_by=place.actor_id,
+        updated_by=place.actor_id,
+    )
+    await service.write(session, place, scan, body)
+    session.add(scan)
+    await save(session, "This scan already exists.")
+    return success(ScanOut.model_validate(scan))
+
+
+@router.get("/{scan_id}", summary="One scan.")
+async def get_scan(scan_id: UUID, session: SessionDep, place: PlaceDep) -> ApiResponse[ScanOut]:
+    return success(ScanOut.model_validate(await service.find(session, place, scan_id)))
+
+
+@router.patch("/{scan_id}", summary="Change a draft.")
+async def update_scan(
+    scan_id: UUID, body: ScanPatch, session: SessionDep, place: PlaceDep
+) -> ApiResponse[ScanOut]:
+    scan = await service.find_draft(session, place, scan_id)
+    await service.update(session, place, scan, body)
+    return success(ScanOut.model_validate(scan))
+
+
+@router.post("/{scan_id}/validate", summary="Freeze the configuration of a draft.")
+async def validate_scan(
+    scan_id: UUID, body: ValidateIn, session: SessionDep, place: PlaceDep, resources: ResourcesDep
+) -> ApiResponse[ScanOut]:
+    scan = await service.find_draft(session, place, scan_id)
+    await service.validate(session, place, scan, body.scope, resources.settings)
+    return success(ScanOut.model_validate(scan))
+
+
+@router.post("/{scan_id}/archive", summary="Put a scan away.")
+async def archive_scan(scan_id: UUID, session: SessionDep, place: PlaceDep) -> ApiResponse[ScanOut]:
+    scan = await service.find(session, place, scan_id)
+    if scan.archived_at is None:
+        scan.archived_at = service.utc_now()
+        service.touch(scan, place)
+    return success(ScanOut.model_validate(scan))

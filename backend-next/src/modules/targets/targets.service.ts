@@ -12,7 +12,7 @@ import {
   ProjectRole,
   type Target,
 } from '../../generated/prisma/client';
-import { AuthProfilesCleanupService } from '../auth-profiles/auth-profiles-cleanup.service';
+import { AiCleanupService } from '../ai/ai-cleanup.service';
 import { AuditAction } from '../audit/audit.constants';
 import { AuditService } from '../audit/audit.service';
 import { changesBetween } from '../audit/changes';
@@ -87,7 +87,7 @@ export class TargetsService {
     private readonly access: ProjectAccessService,
     private readonly audit: AuditService,
     private readonly notifications: NotificationsService,
-    private readonly authProfiles: AuthProfilesCleanupService,
+    private readonly aiCleanup: AiCleanupService,
   ) {}
 
   async list(
@@ -212,7 +212,7 @@ export class TargetsService {
       }
       newScope = needsApproval;
     });
-    if (newScope) await this.authProfiles.cancelTests(projectId, id);
+    if (newScope) await this.aiCleanup.cancelTests(projectId, id);
     return this.get(actor, projectId, id);
   }
 
@@ -275,7 +275,7 @@ export class TargetsService {
         archivedAt: new Date(),
       });
     });
-    await this.authProfiles.cancelTests(projectId, id);
+    await this.aiCleanup.cancelTests(projectId, id);
     return this.get(actor, projectId, id);
   }
 
@@ -307,7 +307,7 @@ export class TargetsService {
         softDelete(actor.userId),
       ),
     );
-    await this.authProfiles.cancelTests(projectId, id);
+    await this.aiCleanup.cancelTests(projectId, id);
   }
 
   async restore(
@@ -354,7 +354,7 @@ export class TargetsService {
         await tx.target.delete({ where: { id }, select: { id: true } });
         await this.record(tx, AuditAction.TARGET_PERMANENTLY_DELETED, target, {
           baseUrl: target.baseUrl,
-          authProfiles: await this.authProfiles.purge(projectId, id),
+          ...(await this.aiCleanup.purge(projectId, id)),
         });
       },
       {},
