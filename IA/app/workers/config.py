@@ -6,8 +6,8 @@ from typing import Any
 from app.core.config import Settings
 
 DEFAULT_QUEUE = "vunlera-ai.default"
-# A scan: three hours, the wait for ZAP and the cleaning.
-LONGEST_TASK_SECONDS = 3 * 3_600 + 900
+# A scan: five hours, the wait for ZAP and the cleaning.
+LONGEST_TASK_SECONDS = 5 * 3_600 + 900
 
 
 def celery_options(settings: Settings) -> dict[str, Any]:

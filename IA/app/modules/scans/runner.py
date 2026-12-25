@@ -10,6 +10,7 @@ from uuid import UUID
 from app.core.credentials import CredentialCipher
 from app.core.logging import get_logger
 from app.core.resources import Resources
+from app.integrations.zap.authentication import ZapAuthentication
 from app.integrations.zap.client import ZapError
 from app.integrations.zap.connection import open_zap
 from app.integrations.zap.instance import (
@@ -22,14 +23,19 @@ from app.integrations.zap.instance import (
 )
 from app.integrations.zap.session import ZapSession
 from app.integrations.zap.tables import ZapSettings
+from app.modules.auth_profiles.signing import SigningError, open_account
+from app.modules.auth_profiles.tables import AuthProfile
+from app.modules.scans import signed_in
+from app.modules.scans.attack import attack
 from app.modules.scans.checks import execution_issues, frozen_configuration
 from app.modules.scans.collection import Found, collect
 from app.modules.scans.enums import ScanError, ScanStatus, ScanStep, ScanWarning
-from app.modules.scans.execution import Execution, StopScanError
+from app.modules.scans.execution import Execution, SignedIn, StopScanError
 from app.modules.scans.lifecycle import SILENT_SECONDS, move, utc_now
 from app.modules.scans.perimeter import Perimeter
+from app.modules.scans.preparation import prepare
 from app.modules.scans.schemas import ScanSummary
-from app.modules.scans.stages import analyse, explore, prepare
+from app.modules.scans.stages import analyse, explore
 from app.modules.scans.tables import Scan
 
 logger = get_logger(__name__)
@@ -69,6 +75,9 @@ async def run_scan(resources: Resources, scan_id: UUID) -> None:
         outcome.fail(ScanError.ZAP_BUSY)
     except StopScanError as stop:
         outcome.fail(stop.error or ScanError.INTERNAL_ERROR)
+    except SigningError as refused:
+        outcome.summary = ScanSummary(sign_in=signed_in.state(refused.reason))
+        outcome.fail(ScanError.SIGN_IN_FAILED)
     except Exception as error:
         _log_failure(error)
         outcome.fail(ScanError.INTERNAL_ERROR)
@@ -110,14 +119,19 @@ async def _claim(resources: Resources, scan_id: UUID, lease: Lease) -> Execution
         raise StopScanError(ScanError.CONFIGURATION_ALTERED)
     async with resources.database.sessions() as session:
         row = await session.get(ZapSettings, 1)
-        issues = await execution_issues(session, configuration, row, settings)
+        issues = await execution_issues(session, configuration, settings)
+        profile = None
+        if configuration.authentication is not None:
+            profile = await session.get(AuthProfile, configuration.authentication.id)
     if row is None or issues or scan.authorized_until is None:
         raise StopScanError(ScanError.NOT_ALLOWED)
+    cipher = CredentialCipher(settings.credential_encryption_key)
     try:
-        client = open_zap(row, CredentialCipher(settings.credential_encryption_key), settings)
+        client = open_zap(row, cipher, settings)
+        account = profile and open_account(profile, configuration.scope.allowed_origins, cipher)
     except ZapError:
         raise StopScanError(ScanError.ZAP_ERROR) from None
-    return Execution(
+    run = Execution(
         resources=resources,
         scan_id=scan_id,
         configuration=configuration,
@@ -128,6 +142,10 @@ async def _claim(resources: Resources, scan_id: UUID, lease: Lease) -> Execution
         lease=lease,
         perimeter=Perimeter(configuration.scope),
     )
+    if account is not None:
+        zap = ZapAuthentication(client, run.own_name, signed_in.SIGN_IN_SECONDS)
+        run.session = SignedIn(zap, account)
+    return run
 
 
 async def _execute(run: Execution, outcome: _Outcome) -> None:
@@ -138,6 +156,9 @@ async def _execute(run: Execution, outcome: _Outcome) -> None:
             await explore(run)
             if run.configuration.passive_scan is not None:
                 await analyse(run, run.configuration.passive_scan)
+            if run.configuration.active_scan is not None:
+                await attack(run, run.configuration.active_scan)
+            await signed_in.check(run, now=True)
         except StopScanError as stop:
             # Without an error: a cancellation, which `_finish` finds in the database.
             outcome.fail(stop.error or ScanError.INTERNAL_ERROR, stop.status)
@@ -169,11 +190,14 @@ async def _close(run: Execution, outcome: _Outcome) -> None:
     try:
         run.step = ScanStep.COLLECTING
         await run.show()
-        outcome.stopped = await stop_everything(run.zap, run.borrowed.client_scan)
+        outcome.stopped = await stop_everything(run.zap, run.borrowed)
         if outcome.stopped and run.explored:
             await _collect(run, outcome)
         run.step = ScanStep.CLEANING
         await run.show()
+        if outcome.stopped:
+            await signed_in.sign_out(run)
+            await run.show()
         clean = await tidy(run.resources, run.row, run.zap, run.borrowed)
     except Exception as error:
         # Redis or PostgreSQL. `borrowed` is still stored: the next use of ZAP cleans it.

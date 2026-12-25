@@ -25,6 +25,7 @@ _SECURITY_HEADERS = {
 }
 _TOO_LARGE = "Request body is too large."
 _HEALTH_PATH = "/api/v1/health"
+_IMPORT_PATH = "/api/v1/scans/import"
 
 
 class RequestContextMiddleware:
@@ -92,9 +93,12 @@ class RequestLimitsMiddleware:
     FastAPI's own `max_body_size` answers in plain text, outside the envelope.
     """
 
-    def __init__(self, app: ASGIApp, max_body_bytes: int, timeout_seconds: float) -> None:
+    def __init__(
+        self, app: ASGIApp, max_body_bytes: int, max_report_bytes: int, timeout_seconds: float
+    ) -> None:
         self.app = app
         self.max_body_bytes = max_body_bytes
+        self.max_report_bytes = max_report_bytes
         self.timeout_seconds = timeout_seconds
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
@@ -102,8 +106,9 @@ class RequestLimitsMiddleware:
             await self.app(scope, receive, send)
             return
 
+        limit = self.max_report_bytes if scope["path"] == _IMPORT_PATH else self.max_body_bytes
         declared = Headers(scope=scope).get("content-length", "")
-        if declared.isascii() and declared.isdigit() and int(declared) > self.max_body_bytes:
+        if declared.isascii() and declared.isdigit() and int(declared) > limit:
             response = error_response(
                 HTTPStatus.CONTENT_TOO_LARGE, ErrorCode.PAYLOAD_TOO_LARGE, _TOO_LARGE
             )
@@ -118,7 +123,7 @@ class RequestLimitsMiddleware:
             nonlocal received
             message = await receive()
             received += len(message.get("body", b""))
-            if received > self.max_body_bytes:
+            if received > limit:
                 # FastAPI turns any other exception raised here into a 400.
                 raise HTTPException(HTTPStatus.CONTENT_TOO_LARGE, _TOO_LARGE)
             return message
@@ -148,6 +153,7 @@ def register_middleware(app: FastAPI, settings: Settings) -> None:
     app.add_middleware(
         RequestLimitsMiddleware,
         max_body_bytes=settings.request_max_body_bytes,
+        max_report_bytes=settings.scan_report_max_bytes,
         timeout_seconds=settings.request_timeout_seconds,
     )
     if settings.trusted_origins:

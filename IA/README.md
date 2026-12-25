@@ -49,6 +49,7 @@ docker compose logs -f worker
 | `/api/v1/zap/*`            | OWASP ZAP: settings, connection check, add-ons |
 | `/api/v1/zap/rules/*`      | Catalog of the scan rules of ZAP            |
 | `/api/v1/zap/policies/*`   | Catalog of the active scan policies of ZAP  |
+| `/api/v1/scans/*`          | Scans: configuration, execution, results, imports |
 | `/api/docs`                | Swagger UI (off in production)              |
 
 On Windows the worker runs one task at a time and ignores the time limits, because
@@ -218,8 +219,8 @@ uv run --env-file .env.live pytest -s tests/integration/ai/test_live_provider.py
 
 ## OWASP ZAP
 
-One instance, configured by an administrator through backend-next. Nothing here
-scans: the service reads the version, the installed add-ons, the scan rules and the scan
+One instance, configured by an administrator through backend-next. Outside the
+[scans](#scans), nothing attacks: the service reads the version, the installed add-ons, the scan rules and the scan
 policies, and signs in to test applications (see
 [Authentication profiles](#authentication-profiles)).
 
@@ -430,16 +431,16 @@ synchronizations stored. Starting one does: see [Running a scan](#running-a-scan
 | ----------- | ----------------- | ------------ | ----------- | ---------------- |
 | `DISCOVERY` | HTML and browser  | No           | No          | Yes              |
 | `BASELINE`  | HTML and browser  | Yes          | No          | Yes              |
-| `ACTIVE`    | HTML              | No           | Yes         | Not yet          |
-| `FULL`      | HTML and browser  | Yes          | Yes         | Not yet          |
+| `ACTIVE`    | HTML              | No           | Yes         | With a policy    |
+| `FULL`      | HTML and browser  | Yes          | Yes         | With a policy    |
 
-`ACTIVE` and `FULL` need a policy of the catalog and stay drafts until the safeguards of
-active scans exist.
+Any type can run signed in: `authProfileId` is an option, not another type. See
+[Active scans](#active-scans) and [Signed-in scans](#signed-in-scans).
 
 | Preset     | What it does                                                                |
 | ---------- | --------------------------------------------------------------------------- |
-| `FAST`     | Traditional spider only, 2 minutes, depth 2                                 |
-| `BALANCED` | Traditional and client spiders, 5 minutes each, depth 5                     |
+| `FAST`     | Traditional spider only, 2 minutes, depth 2, attack of 10 minutes           |
+| `BALANCED` | Traditional and client spiders, 5 minutes each, depth 5, attack of 30 minutes |
 | `CUSTOM`   | `BALANCED`, except what `customization` changes                             |
 
 - **One source.** Presets, limits and types are in `app/modules/scans/configuration.py`.
@@ -451,8 +452,10 @@ active scans exist.
 - **Validation** stores that configuration as JSONB with its SHA-256. It names the
   policy and the authentication profile, never their credentials. Later changes of a
   preset, a policy or a profile do not change it.
-- **Refused at validation**: ZAP not connected, a missing add-on, a rule that is not a
-  passive rule of the catalog, a disabled profile or one without credentials.
+- **Refused at validation**: ZAP not connected, a missing add-on, a rule that is not in the
+  catalog, a policy that is not `AVAILABLE` or that uses the strength `INSANE`, a profile
+  that is not `VERIFIED` or whose pages are out of the scope.
+- **Notices** prevent nothing: they tell what the user did not ask for.
 - `max_wait_minutes` is a limit of Vunlera, not a setting of ZAP. The browser is always
   `firefox-headless`; ZAP cannot tell whether it is installed.
 - The AJAX spider is not run at all.
@@ -460,8 +463,8 @@ active scans exist.
 ### Running a scan
 
 `POST /scans/{id}/start` queues a `READY` scan, once: prepare another one to run it again.
-It is anonymous: a scan with an authentication profile is refused for now. A Celery worker
-drives ZAP through its REST API, and PostgreSQL is the only place that knows the state.
+A Celery worker drives ZAP through its REST API, and PostgreSQL is the only place that
+knows the state.
 
 | Status                                     | Meaning                                        |
 | ------------------------------------------ | ---------------------------------------------- |
@@ -489,9 +492,60 @@ Known limits:
 - A client spider may submit forms: ZAP has no option against it. What it finds has neither
   a method nor a status, and its time limit does not count the pages already open.
 - A lost worker leaves the counts, not the lists. The scan becomes `FAILED` (`WORKER_LOST`)
-  after three minutes without news, and is never started again by itself. ZAP goes on until
-  its own limits, or until the next use stops it.
+  after three minutes without news, and is never started again by itself. As soon as a worker
+  is there, the task `zap.recover` stops ZAP and puts it back in order. Without any worker,
+  ZAP goes on until its own limits.
 - ZAP does not say whether its passive scanner was on: it is left on.
+
+### Active scans
+
+An active scan attacks: only the approved scope and the testing period protect the
+application. The spiders run first, then ZAP attacks what they found with the rules of one
+policy.
+
+- **The policies of ZAP are never written.** Without a change to its rules, a scan uses the
+  policy as it is, once checked that it is the one of the validation (`POLICY_CHANGED`). With
+  a change, it writes a temporary policy `vunlera-scan-<id>`, reads it again before the
+  attack, and removes it.
+- In a temporary policy, a rule set to `DEFAULT` gets `MEDIUM`: ZAP does not tell the default
+  of a policy. A notice says how many.
+- **Settings**: duration, duration of a rule, threads, alerts, requests per second, where to
+  attack, body formats, excluded parameters, anti-CSRF tokens, and the strength and threshold
+  of all rules or of each one. See `app/modules/scans/active_settings.py`.
+- The requests per second need the add-on `network`, and hold for every request of ZAP.
+- The callback service of the add-on `oast`, which makes the application call a server on the
+  internet, is off during a scan. The rules that need it find nothing.
+- `summary.attack` counts the requests and the rules. `ACTIVE_RULES_SKIPPED` means that ZAP
+  gave up some rules, `NOTHING_ATTACKED` that it sent nothing.
+- ZAP only attacks addresses inside the scope, on the allowed origins. Some rules, such as the
+  search for hidden files, also build their own addresses on the same host: they can reach a
+  path outside `includePaths`, or an excluded one. Turn these rules off when it matters.
+
+### Signed-in scans
+
+- Before anything else, the proof page of the profile must refuse an anonymous visitor, and
+  its login page must not lead out of the scope.
+- ZAP signs in, then the proof page must show the expected text and the expected identity.
+  A status 200 proves nothing. Otherwise: `SIGN_IN_FAILED`, and nothing is explored.
+- The session is checked every minute and at the end. ZAP signs in again by itself, and the
+  scan does once more, at most five times. When it cannot: `SESSION_LOST`, and the partial
+  results are kept.
+- ZAP can only sign in its browsers with the methods `BROWSER` and `AI_ASSISTED`. With any
+  other one, the client spider is off, because it would explore as anybody.
+- `AI_ASSISTED` only uses the approved script. No scan calls a language model. The script needs
+  the file transfer of ZAP, like the tests of the profile.
+- At the end the scan signs out, when the profile has a logout address, and erases the context,
+  the script and the history. The password and the cookies are masked in the results.
+- ZAP keeps the cookies of a session until it restarts, has no call to interrupt a sign-in
+  (a cancellation can wait two minutes) nor to close a `geckodriver` that stayed open, and
+  cannot delete a script file: it is emptied.
+
+### Imported reports
+
+`POST /scans/import` keeps the report *Traditional JSON* of a ZAP that ran elsewhere, as a
+`COMPLETED` scan with `importedAt`. Only the alerts inside the approved scope are kept, with
+the same masks and the same maximum. The type is deduced from the rules. A report may be
+10 MiB (`SCAN_REPORT_MAX_BYTES`), more than any other request.
 
 ## Service authentication
 

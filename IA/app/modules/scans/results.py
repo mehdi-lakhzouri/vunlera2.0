@@ -67,6 +67,7 @@ class ScanAlertOut(Record):
     url: str
     method: str
     param: str | None
+    attack: str | None = Field(description="What an active rule sent. Null for a passive one.")
     evidence: str | None = Field(description="A short extract, whose secrets are masked.")
     details: str | None
     # From the catalog of rules

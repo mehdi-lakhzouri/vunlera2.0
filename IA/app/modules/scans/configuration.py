@@ -15,7 +15,9 @@ from pydantic import Field, model_validator
 
 from app.core.exceptions import invalid
 from app.core.responses import ApiModel
+from app.integrations.zap.enums import ZapAlertThreshold, ZapAttackStrength
 from app.modules.auth_profiles.enums import AuthMethod
+from app.modules.scans.active_settings import ActiveScan
 from app.modules.scans.enums import ScanBrowser, ScanPreset, ScanType
 
 _Minutes = Annotated[int, Field(ge=1, le=30)]
@@ -98,6 +100,7 @@ class ScanSettings(ApiModel):
     client_spider: ClientSpider = Field(default_factory=ClientSpider)
     ajax_spider: AjaxSpider = Field(default_factory=AjaxSpider)
     passive_scan: PassiveScan = Field(default_factory=PassiveScan)
+    active_scan: ActiveScan = Field(default_factory=ActiveScan)
 
 
 BALANCED = ScanSettings()
@@ -111,6 +114,9 @@ FAST = ScanSettings(
     ),
     client_spider=ClientSpider(enabled=False),
     passive_scan=PassiveScan(max_alerts_per_rule=10, max_wait_minutes=5),
+    active_scan=ActiveScan(
+        max_duration_minutes=10, max_rule_duration_minutes=2, max_alerts_per_rule=10
+    ),
 )
 PRESETS = {ScanPreset.FAST: FAST, ScanPreset.BALANCED: BALANCED, ScanPreset.CUSTOM: BALANCED}
 
@@ -165,11 +171,23 @@ class PolicyReference(ApiModel):
     configuration_hash: str = Field(description="Of the policy when the scan was validated.")
 
 
+class EffectiveRule(ApiModel):
+    """An active rule that runs."""
+
+    plugin_id: int
+    attack_strength: ZapAttackStrength
+    alert_threshold: ZapAlertThreshold
+    changed: bool = Field(description="Not as in the policy.")
+
+
 class ProfileReference(ApiModel):
     id: UUID
     name: str
     method: AuthMethod
     revision: int
+    script_hash: str | None = Field(
+        default=None, description="Of the approved script that signs in, when there is one."
+    )
 
 
 class EffectiveConfiguration(ApiModel):
@@ -184,9 +202,22 @@ class EffectiveConfiguration(ApiModel):
     ajax_spider: AjaxSpider | None = Field(description="Null: not for this type.")
     passive_scan: PassiveScan | None = Field(description="Null: not for this type.")
     active_policy: PolicyReference | None
+    active_scan: ActiveScan | None = Field(default=None, description="Null: not for this type.")
+    active_rules: list[EffectiveRule] = Field(
+        default_factory=list[EffectiveRule], description="Of the policy, with the changes."
+    )
     authentication: ProfileReference | None = Field(description="Null: anonymous.")
     safeguards: Safeguards = Field(default_factory=Safeguards)
     zap_version: str | None = Field(description="Of the ZAP it was checked against.")
+
+    @property
+    def explores(self) -> bool:
+        browsers = (self.client_spider, self.ajax_spider)
+        return self.traditional_spider.enabled or any(s and s.enabled for s in browsers)
+
+    @property
+    def raises_alerts(self) -> bool:
+        return self.passive_scan is not None or self.active_scan is not None
 
     def digest(self) -> str:
         """The same choices always give the same hash."""
@@ -214,6 +245,8 @@ def resolve(
             raise invalid(f"customization.{field}", f"is not for a scan of type {scan_type}")
     if "passive_scan" in sent and not stages.passive_scan:
         raise invalid("customization.passiveScan", f"is not for a scan of type {scan_type}")
+    if "active_scan" in sent and not stages.active_scan:
+        raise invalid("customization.activeScan", f"is not for a scan of type {scan_type}")
 
     explores = customization.traditional_spider.enabled or (
         stages.browser_spiders and any(enabled for *_, enabled in browser_spiders)
@@ -231,11 +264,12 @@ def limits() -> list[tuple[str, int, int]]:
         ("clientSpider", ClientSpider),
         ("ajaxSpider", AjaxSpider),
         ("passiveScan", PassiveScan),
+        ("activeScan", ActiveScan),
     ):
         properties: dict[str, Any] = group.model_json_schema()["properties"]
-        found += [
-            (f"{section}.{name}", schema["minimum"], schema["maximum"])
-            for name, schema in properties.items()
-            if "minimum" in schema
-        ]
+        for name, schema in properties.items():
+            # One that may be null has its bounds in the first choice.
+            bounds = schema.get("anyOf", [schema])[0]
+            if "minimum" in bounds:
+                found.append((f"{section}.{name}", bounds["minimum"], bounds["maximum"]))
     return found

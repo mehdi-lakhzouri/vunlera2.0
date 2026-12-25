@@ -6,6 +6,7 @@ from pydantic import AwareDatetime, ConfigDict, Field, StringConstraints
 
 from app.core.responses import ApiModel, Patch, Record
 from app.integrations.zap.enums import ZapCapabilityName
+from app.modules.auth_profiles.enums import AuthTestReason
 from app.modules.scans.configuration import EffectiveConfiguration, ScanScope, ScanSettings
 from app.modules.scans.enums import (
     ScanError,
@@ -100,6 +101,25 @@ class ScanAlertCounts(Record):
     informational: int = 0
 
 
+class ScanSignIn(Record):
+    """The session of the profile in the application."""
+
+    signed_in: bool = Field(description="Seen on the proof page, at the last check.")
+    reason: AuthTestReason | None = Field(description="Why it is not signed in.")
+    checked_at: datetime
+    sign_ins: int = Field(description="More than one: the session ended during the scan.")
+
+
+class ScanAttack(Record):
+    """The active scan, as ZAP counts it."""
+
+    requests: int
+    rules_total: int
+    rules_done: int
+    rules_skipped: int = Field(description="They took too long, or do not apply.")
+    current_rule: str | None
+
+
 class ScanSummary(Record):
     """Counts of ZAP while the scan runs, then of what is stored."""
 
@@ -113,6 +133,8 @@ class ScanSummary(Record):
     pending_analysis: int | None = Field(
         default=None, description="Messages that ZAP has not analysed. Null: unknown."
     )
+    sign_in: ScanSignIn | None = Field(default=None, description="Null: anonymous.")
+    attack: ScanAttack | None = Field(default=None, description="Null: nothing was attacked.")
     partial: bool = Field(
         default=True, description="False: every step ended. It does not prove a full coverage."
     )
@@ -140,6 +162,9 @@ class ScanListItemOut(Record):
     finished_at: datetime | None
     duration_seconds: int | None = Field(description="So far, for a running scan.")
     validated_at: datetime | None
+    imported_at: datetime | None = Field(
+        description="From the report of another ZAP: this one ran nothing. Null: it did."
+    )
     archived_at: datetime | None
     created_by: UUID | None
     created_at: datetime
@@ -171,6 +196,7 @@ class ScanIssueOut(ApiModel):
 class ScanPreviewOut(ApiModel):
     configuration: EffectiveConfiguration
     issues: list[ScanIssueOut] = Field(description="What prevents the validation. Empty: nothing.")
+    notices: list[ScanIssueOut] = Field(description="What to know. They prevent nothing.")
 
 
 class ScanTypeOut(ApiModel):
@@ -178,7 +204,9 @@ class ScanTypeOut(ApiModel):
     browser_spiders: bool
     passive_scan: bool
     active_scan: bool = Field(description="It needs a policy.")
-    can_be_validated: bool = Field(description="False: only a draft can be saved for now.")
+    can_be_validated: bool = Field(
+        description="False: an active scan needs its add-ons, and a policy that ZAP can run."
+    )
 
 
 class ScanPresetOut(ApiModel):

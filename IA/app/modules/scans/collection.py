@@ -1,6 +1,7 @@
 """Reads what a scan found, before ZAP forgets it."""
 
 from collections import Counter
+from collections.abc import Collection
 from dataclasses import dataclass, field
 from typing import Any
 from uuid import UUID
@@ -20,7 +21,7 @@ from app.modules.scans.enums import (
     ScanWarning,
 )
 from app.modules.scans.execution import Execution, StopScanError
-from app.modules.scans.masking import mask_text, mask_url
+from app.modules.scans.masking import hide, mask_text, mask_url
 from app.modules.scans.schemas import ScanAlertCounts
 from app.modules.scans.tables import ScanAlert, ScanResource
 
@@ -34,6 +35,10 @@ type _Row = dict[str, Any]
 class Found:
     resources: list[_Row] = field(default_factory=list[_Row])
     alerts: list[_Row] = field(default_factory=list[_Row])
+
+    def count_alerts(self) -> ScanAlertCounts:
+        counts = Counter(alert["risk"].value.lower() for alert in self.alerts)
+        return ScanAlertCounts.model_validate(counts)
 
     async def store(self, session: AsyncSession, scan_id: UUID) -> None:
         for table, rows in ((ScanResource, self.resources), (ScanAlert, self.alerts)):
@@ -49,9 +54,9 @@ async def collect(run: Execution, found: Found) -> None:
     run.counted(resources=len(found.resources), messages=await run.zap.count_exchanges())
     if run.configuration.passive_scan is not None:
         run.counted(pending_analysis=await passive.pending(run.zap))
+    if run.configuration.raises_alerts:
         await _collect_alerts(run, found)
-        counts = Counter(alert["risk"].value.lower() for alert in found.alerts)
-        run.counted(alerts=ScanAlertCounts.model_validate(counts))
+        run.counted(alerts=found.count_alerts())
 
 
 def check_origins(run: Execution, sites: list[Any]) -> None:
@@ -91,12 +96,14 @@ async def _collect_resources(run: Execution, found: Found) -> None:
             )
     if run.borrowed is not None and run.borrowed.client_scan is not None:
         # It has no results of its own: what the site tree has more than the others.
-        for url in await run.zap.items("core", "urls", baseurl=""):
+        browsed = run.browsed or await run.zap.items("core", "urls", baseurl="")
+        for url in browsed:
             keep(ScanResourceSource.CLIENT_SPIDER, str(url), None, None)
     check_origins(run, await run.zap.items("core", "sites"))
 
 
 async def _collect_alerts(run: Execution, found: Found) -> None:
+    secrets = run.session.account.secrets if run.session else ()
     async for page in passive.alerts(run.zap):
         await run.show()
         for alert in page:
@@ -105,10 +112,11 @@ async def _collect_alerts(run: Execution, found: Found) -> None:
             if len(found.alerts) >= MAX_ALERTS:
                 run.warn(ScanWarning.RESULTS_TRUNCATED)
                 return
-            found.alerts.append(_row_of(alert))
+            found.alerts.append(alert_row(alert, secrets))
 
 
-def _row_of(alert: RaisedAlert) -> _Row:
+def alert_row(alert: RaisedAlert, secrets: Collection[str] = ()) -> _Row:
+    """What is stored. `secrets`: those of the account that was signed in."""
     try:
         risk = ZapRisk(alert.risk.upper())
         confidence = ScanAlertConfidence(alert.confidence.upper().replace(" ", "_"))
@@ -122,9 +130,10 @@ def _row_of(alert: RaisedAlert) -> _Row:
         "confidence": confidence,
         "cwe_id": alert.cwe_id,
         "wasc_id": alert.wasc_id,
-        "url": mask_url(alert.url),
+        "url": mask_url(hide(alert.url, secrets)),
         "method": alert.method[:20],
-        "param": mask_text(alert.param, 300),
-        "evidence": mask_text(alert.evidence, 600),
-        "details": mask_text(alert.other, 2_000),
+        "param": mask_text(hide(alert.param, secrets), 300),
+        "attack": mask_text(hide(alert.attack, secrets), 600),
+        "evidence": mask_text(hide(alert.evidence, secrets), 600),
+        "details": mask_text(hide(alert.other, secrets), 2_000),
     }

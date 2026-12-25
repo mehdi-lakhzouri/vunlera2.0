@@ -11,21 +11,21 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings
 from app.core.exceptions import AppError, ErrorCode, conflict, invalid, not_found
-from app.integrations.zap.enums import (
-    ZapCapabilityName,
-)
-from app.integrations.zap.policies.catalog import EvaluatedPolicy, one_policy
+from app.integrations.zap.enums import ZapCapabilityName, ZapPolicyStatus
+from app.integrations.zap.policies.catalog import EvaluatedPolicy, all_policies, one_policy
+from app.integrations.zap.policies.compatibility import configured_rules
 from app.integrations.zap.tables import ZapScanPolicy, ZapSettings
+from app.modules.auth_profiles.signing import IN_BROWSER
 from app.modules.auth_profiles.tables import AuthProfile
 from app.modules.scans import lifecycle
 from app.modules.scans.checks import (
+    Issues,
     available_engines,
-    engine_issues,
     execution_issues,
+    find_issues,
+    find_notices,
     frozen_configuration,
-    policy_issues,
-    profile_issues,
-    rule_issues,
+    script_in_use,
 )
 from app.modules.scans.configuration import (
     PRESETS,
@@ -54,6 +54,7 @@ from app.modules.scans.schemas import (
     StartIn,
 )
 from app.modules.scans.tables import Scan
+from app.modules.scans.tuning import effective_rules
 
 _ENGINES = (
     ZapCapabilityName.TRADITIONAL_SPIDER,
@@ -75,6 +76,10 @@ class Place:
 
 async def options(session: AsyncSession) -> ScanOptionsOut:
     available = available_engines(await session.get(ZapSettings, 1))
+    can_attack = ZapCapabilityName.ACTIVE_SCAN in available and any(
+        policy.compatibility.status is ZapPolicyStatus.AVAILABLE
+        for policy in await all_policies(session)
+    )
     return ScanOptionsOut(
         types=[
             ScanTypeOut(
@@ -82,7 +87,7 @@ async def options(session: AsyncSession) -> ScanOptionsOut:
                 browser_spiders=stages.browser_spiders,
                 passive_scan=stages.passive_scan,
                 active_scan=stages.active_scan,
-                can_be_validated=not stages.active_scan,
+                can_be_validated=can_attack or not stages.active_scan,
             )
             for scan_type, stages in STAGES.items()
         ],
@@ -254,12 +259,19 @@ async def preview(
     profile = await _profile(session, place, choices)
     zap = await session.get(ZapSettings, 1)
     stages = STAGES[choices.type]
+    attack = chosen.active_scan if stages.active_scan else None
+    client = chosen.client_spider if stages.browser_spiders else None
+    if client and profile and profile.method not in IN_BROWSER:
+        # ZAP would let its browsers explore as anybody, without a word.
+        client = client.model_copy(update={"enabled": False})
+    rules = configured_rules(policy.row) if policy else []
+
     configuration = EffectiveConfiguration(
         type=choices.type,
         preset=choices.preset,
         scope=scope,
         traditional_spider=chosen.traditional_spider,
-        client_spider=chosen.client_spider if stages.browser_spiders else None,
+        client_spider=client,
         ajax_spider=chosen.ajax_spider if stages.browser_spiders else None,
         passive_scan=chosen.passive_scan if stages.passive_scan else None,
         active_policy=policy
@@ -268,20 +280,25 @@ async def preview(
             name=policy.row.name,
             configuration_hash=policy.row.configuration_hash,
         ),
+        active_scan=attack,
+        active_rules=effective_rules(rules, attack) if attack else [],
         authentication=profile
         and ProfileReference(
-            id=profile.id, name=profile.name, method=profile.method, revision=profile.revision
+            id=profile.id,
+            name=profile.name,
+            method=profile.method,
+            revision=profile.revision,
+            script_hash=script_in_use(profile),
         ),
         zap_version=zap and zap.version,
     )
-    found = [
-        *engine_issues(configuration, zap, settings),
-        *await rule_issues(session, configuration.passive_scan),
-        *policy_issues(choices.type, policy),
-        *profile_issues(profile, zap, settings),
-    ]
-    issues = [ScanIssueOut(field=field, message=message) for field, message in found]
-    return ScanPreviewOut(configuration=configuration, issues=issues)
+    issues = await find_issues(session, configuration, (policy, profile), settings)
+    notices = find_notices(chosen, configuration, rules, profile)
+    return ScanPreviewOut(configuration=configuration, issues=_told(issues), notices=_told(notices))
+
+
+def _told(found: Issues) -> list[ScanIssueOut]:
+    return [ScanIssueOut(field=field, message=message) for field, message in found]
 
 
 async def validate(
@@ -307,7 +324,7 @@ async def validate(
 # Executing
 
 # No scan lasts longer, whatever the engagement allows.
-_LONGEST = timedelta(hours=3)
+_LONGEST = timedelta(hours=5)
 
 
 async def start(
@@ -323,8 +340,7 @@ async def start(
         raise conflict("The configuration of the scan was altered. Create another scan.")
     if configuration.scope != body.scope:
         raise conflict("The scope changed since the validation. Create another scan.")
-    zap = await session.get(ZapSettings, 1)
-    if issues := await execution_issues(session, configuration, zap, settings):
+    if issues := await execution_issues(session, configuration, settings):
         raise conflict(" ".join(message for _, message in issues))
     now = lifecycle.utc_now()
     if body.authorized_until <= now:

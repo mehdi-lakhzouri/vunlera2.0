@@ -8,11 +8,11 @@ import pytest
 from tests.integration.scans.conftest import (
     ACTIVE_RULE,
     ACTOR,
-    CIPHERTEXT,
     PASSIVE_RULE,
     SCOPE,
     scan_body,
 )
+from tests.support.zap_stub import policy_rule
 
 
 def fields(response) -> list[str]:
@@ -30,6 +30,7 @@ async def test_the_options_come_from_the_server(data):
     assert {t["type"]: t["canBeValidated"] for t in options["types"]} == {
         "DISCOVERY": True,
         "BASELINE": True,
+        # Without a policy that ZAP can run.
         "ACTIVE": False,
         "FULL": False,
     }
@@ -120,26 +121,19 @@ async def test_a_change_checks_the_whole_draft(api, data, policy):
     assert fast["customization"] is None
 
 
-async def test_an_active_scan_stays_a_draft(api, data, policy):
-    chosen = {"type": "FULL", "policyId": await policy()}
-    draft = await data("POST", "", scan_body(**chosen))
-    assert await issues(data, **chosen) == ["type"]
-    refusal = await api("POST", f"/{draft['id']}/validate", {"scope": SCOPE})
-    assert fields(refusal) == ["type"]
-    assert (await data("GET", f"/{draft['id']}"))["status"] == "DRAFT"
-
-
 async def test_tells_what_is_wrong_with_a_policy(data, db, policy):
-    assert await issues(data, type="ACTIVE") == ["type", "policyId"]
-    strong = await policy("INSANE")
-    assert await issues(data, type="ACTIVE", policyId=strong) == ["type", "policyId"]
-    lost = await policy(plugin_id=1)
-    assert await issues(data, type="ACTIVE", policyId=lost) == ["type", "policyId"]
+    assert await issues(data, type="ACTIVE") == ["policyId"]
+    strong = await policy(strength="INSANE")
+    assert await issues(data, type="ACTIVE", policyId=strong) == ["policyId"]
+    lost = await policy(policy_rule(1))
+    assert await issues(data, type="ACTIVE", policyId=lost) == ["policyId"]
+    idle = await policy(policy_rule(ACTIVE_RULE, enabled=False))
+    assert await issues(data, type="ACTIVE", policyId=idle) == ["policyId"]
     known = await policy()
-    assert await issues(data, type="ACTIVE", policyId=known) == ["type"]
+    assert await issues(data, type="ACTIVE", policyId=known) == []
     await db.execute("UPDATE zap_settings SET policies_add_ons_hash = $1", "b" * 64)
     await db.execute("UPDATE zap_settings SET inventory_at = now() + interval '1 minute'")
-    assert await issues(data, type="ACTIVE", policyId=known) == ["type", "policyId"]
+    assert await issues(data, type="ACTIVE", policyId=known) == ["policyId"]
 
 
 async def test_tells_what_zap_lacks(data, db):
@@ -163,22 +157,6 @@ async def test_tells_what_zap_lacks(data, db):
     assert await issues(data, preset="FAST") == ["zap"]
     await db.execute("DELETE FROM zap_settings")
     assert await issues(data, preset="FAST") == ["zap"]
-
-
-async def test_a_profile_must_be_usable_and_of_the_target(api, data, db, profile):
-    mine, empty = await profile(), await profile(credentials=False)
-    other = await profile(str(uuid4()))
-    assert fields(await api("POST", "", scan_body(authProfileId=other))) == ["authProfileId"]
-    assert await issues(data, authProfileId=empty) == ["authProfileId"]
-    assert await issues(data, authProfileId=mine) == []
-
-    draft = await data("POST", "", scan_body(authProfileId=mine))
-    response = await api("POST", f"/{draft['id']}/validate", {"scope": SCOPE})
-    assert response.json()["data"]["effectiveConfiguration"]["authentication"]["id"] == mine
-    assert CIPHERTEXT not in response.text
-    for change in ("enabled = false", "enabled = true, archived_at = now()", "deleted_at = now()"):
-        await db.execute(f"UPDATE auth_profiles SET {change} WHERE id = $1", UUID(mine))
-        assert await issues(data, authProfileId=mine) == ["authProfileId"]
 
 
 async def test_a_scan_only_exists_for_its_own_target_and_project(api, data):

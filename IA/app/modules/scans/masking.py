@@ -4,7 +4,8 @@ It cannot recognise everything: the texts are also short, and no message is kept
 """
 
 import re
-from urllib.parse import urlsplit, urlunsplit
+from collections.abc import Collection
+from urllib.parse import quote, quote_plus, urlsplit, urlunsplit
 
 from app.core.redaction import REDACTED, redact_content
 
@@ -44,6 +45,14 @@ def _parameter(parameter: str) -> str:
         return parameter
     hidden = _SENSITIVE_NAME.search(name) or _LONG.search(value) or "@" in value or "%40" in value
     return f"{name}{equals}{_MASK}" if hidden else parameter
+
+
+def hide(text: str, secrets: Collection[str]) -> str:
+    """Values that are known, as they are and as an address writes them."""
+    for secret in secrets:
+        for form in (secret, quote(secret, safe=""), quote_plus(secret)):
+            text = text.replace(form, _MASK)
+    return text
 
 
 def mask_url(url: str, limit: int = 600) -> str:

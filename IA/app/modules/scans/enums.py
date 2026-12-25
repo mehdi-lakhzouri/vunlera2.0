@@ -39,9 +39,11 @@ class ScanStep(StrEnum):
     """Where a running scan is. It is not a status."""
 
     PREPARING = "PREPARING"
+    SIGNING_IN = "SIGNING_IN"
     TRADITIONAL_SPIDER = "TRADITIONAL_SPIDER"
     CLIENT_SPIDER = "CLIENT_SPIDER"
     PASSIVE_SCAN = "PASSIVE_SCAN"
+    ACTIVE_SCAN = "ACTIVE_SCAN"
     COLLECTING = "COLLECTING"
     CLEANING = "CLEANING"
 
@@ -57,7 +59,12 @@ class ScanError(StrEnum):
     ZAP_IN_USE = "ZAP_IN_USE"
     ZAP_NOT_CLEAN = "ZAP_NOT_CLEAN"
     TARGET_UNREACHABLE = "TARGET_UNREACHABLE"
+    # The policy of ZAP is no longer the one that was validated.
+    POLICY_CHANGED = "POLICY_CHANGED"
+    # The summary tells why.
+    SIGN_IN_FAILED = "SIGN_IN_FAILED"
 
+    SESSION_LOST = "SESSION_LOST"
     AUTHORIZATION_EXPIRED = "AUTHORIZATION_EXPIRED"
     BROWSER_UNAVAILABLE = "BROWSER_UNAVAILABLE"
     OUT_OF_SCOPE = "OUT_OF_SCOPE"
@@ -73,6 +80,14 @@ class ScanWarning(StrEnum):
 
     TRADITIONAL_SPIDER_TIME_LIMIT = "TRADITIONAL_SPIDER_TIME_LIMIT"
     CLIENT_SPIDER_TIME_LIMIT = "CLIENT_SPIDER_TIME_LIMIT"
+    ACTIVE_SCAN_TIME_LIMIT = "ACTIVE_SCAN_TIME_LIMIT"
+    # They took too long, or do not apply to the application.
+    ACTIVE_RULES_SKIPPED = "ACTIVE_RULES_SKIPPED"
+    NOTHING_ATTACKED = "NOTHING_ATTACKED"
+    # The session ended during the scan. Some requests may have been anonymous.
+    SIGNED_IN_AGAIN = "SIGNED_IN_AGAIN"
+    # Of an imported report.
+    OUT_OF_SCOPE_IGNORED = "OUT_OF_SCOPE_IGNORED"
     # Requested in spite of the exclusion. These resources are not kept.
     EXCLUDED_PATH_REACHED = "EXCLUDED_PATH_REACHED"
     RESULTS_TRUNCATED = "RESULTS_TRUNCATED"

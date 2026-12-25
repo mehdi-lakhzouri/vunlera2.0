@@ -32,6 +32,8 @@ from app.modules.scans.enums import (
 _TIMESTAMP = DateTime(timezone=True)
 _ON_ZAP = "status IN ('QUEUED', 'RUNNING', 'CANCEL_REQUESTED')"
 _NOT_STARTED = "status IN ('DRAFT', 'READY')"
+_NOT_VALIDATED = "status = 'DRAFT' OR imported_at IS NOT NULL"
+_NEVER_RAN = f"{_NOT_STARTED} OR imported_at IS NOT NULL"
 
 
 class Scan(Base):
@@ -47,11 +49,12 @@ class Scan(Base):
         Index("ix_scans_project_id", "project_id"),
         CheckConstraint("customization IS NULL OR preset = 'CUSTOM'", "customization"),
         CheckConstraint(
-            "(status = 'DRAFT') = (effective_configuration IS NULL)"
-            " AND (status = 'DRAFT') = (configuration_hash IS NULL)"
-            " AND (status = 'DRAFT') = (validated_at IS NULL)",
+            f"({_NOT_VALIDATED}) = (effective_configuration IS NULL)"
+            f" AND ({_NOT_VALIDATED}) = (configuration_hash IS NULL)"
+            f" AND ({_NOT_VALIDATED}) = (validated_at IS NULL)",
             "validated",
         ),
+        CheckConstraint("imported_at IS NULL OR status = 'COMPLETED'", "imported"),
         # ZAP has one session, so it runs one scan at a time.
         Index(
             "uq_scans_on_zap",
@@ -60,7 +63,7 @@ class Scan(Base):
             postgresql_where=text(_ON_ZAP),
         ),
         CheckConstraint(f"(finished_at IS NULL) = ({_NOT_STARTED} OR {_ON_ZAP})", "finished"),
-        CheckConstraint(f"(authorized_until IS NULL) = ({_NOT_STARTED})", "authorized"),
+        CheckConstraint(f"(authorized_until IS NULL) = ({_NEVER_RAN})", "authorized"),
         CheckConstraint("(error IS NOT NULL) = (status IN ('FAILED', 'TIMEOUT'))", "error"),
         CheckConstraint("progress BETWEEN 0 AND 100", "progress"),
     )
@@ -90,6 +93,9 @@ class Scan(Base):
     configuration_hash: Mapped[str | None] = mapped_column(String(64))
     validated_at: Mapped[datetime | None] = mapped_column(_TIMESTAMP)
     validated_by: Mapped[UUID | None]
+
+    # The results come from a report of another ZAP: nothing ran here.
+    imported_at: Mapped[datetime | None] = mapped_column(_TIMESTAMP)
 
     # The execution
     step: Mapped[ScanStep | None] = mapped_column(Enum(ScanStep, name="scan_step"))
@@ -164,5 +170,6 @@ class ScanAlert(Base):
     url: Mapped[str] = mapped_column(String(600))
     method: Mapped[str] = mapped_column(String(20))
     param: Mapped[str | None] = mapped_column(String(300))
+    attack: Mapped[str | None] = mapped_column(String(600))
     evidence: Mapped[str | None] = mapped_column(String(600))
     details: Mapped[str | None] = mapped_column(Text)
