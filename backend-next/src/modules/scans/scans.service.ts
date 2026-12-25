@@ -10,6 +10,7 @@ import {
 import { USER_REF } from '../../common/http/user-ref';
 import { AiServiceClient } from '../../core/ai-service/ai-service.client';
 import { PrismaService } from '../../core/prisma/prisma.service';
+import { FileStorage } from '../../core/storage/file-storage';
 import type { Project, Target } from '../../generated/prisma/client';
 import {
   AuditedCallsService,
@@ -34,6 +35,7 @@ import type {
   ScanPreviewDto,
   ScanSearchItemDto,
 } from './dto/scan.responses';
+import { reportKey } from './report-file';
 
 const SCANS = '/scans';
 /** Thousands of alerts to check and to write. */
@@ -51,9 +53,9 @@ const scopeOf = (target: Target) => ({
   excludePaths: target.excludePaths,
 });
 
-const parsed = (report?: Buffer): unknown => {
+const parsed = (report: Buffer): unknown => {
   try {
-    return JSON.parse((report ?? '').toString());
+    return JSON.parse(report.toString());
   } catch {
     throw invalidField('report', 'must be the JSON report of ZAP');
   }
@@ -70,6 +72,7 @@ export class ScansService {
     private readonly access: ProjectAccessService,
     private readonly ai: AiServiceClient,
     private readonly calls: AuditedCallsService,
+    private readonly files: FileStorage,
   ) {}
 
   options(): Promise<ScanOptionsDto> {
@@ -277,28 +280,44 @@ export class ScansService {
     );
   }
 
-  /** Runs nothing, so the testing period may be over. */
-  import(actor: Principal, place: Place, name: unknown, file?: Buffer) {
+  /**
+   * Runs nothing, so the testing period may be over. The file is kept as it was sent.
+   * It is stored first: without it, nothing is imported.
+   */
+  async import(
+    actor: Principal,
+    place: Place,
+    name: unknown,
+    file: Buffer = Buffer.alloc(0),
+  ): Promise<ScanDto> {
+    await this.access.assertCanWrite(actor, place.projectId);
+    const { name: targetName } = await findTarget(this.prisma, place);
     const report = parsed(file);
     const id = randomUUID();
-    const reportHash = createHash('sha256')
-      .update(file ?? '')
-      .digest('hex');
-    return this.change(
-      actor,
-      place,
-      AuditAction.SCAN_IMPORTED,
-      id,
-      { method: 'POST', path: '/import', timeoutMs: IMPORT_TIMEOUT_MS },
-      (target, project) => {
-        const refusal = testingRefusal(target, project);
-        if (refusal?.code === ErrorCode.TARGET_SCOPE_NOT_APPROVED) {
-          throw refusal;
-        }
-        return { id, name, report, scope: scopeOf(target) };
-      },
-      { ...redacted({ name }), reportHash },
-    );
+    const reportFile = reportKey(place, targetName, id);
+    const reportHash = createHash('sha256').update(file).digest('hex');
+    await this.files.save(reportFile, file, 'application/json');
+    try {
+      return await this.change(
+        actor,
+        place,
+        AuditAction.SCAN_IMPORTED,
+        id,
+        { method: 'POST', path: '/import', timeoutMs: IMPORT_TIMEOUT_MS },
+        (target, project) => {
+          const refusal = testingRefusal(target, project);
+          if (refusal?.code === ErrorCode.TARGET_SCOPE_NOT_APPROVED) {
+            throw refusal;
+          }
+          return { id, name, report, scope: scopeOf(target) };
+        },
+        { ...redacted({ name }), reportHash, reportFile },
+      );
+    } catch (err) {
+      // The storage logs its own failure: the one of the scan is what matters here.
+      await this.files.remove(reportFile).catch(() => undefined);
+      throw err;
+    }
   }
 
   /** Stopping needs no open target: it must stay possible when the rest is not. */

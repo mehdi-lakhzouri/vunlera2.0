@@ -16,6 +16,7 @@ import { MailModule } from './core/mail/mail.module';
 import { PrismaModule } from './core/prisma/prisma.module';
 import { RedisModule } from './core/redis/redis.module';
 import { RedisService } from './core/redis/redis.service';
+import { StorageModule } from './core/storage/storage.module';
 import { AccountSecurityModule } from './modules/account-security/account-security.module';
 import { AiModule } from './modules/ai/ai.module';
 import { AuditModule } from './modules/audit/audit.module';
@@ -35,6 +36,7 @@ import { ZapModule } from './modules/zap/zap.module';
     PrismaModule,
     RedisModule,
     MailModule,
+    StorageModule,
     ThrottlerModule.forRootAsync({
       inject: [AppConfig, RedisService],
       useFactory: (config: AppConfig, redis: RedisService) => ({

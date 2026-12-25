@@ -9,6 +9,7 @@ import {
   IsOptional,
   IsString,
   IsUrl,
+  Matches,
   Max,
   Min,
   MinLength,
@@ -134,6 +135,34 @@ export class Env {
   @MinLength(32)
   SERVICE_AUTH_SECRET?: string;
 
+  /** Where the uploaded files go without a bucket. */
+  @IsString()
+  @IsNotEmpty()
+  UPLOADS_DIR: string = 'uploads';
+
+  /** S3 or compatible, instead of that folder. Required in production. */
+  @IsOptional()
+  @Matches(/^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$/)
+  S3_BUCKET?: string;
+
+  @IsString()
+  @IsNotEmpty()
+  S3_REGION: string = 'us-east-1';
+
+  /** Only when it is not AWS. */
+  @IsOptional()
+  @IsUrl(ORIGIN_URL)
+  S3_ENDPOINT?: string;
+
+  /** Without the two keys, the role of the machine is used. */
+  @IsOptional()
+  @IsString()
+  S3_ACCESS_KEY_ID?: string;
+
+  @IsOptional()
+  @IsString()
+  S3_SECRET_ACCESS_KEY?: string;
+
   @Transform(toBoolean)
   @IsBoolean()
   RATE_LIMIT_ENABLED: boolean = true;
@@ -194,6 +223,10 @@ function productionProblems(env: Env): string[] {
   if (!env.RATE_LIMIT_ENABLED) {
     problems.push('RATE_LIMIT_ENABLED cannot be false in production');
   }
+  // The disk of a container does not outlive it.
+  if (!env.S3_BUCKET) {
+    problems.push('S3_BUCKET is required in production');
+  }
   if (env.PASSKEY_RP_ID === 'localhost') {
     problems.push('PASSKEY_RP_ID must be the production domain');
   }
@@ -228,6 +261,9 @@ export function validateEnv(raw: Record<string, unknown>): Env {
     }
     if (Boolean(env.AI_SERVICE_URL) !== Boolean(env.SERVICE_AUTH_SECRET)) {
       problems.push('AI_SERVICE_URL and SERVICE_AUTH_SECRET go together');
+    }
+    if (Boolean(env.S3_ACCESS_KEY_ID) !== Boolean(env.S3_SECRET_ACCESS_KEY)) {
+      problems.push('S3_ACCESS_KEY_ID and S3_SECRET_ACCESS_KEY go together');
     }
   }
   if (problems.length === 0 && env.NODE_ENV === 'production') {

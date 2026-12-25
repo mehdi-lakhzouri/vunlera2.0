@@ -1,4 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto';
+import { readdir, readFile, unlink, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
 import type { GlobalRole, User } from '../src/generated/prisma/client';
 import {
   AiServiceStub,
@@ -6,6 +8,7 @@ import {
   SERVICE_SECRET,
 } from './support/ai-service-stub';
 import { codeOf, dataOf, TestApp } from './support/test-app';
+import { TEST_UPLOADS_DIR } from './support/test-env';
 
 const PROJECTS = '/api/v1/projects';
 const APP = 'https://shop.example.com';
@@ -603,6 +606,69 @@ describe('Scans (e2e)', () => {
         });
       }
       expect(stub.calls).toEqual([]);
+    });
+
+    const folderOf = (projectId: string, targetId = '') =>
+      join(TEST_UPLOADS_DIR, 'scan-reports', projectId, targetId);
+    const stored = (projectId: string, targetId: string) =>
+      readdir(folderOf(projectId, targetId)).catch(() => []);
+
+    it('keeps the file as it was sent, under a name of its own', async () => {
+      const { projectId, targetId, scans } = await place();
+      await send(scans).expect(201);
+      const { id } = stub.calls[0].body as { id: string };
+      const names = await stored(projectId, targetId);
+      expect(names).toHaveLength(1);
+      const [day, time, ...rest] = names[0].split('_');
+      expect(day).toBe(new Date().toISOString().slice(0, 10));
+      expect(time).toMatch(/^[0-9]{6}Z$/);
+      expect(rest).toEqual(['shop', 'zap-report', `${id.slice(0, 8)}.json`]);
+      const path = join(folderOf(projectId, targetId), names[0]);
+      expect(await readFile(path)).toEqual(file);
+      const [{ metadata }] = await entries(projectId);
+      expect(metadata).toMatchObject({
+        reportFile: `scan-reports/${projectId}/${targetId}/${names[0]}`,
+      });
+    });
+
+    it('keeps no file without its scan', async () => {
+      const { projectId, targetId, scans } = await place();
+      stub.reply = () => ({ status: 503 });
+      await send(scans).expect(503);
+      await viewer.browser
+        .post(`${scans}/import`)
+        .attach('report', file, 'zap.json')
+        .expect(403);
+      expect(await stored(projectId, targetId)).toEqual([]);
+    });
+
+    it('imports nothing when the file cannot be stored', async () => {
+      const { projectId, scans } = await place();
+      // The first import makes the folder of the reports.
+      await send((await place()).scans).expect(201);
+      stub.calls.length = 0;
+      // A file where the folder of the project should be.
+      await writeFile(folderOf(projectId), '');
+      const res = await send(scans).expect(503);
+      await unlink(folderOf(projectId));
+      expect(codeOf(res.body)).toBe('SERVICE_UNAVAILABLE');
+      expect(JSON.stringify(res.body)).not.toContain('uploads');
+      expect(stub.calls).toEqual([]);
+      expect(await entries(projectId)).toEqual([]);
+    });
+
+    it('erases the files with their target, then with their project', async () => {
+      const { projectId, project, targetId, target, scans } = await place();
+      stub.reply = () => ({ status: 200, data: { count: 1 } });
+      await send(scans).expect(201);
+      await admin.delete(target).expect(200);
+      expect(await stored(projectId, targetId)).toHaveLength(1);
+      await admin.delete(`${target}/permanent`).expect(200);
+      expect(await readdir(folderOf(projectId))).toEqual([]);
+
+      await admin.delete(project).expect(200);
+      await admin.delete(`${project}/permanent`).expect(200);
+      await expect(readdir(folderOf(projectId))).rejects.toThrow(/ENOENT/);
     });
 
     it('needs an approved scope, but no open testing period', async () => {

@@ -159,7 +159,7 @@ export class ScansController {
   @ApiOperation({
     summary: 'Keep the report of a scan that ran in another ZAP.',
     description:
-      'It becomes a COMPLETED scan with the alerts that are inside the approved scope.',
+      'It becomes a COMPLETED scan with the alerts that are inside the approved scope. The file itself is stored too.',
   })
   @ApiConsumes('multipart/form-data')
   @ApiBody({ type: ImportScanDto })

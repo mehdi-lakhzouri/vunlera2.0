@@ -17,6 +17,7 @@ const production = {
   TRUSTED_ORIGINS: 'https://app.vunlera.io',
   PASSKEY_RP_ID: 'vunlera.io',
   TURNSTILE_SECRET_KEY: 'turnstile-key',
+  S3_BUCKET: 'vunlera-files',
 };
 
 describe('validateEnv', () => {
@@ -71,10 +72,20 @@ describe('validateEnv', () => {
     }
   });
 
+  it('needs both keys of the bucket, or none', () => {
+    const id = { S3_ACCESS_KEY_ID: 'key-id' };
+    const secret = { S3_SECRET_ACCESS_KEY: 'key-secret' };
+    expect(validateEnv({ ...base, ...id, ...secret })).toMatchObject(id);
+    for (const half of [id, secret]) {
+      expect(() => validateEnv({ ...base, ...half })).toThrow(/go together/);
+    }
+  });
+
   it.each([
     ['BETTER_AUTH_URL', 'http://api.vunlera.io'],
     ['TRUSTED_ORIGINS', 'https://app.vunlera.io,http://evil.test'],
     ['TURNSTILE_SECRET_KEY', ''],
+    ['S3_BUCKET', ''],
     ['RATE_LIMIT_ENABLED', 'false'],
     ['PASSKEY_RP_ID', 'localhost'],
     ['BETTER_AUTH_SECRET', `change-me-${'x'.repeat(40)}`],

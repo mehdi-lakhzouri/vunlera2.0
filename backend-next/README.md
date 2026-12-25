@@ -333,13 +333,36 @@ open testing period are the authorisation.
   the scan goes on until the end of the engagement or its own limits: cancel it then.
 - **Import.** `POST …/scans/import` takes the report *Traditional JSON* of another ZAP, in
   `multipart/form-data`, up to 10 MB. It needs an approved scope, whose limits filter the
-  alerts, but no open testing period: nothing runs.
+  alerts, but no open testing period: nothing runs. The file is kept as it was sent: see
+  [Uploaded files](#uploaded-files).
 - **Results**: `/:id/resources`, `/:id/site-tree?parent=` and `/:id/alerts`. The alerts are
   those of ZAP: nobody has reviewed them.
 - **Scope.** The service gets the scope of the target. One sent in a request is ignored.
 - **Audit.** `SCAN_CREATED`, `SCAN_UPDATED`, `SCAN_VALIDATED`, `SCAN_ARCHIVED`,
   `SCAN_STARTED`, `SCAN_CANCELLED`, `SCAN_IMPORTED`. A start names the type, the policy, the
   profile and the hash of the configuration; an import, the hash of the report.
+
+## Uploaded files
+
+`FileStorage` (`src/core/storage/`) keeps the reports that are imported, and nothing else yet:
+in the folder `UPLOADS_DIR`, or in a bucket when `S3_BUCKET` is set. Production needs a
+bucket, because the disk of a container does not outlive it.
+
+```
+scan-reports/<project ID>/<target ID>/2026-12-25_210638Z_shop-front_zap-report_1c2d3e4f.json
+```
+
+- **Names.** Date and time (UTC), target, kind of file, then the start of the ID of the scan.
+  The name that the user gave to the file is not kept. `SCAN_IMPORTED` in the audit trail
+  holds the whole key and the SHA-256 of the file.
+- **Unlike the alerts, the file is not masked**: it may hold the cookies and the answers of the
+  target. No route gives it back. The bucket must be private, encrypted and without a public
+  policy.
+- The file is stored before the scan is created, and removed when the import fails: when the
+  storage does not answer, nothing is imported (503).
+- It is erased with its target or its project, on their permanent deletion. A versioned bucket
+  also needs a lifecycle rule for the older versions.
+- The rights that it needs: `s3:PutObject`, `s3:DeleteObject` on the files, and `s3:ListBucket`.
 
 ## AI settings
 
