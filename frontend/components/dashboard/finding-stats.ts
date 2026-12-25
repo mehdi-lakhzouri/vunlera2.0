@@ -1,32 +1,15 @@
-import type { FindingRisk, ScanExecutionStatus } from "@/lib/scanning/types"
+import type { FindingRisk } from "@/lib/scanning/types"
 
 /**
- * What the dashboard needs from the scans. No API gives it yet: the page passes
- * null, and each part then says so instead of showing a zero.
+ * What the dashboard needs from the findings: ZAP alerts that someone has reviewed.
+ * No API gives them yet. The page passes null, and each part then says so instead of
+ * showing a zero.
  */
-export interface ScanStats {
-  runningScans: number
+export interface FindingStats {
   criticalFindings: number
   findingsToReview: number
-  completedScans30d: number
   riskTrend: ({ month: string } & Record<FindingRisk, number>)[]
   findingsBySeverity: Record<FindingRisk, number>
-  outcomes: {
-    completed: number
-    failed: number
-    cancelled: number
-    successRate: number
-  }
-  recentScans: {
-    id: string
-    project: string
-    target: string
-    profile: string
-    status: ScanExecutionStatus
-    progress: number
-    findings: number
-    startedAt: string
-  }[]
   pendingApprovals: {
     id: string
     target: string

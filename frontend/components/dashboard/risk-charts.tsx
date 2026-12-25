@@ -11,7 +11,7 @@ import {
   YAxis,
 } from "recharts"
 
-import { RISKS, type ScanStats } from "@/components/dashboard/scan-stats"
+import { RISKS, type FindingStats } from "@/components/dashboard/finding-stats"
 import { NOT_KNOWN } from "@/components/shared/kpi"
 import {
   ChartContainer,
@@ -43,7 +43,7 @@ function lastMonths(): { month: string }[] {
   }))
 }
 
-export function RiskTrend({ data }: { data?: ScanStats["riskTrend"] }) {
+export function RiskTrend({ data }: { data?: FindingStats["riskTrend"] }) {
   return (
     <div className="relative">
       <ChartContainer config={CONFIG} className="aspect-auto h-[240px] w-full">
@@ -73,7 +73,7 @@ export function RiskTrend({ data }: { data?: ScanStats["riskTrend"] }) {
       {data ? null : (
         <p className="absolute inset-x-0 top-20 text-center text-sm text-muted-foreground">
           <span className="rounded-full bg-card px-3 py-1">
-            Filled by the first scans
+            No finding yet
           </span>
         </p>
       )}
@@ -84,7 +84,7 @@ export function RiskTrend({ data }: { data?: ScanStats["riskTrend"] }) {
 export function FindingsBySeverity({
   counts,
 }: {
-  counts?: ScanStats["findingsBySeverity"]
+  counts?: FindingStats["findingsBySeverity"]
 }) {
   const known = !!counts && RISKS.some((risk) => counts[risk] > 0)
   return (

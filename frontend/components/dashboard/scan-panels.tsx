@@ -1,130 +1,138 @@
+"use client"
+
 import Link from "next/link"
-import { Clock, Gauge, ScanLine, ShieldCheck, Target } from "lucide-react"
+import { Gauge, ScanLine, ShieldCheck, Target } from "lucide-react"
 
 import {
   EmptyRow,
   Outcome,
+  RowSkeletons,
   StatPill,
 } from "@/components/dashboard/parts"
-import type { ScanStats } from "@/components/dashboard/scan-stats"
+import type { FindingStats } from "@/components/dashboard/finding-stats"
+import { ResultsCell, RunCell, StatusCell } from "@/components/scans/list/scan-cells"
+import { statusesOf } from "@/components/scans/list/scan-groups"
+import { scanHref, TYPES } from "@/components/scans/scan-meta"
 import { NOT_KNOWN } from "@/components/shared/kpi"
+import { LoadError } from "@/components/shared/load-error"
 import { Panel } from "@/components/shared/panel"
 import { Badge } from "@/components/ui/badge"
 import { Progress } from "@/components/ui/progress"
-import {
-  formatScanStatusLabel,
-  SCAN_STATUS_BADGE_CLASS,
-  TERMINAL_SCAN_STATUSES,
-} from "@/lib/scans/status"
-import { cn, formatDateTime, formatRelativeTime } from "@/lib/utils"
+import { useScanCount, useScans } from "@/lib/api/scans"
+import { formatRelativeTime } from "@/lib/utils"
 
-/** The parts of the dashboard that only scans can fill. */
-interface Props {
-  scans: ScanStats | null
+/** The latest that ran, and how many ended in each way. */
+export function useScanFigures() {
+  const running = useScans({ status: statusesOf("running"), limit: 1 })
+  const active = running.data?.meta.pagination?.total
+  return {
+    running: active,
+    completed: useScanCount(statusesOf("completed"), active).data,
+    failed: useScanCount(statusesOf("failed"), active).data,
+    stopped: useScanCount(statusesOf("stopped"), active).data,
+  }
 }
 
-export function ScanOutcomes({ scans }: Props) {
-  const outcomes = scans?.outcomes
+type Figures = ReturnType<typeof useScanFigures>
+
+export function ScanOutcomes({ completed, failed, stopped }: Figures) {
+  const ended =
+    completed === undefined || failed === undefined || stopped === undefined
+      ? 0
+      : completed + failed + stopped
+  const rate = ended > 0 ? `${Math.round((100 * completed!) / ended)}%` : NOT_KNOWN
   return (
     <Panel
-      title="30-day scan outcomes"
-      description="Terminal execution reliability"
-      badge={`${outcomes ? `${outcomes.successRate}%` : NOT_KNOWN} success rate`}
+      title="Scan outcomes"
+      description="How the scans of your projects ended"
+      badge={`${rate} completed`}
     >
       <div className="grid gap-3 sm:grid-cols-3">
+        <Outcome label="Completed" value={completed} className="text-green-600" />
         <Outcome
-          label="Completed"
-          value={outcomes?.completed}
-          className="text-green-600"
-        />
-        <Outcome
-          label="Failed / timeout"
-          value={outcomes?.failed}
+          label="Failed or out of time"
+          value={failed}
           className="text-red-600"
         />
-        <Outcome
-          label="Cancelled"
-          value={outcomes?.cancelled}
-          className="text-muted-foreground"
-        />
+        <Outcome label="Stopped" value={stopped} className="text-muted-foreground" />
       </div>
     </Panel>
   )
 }
 
-export function RecentScans({ scans }: Props) {
+export function RecentScans() {
+  const { data, error, refetch } = useScans({
+    status: (["running", "completed", "failed", "stopped"] as const).flatMap(statusesOf),
+    sortBy: "startedAt",
+    sortOrder: "desc",
+    limit: 5,
+  })
+  const scans = data?.data
   return (
     <Panel
       title="Recent Scans"
-      description="Latest accessible executions"
-      link={scans ? { href: "/scans", label: "View all" } : undefined}
+      description="The last ones that ran, in the projects you can open"
+      link={{ href: "/scans", label: "View all" }}
     >
-      {scans?.recentScans.length ? (
-        <ul className="space-y-3">
-          {scans.recentScans.map((scan) => (
-            <li key={scan.id}>
-              <Link
-                href={`/scans/${scan.id}`}
-                className="flex flex-col gap-3 rounded-lg border p-3 transition-colors hover:bg-muted/30 sm:flex-row sm:items-center"
-              >
-                <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="truncate text-sm font-medium">
-                      {scan.project}
-                    </span>
-                    <Badge
-                      variant="outline"
-                      className={cn(
-                        "text-[10px]",
-                        SCAN_STATUS_BADGE_CLASS[scan.status],
-                      )}
-                    >
-                      {formatScanStatusLabel(scan.status)}
-                    </Badge>
-                  </div>
-                  <p className="mt-0.5 truncate text-xs text-muted-foreground">
-                    {scan.target} · {scan.profile} · {scan.findings} findings
-                  </p>
-                </div>
-                {TERMINAL_SCAN_STATUSES.has(scan.status) ? null : (
-                  <div className="w-full sm:w-28">
-                    <Progress
-                      value={scan.progress}
-                      aria-label="Progress"
-                      className="h-1.5"
-                    />
-                    <p className="mt-1 text-center text-xs text-muted-foreground">
-                      {scan.progress}%
-                    </p>
-                  </div>
-                )}
-                <span className="flex shrink-0 items-center gap-1 text-xs text-muted-foreground">
-                  <Clock aria-hidden className="size-3" />
-                  {formatDateTime(scan.startedAt)}
-                </span>
-              </Link>
+      {!scans ? (
+        error ? (
+          <LoadError error={error} onRetry={() => void refetch()} />
+        ) : (
+          <RowSkeletons />
+        )
+      ) : scans.length === 0 ? (
+        <EmptyRow icon={ScanLine} text="No scan has run yet." />
+      ) : (
+        <ul className="flex flex-col gap-3">
+          {scans.map((scan) => (
+            <li
+              key={scan.id}
+              className="flex flex-wrap items-center gap-x-6 gap-y-3 rounded-2xl border p-3"
+            >
+              <div className="min-w-0 flex-1 basis-56">
+                <Link
+                  href={scanHref(scan)}
+                  className="block truncate text-sm font-medium hover:underline"
+                >
+                  {scan.name}
+                </Link>
+                <p className="truncate text-xs text-muted-foreground">
+                  {scan.projectName} / {scan.targetName} · {TYPES[scan.type].label}
+                </p>
+              </div>
+              <StatusCell scan={scan} />
+              <div className="w-28">
+                <ResultsCell scan={scan} />
+              </div>
+              <div className="w-28">
+                <RunCell scan={scan} />
+              </div>
             </li>
           ))}
         </ul>
-      ) : (
-        <EmptyRow icon={ScanLine} text="No scan has been launched yet." />
       )}
     </Panel>
   )
 }
 
-export function PendingApprovals({ scans }: Props) {
+/* What only the findings and the active scans will fill. */
+
+interface Props {
+  findings: FindingStats | null
+}
+
+export function PendingApprovals({ findings }: Props) {
   return (
     <Panel
       title="Pending Approvals"
       description="Protected active scans awaiting a decision"
       link={
-        scans ? { href: "/active-scan-approvals", label: "Review all" } : undefined
+        findings ? { href: "/active-scan-approvals", label: "Review all" } : undefined
       }
     >
-      {scans?.pendingApprovals.length ? (
+      {findings?.pendingApprovals.length ? (
         <ul className="space-y-3">
-          {scans.pendingApprovals.slice(0, 6).map((approval) => (
+          {findings.pendingApprovals.slice(0, 6).map((approval) => (
             <li key={approval.id}>
               <Link
                 href="/active-scan-approvals"
@@ -160,13 +168,13 @@ export function PendingApprovals({ scans }: Props) {
   )
 }
 
-export function TargetCoverage({ scans }: Props) {
-  const coverage = scans?.coverage
+export function TargetCoverage({ findings }: Props) {
+  const coverage = findings?.coverage
   return (
     <Panel
       title="Target Coverage"
       icon={Gauge}
-      description="Completed scans in the last 30 days"
+      description="Targets with a completed scan in the last 30 days"
     >
       <div className="space-y-4">
         <div className="flex items-end justify-between gap-3">
@@ -177,7 +185,7 @@ export function TargetCoverage({ scans }: Props) {
             <p className="text-xs text-muted-foreground">
               {coverage
                 ? `${coverage.scannedTargets30d} of ${coverage.activeTargets} active targets`
-                : "Known after the first scan"}
+                : "Vunlera does not measure it yet"}
             </p>
           </div>
           <Target aria-hidden className="size-8 text-muted-foreground/50" />

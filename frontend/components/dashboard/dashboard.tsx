@@ -20,8 +20,9 @@ import {
   RecentScans,
   ScanOutcomes,
   TargetCoverage,
+  useScanFigures,
 } from "@/components/dashboard/scan-panels"
-import type { ScanStats } from "@/components/dashboard/scan-stats"
+import type { FindingStats } from "@/components/dashboard/finding-stats"
 import {
   ActiveProjects,
   RecentActivity,
@@ -29,6 +30,7 @@ import {
   ScannerIntegration,
   useActiveProjects,
 } from "@/components/dashboard/workspace-panels"
+import { newScanHref } from "@/components/scans/scan-meta"
 import { Kpi, KpiRow } from "@/components/shared/kpi"
 import { Panel } from "@/components/shared/panel"
 import { Badge } from "@/components/ui/badge"
@@ -52,13 +54,16 @@ const FindingsBySeverity = dynamic(
   { ssr: false, loading: () => <Skeleton className="h-80 rounded-2xl" /> },
 )
 
-const SHOWN_KEYS = [keys.projects, keys.notifications, keys.zap]
+const SHOWN_KEYS = [keys.projects, keys.notifications, keys.zap, keys.scans]
 
-export function Dashboard({ scans }: { scans: ScanStats | null }) {
-  const { can } = useSession()
+export function Dashboard({ findings }: { findings: FindingStats | null }) {
+  const { can, user } = useSession()
   const queryClient = useQueryClient()
-  const refreshing = useIsFetching() > 0
+  // A scan that runs is read every two seconds: that is not a refresh.
+  const refreshing =
+    useIsFetching({ predicate: ({ queryKey }) => queryKey[0] !== keys.scans[0] }) > 0
   const projects = useActiveProjects()
+  const figures = useScanFigures()
   const seesZap = can("zap:manage")
 
   return (
@@ -70,7 +75,7 @@ export function Dashboard({ scans }: { scans: ScanStats | null }) {
               Security Overview
             </h1>
             <Badge variant="outline" className="text-[10px]">
-              {scans ? "Live data" : "No scan yet"}
+              {findings ? "Live data" : "No finding yet"}
             </Badge>
           </div>
           <p className="mt-0.5 text-sm text-muted-foreground">
@@ -101,15 +106,11 @@ export function Dashboard({ scans }: { scans: ScanStats | null }) {
             )}
             Refresh
           </Button>
-          {scans ? (
+          {user?.role === "VIEWER" ? null : (
             <Button asChild size="sm">
-              <Link href="/scans">
+              <Link href={newScanHref()}>
                 <Play className="size-4" /> Start Scan
               </Link>
-            </Button>
-          ) : (
-            <Button size="sm" disabled title="Scans are not available yet">
-              <Play className="size-4" /> Start Scan
             </Button>
           )}
         </div>
@@ -128,42 +129,41 @@ export function Dashboard({ scans }: { scans: ScanStats | null }) {
         />
         <Kpi
           title="Running Scans"
-          value={scans?.runningScans}
+          value={figures.running}
           description="Live executions"
           icon={ScanLine}
-          tone="warning"
-          href={scans ? "/scans" : undefined}
+          href="/scans?status=running"
         />
         <Kpi
           title="Critical Findings"
-          value={scans?.criticalFindings}
+          value={findings?.criticalFindings}
           description="Current exposure"
           icon={Bug}
           tone="critical"
-          href={scans ? "/findings" : undefined}
+          href={findings ? "/findings" : undefined}
         />
         <Kpi
           title="Needs Review"
-          value={scans?.findingsToReview}
+          value={findings?.findingsToReview}
           description="Triage queue"
           icon={CheckSquare}
           tone="warning"
-          href={scans ? "/findings" : undefined}
+          href={findings ? "/findings" : undefined}
         />
         <Kpi
           title="Pending Approvals"
-          value={scans?.pendingApprovals.length}
+          value={findings?.pendingApprovals.length}
           description="Awaiting a decision"
           icon={ShieldCheck}
           tone="warning"
-          href={scans ? "/active-scan-approvals" : undefined}
+          href={findings ? "/active-scan-approvals" : undefined}
         />
         <Kpi
           title="Scans Completed"
-          value={scans?.completedScans30d}
-          description="Last 30 days"
+          value={figures.completed}
+          description="In your projects"
           icon={CheckCircle2}
-          href={scans ? "/scans" : undefined}
+          href="/scans?status=completed"
         />
       </KpiRow>
 
@@ -182,23 +182,23 @@ export function Dashboard({ scans }: { scans: ScanStats | null }) {
               description="New findings detected by severity over six months"
               className="lg:col-span-3"
             >
-              <RiskTrend data={scans?.riskTrend} />
+              <RiskTrend data={findings?.riskTrend} />
             </Panel>
             <Panel
               title="Findings by Severity"
               description="Current non-false-positive exposure"
               className="lg:col-span-2"
             >
-              <FindingsBySeverity counts={scans?.findingsBySeverity} />
+              <FindingsBySeverity counts={findings?.findingsBySeverity} />
             </Panel>
           </div>
-          <ScanOutcomes scans={scans} />
+          <ScanOutcomes {...figures} />
         </TabsContent>
         <TabsContent value="scans">
-          <RecentScans scans={scans} />
+          <RecentScans />
         </TabsContent>
         <TabsContent value="approvals">
-          <PendingApprovals scans={scans} />
+          <PendingApprovals findings={findings} />
         </TabsContent>
         <TabsContent value="activity">
           <RecentActivity />
@@ -206,9 +206,9 @@ export function Dashboard({ scans }: { scans: ScanStats | null }) {
       </Tabs>
 
       <div className="enter-right grid gap-4 lg:grid-cols-3">
-        <TargetCoverage scans={scans} />
+        <TargetCoverage findings={findings} />
         <ScannerIntegration detailed={seesZap} />
-        <ActiveProjects scans={scans} />
+        <ActiveProjects findings={findings} />
       </div>
     </div>
   )

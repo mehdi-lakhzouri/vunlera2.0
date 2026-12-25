@@ -4,7 +4,7 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { afterEach, beforeEach, expect, it, vi } from "vitest"
 
 import { Dashboard } from "@/components/dashboard/dashboard"
-import type { ScanStats } from "@/components/dashboard/scan-stats"
+import type { FindingStats } from "@/components/dashboard/finding-stats"
 import { meQuery } from "@/lib/api/account"
 import { http } from "@/lib/api/http"
 import type { CurrentUser, GlobalRole } from "@/lib/api/models"
@@ -24,31 +24,41 @@ const ANSWERS: Record<string, unknown> = {
     lastCheckedAt: NOW,
     version: "2.17.1",
   },
+  "/api/v1/scans": [
+    {
+      id: "s1",
+      projectId: "p1",
+      targetId: "t1",
+      projectName: "Audit",
+      targetName: "Shop",
+      name: "Nightly",
+      type: "BASELINE",
+      preset: "FAST",
+      status: "COMPLETED",
+      error: null,
+      progress: null,
+      step: null,
+      startedAt: NOW,
+      durationSeconds: 65,
+      summary: {
+        resources: 12,
+        messages: 40,
+        alerts: { high: 0, medium: 1, low: 2, informational: 0 },
+        partial: false,
+        warnings: [],
+      },
+    },
+  ],
   "/api/v1/zap/summary": { available: true, version: "2.17.1", capabilities: [] },
 }
 
-const scans: ScanStats = {
-  runningScans: 2,
+const findings: FindingStats = {
   criticalFindings: 7,
   findingsToReview: 11,
-  completedScans30d: 13,
   riskTrend: [
     { month: "Dec", CRITICAL: 7, HIGH: 0, MEDIUM: 0, LOW: 0, INFO: 0 },
   ],
   findingsBySeverity: { CRITICAL: 7, HIGH: 0, MEDIUM: 0, LOW: 0, INFO: 0 },
-  outcomes: { completed: 13, failed: 1, cancelled: 1, successRate: 87 },
-  recentScans: [
-    {
-      id: "s1",
-      project: "Audit",
-      target: "Shop",
-      profile: "Passive",
-      status: "RUNNING_SPIDER",
-      progress: 40,
-      findings: 3,
-      startedAt: NOW,
-    },
-  ],
   pendingApprovals: [],
   coverage: {
     percentage: 50,
@@ -73,7 +83,7 @@ beforeEach(() => {
 })
 afterEach(cleanup)
 
-function open(role: GlobalRole, stats: ScanStats | null) {
+function open(role: GlobalRole, stats: FindingStats | null) {
   const client = createQueryClient()
   client.setQueryData(meQuery.queryKey, {
     userId: "u1",
@@ -82,24 +92,24 @@ function open(role: GlobalRole, stats: ScanStats | null) {
   } as CurrentUser)
   render(
     <QueryClientProvider client={client}>
-      <Dashboard scans={stats} />
+      <Dashboard findings={stats} />
     </QueryClientProvider>,
   )
 }
 
-it("shows what is known, and invents nothing about the scans", async () => {
+it("shows what is known, and invents nothing about the findings", async () => {
   open("ADMIN", null)
   expect(await screen.findByText("Audit")).toBeTruthy()
-  expect(screen.getByText("4")).toBeTruthy()
-  expect(screen.getByText("NOT SCANNED")).toBeTruthy()
-  expect(screen.getByText("— success rate")).toBeTruthy()
+  // 4 completed, 4 failed and 4 stopped.
+  expect(await screen.findByText("33% completed")).toBeTruthy()
   expect(screen.queryByText("0")).toBeNull()
+  expect(screen.queryByText("CLEAR")).toBeNull()
 
-  // The screens of the scans only hold sample data: nothing leads there.
+  // The screens of the findings only hold sample data: nothing leads there.
   expect(screen.queryByRole("link", { name: "Critical Findings" })).toBeNull()
   expect(
-    screen.getByRole<HTMLButtonElement>("button", { name: "Start Scan" }).disabled,
-  ).toBe(true)
+    screen.getByRole("link", { name: "Start Scan" }).getAttribute("href"),
+  ).toBe("/scans/new")
   expect(await screen.findByText("Scanner attention required")).toBeTruthy()
 })
 
@@ -109,17 +119,24 @@ it("hides the errors of ZAP from the other roles", async () => {
   expect(get.mock.calls.map((call: unknown[]) => call[0])).not.toContain("/api/v1/zap/status")
 })
 
-it("fills every part once there are scans", async () => {
-  open("ADMIN", scans)
+it("offers no scan to those who only read", async () => {
+  open("VIEWER", null)
+  expect(await screen.findByText("Audit")).toBeTruthy()
+  expect(screen.queryByRole("link", { name: "Start Scan" })).toBeNull()
+})
+
+it("fills every part once there are findings", async () => {
+  open("ADMIN", findings)
   expect(await screen.findByText("CRITICAL")).toBeTruthy()
   expect(screen.getByRole("link", { name: "Critical Findings" })).toBeTruthy()
-  expect(screen.getByText("87% success rate")).toBeTruthy()
   expect(screen.getByText("1 of 2 active targets")).toBeTruthy()
 
   const tab = (name: string) =>
     fireEvent.mouseDown(screen.getByRole("tab", { name }))
   tab("Recent Scans")
-  expect(await screen.findByText("Shop · Passive · 3 findings")).toBeTruthy()
+  expect(await screen.findByText("Audit / Shop · Baseline")).toBeTruthy()
+  expect(screen.getByText("3 alerts")).toBeTruthy()
+  expect(screen.getByText("1 min 05 s")).toBeTruthy()
   tab("Pending Approvals")
   expect(await screen.findByText("No pending approval.")).toBeTruthy()
   tab("Activity")

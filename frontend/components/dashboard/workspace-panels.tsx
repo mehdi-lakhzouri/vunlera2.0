@@ -4,7 +4,7 @@ import Link from "next/link"
 import { Activity, AlertTriangle, Bell, FolderOpen } from "lucide-react"
 
 import { EmptyRow, RowSkeletons } from "@/components/dashboard/parts"
-import type { ScanStats } from "@/components/dashboard/scan-stats"
+import type { FindingStats } from "@/components/dashboard/finding-stats"
 import { Panel } from "@/components/shared/panel"
 import { LoadError } from "@/components/shared/load-error"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
@@ -37,7 +37,7 @@ const RISK_BADGES: Record<FindingRisk, string> = {
   INFO: "bg-muted text-muted-foreground",
 }
 
-export function ActiveProjects({ scans }: { scans: ScanStats | null }) {
+export function ActiveProjects({ findings }: { findings: FindingStats | null }) {
   const { data, error, refetch } = useActiveProjects()
   const projects = data?.data
   return (
@@ -58,7 +58,7 @@ export function ActiveProjects({ scans }: { scans: ScanStats | null }) {
       ) : (
         <ul className="space-y-3">
           {projects.map(({ id, name, updatedAt }) => {
-            const risk = scans?.projectRisks[id]
+            const risk = findings?.projectRisks[id]
             return (
               <li key={id} className="flex items-center gap-3">
                 <div className="min-w-0 flex-1">
@@ -72,15 +72,18 @@ export function ActiveProjects({ scans }: { scans: ScanStats | null }) {
                     Updated {formatRelativeTime(updatedAt)}
                   </p>
                 </div>
-                <Badge
-                  variant="outline"
-                  className={cn(
-                    "text-[10px]",
-                    risk ? RISK_BADGES[risk] : "text-muted-foreground",
-                  )}
-                >
-                  {risk ?? (scans ? "CLEAR" : "NOT SCANNED")}
-                </Badge>
+                {/* Without findings, nobody can say that a project is clear. */}
+                {findings ? (
+                  <Badge
+                    variant="outline"
+                    className={cn(
+                      "text-[10px]",
+                      risk ? RISK_BADGES[risk] : "text-muted-foreground",
+                    )}
+                  >
+                    {risk ?? "CLEAR"}
+                  </Badge>
+                ) : null}
               </li>
             )
           })}
