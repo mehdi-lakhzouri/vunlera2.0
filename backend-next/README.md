@@ -6,7 +6,8 @@ It covers identity and access: accounts, invitations, sessions, second factors,
 projects and their members, notifications and the audit trail. Projects declare the
 targets they may test, with an approved scope. An ADMIN also configures the LLM
 providers and the OWASP ZAP instance of the Python service in `IA/`. Authentication
-profiles say how ZAP signs in to a target. Scans and the AI pipelines are not here yet.
+profiles say how ZAP signs in to a target, and scans explore it. The AI pipelines are not
+here yet.
 
 Building a client? See [docs/frontend-integration.md](docs/frontend-integration.md).
 
@@ -51,7 +52,7 @@ them. The seed never changes an existing ADMIN or policy.
 | `/api/v1/projects`             | Projects, ownership, members               |
 | `/api/v1/projects/:id/targets` | Targets and their scope                    |
 | `…/targets/:id/auth-profiles`  | How ZAP signs in to a target, and tests    |
-| `…/targets/:id/scans`          | Scans, prepared and validated; none starts |
+| `…/targets/:id/scans`          | Scans: prepare, run, stop, results         |
 | `/api/v1/scan-options`         | Types, presets and limits of the scans     |
 | `/api/v1/notifications`        | Own notifications                          |
 | `/api/v1/security-policies`    | Session and MFA rules, ADMIN only          |
@@ -304,21 +305,29 @@ needs a recent sign-in.
 ## Scans
 
 Under `/projects/:projectId/targets/:targetId/scans`. A scan is prepared as a `DRAFT`,
-then validated: it becomes `READY` and no longer changes. **Nothing starts a scan yet.**
-The Python service holds the scans and checks their configuration: see
-[its README](../IA/README.md#scans) for the presets, the limits and what is refused.
+then validated: it becomes `READY`, its configuration no longer changes, and it can run
+once. The Python service holds, checks and runs the scans: see
+[its README](../IA/README.md#scans) for the presets, the statuses, the network it needs and
+what is refused. Only `DISCOVERY` and `BASELINE` run, without signing in.
 
 | Action                             | Who                                   |
 | ---------------------------------- | ------------------------------------- |
 | Read; `GET /scan-options`          | ADMIN, the owner, members; every role |
-| Create, preview, validate, archive | ADMIN, the owner, PENTESTER members   |
+| Everything else                    | ADMIN, the owner, PENTESTER members   |
 
 - **Preview** saves nothing. It answers the effective configuration, and `issues`: all that
   would prevent the validation, the scope and the testing period included.
 - **Validation** needs an approved scope and an `OPEN` engagement, read under the lock that
-  every change of the target takes. Execution will have to check them again.
+  every change of the target takes.
+- **Start** checks them again, and needs a target whose environment is `LOCAL` or `LAB`
+  (`TARGET_NOT_A_LAB`). It answers at once: read the scan again to follow it.
+- **Withdrawal** stops the scans, as it does the sign-in tests. If the Python service is down
+  the scan goes on until the end of the engagement or its own limits: cancel it then.
+- **Results**: `/:id/resources`, `/:id/site-tree?parent=` and `/:id/alerts`. The alerts are
+  those of ZAP: nobody has reviewed them.
 - **Scope.** The service gets the scope of the target. One sent in a request is ignored.
-- **Audit.** `SCAN_CREATED`, `SCAN_UPDATED`, `SCAN_VALIDATED`, `SCAN_ARCHIVED`.
+- **Audit.** `SCAN_CREATED`, `SCAN_UPDATED`, `SCAN_VALIDATED`, `SCAN_ARCHIVED`,
+  `SCAN_STARTED`, `SCAN_CANCELLED`.
 
 ## AI settings
 

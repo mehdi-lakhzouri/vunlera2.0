@@ -98,6 +98,8 @@ export const AuditAction = {
   SCAN_UPDATED: 'SCAN_UPDATED',
   SCAN_VALIDATED: 'SCAN_VALIDATED',
   SCAN_ARCHIVED: 'SCAN_ARCHIVED',
+  SCAN_STARTED: 'SCAN_STARTED',
+  SCAN_CANCELLED: 'SCAN_CANCELLED',
 } as const;
 
 export type AuditAction = (typeof AuditAction)[keyof typeof AuditAction];

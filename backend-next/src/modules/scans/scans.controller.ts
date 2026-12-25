@@ -4,8 +4,6 @@ import {
   Get,
   HttpCode,
   HttpStatus,
-  Param,
-  ParseUUIDPipe,
   Patch,
   Post,
   Query,
@@ -20,7 +18,7 @@ import {
 import type { Principal } from '../../common/context/request-context';
 import { ApiEnvelope, ApiErrors } from '../../common/http/api-docs';
 import type { Paginated } from '../../common/http/pagination';
-import { CurrentUser, RequirePermissions } from '../../core/auth/decorators';
+import { CurrentUser } from '../../core/auth/decorators';
 import type { ForwardedBody } from '../ai/audited-calls.service';
 import { ListScansQueryDto } from './dto/scan.query';
 import {
@@ -34,24 +32,18 @@ import {
   ScanOptionsDto,
   ScanPreviewDto,
 } from './dto/scan.responses';
+import {
+  CLOSED,
+  Id,
+  Prepare,
+  ProjectId,
+  Read,
+  READ,
+  SCANS_PATH,
+  TargetId,
+  WRITE,
+} from './scan-routes';
 import { ScansService } from './scans.service';
-
-const READ = {
-  400: 'VALIDATION_ERROR',
-  403: 'FORBIDDEN, PROJECT_ACCESS_DENIED',
-  404: 'NOT_FOUND, TARGET_NOT_FOUND, PROJECT_NOT_FOUND',
-  503: 'AI_SERVICE_UNAVAILABLE',
-};
-const CLOSED = 'CONFLICT, TARGET_ARCHIVED, PROJECT_ARCHIVED';
-const WRITE = { ...READ, 409: CLOSED };
-
-const ProjectId = () => Param('projectId', ParseUUIDPipe);
-const TargetId = () => Param('targetId', ParseUUIDPipe);
-const Id = () => Param('id', ParseUUIDPipe);
-
-/** For ADMIN, the owner and PENTESTER members. */
-const Prepare = () => RequirePermissions({ passiveScan: ['execute'] });
-const Read = () => RequirePermissions({ passiveScan: ['read'] });
 
 @ApiTags('Scans')
 @ApiCookieAuth()
@@ -71,15 +63,12 @@ export class ScanOptionsController {
   }
 }
 
-/** Prepares scans. No route starts one. */
+/** Prepares the scans: see scan-runs.controller.ts for what they do. */
 @ApiTags('Scans')
 @ApiCookieAuth()
 @ApiParam({ name: 'projectId', format: 'uuid' })
 @ApiParam({ name: 'targetId', format: 'uuid' })
-@Controller({
-  path: 'projects/:projectId/targets/:targetId/scans',
-  version: '1',
-})
+@Controller({ path: SCANS_PATH, version: '1' })
 export class ScansController {
   constructor(private readonly scans: ScansService) {}
 
@@ -186,7 +175,7 @@ export class ScansController {
   @Post(':id/archive')
   @HttpCode(HttpStatus.OK)
   @Prepare()
-  @ApiOperation({ summary: 'Put a scan away, read-only.' })
+  @ApiOperation({ summary: 'Put a scan away, read-only. Not while it runs.' })
   @ApiEnvelope(ScanDto)
   @ApiErrors(WRITE)
   archive(

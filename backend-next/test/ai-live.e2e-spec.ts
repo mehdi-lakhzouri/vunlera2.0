@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { describeSchema, type OpenApi } from './support/openapi-schema';
-import { dataOf, TestApp } from './support/test-app';
+import { codeOf, dataOf, TestApp } from './support/test-app';
 
 /**
  * The real Python service behind the real API: the stub of the other suite cannot
@@ -102,6 +102,9 @@ const secret = process.env.TEST_AI_SERVICE_SECRET ?? '';
     ['response', 'ScanListItemDto', 'ScanListItemOut'],
     ['response', 'ScanPreviewDto', 'ScanPreviewOut'],
     ['response', 'ScanOptionsDto', 'ScanOptionsOut'],
+    ['response', 'ScanResourceDto', 'ScanResourceOut'],
+    ['response', 'ScanSiteNodeDto', 'SiteNodeOut'],
+    ['response', 'ScanAlertDto', 'ScanAlertOut'],
     ['request', 'CreateScanDto', 'ScanIn'],
     ['request', 'UpdateScanDto', 'ScanPatch'],
     ['request', 'PutZapSettingsDto', 'ZapSettingsIn'],
@@ -221,7 +224,7 @@ const secret = process.env.TEST_AI_SERVICE_SECRET ?? '';
     await admin.post(`${RULES}/sync`).expect(404);
   });
 
-  it('prepares a scan, and does not validate it without ZAP', async () => {
+  it('prepares a scan, and does not run it without ZAP', async () => {
     const DAY = 86_400_000;
     const inDays = (days: number) =>
       new Date(Date.now() + days * DAY).toISOString();
@@ -240,7 +243,7 @@ const secret = process.env.TEST_AI_SERVICE_SECRET ?? '';
       .send({
         name: 'Shop',
         baseUrl: 'https://shop.example.com',
-        environment: 'STAGING',
+        environment: 'LAB',
         scope: {
           allowedOrigins: ['https://shop.example.com'],
           includePaths: ['/'],
@@ -293,6 +296,21 @@ const secret = process.env.TEST_AI_SERVICE_SECRET ?? '';
     expect(page.body).toMatchObject({
       data: [{ name: 'Monthly', status: 'DRAFT' }],
     });
+    // Python understands these requests: it refuses the state of the scan.
+    for (const step of ['start', 'cancel']) {
+      const early = await admin.post(`${scan}/${step}`).expect(409);
+      expect(codeOf(early.body)).toBe('CONFLICT');
+    }
+    const parent = encodeURIComponent('https://shop.example.com/a?b=c&d');
+    for (const path of [
+      'resources?source=CLIENT_SPIDER&search=a',
+      'site-tree',
+      `site-tree?parent=${parent}`,
+      'alerts?risk=HIGH&confidence=MEDIUM&pluginId=10038',
+    ]) {
+      const found = await admin.get(`${scan}/${path}`).expect(200);
+      expect(dataOf(found.body)).toEqual([]);
+    }
     await admin.post(`${scan}/archive`).expect(200);
 
     await admin.delete(target).expect(200);

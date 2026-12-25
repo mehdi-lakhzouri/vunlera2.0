@@ -196,7 +196,7 @@ export class ProjectsService {
       });
       newAuthorisation = AUTHORISATION_FIELDS.some((field) => field in changes);
     });
-    if (newAuthorisation) await this.aiCleanup.cancelTests(id);
+    if (newAuthorisation) await this.aiCleanup.cancelRuns(id);
     return this.get(actor, id);
   }
 
@@ -249,7 +249,7 @@ export class ProjectsService {
         message: `"${project.name}" is archived and now read-only.`,
       });
     });
-    await this.aiCleanup.cancelTests(id);
+    await this.aiCleanup.cancelRuns(id);
     return this.get(actor, id);
   }
 
@@ -284,7 +284,7 @@ export class ProjectsService {
       });
       await this.record(tx, AuditAction.PROJECT_DELETED, project);
     });
-    await this.aiCleanup.cancelTests(id);
+    await this.aiCleanup.cancelRuns(id);
   }
 
   /** Comes back exactly as it was, members included. */
