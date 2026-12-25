@@ -1,9 +1,11 @@
 "use client"
 
 import { useFormContext, useWatch, type Path } from "react-hook-form"
+import { X } from "lucide-react"
 
 import { FormField } from "@/components/forms/fields"
 import { InfoTip } from "@/components/shared/info-tip"
+import { Button } from "@/components/ui/button"
 import {
   InputGroup,
   InputGroupAddon,
@@ -17,11 +19,15 @@ import {
   limitOf,
   settingPath,
   settingsOf,
-  settingValue,
+  settingText,
+  type SectionValues,
   type SettingInfo,
   type SettingSection,
 } from "@/lib/scan-settings"
 import type { ScanValues } from "@/lib/scan-values"
+
+/** Where a limit starts, for a parameter that had none. */
+const FIRST_LIMIT = 10
 
 /** One number of a customization, between the limits that the API gives. */
 function SettingField({
@@ -32,7 +38,7 @@ function SettingField({
   limits: readonly ScanLimit[]
 }) {
   const { control } = useFormContext<ScanValues>()
-  const { label, info, unit, scale } = setting
+  const { label, info, unit, scale, none } = setting
   const limit = limitOf(limits, setting)
   if (!limit) return null
   const [minimum, maximum] = [limit.minimum / scale, limit.maximum / scale]
@@ -50,6 +56,23 @@ function SettingField({
       }
     >
       {({ value, onChange, ...field }) => {
+        if (value === null) {
+          return (
+            <div className="flex h-9 items-center justify-between gap-4">
+              <span className="text-sm text-muted-foreground">{none}</span>
+              <Button
+                {...field}
+                type="button"
+                aria-label={`Set a limit: ${label.toLowerCase()}`}
+                variant="outline"
+                size="sm"
+                onClick={() => onChange(FIRST_LIMIT * scale)}
+              >
+                Set a limit
+              </Button>
+            </div>
+          )
+        }
         const shown = (value as unknown as number) / scale
         const valid = Number.isFinite(shown)
         return (
@@ -80,6 +103,17 @@ function SettingField({
                 <InputGroupText className="text-xs">{unit}</InputGroupText>
               </InputGroupAddon>
             </InputGroup>
+            {none ? (
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-sm"
+                aria-label={`${label}: ${none.toLowerCase()}`}
+                onClick={() => onChange(null)}
+              >
+                <X />
+              </Button>
+            ) : null}
           </div>
         )
       }}
@@ -108,34 +142,31 @@ export const SettingList = ({
   settings,
 }: {
   section: SettingSection
-  settings: Parameters<typeof settingValue>[0]
+  settings: SectionValues
 }) => (
   <dl className="grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-3">
-    {settingsOf(section).map((setting) => {
-      const value = settingValue(settings, setting)
-      return (
-        <div key={setting.key} className="min-w-0">
-          <dt className="flex items-center gap-1.5 text-xs text-muted-foreground">
-            {setting.label}
-            <InfoTip label={`About: ${setting.label.toLowerCase()}`}>
-              {setting.info}
-            </InfoTip>
-          </dt>
-          <dd className="mt-0.5 text-sm font-medium tabular-nums">
-            {value === undefined ? "—" : formatSetting(setting, value)}
-          </dd>
-        </div>
-      )
-    })}
+    {settingsOf(section).map((setting) => (
+      <div key={setting.key} className="min-w-0">
+        <dt className="flex items-center gap-1.5 text-xs text-muted-foreground">
+          {setting.label}
+          <InfoTip label={`About: ${setting.label.toLowerCase()}`}>
+            {setting.info}
+          </InfoTip>
+        </dt>
+        <dd className="mt-0.5 text-sm font-medium tabular-nums">
+          {settingText(settings, setting) ?? "—"}
+        </dd>
+      </div>
+    ))}
   </dl>
 )
 
 /** What the form holds now, for the parts that show it. */
 export function useScanChoices() {
   const { control } = useFormContext<ScanValues>()
-  const [type, preset, settings] = useWatch({
+  const [type, access, preset, settings] = useWatch({
     control,
-    name: ["type", "preset", "settings"],
+    name: ["type", "access", "preset", "settings"],
   })
-  return { type, preset, settings }
+  return { type, access, preset, settings }
 }

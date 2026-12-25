@@ -7,6 +7,7 @@ import { toast } from "sonner"
 import type { Action } from "@/components/shared/actions-menu"
 import { useConfirm } from "@/components/shared/confirm-dialog"
 import { newScanHref, scanHref } from "@/components/scans/scan-meta"
+import { beforeStart } from "@/components/scans/start-confirmation"
 import { errorMessage } from "@/lib/api/errors"
 import type { ScanItem } from "@/lib/api/models"
 import { isActive, useArchiveScan, useCancelScan, useStartScan } from "@/lib/api/scans"
@@ -14,7 +15,14 @@ import { isActive, useArchiveScan, useCancelScan, useStartScan } from "@/lib/api
 /** Only what an action needs: a row and a page do not hold the same object. */
 type Actionable = Pick<
   ScanItem,
-  "id" | "projectId" | "targetId" | "name" | "status" | "archivedAt"
+  | "id"
+  | "projectId"
+  | "targetId"
+  | "name"
+  | "type"
+  | "status"
+  | "archivedAt"
+  | "importedAt"
 >
 
 /** The menu of a scan, in its row and on its page, with its dialogs. */
@@ -27,11 +35,7 @@ export function useScanActions() {
 
   const askStart = (scan: Actionable) =>
     confirm({
-      icon: Play,
-      title: `Start ${scan.name}?`,
-      description:
-        "ZAP sends requests to the application until the scan ends or you stop it. The scope and the testing period are checked again first.",
-      confirmLabel: "Start scan",
+      ...beforeStart(scan),
       onConfirm: () =>
         start.mutate(scan, {
           onSuccess: () => {
@@ -103,12 +107,15 @@ export function useScanActions() {
         onSelect: () => askStop(scan),
       })
     }
-    actions.push({
-      label: "Prepare a copy",
-      icon: Copy,
-      shortcut: "C",
-      onSelect: () => router.push(newScanHref({ ...scan, from: scan.id })),
-    })
+    // Vunlera does not know how the ZAP of an imported report was set.
+    if (!scan.importedAt) {
+      actions.push({
+        label: "Prepare a copy",
+        icon: Copy,
+        shortcut: "C",
+        onSelect: () => router.push(newScanHref({ ...scan, from: scan.id })),
+      })
+    }
     if (!isActive(scan) && !scan.archivedAt) {
       actions.push({
         label: "Archive",

@@ -31,9 +31,11 @@ export interface Option {
   id: string
   label: string
   hint?: string
+  /** After them, such as a `Badge`. */
+  mark?: React.ReactNode
 }
 
-interface PickerProps {
+export interface PickerProps {
   value: Option | null
   onChange: (value: Option | null) => void
   id?: string
@@ -47,7 +49,7 @@ interface PickerProps {
 }
 
 /** Chooses one resource among many, which the API searches. */
-function SearchSelect({
+export function SearchSelect({
   value,
   onChange,
   placeholder,
@@ -124,6 +126,7 @@ function SearchSelect({
                         </span>
                       ) : null}
                     </span>
+                    {option.mark}
                     {option.id === value?.id ? <Check className="size-4" /> : null}
                   </CommandItem>
                 ))}

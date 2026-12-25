@@ -7,6 +7,7 @@ import { CircleCheck, CircleX, Plus, Radio, Rocket } from "lucide-react"
 import { AiLoadError } from "@/components/ai/ai-load-error"
 import { useListState } from "@/components/data-table/use-list-state"
 import { ViewToggle } from "@/components/data-table/view-toggle"
+import { ImportReport } from "@/components/scans/list/import-report"
 import { LiveScan } from "@/components/scans/list/live-scan"
 import {
   SCAN_GROUPS,
@@ -63,15 +64,18 @@ export function ScansOverview() {
     <div className="flex flex-col gap-6">
       <PageHeader
         title="Scans"
-        description="What ZAP explores and analyses, for every project you work on."
+        description="What ZAP explores, analyses and attacks, for every project you work on."
       >
         <ViewToggle value={view} onChange={setView} />
         {canCreate ? (
-          <Button asChild>
-            <Link href={newScanHref({ projectId, targetId })}>
-              <Plus data-icon="inline-start" /> New scan
-            </Link>
-          </Button>
+          <>
+            <ImportReport />
+            <Button asChild>
+              <Link href={newScanHref({ projectId, targetId })}>
+                <Plus data-icon="inline-start" /> New scan
+              </Link>
+            </Button>
+          </>
         ) : null}
       </PageHeader>
       {isDown ? (

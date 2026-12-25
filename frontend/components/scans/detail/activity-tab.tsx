@@ -6,6 +6,7 @@ import {
   CircleCheck,
   CirclePause,
   CircleX,
+  FileInput,
   FilePlus2,
   Flag,
   Hourglass,
@@ -31,13 +32,16 @@ interface Moment {
 /** The dates that Vunlera keeps. It has no log of each request, and says so. */
 export function ActivityTab({ scan, project }: { scan: Scan; project: Project }) {
   const nameOf = usePeople(project)
-  const moments: Moment[] = [
-    {
-      at: scan.createdAt,
-      icon: FilePlus2,
-      title: "Created",
-      text: `By ${nameOf(scan.createdBy)}`,
-    },
+  const created: Moment = {
+    at: scan.createdAt,
+    icon: FilePlus2,
+    title: "Created",
+    text: `By ${nameOf(scan.createdBy)}`,
+  }
+  // It ran somewhere else: Vunlera only knows when its report came.
+  const imported: Moment = { ...created, icon: FileInput, title: "Report imported" }
+  const ran: Moment[] = [
+    created,
     {
       at: scan.validatedAt,
       icon: BadgeCheck,
@@ -57,9 +61,11 @@ export function ActivityTab({ scan, project }: { scan: Scan; project: Project })
       title: "Asked to stop",
     },
     { at: scan.finishedAt, ...ending(scan) },
+  ]
+  const known = [
+    ...(scan.importedAt ? [imported] : ran),
     { at: scan.archivedAt, icon: Archive, title: "Archived" },
   ]
-  const known = moments
     .filter((moment): moment is Moment & { at: string } => !!moment.at)
     // A scan can be stopped before it begins, and archived at any time.
     .sort((a, b) => Date.parse(a.at) - Date.parse(b.at))

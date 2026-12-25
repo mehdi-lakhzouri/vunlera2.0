@@ -111,7 +111,8 @@ export const STEPS: Record<AuthTestStep, string> = {
   VERIFYING: "Looking for the proof",
 }
 
-const REASONS: Record<AuthTestReason, { title: string; advice: string }> = {
+/** Why a sign-in failed, in a test or in a scan. */
+export const REASONS: Record<AuthTestReason, { title: string; advice: string }> = {
   LOGIN_FAILED: {
     title: "The proof was not found after signing in",
     advice:

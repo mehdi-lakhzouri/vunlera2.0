@@ -22,7 +22,7 @@ import { NotRefreshed, Outcome } from "@/components/scans/detail/outcome"
 import { OverviewTab } from "@/components/scans/detail/overview-tab"
 import { ResourcesTab } from "@/components/scans/detail/resources-tab"
 import { alertsIn } from "@/components/scans/list/scan-cells"
-import { PRESETS, scanHref, statusOf, TYPES } from "@/components/scans/scan-meta"
+import { originOf, scanHref, statusOf, TYPES } from "@/components/scans/scan-meta"
 import { useScanActions } from "@/components/scans/use-scan-actions"
 import { ActionsMenu } from "@/components/shared/actions-menu"
 import { ScanStatusBadge } from "@/components/shared/badges"
@@ -120,7 +120,7 @@ function Details({
           <>
             <ScanStatusBadge value={statusOf(scan)} />
             <Badge variant="secondary">{TYPES[scan.type].label}</Badge>
-            <Badge variant="outline">{PRESETS[scan.preset].label}</Badge>
+            <Badge variant="outline">{originOf(scan)}</Badge>
           </>
         }
         actions={
@@ -172,7 +172,7 @@ function Details({
             overview: (
               <OverviewTab
                 scan={scan}
-                settings={scan.effectiveConfiguration ?? settings}
+                settings={settings}
                 project={project}
                 target={target}
                 onRisk={(risk) =>
@@ -209,5 +209,8 @@ const pageOf = (scan: Scan): NavItem => ({
     { id: "resources", label: "Resources", icon: FileSearch },
     { id: "alerts", label: "ZAP alerts", icon: ShieldAlert },
     { id: "activity", label: "Activity", icon: History },
-  ],
+    // A report holds alerts, and nothing of how they were found.
+  ].filter(
+    ({ id }) => !scan.importedAt || !["configuration", "resources"].includes(id),
+  ),
 })

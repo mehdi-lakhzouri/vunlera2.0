@@ -17,13 +17,12 @@ export function SafetyStep({
   project,
   target,
   checks,
-  withBrowser,
+  ...safeguards
 }: {
   project: Project | undefined
   target: Target | undefined
   checks: readonly Check[]
-  withBrowser: boolean
-}) {
+} & React.ComponentProps<typeof SafeguardsPanel>) {
   if (!project || !target) {
     return (
       <EmptyState
@@ -51,7 +50,7 @@ export function SafetyStep({
           Change the scope on the target <ArrowUpRight data-icon="inline-end" />
         </Link>
       </Button>
-      <SafeguardsPanel withBrowser={withBrowser} />
+      <SafeguardsPanel {...safeguards} />
     </div>
   )
 }

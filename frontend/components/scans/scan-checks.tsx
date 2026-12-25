@@ -5,6 +5,9 @@ import {
   CalendarRange,
   CircleCheck,
   CircleDashed,
+  Info,
+  KeyRound,
+  ListChecks,
   Radar,
   Settings2,
   ShieldCheck,
@@ -12,7 +15,7 @@ import {
   type LucideIcon,
 } from "lucide-react"
 
-import { targetHref } from "@/components/targets/use-target-actions"
+import { profilesHref, targetHref } from "@/components/targets/use-target-actions"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import {
   Item,
@@ -24,11 +27,14 @@ import {
 } from "@/components/ui/item"
 import { errorMessage } from "@/lib/api/errors"
 import type { Project, ScanPreview, Target } from "@/lib/api/models"
+import { tabHref, ZAP_PAGE } from "@/lib/navigation"
+import { attacks } from "@/lib/scan-settings"
+import type { ScanValues } from "@/lib/scan-values"
 import { cn, formatDate } from "@/lib/utils"
 
 /** One condition of a scan. The API and the worker check them all again. */
 export interface Check {
-  id: "scope" | "engagement" | "zap" | "settings"
+  id: "scope" | "engagement" | "zap" | "policy" | "signIn" | "settings"
   label: string
   icon: LucideIcon
   detail: string
@@ -40,10 +46,12 @@ export interface Check {
 
 /** What the API says of the scan being written, in the words of the page. */
 export function checksOf({
+  values,
   project,
   target,
   preview,
 }: {
+  values: Pick<ScanValues, "type" | "access">
   project: Project | undefined
   target: Target | undefined
   preview: { data: ScanPreview | undefined; error: unknown }
@@ -52,9 +60,14 @@ export function checksOf({
     preview.data?.issues
       .filter(({ field }) => fields(field))
       .map(({ message }) => message)
-  const known = ["scope", "engagement", "zap"]
+  const isOfPolicy = (field: string) =>
+    field === "policyId" || field.startsWith("customization.activeScan.rules")
+  const known = ["scope", "engagement", "zap", "authProfileId"]
   const zap = problems((field) => field === "zap")
-  const others = problems((field) => !known.includes(field))
+  const policy = problems(isOfPolicy)
+  const signIn = problems((field) => field === "authProfileId")
+  const others = problems((field) => !known.includes(field) && !isOfPolicy(field))
+  const { activePolicy, authentication } = preview.data?.configuration ?? {}
   const { engagementStartsAt: start, engagementEndsAt: end } = project ?? {}
 
   return [
@@ -92,10 +105,40 @@ export function checksOf({
           `Connected at the last check, version ${preview.data?.configuration.zapVersion ?? "unknown"}`)
         : preview.error
           ? errorMessage(preview.error)
-          : "Checked once a target is chosen",
+          : target
+            ? "Checked once every choice is made"
+            : "Checked once a target is chosen",
       met: zap && zap.length === 0,
       href: "/zap",
     },
+    ...(attacks(values.type)
+      ? [
+          {
+            id: "policy" as const,
+            label: "Attack policy",
+            icon: ListChecks,
+            detail: policy?.length
+              ? policy.join(" ")
+              : (activePolicy?.name ?? "Checked once a policy is chosen"),
+            met: policy && policy.length === 0,
+            href: tabHref(ZAP_PAGE, "policies"),
+          },
+        ]
+      : []),
+    ...(values.access === "SIGNED_IN"
+      ? [
+          {
+            id: "signIn" as const,
+            label: "Sign-in",
+            icon: KeyRound,
+            detail: signIn?.length
+              ? signIn.join(" ")
+              : (authentication?.name ?? "Checked once a profile is chosen"),
+            met: signIn && signIn.length === 0,
+            href: target && profilesHref(target),
+          },
+        ]
+      : []),
     ...(others?.length
       ? [
           {
@@ -128,7 +171,9 @@ export const CheckList = ({ checks }: { checks: readonly Check[] }) => (
         </ItemMedia>
         <ItemContent className="min-w-0">
           <ItemTitle>{label}</ItemTitle>
-          <ItemDescription className="text-xs wrap-anywhere">{detail}</ItemDescription>
+          <ItemDescription className="line-clamp-none text-xs wrap-anywhere">
+            {detail}
+          </ItemDescription>
         </ItemContent>
         <Mark met={met} />
       </Item>
@@ -183,6 +228,35 @@ export function MissingAlert({ checks }: { checks: readonly Check[] }) {
                   </Link>
                 </>
               ) : null}
+            </li>
+          ))}
+        </ul>
+      </AlertDescription>
+    </Alert>
+  )
+}
+
+const NOTICES: Record<string, string> = {
+  clientSpider: "Client spider",
+  authProfileId: "Sign-in",
+  activeRules: "Rules of the attack",
+}
+
+/** What the API adds to the choices. It prevents nothing. */
+export function NoticesAlert({ notices }: { notices: ScanPreview["notices"] }) {
+  if (notices.length === 0) return null
+  return (
+    <Alert>
+      <Info />
+      <AlertTitle>Good to know</AlertTitle>
+      <AlertDescription>
+        <ul className="flex flex-col gap-1.5">
+          {notices.map(({ field, message }) => (
+            <li key={field}>
+              <span className="font-medium text-foreground">
+                {NOTICES[field] ?? "Settings"}.
+              </span>{" "}
+              {message}
             </li>
           ))}
         </ul>

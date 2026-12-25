@@ -9,6 +9,7 @@ const SECTIONS = {
   TRADITIONAL_SPIDER: "traditionalSpider",
   CLIENT_SPIDER: "clientSpider",
   PASSIVE_SCAN: "passiveScan",
+  ACTIVE_SCAN: "activeScan",
 } as const
 
 /** The two limits that say the most about a step: how long, and how far. */

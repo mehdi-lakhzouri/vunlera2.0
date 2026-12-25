@@ -44,6 +44,7 @@ const alert: ScanAlert = {
   url: "https://shop.example.com/",
   method: "GET",
   param: null,
+  attack: null,
   evidence: null,
   details: null,
   description: "The header is missing.",
@@ -53,6 +54,7 @@ const alert: ScanAlert = {
 }
 
 let scan: Scan
+let alerts: ScanAlert[]
 let shownProject: Project
 let refused: never | undefined
 const reads = () =>
@@ -63,6 +65,7 @@ const reads = () =>
 beforeAll(completeDom)
 beforeEach(() => {
   scan = completed
+  alerts = [alert]
   shownProject = project
   refused = undefined
   address.query = ""
@@ -73,7 +76,7 @@ beforeEach(() => {
     if (path.endsWith("/scans/{id}")) return refused ?? answer(scan)
     if (path.endsWith("/scan-options")) return answer(options)
     if (path.endsWith("/members")) return answer([])
-    if (path.endsWith("/alerts")) return answer([alert])
+    if (path.endsWith("/alerts")) return answer(alerts)
     if (path.endsWith("/resources")) return answer([])
     if (path.endsWith("/site-tree")) {
       return answer([
@@ -179,6 +182,77 @@ it("explains a failure, and what is missing", async () => {
   expect(screen.queryByText("Completed")).toBeNull()
 })
 
+const attack = {
+  requests: 1_250,
+  rulesTotal: 40,
+  rulesDone: 9,
+  rulesSkipped: 1,
+  currentRule: "SQL Injection",
+}
+const signIn = { signedIn: true, reason: null, checkedAt: ready.createdAt, signIns: 2 }
+
+it("follows an attack, and whether ZAP is still signed in", async () => {
+  scan = running({
+    type: "ACTIVE",
+    step: "ACTIVE_SCAN",
+    progress: 25,
+    summary: { ...summary, resources: null, alerts: null, attack, signIn },
+  })
+  open()
+  expect(await screen.findByText("Attacking the application")).toBeTruthy()
+  expect(screen.getByText("10 of 40 rules")).toBeTruthy()
+  expect(screen.getByText("Now: SQL Injection")).toBeTruthy()
+  expect(screen.getByText("1,250 requests sent by the attack")).toBeTruthy()
+  expect(screen.getByText("Signed in")).toBeTruthy()
+  expect(screen.getByText(/ZAP signed in 2 times/)).toBeTruthy()
+})
+
+it("says that the session was lost, and keeps what was found", async () => {
+  scan = {
+    ...completed,
+    type: "FULL",
+    status: "FAILED",
+    error: "SESSION_LOST",
+    summary: {
+      ...summary,
+      partial: true,
+      signIn: { ...signIn, signedIn: false, reason: "LOGIN_FAILED" },
+      attack,
+    },
+  }
+  open()
+  expect(await screen.findByText(/^The session was lost/)).toBeTruthy()
+  expect(screen.getByText("The proof was not found after signing in")).toBeTruthy()
+  expect(screen.getByText("Different addresses kept")).toBeTruthy()
+  expect(screen.getByText("Stopped during: SQL Injection")).toBeTruthy()
+  expect(screen.getByText(/ZAP tried to sign in 2 times/)).toBeTruthy()
+})
+
+it("shows an imported report as such, without what it does not tell", async () => {
+  scan = {
+    ...completed,
+    type: "ACTIVE",
+    importedAt: ready.createdAt,
+    startedAt: null,
+    durationSeconds: null,
+    effectiveConfiguration: null,
+    summary: { ...summary, resources: null, messages: null },
+  }
+  open()
+  expect(await screen.findByText("Where it comes from")).toBeTruthy()
+  expect(screen.getByText("Imported by")).toBeTruthy()
+  expect(screen.queryByText("What it will do")).toBeNull()
+  expect(screen.queryByText("Different addresses kept")).toBeNull()
+  expect(
+    screen.getAllByRole("tab").map(({ textContent }) => textContent?.trim()),
+  ).toEqual(["Overview", "ZAP alerts 10", "Activity"])
+  fireEvent.keyDown(screen.getByRole("button", { name: "Manage" }), {
+    key: "Enter",
+  })
+  const items = await screen.findAllByRole("menuitem")
+  expect(items.map(({ textContent }) => textContent)).toEqual(["ArchiveA"])
+})
+
 it("shows no empty figure when a scan failed before anything", async () => {
   scan = {
     ...completed,
@@ -189,6 +263,8 @@ it("shows no empty figure when a scan failed before anything", async () => {
       messages: null,
       alerts: null,
       pendingAnalysis: null,
+      signIn: null,
+      attack: null,
       partial: false,
       warnings: [],
     },
@@ -253,6 +329,17 @@ it("shows the alerts of ZAP as such, without a verdict", async () => {
     get.mock.calls as unknown as [string, { params: { query: object } }][]
   ).find(([path]) => path.endsWith("/alerts"))!
   expect(query.params.query).toMatchObject({ risk: "MEDIUM", page: 1, limit: 25 })
+})
+
+it("shows what ZAP sent to prove a weakness", async () => {
+  address.query = "tab=alerts"
+  scan = { ...completed, type: "ACTIVE" }
+  alerts = [{ ...alert, param: "q", attack: "' OR '1'='1" }]
+  open()
+  fireEvent.click(await screen.findByRole("button", { name: alert.name }))
+  const sheet = await screen.findByRole("dialog")
+  expect(within(sheet).getByText("What ZAP sent")).toBeTruthy()
+  expect(within(sheet).getByText("' OR '1'='1")).toBeTruthy()
 })
 
 it("says why there is nothing, which is not always the same", async () => {

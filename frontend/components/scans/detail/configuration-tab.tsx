@@ -3,6 +3,7 @@
 import { Copy } from "lucide-react"
 import { toast } from "sonner"
 
+import { AttackPanel } from "@/components/scans/attack-view"
 import {
   AnalysisPanel,
   ChangesPanel,
@@ -14,7 +15,7 @@ import { usePeople } from "@/components/scans/detail/use-people"
 import { DetailField, DetailSection } from "@/components/shared/detail-sheet"
 import { Button } from "@/components/ui/button"
 import type { Project, Scan, ScanSettings } from "@/lib/api/models"
-import { analyses, changesOf } from "@/lib/scan-settings"
+import { attacks, changesOf, partsOf } from "@/lib/scan-settings"
 import { formatDateTime } from "@/lib/utils"
 
 /** What was validated, as it was that day: the preset and the scope may have changed. */
@@ -33,16 +34,20 @@ export function ConfigurationTab({
 }) {
   const nameOf = usePeople(project)
   const frozen = scan.effectiveConfiguration
-  const shown = frozen ?? {
-    ...settings,
-    passiveScan: analyses(scan.type) ? settings.passiveScan : null,
-  }
+  const shown = frozen ?? partsOf(settings, scan.type)
 
   return (
     <div className="grid grid-cols-1 items-start gap-5 xl:grid-cols-2">
       <div className="flex flex-col gap-5">
         <ExplorationPanel settings={shown} />
-        <AnalysisPanel passiveScan={shown.passiveScan} />
+        {shown.passiveScan ? <AnalysisPanel passiveScan={shown.passiveScan} /> : null}
+        {shown.activeScan ? (
+          <AttackPanel
+            attack={shown.activeScan}
+            policyId={scan.policyId}
+            configuration={frozen}
+          />
+        ) : null}
         {scan.preset === "CUSTOM" ? (
           <ChangesPanel changes={changesOf(shown, balanced)} />
         ) : null}
@@ -69,7 +74,10 @@ export function ConfigurationTab({
       </div>
       <div className="flex flex-col gap-5">
         {frozen ? <ScopePanel scope={frozen.scope} /> : null}
-        <SafeguardsPanel withBrowser={!!shown.clientSpider?.enabled} />
+        <SafeguardsPanel
+          withBrowser={!!shown.clientSpider?.enabled}
+          withAttack={attacks(scan.type)}
+        />
       </div>
     </div>
   )

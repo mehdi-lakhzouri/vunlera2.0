@@ -15,29 +15,37 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card"
-import type { ScanOptions } from "@/lib/api/models"
-import { analyses, longestMinutes } from "@/lib/scan-settings"
+import type { ScanConfiguration, ScanOptions } from "@/lib/api/models"
+import { attacks, longestMinutes, partsOf } from "@/lib/scan-settings"
 import { chosenSettings } from "@/lib/scan-values"
 
 /** Beside every step: what the choices made so far add up to. */
 export function ScanAside({
   options,
+  configuration,
   checks,
 }: {
   options: ScanOptions
+  /** What the API makes of the choices. Undefined: not known yet. */
+  configuration: ScanConfiguration | undefined
   /** Undefined on the step that explains them. */
   checks?: readonly Check[]
 }) {
   const choices = useScanChoices()
-  const settings = chosenSettings(choices, options)
+  const parts = partsOf(chosenSettings(choices, options), choices.type)
   const plan = {
-    ...settings,
-    passiveScan: analyses(choices.type) ? settings.passiveScan : null,
+    ...parts,
+    authentication: choices.access === "SIGNED_IN",
+    // ZAP cannot sign in its browser with every profile: only the API knows it.
+    clientSpider:
+      configuration?.clientSpider?.enabled === false
+        ? configuration.clientSpider
+        : parts.clientSpider,
   }
   const minutes = longestMinutes(plan)
 
   return (
-    <Card className="xl:sticky xl:top-4">
+    <Card className="xl:sticky xl:top-20 xl:max-h-[calc(100svh-9.5rem)] xl:overflow-y-auto">
       <CardHeader>
         <CardTitle className="text-base">What will run</CardTitle>
         <CardDescription className="flex flex-wrap gap-1.5 pt-1">
@@ -53,7 +61,8 @@ export function ScanAside({
             <span>
               The limits add up to{" "}
               <strong className="font-medium text-foreground">{minutes} min</strong>.
-              ZAP stops earlier when nothing is left to explore.
+              ZAP stops earlier when nothing is left to{" "}
+              {attacks(choices.type) ? "try" : "explore"}.
             </span>
           </p>
         ) : null}

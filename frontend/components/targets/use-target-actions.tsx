@@ -37,6 +37,10 @@ export const targetHref = ({
   id,
 }: Pick<TargetSummary, "projectId" | "id">) => `/projects/${projectId}/targets/${id}`
 
+/** How ZAP signs in to it. Not for a VIEWER. */
+export const profilesHref = (target: Pick<TargetSummary, "projectId" | "id">) =>
+  `${targetHref(target)}?tab=authentication`
+
 /** Until the project is there. */
 export const NO_RIGHT = {
   status: "DRAFT",

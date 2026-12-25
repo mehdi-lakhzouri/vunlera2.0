@@ -178,6 +178,36 @@ it("asks before it starts a scan, then opens it", async () => {
   )
 })
 
+it("asks to hold before an attack", async () => {
+  scans = [listed({ status: "READY", type: "ACTIVE", summary: null })]
+  show(<ScansOverview />)
+  await table()
+  menuOf("Nightly")
+  fireEvent.click(await screen.findByRole("menuitem", { name: /^Start scan/ }))
+  expect(await screen.findByText("Attack with Nightly?")).toBeTruthy()
+  expect(screen.queryByRole("button", { name: "Start scan" })).toBeNull()
+  fireEvent.click(screen.getByRole("button", { name: "Hold to start the attack" }))
+  await waitFor(() => expect(address.push).toHaveBeenCalled())
+})
+
+it("tells an imported report from a scan that did not run", async () => {
+  scans = [
+    listed({
+      importedAt: listed().createdAt,
+      startedAt: null,
+      durationSeconds: null,
+      summary: { ...summary, resources: null },
+    }),
+  ]
+  show(<ScansOverview />)
+  const row = within(await table()).getAllByRole("row")[1]
+  for (const text of ["Baseline · Imported", "In another ZAP", "from a report"]) {
+    expect(within(row).getByText(text), text).toBeTruthy()
+  }
+  menuOf("Nightly")
+  expect((await items()).join()).not.toContain("Prepare a copy")
+})
+
 it("invites to the first scan, except those who only read", async () => {
   scans = []
   const { unmount } = show(<ScansOverview />)
@@ -187,6 +217,7 @@ it("invites to the first scan, except those who only read", async () => {
   show(<ScansOverview />, "VIEWER")
   expect(await screen.findByText("No scan yet")).toBeTruthy()
   expect(screen.queryByRole("link", { name: "New scan" })).toBeNull()
+  expect(screen.queryByRole("button", { name: "Import a report" })).toBeNull()
 })
 
 it("says when the service of the scans does not answer", async () => {

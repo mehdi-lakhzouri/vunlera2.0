@@ -2,7 +2,7 @@ import Link from "next/link"
 import { ArrowRight } from "lucide-react"
 
 import { ResultsCell, StatusCell } from "@/components/scans/list/scan-cells"
-import { formatDuration, PRESETS, scanHref, TYPES } from "@/components/scans/scan-meta"
+import { formatDuration, originOf, scanHref, TYPES } from "@/components/scans/scan-meta"
 import { ActionsMenu, type Action } from "@/components/shared/actions-menu"
 import { ListCard } from "@/components/shared/list-card"
 import { Badge } from "@/components/ui/badge"
@@ -28,13 +28,15 @@ export function ScanCard({
       badges={
         <>
           <Badge variant="secondary">{label}</Badge>
-          <Badge variant="outline">{PRESETS[scan.preset].label}</Badge>
+          <Badge variant="outline">{originOf(scan)}</Badge>
         </>
       }
       note={
-        scan.durationSeconds === null
-          ? "Not run"
-          : `Ran for ${formatDuration(scan.durationSeconds)}`
+        scan.durationSeconds !== null
+          ? `Ran for ${formatDuration(scan.durationSeconds)}`
+          : scan.importedAt
+            ? "Ran in another ZAP"
+            : "Not run"
       }
       updatedAt={scan.updatedAt}
       footer={

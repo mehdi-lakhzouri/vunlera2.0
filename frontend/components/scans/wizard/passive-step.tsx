@@ -1,7 +1,6 @@
 "use client"
 
-import { Controller, useFormContext, useWatch } from "react-hook-form"
-import { ScanSearch } from "lucide-react"
+import { Controller, useFormContext } from "react-hook-form"
 
 import {
   SettingFields,
@@ -9,14 +8,11 @@ import {
   useScanChoices,
 } from "@/components/scans/setting-field"
 import { PresetNotice } from "@/components/scans/wizard/customise"
+import { LevelToggle } from "@/components/scans/wizard/level-toggle"
 import { RuleExceptions } from "@/components/scans/wizard/rule-exceptions"
-import { EmptyState } from "@/components/shared/empty-state"
 import { Panel } from "@/components/shared/panel"
-import { Button } from "@/components/ui/button"
 import { FieldDescription } from "@/components/ui/field"
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import type { ScanOptions } from "@/lib/api/models"
-import { analyses } from "@/lib/scan-settings"
 import { chosenSettings, type ScanValues } from "@/lib/scan-values"
 import { humanize } from "@/lib/utils"
 
@@ -29,30 +25,7 @@ type Threshold = keyof typeof THRESHOLDS
 
 export function PassiveStep({ options }: { options: ScanOptions }) {
   const { control, setValue } = useFormContext<ScanValues>()
-  const type = useWatch({ control, name: "type" })
   const choices = useScanChoices()
-
-  if (!analyses(type)) {
-    return (
-      <div className="rounded-3xl border border-dashed">
-        <EmptyState
-          icon={ScanSearch}
-          title="A discovery has no analysis"
-          description="It only lists the pages of the application. Nothing to set here."
-        >
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() => setValue("type", "BASELINE", { shouldDirty: true })}
-          >
-            Analyse the answers too
-          </Button>
-        </EmptyState>
-      </div>
-    )
-  }
-
   const custom = choices.preset === "CUSTOM"
   const { passiveScan } = chosenSettings(choices, options)
   return (
@@ -67,7 +40,18 @@ export function PassiveStep({ options }: { options: ScanOptions }) {
             control={control}
             name="settings.passiveScan.alertThreshold"
             render={({ field: { value, onChange, ref } }) => (
-              <ThresholdToggle ref={ref} value={value} onChange={onChange} />
+              <div className="flex flex-col gap-2.5">
+                <LevelToggle
+                  ref={ref}
+                  label="Sensitivity"
+                  levels={Object.keys(THRESHOLDS) as Threshold[]}
+                  value={value}
+                  onChange={onChange}
+                />
+                <FieldDescription className="text-xs">
+                  {THRESHOLDS[value]}
+                </FieldDescription>
+              </div>
             )}
           />
         ) : (
@@ -101,38 +85,6 @@ export function PassiveStep({ options }: { options: ScanOptions }) {
             : undefined
         }
       />
-    </div>
-  )
-}
-
-function ThresholdToggle({
-  ref,
-  value,
-  onChange,
-}: {
-  ref: React.Ref<HTMLDivElement>
-  value: Threshold
-  onChange: (value: Threshold) => void
-}) {
-  return (
-    <div className="flex flex-col gap-2.5">
-      <ToggleGroup
-        ref={ref}
-        type="single"
-        variant="outline"
-        spacing={0}
-        aria-label="Sensitivity"
-        value={value}
-        // Empty when the current one is pressed again.
-        onValueChange={(next) => next && onChange(next as Threshold)}
-      >
-        {(Object.keys(THRESHOLDS) as Threshold[]).map((threshold) => (
-          <ToggleGroupItem key={threshold} value={threshold} className="px-4">
-            {humanize(threshold)}
-          </ToggleGroupItem>
-        ))}
-      </ToggleGroup>
-      <FieldDescription className="text-xs">{THRESHOLDS[value]}</FieldDescription>
     </div>
   )
 }
