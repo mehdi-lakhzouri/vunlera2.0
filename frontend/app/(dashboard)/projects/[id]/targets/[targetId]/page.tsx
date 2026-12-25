@@ -10,11 +10,13 @@ import {
   Crosshair,
   KeyRound,
   MoreHorizontal,
+  ScanLine,
   SquareDashedMousePointer,
 } from "lucide-react"
 import { toast } from "sonner"
 
 import { AuthProfiles } from "@/components/auth-profiles/auth-profiles"
+import { TargetScans } from "@/components/scans/list/target-scans"
 import { ActionsMenu } from "@/components/shared/actions-menu"
 import {
   EnvironmentBadge,
@@ -117,6 +119,14 @@ function Workspace({ project, target }: { project: Project; target: Target }) {
       icon: SquareDashedMousePointer,
       content: (
         <Overview project={project} target={target} canEdit={canEdit && !frozen} />
+      ),
+    },
+    {
+      id: "scans",
+      label: "Scans",
+      icon: ScanLine,
+      content: (
+        <TargetScans key={target.id} target={target} canCreate={canEdit && !frozen} />
       ),
     },
     // The API refuses it to a viewer: it says which accounts exist.

@@ -1,0 +1,300 @@
+// @vitest-environment jsdom
+import {
+  act,
+  cleanup,
+  fireEvent,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react"
+import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest"
+
+import { ScanPage } from "@/components/scans/detail/scan-page"
+import {
+  completed,
+  options,
+  project,
+  scan as ready,
+  summary,
+  target,
+} from "@/components/scans/scan-fixtures"
+import { answer, completeDom, refusal, show } from "@/components/scans/scan-testing"
+import { http } from "@/lib/api/http"
+import type { GlobalRole, Project, Scan, ScanAlert } from "@/lib/api/models"
+
+const address = vi.hoisted(() => ({ query: "" }))
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ push: vi.fn() }),
+  usePathname: () => "/projects/p1/targets/t1/scans/s1",
+  useSearchParams: () => new URLSearchParams(address.query),
+}))
+
+const get = vi.spyOn(http, "GET")
+const post = vi.spyOn(http, "POST")
+
+const alert: ScanAlert = {
+  id: "a1",
+  pluginId: 10038,
+  alertRef: "10038-1",
+  name: "Content Security Policy Header Not Set",
+  risk: "MEDIUM",
+  confidence: "HIGH",
+  cweId: 693,
+  wascId: 15,
+  url: "https://shop.example.com/",
+  method: "GET",
+  param: null,
+  evidence: null,
+  details: null,
+  description: "The header is missing.",
+  remediation: "Set the header.",
+  referenceUrls: ["https://example.com/csp"],
+  documentationUrl: "https://www.zaproxy.org/docs/alerts/10038-1/",
+}
+
+let scan: Scan
+let shownProject: Project
+let refused: never | undefined
+const reads = () =>
+  (get.mock.calls as unknown as [string][]).filter(([path]) =>
+    path.endsWith("/scans/{id}"),
+  ).length
+
+beforeAll(completeDom)
+beforeEach(() => {
+  scan = completed
+  shownProject = project
+  refused = undefined
+  address.query = ""
+  post.mockReset()
+  post.mockResolvedValue(answer(completed))
+  get.mockReset()
+  get.mockImplementation((async (path: string) => {
+    if (path.endsWith("/scans/{id}")) return refused ?? answer(scan)
+    if (path.endsWith("/scan-options")) return answer(options)
+    if (path.endsWith("/members")) return answer([])
+    if (path.endsWith("/alerts")) return answer([alert])
+    if (path.endsWith("/resources")) return answer([])
+    if (path.endsWith("/site-tree")) {
+      return answer([
+        {
+          name: "https://shop.example.com",
+          path: "https://shop.example.com",
+          resources: 12,
+          hasChildren: false,
+        },
+      ])
+    }
+    return answer(path.includes("targets") ? target : shownProject)
+  }) as never)
+})
+afterEach(() => {
+  vi.useRealTimers()
+  cleanup()
+})
+
+const open = (role?: GlobalRole) =>
+  show(<ScanPage projectId="p1" targetId="t1" id="s1" />, role)
+const running = (values: Partial<Scan>): Scan => ({
+  ...completed,
+  status: "RUNNING",
+  finishedAt: null,
+  summary: { ...summary, resources: null, alerts: null },
+  ...values,
+})
+
+it("sums up a completed scan, with who did what", async () => {
+  open()
+  expect(await screen.findByRole("heading", { name: "Nightly" })).toBeTruthy()
+  expect(screen.getByText("Completed")).toBeTruthy()
+  expect(screen.getByRole("button", { name: "Only show: High" })).toBeTruthy()
+  expect(screen.getAllByText("Ada (you)")).toHaveLength(2)
+  expect(screen.getByText("3 min 05 s")).toBeTruthy()
+  expect(screen.queryByRole("button", { name: /Stop scan/ })).toBeNull()
+})
+
+it("follows a scan until it ends, then stops asking", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true })
+  scan = running({ step: "TRADITIONAL_SPIDER", progress: 42 })
+  open()
+  expect(await screen.findByText("42% of this step, as ZAP estimates it.")).toBeTruthy()
+  const track = screen.getByRole("list", { name: "Progress of the scan" })
+  expect(within(track).getAllByRole("listitem")[1].getAttribute("aria-current")).toBe(
+    "step",
+  )
+
+  scan = running({ step: "PASSIVE_SCAN", progress: null })
+  await act(() => vi.advanceTimersByTimeAsync(2_100))
+  expect(await screen.findByText("ZAP gives no figure for this step.")).toBeTruthy()
+  // No figure is made up.
+  expect(screen.getByRole("progressbar").getAttribute("aria-valuenow")).toBeNull()
+
+  scan = completed
+  await act(() => vi.advanceTimersByTimeAsync(2_100))
+  await waitFor(() => expect(screen.getByText("Completed")).toBeTruthy())
+  const before = reads()
+  await act(() => vi.advanceTimersByTimeAsync(10_000))
+  expect(reads()).toBe(before)
+})
+
+it("keeps what it had, and says so, when the API stops answering", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true })
+  scan = running({ step: "CLIENT_SPIDER", progress: null })
+  open()
+  expect(await screen.findAllByText("Exploring with a browser")).toBeTruthy()
+  refused = refusal(503, "AI_SERVICE_UNAVAILABLE", "The AI service is not available.")
+  await act(() => vi.advanceTimersByTimeAsync(2_100))
+  expect(
+    await screen.findByText("This page cannot follow the scan right now"),
+  ).toBeTruthy()
+  expect(screen.getByRole("heading", { name: "Nightly" })).toBeTruthy()
+})
+
+it("asks before it stops, and does not offer it twice", async () => {
+  scan = running({ step: "TRADITIONAL_SPIDER", progress: 10 })
+  open()
+  fireEvent.click(await screen.findByRole("button", { name: /Stop scan/ }))
+  const dialog = await screen.findByRole("alertdialog")
+  expect(post).not.toHaveBeenCalled()
+  scan = running({ status: "CANCEL_REQUESTED", step: "COLLECTING" })
+  fireEvent.click(within(dialog).getByRole("button", { name: "Stop scan" }))
+  await waitFor(() => expect(post.mock.calls[0][0]).toMatch(/\/cancel$/))
+  await waitFor(() =>
+    expect(screen.queryByRole("button", { name: /Stop scan/ })).toBeNull(),
+  )
+  expect(screen.getAllByText("Stopping").length).toBeGreaterThan(0)
+})
+
+it("explains a failure, and what is missing", async () => {
+  scan = {
+    ...completed,
+    status: "FAILED",
+    error: "STOP_NOT_CONFIRMED",
+    summary: { ...summary, partial: true, warnings: ["RESULTS_NOT_COLLECTED"] },
+  }
+  open()
+  expect(await screen.findByText("ZAP did not confirm that it stopped")).toBeTruthy()
+  expect(screen.getByText("These results are not complete")).toBeTruthy()
+  expect(screen.getByText("Failed")).toBeTruthy()
+  expect(screen.queryByText("Completed")).toBeNull()
+})
+
+it("shows no empty figure when a scan failed before anything", async () => {
+  scan = {
+    ...completed,
+    status: "FAILED",
+    error: "ZAP_ERROR",
+    summary: {
+      resources: null,
+      messages: null,
+      alerts: null,
+      pendingAnalysis: null,
+      partial: false,
+      warnings: [],
+    },
+  }
+  open()
+  expect(await screen.findByText("ZAP refused or failed an operation")).toBeTruthy()
+  expect(screen.queryByText("Different addresses kept")).toBeNull()
+})
+
+it("says how much was not analysed when a scan is stopped", async () => {
+  scan = {
+    ...completed,
+    status: "CANCELLED",
+    summary: { ...summary, partial: true, pendingAnalysis: 1200, warnings: [] },
+  }
+  open()
+  expect(await screen.findByText("1,200 answers were not analysed.")).toBeTruthy()
+  expect(screen.getByText("These results are not complete")).toBeTruthy()
+})
+
+it("does not say that ZAP found nothing while it still looks", async () => {
+  const none = { high: 0, medium: 0, low: 0, informational: 0 }
+  address.query = "tab=alerts"
+  scan = running({
+    step: "CLIENT_SPIDER",
+    summary: { ...summary, resources: null, alerts: none },
+  })
+  open()
+  expect(await screen.findByText("Not collected yet")).toBeTruthy()
+  expect(screen.getByRole("tab", { name: "ZAP alerts" })).toBeTruthy()
+  expect(screen.getByText("ZAP alerts so far")).toBeTruthy()
+})
+
+it("warns about a long wait in the queue", async () => {
+  scan = {
+    ...ready,
+    status: "QUEUED",
+    queuedAt: new Date(Date.now() - 60_000).toISOString(),
+  }
+  open()
+  expect(await screen.findByText("It has waited longer than usual")).toBeTruthy()
+})
+
+it("shows the alerts of ZAP as such, without a verdict", async () => {
+  address.query = "tab=alerts&risk=MEDIUM"
+  open()
+  fireEvent.click(await screen.findByRole("button", { name: alert.name }))
+  const sheet = await screen.findByRole("dialog")
+  expect(
+    within(sheet).getByText("Reported by ZAP. Nobody has confirmed it."),
+  ).toBeTruthy()
+  expect(within(sheet).getByText("The header is missing.")).toBeTruthy()
+  expect(
+    within(sheet)
+      .getByRole("link", { name: /Rule 10038-1/ })
+      .getAttribute("href"),
+  ).toBe("/zap?tab=rules&search=10038-1")
+  expect(within(sheet).getByRole("link", { name: "CWE-693" })).toBeTruthy()
+  expect(within(sheet).queryByText(/true positive|false positive|verified/i)).toBeNull()
+
+  const [, query] = (
+    get.mock.calls as unknown as [string, { params: { query: object } }][]
+  ).find(([path]) => path.endsWith("/alerts"))!
+  expect(query.params.query).toMatchObject({ risk: "MEDIUM", page: 1, limit: 25 })
+})
+
+it("says why there is nothing, which is not always the same", async () => {
+  address.query = "tab=alerts"
+  scan = { ...completed, type: "DISCOVERY", summary: { ...summary, alerts: null } }
+  const first = open()
+  expect(await screen.findByText("A discovery reports no alert")).toBeTruthy()
+  first.unmount()
+  scan = ready
+  const second = open()
+  expect(await screen.findByText("Not run yet")).toBeTruthy()
+  second.unmount()
+  scan = {
+    ...completed,
+    status: "FAILED",
+    error: "ZAP_ERROR",
+    summary: { ...summary, alerts: null },
+  }
+  open()
+  expect(await screen.findByText("Nothing was analysed")).toBeTruthy()
+})
+
+it("shows the configuration that was validated", async () => {
+  address.query = "tab=configuration"
+  open()
+  expect(await screen.findByText("Validation")).toBeTruthy()
+  expect(screen.getByText("2.17.1")).toBeTruthy()
+  expect(screen.getByText("a".repeat(64))).toBeTruthy()
+  expect(screen.getByText("Always on")).toBeTruthy()
+  expect(screen.getByText("Revision 3")).toBeTruthy()
+})
+
+it("offers nothing to change to a reader", async () => {
+  shownProject = { ...project, memberRole: "VIEWER" }
+  scan = ready
+  open()
+  expect(await screen.findByRole("heading", { name: "Nightly" })).toBeTruthy()
+  expect(screen.queryByRole("button", { name: /Manage|Start/ })).toBeNull()
+})
+
+it("does not tell a missing scan from a forbidden one", async () => {
+  refused = refusal(404, "NOT_FOUND", "Scan not found.")
+  open()
+  expect(await screen.findByText("Scan not found")).toBeTruthy()
+})

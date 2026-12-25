@@ -65,6 +65,13 @@ export interface NavGroup {
   folded?: boolean;
 }
 
+export const SCANS_PAGE: NavItem = {
+  href: "/scans",
+  label: "Scans",
+  icon: ScanLine,
+  tour: "Every scan of your projects: what runs now, and what the others found.",
+};
+
 export const ZAP_PAGE: NavItem = {
   href: "/zap",
   label: "OWASP ZAP",
@@ -170,6 +177,7 @@ export const MAIN_NAV: readonly NavGroup[] = [
         icon: Crosshair,
         tour: "The applications to test, and how far each test may go.",
       },
+      SCANS_PAGE,
     ],
   },
   { label: "Engines", items: [ZAP_PAGE, AI_PAGE] },
@@ -187,7 +195,6 @@ const ACCOUNT_NAV: NavGroup = {
 
 /** Screens on sample data: their API does not exist yet. Left out of the menus. */
 export const SCANNING_NAV: readonly NavItem[] = [
-  { href: "/scans", label: "Scans", icon: ScanLine },
   { href: "/findings", label: "Findings", icon: Bug },
   { href: "/reports", label: "Reports", icon: FileText },
   { href: "/active-scan-guardrails", label: "Guardrails", icon: ShieldAlert },

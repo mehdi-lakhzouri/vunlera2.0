@@ -1,0 +1,297 @@
+import {
+  Bug,
+  Gauge,
+  Globe,
+  Inbox,
+  Link2,
+  MonitorPlay,
+  Rabbit,
+  ScanEye,
+  ScanSearch,
+  Settings2,
+  ShieldCheck,
+  Sparkles,
+  Swords,
+  type LucideIcon,
+} from "lucide-react"
+
+import type {
+  ScanError,
+  ScanItem,
+  ScanPreset,
+  ScanResourceSource,
+  ScanStatus,
+  ScanStep,
+  ScanType,
+  ScanWarning,
+} from "@/lib/api/models"
+
+/* What the words of the API mean, and what to do about them. */
+
+interface Meaning {
+  label: string
+  icon: LucideIcon
+  hint: string
+}
+
+export const TYPES: Record<ScanType, Meaning> = {
+  DISCOVERY: {
+    label: "Discovery",
+    icon: ScanSearch,
+    hint: "Finds the pages of the application. Reports no alert.",
+  },
+  BASELINE: {
+    label: "Baseline",
+    icon: ScanEye,
+    hint: "Finds the pages, then analyses the answers. Attacks nothing.",
+  },
+  ACTIVE: {
+    label: "Active",
+    icon: Swords,
+    hint: "Attacks the pages to prove weaknesses. Its safeguards are not built yet.",
+  },
+  FULL: {
+    label: "Full",
+    icon: Bug,
+    hint: "Baseline and active together. It waits for the active scan.",
+  },
+}
+export const TYPE_VALUES = Object.keys(TYPES) as ScanType[]
+
+export const PRESETS: Record<ScanPreset, Meaning> = {
+  FAST: {
+    label: "Fast",
+    icon: Rabbit,
+    hint: "A first look in a few minutes. Follows links, without a browser.",
+  },
+  BALANCED: {
+    label: "Balanced",
+    icon: Gauge,
+    hint: "Links and a real browser. Right for most applications.",
+  },
+  CUSTOM: {
+    label: "Custom",
+    icon: Settings2,
+    hint: "Starts from Balanced. You decide the limits of each step.",
+  },
+}
+export const PRESET_VALUES = Object.keys(PRESETS) as ScanPreset[]
+
+interface StepMeaning {
+  label: string
+  icon: LucideIcon
+  /** While it runs. */
+  doing: string
+  hint: string
+}
+
+/** In the order ZAP goes through them. */
+export const STEPS: Record<ScanStep, StepMeaning> = {
+  PREPARING: {
+    label: "Prepare",
+    icon: ShieldCheck,
+    doing: "Preparing ZAP",
+    hint: "Gives ZAP the scope and the safeguards, then checks that the application answers.",
+  },
+  TRADITIONAL_SPIDER: {
+    label: "Follow links",
+    icon: Link2,
+    doing: "Following the links",
+    hint: "The traditional spider reads the HTML and follows its links.",
+  },
+  CLIENT_SPIDER: {
+    label: "Use a browser",
+    icon: MonitorPlay,
+    doing: "Exploring with a browser",
+    hint: "The client spider opens the pages in a real browser, to find what JavaScript adds.",
+  },
+  PASSIVE_SCAN: {
+    label: "Analyse",
+    icon: ScanEye,
+    doing: "Analysing the answers",
+    hint: "The passive rules read the answers already received. They send nothing.",
+  },
+  COLLECTING: {
+    label: "Collect",
+    icon: Inbox,
+    doing: "Collecting the results",
+    hint: "Copies the pages and the alerts from ZAP to Vunlera, with their secrets masked.",
+  },
+  CLEANING: {
+    label: "Clean up",
+    icon: Sparkles,
+    doing: "Cleaning up ZAP",
+    hint: "Puts the settings of ZAP back as they were.",
+  },
+}
+const STEP_VALUES = Object.keys(STEPS) as ScanStep[]
+
+/**
+ * The steps that a scan goes through. A draft of the wizard and a scan that runs
+ * say it the same way.
+ */
+export const stepsOf = (plan: {
+  traditionalSpider: { enabled: boolean }
+  clientSpider: { enabled: boolean } | null
+  passiveScan: object | null
+}): ScanStep[] =>
+  STEP_VALUES.filter((step) => {
+    if (step === "TRADITIONAL_SPIDER") return plan.traditionalSpider.enabled
+    if (step === "CLIENT_SPIDER") return !!plan.clientSpider?.enabled
+    if (step === "PASSIVE_SCAN") return !!plan.passiveScan
+    return true
+  })
+
+export const SOURCES: Record<ScanResourceSource, { label: string; icon: LucideIcon }> =
+  {
+    TRADITIONAL_SPIDER: { label: "Links", icon: Link2 },
+    CLIENT_SPIDER: { label: "Browser", icon: Globe },
+  }
+
+interface Explanation {
+  title: string
+  advice: string
+}
+
+/** Why a scan did not go to its end. */
+export const ERRORS: Record<ScanError, Explanation> = {
+  CONFIGURATION_ALTERED: {
+    title: "The configuration is no longer the one that was validated",
+    advice: "Nothing was sent. Prepare a new scan from this one.",
+  },
+  NOT_ALLOWED: {
+    title: "Vunlera could not confirm that this scan was allowed",
+    advice: "Check the scope and the testing period, then prepare a new scan.",
+  },
+  ZAP_BUSY: {
+    title: "ZAP was busy with something else",
+    advice: "Prepare a new scan once ZAP is free.",
+  },
+  ZAP_IN_USE: {
+    title: "ZAP holds the work of someone else",
+    advice:
+      "A scan would erase it, so nothing was touched. Remove the other context in ZAP, then prepare a new scan.",
+  },
+  ZAP_NOT_CLEAN: {
+    title: "ZAP still holds the settings of a former scan",
+    advice: "An administrator can restart ZAP, then a new scan can run.",
+  },
+  TARGET_UNREACHABLE: {
+    title: "The application did not answer",
+    advice: "Check that it is running, and that the ZAP machine can reach its address.",
+  },
+  AUTHORIZATION_EXPIRED: {
+    title: "The testing period ended during the scan",
+    advice:
+      "What was found before is kept. Extend the period on the project to scan again.",
+  },
+  BROWSER_UNAVAILABLE: {
+    title: "ZAP could not open its browser",
+    advice:
+      "An administrator checks that Firefox is installed next to ZAP. The Fast preset needs no browser.",
+  },
+  OUT_OF_SCOPE: {
+    title: "The scan was stopped at the edge of the scope",
+    advice:
+      "A request was about to leave the approved scope. Check its addresses on the target.",
+  },
+  ANALYSIS_UNFINISHED: {
+    title: "The analysis did not finish in time",
+    advice:
+      "Some answers were not analysed. Give the analysis more time, or explore less.",
+  },
+  STOP_NOT_CONFIRMED: {
+    title: "ZAP did not confirm that it stopped",
+    advice: "It may still send requests. An administrator should check ZAP now.",
+  },
+  ZAP_ERROR: {
+    title: "ZAP refused or failed an operation",
+    advice: "Check its connection on the ZAP page, then prepare a new scan.",
+  },
+  WORKER_LOST: {
+    title: "The scan worker stopped answering",
+    advice:
+      "Vunlera no longer knows what happened. An administrator checks that the worker runs, and that ZAP is idle.",
+  },
+  INTERNAL_ERROR: {
+    title: "Something failed inside Vunlera",
+    advice:
+      "Try a new scan. If it fails again, tell an administrator when it happened.",
+  },
+}
+
+/** What a scan left out, although it went to its end. */
+export const WARNINGS: Record<ScanWarning, Explanation> = {
+  TRADITIONAL_SPIDER_TIME_LIMIT: {
+    title: "Links were left to follow",
+    advice: "The traditional spider reached its time limit.",
+  },
+  CLIENT_SPIDER_TIME_LIMIT: {
+    title: "The browser had more to explore",
+    advice: "The client spider reached its time limit.",
+  },
+  EXCLUDED_PATH_REACHED: {
+    title: "An excluded path was requested",
+    advice: "ZAP loaded a page that the scope excludes. Its results are not kept.",
+  },
+  RESULTS_TRUNCATED: {
+    title: "There was too much to keep",
+    advice: "Only the first pages and alerts were kept.",
+  },
+  RESULTS_NOT_COLLECTED: {
+    title: "The results could not be read from ZAP",
+    advice: "They are missing here, or only partly there.",
+  },
+  ZAP_NOT_CLEANED: {
+    title: "ZAP was not put back as it was",
+    advice:
+      "The next scan cleans it first. If it cannot, an administrator restarts ZAP.",
+  },
+}
+
+/** Whether what is shown may be incomplete, and must say so. */
+export const isPartial = ({ summary }: Pick<ScanItem, "summary">): boolean =>
+  !!summary?.partial
+
+/** The value of a `ScanStatusBadge`. */
+export const statusOf = (
+  scan: Pick<ScanItem, "status" | "summary">,
+): ScanStatus | "PARTIAL" =>
+  scan.status === "COMPLETED" && isPartial(scan) ? "PARTIAL" : scan.status
+
+/** Over, whatever the outcome. */
+export const hasEnded = ({ status }: Pick<ScanItem, "status">): boolean =>
+  ["COMPLETED", "FAILED", "CANCELLED", "TIMEOUT"].includes(status)
+
+type Path = Pick<ScanItem, "projectId" | "targetId" | "id">
+
+export const scanHref = ({ projectId, targetId, id }: Path) =>
+  `/projects/${projectId}/targets/${targetId}/scans/${id}`
+
+/** An empty wizard, or one that starts from what is known. */
+export const newScanHref = (
+  start: {
+    projectId?: string
+    targetId?: string
+    /** The scan to copy. */
+    from?: string
+  } = {},
+) => {
+  const query = new URLSearchParams(
+    Object.entries({
+      project: start.projectId,
+      target: start.targetId,
+      from: start.from,
+    }).flatMap(([name, value]) => (value ? [[name, value]] : [])),
+  ).toString()
+  return `/scans/new${query && `?${query}`}`
+}
+
+/** "42 s", "3 min 05 s", "1 h 12 min" */
+export function formatDuration(seconds: number): string {
+  const pad = (value: number) => String(value).padStart(2, "0")
+  const [hours, minutes] = [Math.floor(seconds / 3600), Math.floor(seconds / 60) % 60]
+  if (hours > 0) return `${hours} h ${pad(minutes)} min`
+  if (minutes > 0) return `${minutes} min ${pad(Math.floor(seconds % 60))} s`
+  return `${Math.floor(seconds)} s`
+}

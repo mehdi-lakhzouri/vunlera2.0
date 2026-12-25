@@ -2,7 +2,7 @@ import { FlaskConical } from "lucide-react";
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 
-/** The scanning screens. Their API does not exist yet: see `lib/sample-data`. */
+/** Findings, reports and active scans. Their API does not exist yet: see `lib/sample-data`. */
 export default function ScanningLayout({
   children,
 }: {
@@ -14,8 +14,8 @@ export default function ScanningLayout({
         <FlaskConical />
         <AlertTitle>Sample data</AlertTitle>
         <AlertDescription>
-          Nothing here comes from a real scan. Actions that save or launch
-          something are disabled until the scanning API is connected.
+          Nothing here comes from a real scan: see Scans for those. Actions that save
+          or launch something are disabled until their API exists.
         </AlertDescription>
       </Alert>
       {children}

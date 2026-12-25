@@ -37,6 +37,13 @@ export const targetHref = ({
   id,
 }: Pick<TargetSummary, "projectId" | "id">) => `/projects/${projectId}/targets/${id}`
 
+/** Until the project is there. */
+export const NO_RIGHT = {
+  status: "DRAFT",
+  isOwner: false,
+  memberRole: null,
+} as const
+
 /**
  * What the user may do to the targets of a project. It mirrors the API, which
  * decides: an archived project is read-only for everyone.
