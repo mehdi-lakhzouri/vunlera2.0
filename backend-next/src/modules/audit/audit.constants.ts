@@ -93,6 +93,11 @@ export const AuditAction = {
   AUTH_SCRIPT_REMOVED: 'AUTH_SCRIPT_REMOVED',
   AUTH_TEST_STARTED: 'AUTH_TEST_STARTED',
   AUTH_TEST_CANCELLED: 'AUTH_TEST_CANCELLED',
+
+  SCAN_CREATED: 'SCAN_CREATED',
+  SCAN_UPDATED: 'SCAN_UPDATED',
+  SCAN_VALIDATED: 'SCAN_VALIDATED',
+  SCAN_ARCHIVED: 'SCAN_ARCHIVED',
 } as const;
 
 export type AuditAction = (typeof AuditAction)[keyof typeof AuditAction];
@@ -114,6 +119,7 @@ export const AUDIT_RESOURCES = [
   'zap_rules',
   'zap_policies',
   'auth_profile',
+  'scan',
 ] as const;
 
 export type AuditResource = (typeof AUDIT_RESOURCES)[number];

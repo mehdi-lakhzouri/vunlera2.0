@@ -27,6 +27,7 @@ const PUBLIC = [
   'POST /api/v1/invitations/accept',
   'POST /api/v1/invitations/preview',
 ];
+const SCANS = '/api/v1/projects/{projectId}/targets/{targetId}/scans';
 const EVERYONE = [
   'GET /api/v1/ai/summary',
   'GET /api/v1/notifications',
@@ -38,6 +39,9 @@ const EVERYONE = [
   'GET /api/v1/projects/{id}/members',
   'GET /api/v1/projects/{projectId}/targets',
   'GET /api/v1/projects/{projectId}/targets/{id}',
+  'GET /api/v1/scan-options',
+  `GET ${SCANS}`,
+  `GET ${SCANS}/{id}`,
   'GET /api/v1/sessions',
   'DELETE /api/v1/sessions',
   'DELETE /api/v1/sessions/{id}',
@@ -60,7 +64,7 @@ const EVERYONE = [
 ];
 const AUTH_PROFILES =
   '/api/v1/projects/{projectId}/targets/{targetId}/auth-profiles';
-/** The project decides the rest: see targets and auth-profiles.e2e-spec.ts. */
+/** The project decides the rest: see targets, auth-profiles and scans.e2e-spec.ts. */
 const NOT_VIEWER = [
   'POST /api/v1/projects/{projectId}/targets',
   'PATCH /api/v1/projects/{projectId}/targets/{id}',
@@ -85,6 +89,11 @@ const NOT_VIEWER = [
   `GET ${AUTH_PROFILES}/{id}/tests`,
   `GET ${AUTH_PROFILES}/{id}/tests/{testId}`,
   `POST ${AUTH_PROFILES}/{id}/tests/{testId}/cancel`,
+  `POST ${SCANS}`,
+  `POST ${SCANS}/preview`,
+  `PATCH ${SCANS}/{id}`,
+  `POST ${SCANS}/{id}/validate`,
+  `POST ${SCANS}/{id}/archive`,
 ];
 const ADMIN_ONLY = [
   'GET /api/v1/ai/status',

@@ -1,0 +1,183 @@
+import { ApiProperty } from '@nestjs/swagger';
+import { AuthMethod } from '../../auth-profiles/dto/auth-profile.enums';
+import { ZapCapabilityName } from '../../zap/dto/zap.enums';
+import { ScanPreset, ScanStatus, ScanType } from './scan.enums';
+import {
+  AjaxSpiderDto,
+  ClientSpiderDto,
+  PassiveScanDto,
+  ScanSettingsDto,
+  TraditionalSpiderDto,
+} from './scan.settings';
+
+/** Documentation of what the Python service answers: see zap.responses.ts. */
+const ID = { format: 'uuid' } as const;
+const NULLABLE_ID = { type: String, format: 'uuid', nullable: true } as const;
+const NULLABLE_DATE = { type: Date, nullable: true } as const;
+const TYPE = { enum: ScanType, enumName: 'ScanType' } as const;
+const PRESET = { enum: ScanPreset, enumName: 'ScanPreset' } as const;
+const INTEGER = { type: 'integer' } as const;
+const NOT_FOR_TYPE = 'Null: not for this type.';
+
+export class ScanScopeDto {
+  @ApiProperty({ ...INTEGER, minimum: 1 }) revision!: number;
+  @ApiProperty({ maxLength: 2_048 }) baseUrl!: string;
+  @ApiProperty({ type: [String] }) allowedOrigins!: string[];
+  @ApiProperty({ type: [String] }) includePaths!: string[];
+  @ApiProperty({ type: [String] }) excludePaths!: string[];
+}
+
+export class ScanPolicyReferenceDto {
+  @ApiProperty(ID) id!: string;
+  @ApiProperty() name!: string;
+  @ApiProperty({ description: 'Of the policy when the scan was validated.' })
+  configurationHash!: string;
+}
+
+export class ScanProfileReferenceDto {
+  @ApiProperty(ID) id!: string;
+  @ApiProperty() name!: string;
+  @ApiProperty({ enum: AuthMethod, enumName: 'AuthMethod' })
+  method!: AuthMethod;
+  @ApiProperty(INTEGER) revision!: number;
+}
+
+/** Always applied: no request can change them. */
+export class ScanSafeguardsDto {
+  @ApiProperty({ type: Boolean, enum: [true] }) onlyInScope!: true;
+  @ApiProperty({ type: String, enum: ['STRICT'] }) scopeCheck!: 'STRICT';
+  @ApiProperty({ type: Boolean, description: 'Always false.' })
+  submitForms!: false;
+  @ApiProperty({ type: Boolean, enum: [true] }) avoidLogout!: true;
+}
+
+export class EffectiveScanConfigurationDto {
+  @ApiProperty({ ...INTEGER, enum: [1] }) version!: 1;
+  @ApiProperty(TYPE) type!: ScanType;
+  @ApiProperty(PRESET) preset!: ScanPreset;
+  @ApiProperty() scope!: ScanScopeDto;
+  @ApiProperty() traditionalSpider!: TraditionalSpiderDto;
+  @ApiProperty({
+    type: ClientSpiderDto,
+    nullable: true,
+    description: NOT_FOR_TYPE,
+  })
+  clientSpider!: ClientSpiderDto | null;
+  @ApiProperty({
+    type: AjaxSpiderDto,
+    nullable: true,
+    description: NOT_FOR_TYPE,
+  })
+  ajaxSpider!: AjaxSpiderDto | null;
+  @ApiProperty({
+    type: PassiveScanDto,
+    nullable: true,
+    description: NOT_FOR_TYPE,
+  })
+  passiveScan!: PassiveScanDto | null;
+  @ApiProperty({ type: ScanPolicyReferenceDto, nullable: true })
+  activePolicy!: ScanPolicyReferenceDto | null;
+  @ApiProperty({
+    type: ScanProfileReferenceDto,
+    nullable: true,
+    description: 'Null: anonymous.',
+  })
+  authentication!: ScanProfileReferenceDto | null;
+  @ApiProperty() safeguards!: ScanSafeguardsDto;
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: 'Of the ZAP it was checked against.',
+  })
+  zapVersion!: string | null;
+}
+
+export class ScanListItemDto {
+  @ApiProperty(ID) id!: string;
+  @ApiProperty(ID) projectId!: string;
+  @ApiProperty(ID) targetId!: string;
+  @ApiProperty() name!: string;
+  @ApiProperty(TYPE) type!: ScanType;
+  @ApiProperty(PRESET) preset!: ScanPreset;
+  @ApiProperty({
+    enum: ScanStatus,
+    enumName: 'ScanStatus',
+    description: 'READY: validated, and no longer changes.',
+  })
+  status!: ScanStatus;
+  @ApiProperty(NULLABLE_ID) policyId!: string | null;
+  @ApiProperty(NULLABLE_ID) authProfileId!: string | null;
+  @ApiProperty(NULLABLE_DATE) validatedAt!: string | null;
+  @ApiProperty(NULLABLE_DATE) archivedAt!: string | null;
+  @ApiProperty(NULLABLE_ID) createdBy!: string | null;
+  @ApiProperty({ type: Date }) createdAt!: string;
+  @ApiProperty({ type: Date }) updatedAt!: string;
+}
+
+export class ScanDto extends ScanListItemDto {
+  @ApiProperty({ type: ScanSettingsDto, nullable: true })
+  customization!: ScanSettingsDto | null;
+  @ApiProperty({
+    type: EffectiveScanConfigurationDto,
+    nullable: true,
+    description: 'Null until the validation, and never changed after it.',
+  })
+  effectiveConfiguration!: EffectiveScanConfigurationDto | null;
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: 'SHA-256 of the effective configuration.',
+  })
+  configurationHash!: string | null;
+  @ApiProperty(NULLABLE_ID) validatedBy!: string | null;
+  @ApiProperty(NULLABLE_ID) updatedBy!: string | null;
+}
+
+export class ScanIssueDto {
+  @ApiProperty() field!: string;
+  @ApiProperty() message!: string;
+}
+
+export class ScanPreviewDto {
+  @ApiProperty() configuration!: EffectiveScanConfigurationDto;
+  @ApiProperty({
+    type: [ScanIssueDto],
+    description: 'What prevents the validation. Empty: nothing.',
+  })
+  issues!: ScanIssueDto[];
+}
+
+export class ScanTypeOptionDto {
+  @ApiProperty(TYPE) type!: ScanType;
+  @ApiProperty() browserSpiders!: boolean;
+  @ApiProperty() passiveScan!: boolean;
+  @ApiProperty({ description: 'It needs a policy.' }) activeScan!: boolean;
+  @ApiProperty({ description: 'False: only a draft can be saved for now.' })
+  canBeValidated!: boolean;
+}
+
+export class ScanPresetOptionDto {
+  @ApiProperty(PRESET) preset!: ScanPreset;
+  @ApiProperty({ description: 'Where the customization starts, for CUSTOM.' })
+  settings!: ScanSettingsDto;
+}
+
+export class ScanLimitDto {
+  @ApiProperty({ example: 'traditionalSpider.maxDepth' }) field!: string;
+  @ApiProperty(INTEGER) minimum!: number;
+  @ApiProperty(INTEGER) maximum!: number;
+}
+
+export class ScanEngineDto {
+  @ApiProperty({ enum: ZapCapabilityName, enumName: 'ZapCapabilityName' })
+  engine!: ZapCapabilityName;
+  @ApiProperty({ description: 'In ZAP, says its last check.' })
+  available!: boolean;
+}
+
+export class ScanOptionsDto {
+  @ApiProperty({ type: [ScanTypeOptionDto] }) types!: ScanTypeOptionDto[];
+  @ApiProperty({ type: [ScanPresetOptionDto] }) presets!: ScanPresetOptionDto[];
+  @ApiProperty({ type: [ScanLimitDto] }) limits!: ScanLimitDto[];
+  @ApiProperty({ type: [ScanEngineDto] }) engines!: ScanEngineDto[];
+}
