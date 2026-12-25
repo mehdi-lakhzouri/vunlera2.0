@@ -9,6 +9,7 @@ import {
 } from '../../common/http/pagination';
 import { USER_REF } from '../../common/http/user-ref';
 import { AiServiceClient } from '../../core/ai-service/ai-service.client';
+import { hasPermission } from '../../core/auth/access-control';
 import { PrismaService } from '../../core/prisma/prisma.service';
 import { FileStorage } from '../../core/storage/file-storage';
 import type { Project, Target } from '../../generated/prisma/client';
@@ -75,8 +76,20 @@ export class ScansService {
     private readonly files: FileStorage,
   ) {}
 
-  options(): Promise<ScanOptionsDto> {
-    return this.ai.call('GET', `${SCANS}/options`);
+  /** The add-ons of ZAP are for ADMIN, as in `ZapController`. */
+  async options({ role }: Principal): Promise<ScanOptionsDto> {
+    const options = await this.ai.call<ScanOptionsDto>(
+      'GET',
+      `${SCANS}/options`,
+    );
+    if (hasPermission(role, { zap: ['manage'] })) return options;
+    return {
+      ...options,
+      types: options.types.map(({ blocker, ...type }) => ({
+        ...type,
+        blocker: blocker && { ...blocker, missingAddOns: [] },
+      })),
+    };
   }
 
   /** The scans of every target that the user can open. */

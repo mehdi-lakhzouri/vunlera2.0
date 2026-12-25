@@ -18,6 +18,22 @@ class ScanPreset(StrEnum):
     CUSTOM = "CUSTOM"
 
 
+class ScanBlocker(StrEnum):
+    """Why a type of scan cannot run now. An administrator can fix each of them."""
+
+    ZAP_NOT_CONFIGURED = "ZAP_NOT_CONFIGURED"
+    ZAP_DISABLED = "ZAP_DISABLED"
+    ZAP_NOT_CONNECTED = "ZAP_NOT_CONNECTED"
+    ADD_ONS_MISSING = "ADD_ONS_MISSING"
+    # For the types that attack.
+    RULES_NOT_SYNCHRONIZED = "RULES_NOT_SYNCHRONIZED"
+    POLICIES_NOT_SYNCHRONIZED = "POLICIES_NOT_SYNCHRONIZED"
+    # ZAP changed since they were read.
+    POLICIES_STALE = "POLICIES_STALE"
+    POLICIES_INCOMPATIBLE = "POLICIES_INCOMPATIBLE"
+    NO_POLICY = "NO_POLICY"
+
+
 class ScanStatus(StrEnum):
     """The moves between them are in lifecycle.py."""
 

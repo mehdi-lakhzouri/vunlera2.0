@@ -13,6 +13,19 @@ export const ScanPreset = {
 } as const;
 export type ScanPreset = keyof typeof ScanPreset;
 
+export const ScanBlocker = {
+  ZAP_NOT_CONFIGURED: 'ZAP_NOT_CONFIGURED',
+  ZAP_DISABLED: 'ZAP_DISABLED',
+  ZAP_NOT_CONNECTED: 'ZAP_NOT_CONNECTED',
+  ADD_ONS_MISSING: 'ADD_ONS_MISSING',
+  RULES_NOT_SYNCHRONIZED: 'RULES_NOT_SYNCHRONIZED',
+  POLICIES_NOT_SYNCHRONIZED: 'POLICIES_NOT_SYNCHRONIZED',
+  POLICIES_STALE: 'POLICIES_STALE',
+  POLICIES_INCOMPATIBLE: 'POLICIES_INCOMPATIBLE',
+  NO_POLICY: 'NO_POLICY',
+} as const;
+export type ScanBlocker = keyof typeof ScanBlocker;
+
 export const ScanStatus = {
   DRAFT: 'DRAFT',
   READY: 'READY',

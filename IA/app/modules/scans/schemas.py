@@ -9,6 +9,7 @@ from app.integrations.zap.enums import ZapCapabilityName
 from app.modules.auth_profiles.enums import AuthTestReason
 from app.modules.scans.configuration import EffectiveConfiguration, ScanScope, ScanSettings
 from app.modules.scans.enums import (
+    ScanBlocker,
     ScanError,
     ScanPreset,
     ScanStatus,
@@ -199,13 +200,18 @@ class ScanPreviewOut(ApiModel):
     notices: list[ScanIssueOut] = Field(description="What to know. They prevent nothing.")
 
 
+class ScanBlockerOut(ApiModel):
+    code: ScanBlocker
+    missing_add_ons: list[str] = Field(default=[], description="For ADD_ONS_MISSING only.")
+
+
 class ScanTypeOut(ApiModel):
     type: ScanType
     browser_spiders: bool
     passive_scan: bool
     active_scan: bool = Field(description="It needs a policy.")
-    can_be_validated: bool = Field(
-        description="False: an active scan needs its add-ons, and a policy that ZAP can run."
+    blocker: ScanBlockerOut | None = Field(
+        description="What to fix first before this type can run. Null: nothing."
     )
 
 

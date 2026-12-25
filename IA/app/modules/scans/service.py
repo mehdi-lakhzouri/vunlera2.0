@@ -11,13 +11,14 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings
 from app.core.exceptions import AppError, ErrorCode, conflict, invalid, not_found
-from app.integrations.zap.enums import ZapCapabilityName, ZapPolicyStatus
+from app.integrations.zap.enums import ZapCapabilityName
 from app.integrations.zap.policies.catalog import EvaluatedPolicy, all_policies, one_policy
 from app.integrations.zap.policies.compatibility import configured_rules
 from app.integrations.zap.tables import ZapScanPolicy, ZapSettings
 from app.modules.auth_profiles.signing import IN_BROWSER
 from app.modules.auth_profiles.tables import AuthProfile
 from app.modules.scans import lifecycle
+from app.modules.scans.availability import blocker_of
 from app.modules.scans.checks import (
     Issues,
     available_engines,
@@ -74,12 +75,10 @@ class Place:
     actor_id: UUID | None
 
 
-async def options(session: AsyncSession) -> ScanOptionsOut:
-    available = available_engines(await session.get(ZapSettings, 1))
-    can_attack = ZapCapabilityName.ACTIVE_SCAN in available and any(
-        policy.compatibility.status is ZapPolicyStatus.AVAILABLE
-        for policy in await all_policies(session)
-    )
+async def options(session: AsyncSession, settings: Settings) -> ScanOptionsOut:
+    zap = await session.get(ZapSettings, 1)
+    available = available_engines(zap)
+    policies = await all_policies(session)
     return ScanOptionsOut(
         types=[
             ScanTypeOut(
@@ -87,7 +86,7 @@ async def options(session: AsyncSession) -> ScanOptionsOut:
                 browser_spiders=stages.browser_spiders,
                 passive_scan=stages.passive_scan,
                 active_scan=stages.active_scan,
-                can_be_validated=can_attack or not stages.active_scan,
+                blocker=blocker_of(scan_type, zap, policies, settings),
             )
             for scan_type, stages in STAGES.items()
         ],

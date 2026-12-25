@@ -62,12 +62,12 @@ export class ScanOptionsController {
   @Get()
   @Read()
   @ApiOperation({
-    summary: 'Types, presets, limits, and which engines ZAP has.',
+    summary: 'Types and why some cannot run, presets, limits, engines of ZAP.',
   })
   @ApiEnvelope(ScanOptionsDto)
   @ApiErrors({ 403: 'FORBIDDEN', 503: READ[503] })
-  options(): Promise<ScanOptionsDto> {
-    return this.scans.options();
+  options(@CurrentUser() user: Principal): Promise<ScanOptionsDto> {
+    return this.scans.options(user);
   }
 }
 

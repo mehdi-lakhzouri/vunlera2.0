@@ -455,6 +455,9 @@ Any type can run signed in: `authProfileId` is an option, not another type. See
 - **Refused at validation**: ZAP not connected, a missing add-on, a rule that is not in the
   catalog, a policy that is not `AVAILABLE` or that uses the strength `INSANE`, a profile
   that is not `VERIFIED` or whose pages are out of the scope.
+- **Availability.** `GET /scans/options` gives each type a `blocker`: a code of `ScanBlocker`,
+  the first thing to fix, or null. See `app/modules/scans/availability.py`. It informs the
+  screens and allows nothing: the validation, the start and the worker check again.
 - **Notices** prevent nothing: they tell what the user did not ask for.
 - `max_wait_minutes` is a limit of Vunlera, not a setting of ZAP. The browser is always
   `firefox-headless`; ZAP cannot tell whether it is installed.

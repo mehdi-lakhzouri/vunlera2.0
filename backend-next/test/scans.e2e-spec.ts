@@ -203,7 +203,36 @@ describe('Scans (e2e)', () => {
       expect(stub.calls).toEqual([]);
     });
 
-    it('gives the options to every role', async () => {
+    it('gives the options to every role, the add-ons to ADMIN only', async () => {
+      const blocker = {
+        code: 'ADD_ONS_MISSING',
+        missingAddOns: ['ascanrules'],
+      };
+      const types = [
+        { type: 'BASELINE', blocker: null },
+        { type: 'ACTIVE', blocker },
+      ];
+      const data = { types, presets: [], limits: [], engines: [] };
+      stub.reply = () => ({ status: 200, data });
+      const url = '/api/v1/scan-options';
+      const seen = await admin.get(url).expect(200);
+      expect(dataOf(seen.body)).toEqual(data);
+      for (const { browser } of [pentester, viewer]) {
+        const res = await browser.get(url).expect(200);
+        expect(dataOf(res.body)).toEqual({
+          ...data,
+          types: [
+            types[0],
+            { ...types[1], blocker: { ...blocker, missingAddOns: [] } },
+          ],
+        });
+      }
+      await app.browser().get(url).expect(401);
+      expect(stub.calls).toHaveLength(3);
+    });
+
+    it('asks the service for the options', async () => {
+      stub.reply = () => ({ status: 200, data: { types: [] } });
       await viewer.browser.get('/api/v1/scan-options').expect(200);
       expect(stub.calls.map(pathOf)).toEqual(['GET /api/v1/scans/options']);
     });
