@@ -213,6 +213,116 @@ describe('Scans (e2e)', () => {
     });
   });
 
+  describe('across the projects', () => {
+    const SEARCH = '/api/v1/scans';
+    const targetIds = () =>
+      stub.calls.flatMap(
+        ({ body }) => (body as { targetIds: string[] }).targetIds,
+      );
+
+    it('only searches the targets that the user can open', async () => {
+      const mine = await place();
+      const other = await place();
+      for (const { browser } of [owner, pentester, reader, viewer]) {
+        stub.calls.length = 0;
+        await browser.get(SEARCH).expect(200);
+        expect(targetIds()).toEqual(
+          expect.arrayContaining([mine.targetId, other.targetId]),
+        );
+        expect(stub.calls.map(pathOf)).toEqual(['POST /api/v1/scans/search']);
+      }
+
+      // Nothing to search: the service is not even called.
+      stub.calls.length = 0;
+      const none = await outsider.browser.get(SEARCH).expect(200);
+      expect(none.body).toMatchObject({
+        data: [],
+        meta: { pagination: { total: 0 } },
+      });
+      await outsider.browser
+        .get(`${SEARCH}?projectId=${mine.projectId}`)
+        .expect(200);
+      expect(stub.calls).toEqual([]);
+      await app.browser().get(SEARCH).expect(401);
+    });
+
+    it('stops with the membership, and with a deleted target', async () => {
+      const { projectId, project, target, targetId } = await place();
+      await admin.delete(`${project}/members/${reader.user.id}`).expect(200);
+      await reader.browser.get(`${SEARCH}?projectId=${projectId}`).expect(200);
+      expect(stub.calls).toEqual([]);
+
+      await admin.get(`${SEARCH}?targetId=${targetId}`).expect(200);
+      expect(targetIds()).toEqual([targetId]);
+      await admin.delete(target).expect(200);
+      stub.calls.length = 0;
+      await admin.get(`${SEARCH}?targetId=${targetId}`).expect(200);
+      expect(stub.calls).toEqual([]);
+    });
+
+    it('forwards the filters, and names what the scans refer to', async () => {
+      const { targetId, target, projectId } = await place();
+      const { name } = await app.prisma.db.project.findUniqueOrThrow({
+        where: { id: projectId },
+      });
+      stub.reply = () => ({
+        status: 200,
+        data: {
+          items: [
+            { id: 'a', targetId, createdBy: owner.user.id },
+            { id: 'b', targetId, createdBy: null },
+          ],
+          total: 7,
+        },
+      });
+      const res = await reader.browser
+        .get(
+          `${SEARCH}?projectId=${projectId}&preset=FAST&status=RUNNING&status=QUEUED&sortBy=name&sortOrder=asc&search=week&limit=2`,
+        )
+        .expect(200);
+      expect(stub.calls[0].body).toEqual({
+        targetIds: [targetId],
+        preset: 'FAST',
+        statuses: ['RUNNING', 'QUEUED'],
+        sortBy: 'name',
+        sortOrder: 'asc',
+        search: 'week',
+        archived: false,
+        page: 1,
+        limit: 2,
+      });
+      expect(res.body).toMatchObject({
+        data: [
+          {
+            projectName: name,
+            targetName: 'Shop',
+            creator: { id: owner.user.id, name: owner.user.name },
+            canEdit: false,
+          },
+          { projectName: name, targetName: 'Shop', creator: null },
+        ],
+        meta: { pagination: { total: 7, totalPages: 4 } },
+      });
+
+      const editors = [admin, owner.browser, pentester.browser];
+      const canEdit = async (browser: Browser) => {
+        const found = await browser.get(SEARCH).expect(200);
+        return dataOf<{ canEdit: boolean }[]>(found.body)[0].canEdit;
+      };
+      for (const browser of editors) expect(await canEdit(browser)).toBe(true);
+      expect(await canEdit(viewer.browser)).toBe(false);
+      await admin.post(`${target}/archive`).expect(200);
+      expect(await canEdit(admin)).toBe(false);
+
+      stub.calls.length = 0;
+      await reader.browser.get(`${SEARCH}?status=DRAFT`).expect(200);
+      expect(stub.calls[0].body).toMatchObject({ statuses: ['DRAFT'] });
+      for (const bad of ['status=OTHER', 'sortBy=type', 'projectId=1']) {
+        await reader.browser.get(`${SEARCH}?${bad}`).expect(400);
+      }
+    });
+  });
+
   describe('changes', () => {
     it('records who did what', async () => {
       const { projectId, targetId, scans } = await place();

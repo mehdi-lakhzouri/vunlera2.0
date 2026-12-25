@@ -1,11 +1,13 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
-import { Type } from 'class-transformer';
+import { Transform, Type } from 'class-transformer';
 import {
   IsBoolean,
   IsEnum,
+  IsIn,
   IsInt,
   IsOptional,
   IsString,
+  IsUUID,
   Max,
   MaxLength,
   Min,
@@ -15,12 +17,13 @@ import { ToBoolean } from '../../../common/http/validators';
 import { ZapRisk } from '../../zap/dto/zap.enums';
 import {
   ScanAlertConfidence,
+  ScanPreset,
   ScanResourceSource,
   ScanStatus,
   ScanType,
 } from './scan.enums';
 
-export class ListScansQueryDto extends PaginationQueryDto {
+class ScanFiltersDto extends PaginationQueryDto {
   @ApiPropertyOptional({ description: 'Part of the name.' })
   @IsOptional()
   @IsString()
@@ -32,11 +35,6 @@ export class ListScansQueryDto extends PaginationQueryDto {
   @IsEnum(ScanType)
   type?: ScanType;
 
-  @ApiPropertyOptional({ enum: ScanStatus, enumName: 'ScanStatus' })
-  @IsOptional()
-  @IsEnum(ScanStatus)
-  status?: ScanStatus;
-
   @ApiPropertyOptional({
     default: false,
     description: 'Only archived scans.',
@@ -45,6 +43,60 @@ export class ListScansQueryDto extends PaginationQueryDto {
   @ToBoolean()
   @IsBoolean()
   archived: boolean = false;
+}
+
+export class ListScansQueryDto extends ScanFiltersDto {
+  @ApiPropertyOptional({ enum: ScanStatus, enumName: 'ScanStatus' })
+  @IsOptional()
+  @IsEnum(ScanStatus)
+  status?: ScanStatus;
+}
+
+const SORT_FIELDS = ['createdAt', 'startedAt', 'name'] as const;
+
+export class SearchScansQueryDto extends ScanFiltersDto {
+  @ApiPropertyOptional({ format: 'uuid' })
+  @IsOptional()
+  @IsUUID()
+  projectId?: string;
+
+  @ApiPropertyOptional({ format: 'uuid' })
+  @IsOptional()
+  @IsUUID()
+  targetId?: string;
+
+  @ApiPropertyOptional({ enum: ScanPreset, enumName: 'ScanPreset' })
+  @IsOptional()
+  @IsEnum(ScanPreset)
+  preset?: ScanPreset;
+
+  @ApiPropertyOptional({
+    enum: ScanStatus,
+    enumName: 'ScanStatus',
+    isArray: true,
+    description: 'Any of them.',
+  })
+  @IsOptional()
+  // One value of a query string is not an array.
+  @Transform(({ value }: { value: unknown }) =>
+    typeof value === 'string' ? [value] : value,
+  )
+  @IsEnum(ScanStatus, { each: true })
+  status?: ScanStatus[];
+
+  @ApiPropertyOptional({
+    enum: SORT_FIELDS,
+    default: 'createdAt',
+    description: 'By startedAt, those that never started come last.',
+  })
+  @IsOptional()
+  @IsIn(SORT_FIELDS)
+  sortBy: (typeof SORT_FIELDS)[number] = 'createdAt';
+
+  @ApiPropertyOptional({ enum: ['asc', 'desc'], default: 'desc' })
+  @IsOptional()
+  @IsIn(['asc', 'desc'])
+  sortOrder: 'asc' | 'desc' = 'desc';
 }
 
 export class ListScanResourcesQueryDto extends PaginationQueryDto {

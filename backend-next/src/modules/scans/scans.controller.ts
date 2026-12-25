@@ -20,7 +20,7 @@ import { ApiEnvelope, ApiErrors } from '../../common/http/api-docs';
 import type { Paginated } from '../../common/http/pagination';
 import { CurrentUser } from '../../core/auth/decorators';
 import type { ForwardedBody } from '../ai/audited-calls.service';
-import { ListScansQueryDto } from './dto/scan.query';
+import { ListScansQueryDto, SearchScansQueryDto } from './dto/scan.query';
 import {
   CreateScanDto,
   PreviewScanDto,
@@ -31,6 +31,7 @@ import {
   ScanListItemDto,
   ScanOptionsDto,
   ScanPreviewDto,
+  ScanSearchItemDto,
 } from './dto/scan.responses';
 import {
   CLOSED,
@@ -60,6 +61,28 @@ export class ScanOptionsController {
   @ApiErrors({ 403: 'FORBIDDEN', 503: READ[503] })
   options(): Promise<ScanOptionsDto> {
     return this.scans.options();
+  }
+}
+
+@ApiTags('Scans')
+@ApiCookieAuth()
+@Controller({ path: 'scans', version: '1' })
+export class ScanSearchController {
+  constructor(private readonly scans: ScansService) {}
+
+  @Get()
+  @Read()
+  @ApiOperation({
+    summary: 'Search the scans of every project that the user can open.',
+    description: 'Another project or target gives an empty list.',
+  })
+  @ApiEnvelope(ScanSearchItemDto, { list: true })
+  @ApiErrors({ 400: READ[400], 403: 'FORBIDDEN', 503: READ[503] })
+  search(
+    @CurrentUser() user: Principal,
+    @Query() query: SearchScansQueryDto,
+  ): Promise<Paginated<ScanSearchItemDto>> {
+    return this.scans.searchAll(user, query);
   }
 }
 
