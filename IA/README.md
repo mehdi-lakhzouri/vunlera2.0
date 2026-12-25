@@ -324,8 +324,8 @@ CAPTCHA or a second factor fails the test with `CHALLENGE`; nothing tries to byp
 
 1. Checks again what was authorized: the profile, the scope and the time. The
    authorization of backend-next lasts two minutes at most, and ends with the engagement.
-2. Opens a new ZAP session. If ZAP holds work that is not ours, it stops there
-   (`ZAP_IN_USE`): save that work, then start a new session in ZAP.
+2. Opens a new ZAP session, which erases the history. If somebody else has a context in
+   ZAP, it stops there (`ZAP_IN_USE`): remove that context first.
 3. Requests the proof page without an account. If the proof is already visible, the test
    is `INCONCLUSIVE`.
 4. Signs in once, then requests the proof page as the user. A status 200 or the word of
@@ -474,8 +474,8 @@ drives ZAP through its REST API, and PostgreSQL is the only place that knows the
 The scope is the authorisation: the worker checks again the SHA-256 of the configuration, the
 scope and the end of the engagement, and ZAP refuses what is outside its context.
 
-- **One at a time.** Scans and sign-in tests share one lock on ZAP. A session with somebody
-  else's work is left alone (`ZAP_IN_USE`).
+- **One at a time.** Scans and sign-in tests share one lock on ZAP. A ZAP where somebody
+  else has a context is left alone (`ZAP_IN_USE`). Its history is erased.
 - **Cleaning.** The settings of ZAP that belong to the whole instance are written down in
   `ai.zap_settings` before they change, and put back after success, failure or cancellation.
   While that is not confirmed, the next use of ZAP cleans it first, or is refused.

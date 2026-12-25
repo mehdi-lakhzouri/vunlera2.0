@@ -74,13 +74,14 @@ class ZapSession:
         return await self.number("core", "numberOfMessages", baseurl="")
 
     async def holds_foreign_work(self) -> bool:
-        """True when a new session would erase what somebody else did in this ZAP."""
+        """True when a new session would erase a context that somebody else prepared.
+
+        A history alone does not count: nobody could clear it in a ZAP without a window.
+        """
         names = {str(name) for name in await self.items("context", "contextList")}
-        ours = {name for name in names if name.startswith(CONTEXT_PREFIX)}
-        if names - ours - {_DEFAULT_CONTEXT}:
-            return True
-        # Those of a use that was interrupted.
-        return not ours and await self.count_exchanges() > 0
+        return any(
+            name != _DEFAULT_CONTEXT and not name.startswith(CONTEXT_PREFIX) for name in names
+        )
 
     async def reset(self) -> None:
         """Forgets the contexts, the users, the history, the alerts and the cookies."""

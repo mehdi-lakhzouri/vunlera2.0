@@ -188,6 +188,7 @@ async def zap(
     """ZAP answers, and the scans do not wait between two questions."""
     monkeypatch.setattr(stages, "POLL_SECONDS", 0.01)
     monkeypatch.setattr(instance, "_POLL_SECONDS", 0.01)
+    monkeypatch.setattr(instance, "_QUIET_SECONDS", 0.01)
     with zap_stub() as running:
         running.scan = lab
         cipher = CredentialCipher(settings.credential_encryption_key)

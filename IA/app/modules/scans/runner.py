@@ -218,6 +218,6 @@ async def _finish(resources: Resources, scan_id: UUID, outcome: _Outcome) -> Non
         # False: it was purged, or taken for lost.
         stored=bool(done),
         status=status.value,
-        error=outcome.error and outcome.error.value,
+        error=outcome.error.value if outcome.error and status is not ScanStatus.CANCELLED else None,
         warnings=summary["warnings"],
     )

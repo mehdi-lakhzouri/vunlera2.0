@@ -119,7 +119,6 @@ async def test_an_origin_outside_the_scope_is_a_failure(run_scan, lab):
         ({"application_answers": False}, "TARGET_UNREACHABLE"),
         ({"domains_always_in_scope": [{"value": "x.example", "enabled": "true"}]}, "NOT_ALLOWED"),
         ({"contexts": {"Default Context": {}, "Somebody": {}}}, "ZAP_IN_USE"),
-        ({"messages": ["http://somebody.example/"]}, "ZAP_IN_USE"),
     ],
 )
 async def test_refuses_to_explore(run_scan, lab, db, changes, error):
@@ -213,6 +212,21 @@ async def test_a_cancellation_waits_for_zap(zap, data, api, ready, queue, app, l
     assert untouched(lab)
     assert (await data("POST", f"/{scan}/cancel"))["finishedAt"] == ended["finishedAt"]
     assert (await api("POST", f"/{scan}/start", start_body())).status_code == 409
+
+
+async def test_the_last_requests_of_the_browsers_are_forgotten(run_scan, lab):
+    late = iter((f"{APP}/late",))
+
+    def closing() -> None:
+        calls = lab.called
+        explored = "clientSpider/scan" in calls
+        if explored and "core/newSession" in calls[calls.index("clientSpider/scan") :]:
+            lab.messages.extend(next(late, "").split())
+
+    lab.hooks["core/numberOfMessages"] = closing
+    assert (await run_scan())["status"] == "COMPLETED"
+    assert next(late, None) is None
+    assert lab.messages == []
 
 
 async def test_a_cancellation_that_zap_ignores_is_not_a_success(

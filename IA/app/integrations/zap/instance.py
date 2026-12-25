@@ -24,6 +24,8 @@ logger = get_logger(__name__)
 _LOCK = "zap-session"
 _STOP_SECONDS = 60
 _POLL_SECONDS = 1
+# How long the browsers of a stopped spider may still send requests, one after another.
+_QUIET_SECONDS = 5
 # Shorter than the lease of a scan.
 TIDY_SECONDS = 120
 
@@ -116,6 +118,18 @@ async def _stop_client_spider(zap: ZapSession, scan: str) -> None:
             raise
 
 
+async def _forget(zap: ZapSession, *, browsers: bool) -> None:
+    """The browsers close after the spider has stopped: their last requests would look
+    like the work of somebody else to the next scan.
+    """
+    await zap.reset()
+    while browsers:
+        await asyncio.sleep(_QUIET_SECONDS)
+        if await zap.count_exchanges() == 0:
+            return
+        await zap.reset()
+
+
 async def tidy(resources: Resources, row: ZapSettings, zap: ZapSession, borrowed: Borrowed) -> bool:
     """Leaves nothing of a scan. False: ZAP is not usable until a later call succeeds."""
     try:
@@ -123,7 +137,7 @@ async def tidy(resources: Resources, row: ZapSettings, zap: ZapSession, borrowed
             clean = await stop_everything(zap, borrowed.client_scan)
             if clean:
                 await passive.clear_queue(zap)
-                await zap.reset()
+                await _forget(zap, browsers=borrowed.client_scan is not None)
                 clean = await give_back(zap, borrowed)
     except (ZapError, TimeoutError):
         clean = False
