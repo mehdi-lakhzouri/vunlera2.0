@@ -5,8 +5,8 @@ FastAPI, SQLAlchemy 2, Celery, PostgreSQL, Redis. Python 3.13, managed by
 
 It holds the foundation (configuration, logs, service authentication, database,
 worker, probes), the administration of the LLM providers and the service that calls
-them, and the connection to OWASP ZAP. Scans, agents, RAG and MCP are not here yet:
-create their package with their first code.
+them, the connection to OWASP ZAP and the scans it runs. Agents, RAG and MCP are not here
+yet: create their package with their first code.
 
 ## Setup
 
@@ -422,9 +422,9 @@ Checked with ZAP 2.17.1, `authhelper` 0.45.0 and `llm` 0.3.0. NTLM was not.
 
 ## Scans
 
-`ai.scans` holds the scans of the targets: what was chosen, and once validated what would
-run. **Nothing here starts a scan or calls ZAP**: the checks use what the last connection
-check and synchronizations stored.
+`ai.scans` holds the scans of the targets: what was chosen, and once validated what runs.
+Validating one does not call ZAP: the checks use what the last connection check and
+synchronizations stored. Starting one does: see [Running a scan](#running-a-scan).
 
 | Type        | Spiders           | Passive scan | Active scan | Can be validated |
 | ----------- | ----------------- | ------------ | ----------- | ---------------- |
@@ -455,9 +455,48 @@ active scans exist.
   passive rule of the catalog, a disabled profile or one without credentials.
 - `max_wait_minutes` is a limit of Vunlera, not a setting of ZAP. The browser is always
   `firefox-headless`; ZAP cannot tell whether it is installed.
-- In ZAP the settings of the passive scan and of the AJAX spider, and some of the client
-  spider, belong to the whole instance: an execution must run one scan at a time and put
-  them back.
+- The client spider is off until `SCAN_CLIENT_SPIDER_ENABLED=true`: `BALANCED` is then
+  refused. The AJAX spider is not run at all.
+
+### Running a scan
+
+`POST /scans/{id}/start` queues a `READY` scan, once: prepare another one to run it again.
+It is anonymous: a scan with an authentication profile is refused for now. A Celery worker
+drives ZAP through its REST API, and PostgreSQL is the only place that knows the state.
+
+| Status                                     | Meaning                                        |
+| ------------------------------------------ | ---------------------------------------------- |
+| `QUEUED`, `RUNNING`                        | `step` and `progress` say where it is          |
+| `CANCEL_REQUESTED`                         | Until ZAP confirms that it stopped             |
+| `COMPLETED`, `CANCELLED`                   | Ended, or stopped by somebody                  |
+| `TIMEOUT`                                  | The analysis did not end in time               |
+| `FAILED`                                   | `error` says why                               |
+
+**Before the first request to the application**, the worker checks again the SHA-256 of the
+configuration, the scope and the end of the engagement, then asks ZAP to open two public
+addresses. If one answers the scan fails with `NETWORK_NOT_RESTRICTED`; if ZAP says nothing
+clear, with `NETWORK_NOT_VERIFIED`. A firewall must therefore **reject** what leaves the
+laboratory: silently dropped packets may only look like a slow network. The scope of ZAP is
+a second barrier, never the first.
+
+- **One at a time.** Scans and sign-in tests share one lock on ZAP. A session with somebody
+  else's work is left alone (`ZAP_IN_USE`).
+- **Cleaning.** The settings of ZAP that belong to the whole instance are written down in
+  `ai.zap_settings` before they change, and put back after success, failure or cancellation.
+  While that is not confirmed, the next use of ZAP cleans it first, or is refused.
+- **Partial results are kept**, and `summary.partial` says so. `partial: false` means that
+  every step ended, not that the application was fully covered.
+- **Results.** At most 5,000 resources and 5,000 alerts, the risk and confidence as ZAP gave
+  them. Secrets in addresses and evidence are masked by patterns: use test accounts only.
+
+Known limits:
+
+- A client spider may submit forms: ZAP has no option against it. What it finds has neither
+  a method nor a status, and its time limit does not count the pages already open.
+- A lost worker leaves the counts, not the lists. The scan becomes `FAILED` (`WORKER_LOST`)
+  after three minutes without news, and is never started again by itself. ZAP goes on until
+  its own limits, or until the next use stops it.
+- ZAP does not say whether its passive scanner was on: it is left on.
 
 ## Service authentication
 

@@ -1,0 +1,143 @@
+"""The one ZAP, shared by the scans and the authentication tests: who uses it, and how it
+is left.
+"""
+
+import asyncio
+from collections.abc import AsyncGenerator, Awaitable, Callable
+from contextlib import asynccontextmanager, suppress
+from typing import Any, cast
+
+from redis.asyncio.lock import Lock
+from redis.exceptions import LockError, RedisError
+from sqlalchemy import CursorResult, null, update
+
+from app.core.logging import get_logger
+from app.core.resources import Resources
+from app.integrations.zap import passive
+from app.integrations.zap.borrowing import Borrowed, give_back
+from app.integrations.zap.client import ZapCallError, ZapError
+from app.integrations.zap.session import ZapSession
+from app.integrations.zap.tables import ZapSettings
+
+logger = get_logger(__name__)
+
+_LOCK = "zap-session"
+_STOP_SECONDS = 60
+_POLL_SECONDS = 1
+# Shorter than the lease of a scan.
+TIDY_SECONDS = 120
+
+
+class ZapBusyError(Exception):
+    """Somebody else has it."""
+
+
+class ZapLostError(Exception):
+    """It may be used by somebody else from now on."""
+
+
+class Lease:
+    def __init__(self, lock: Lock) -> None:
+        self._lock = lock
+
+    async def renew(self) -> None:
+        try:
+            await self._lock.reacquire()
+        except RedisError as error:
+            raise ZapLostError from error
+
+
+@asynccontextmanager
+async def zap_alone(
+    resources: Resources, *, lease_seconds: float, patience_seconds: float
+) -> AsyncGenerator[Lease]:
+    """One use at a time. The lease ends by itself, in case the worker disappears."""
+    lock = resources.redis.lock(
+        f"{resources.settings.redis_key_prefix}{_LOCK}", timeout=lease_seconds
+    )
+    if not await lock.acquire(blocking_timeout=patience_seconds):
+        raise ZapBusyError
+    try:
+        yield Lease(lock)
+    finally:
+        with suppress(LockError, RedisError):
+            await lock.release()
+
+
+async def remember(resources: Resources, row: ZapSettings, borrowed: Borrowed | None) -> None:
+    """Before ZAP changes, and once it is clean again."""
+    value = null() if borrowed is None else borrowed.model_dump(mode="json")
+    async with resources.database.sessions.begin() as session:
+        changed = await session.execute(
+            update(ZapSettings)
+            .where(ZapSettings.id == 1, ZapSettings.base_url == row.base_url)
+            .values(borrowed=value)
+        )
+    if borrowed is not None and cast("CursorResult[Any]", changed).rowcount != 1:
+        raise ZapLostError
+
+
+async def stop_everything(zap: ZapSession, client_scan: str | None) -> bool:
+    """Whether ZAP confirms that nothing sends requests any more."""
+    try:
+        async with asyncio.timeout(_STOP_SECONDS):
+            await zap.action("spider", "stopAllScans")
+            if client_scan is not None:
+                await _stop_client_spider(zap, client_scan)
+            await _until(lambda: _traditional_spiders_ended(zap))
+    except (ZapError, TimeoutError):
+        return False
+    return True
+
+
+async def _until(ended: Callable[[], Awaitable[bool]]) -> None:
+    while True:
+        if await ended():
+            return
+        await asyncio.sleep(_POLL_SECONDS)
+
+
+async def _traditional_spiders_ended(zap: ZapSession) -> bool:
+    scans = await zap.items("spider", "scans")
+    return all(str(scan.get("state")) == "FINISHED" for scan in scans)
+
+
+async def _client_spider_ended(zap: ZapSession, scan: str) -> bool:
+    return await zap.number("clientSpider", "status", scanId=scan) >= 100
+
+
+async def _stop_client_spider(zap: ZapSession, scan: str) -> None:
+    try:
+        await zap.action("clientSpider", "stop", scanId=scan)
+        await _until(lambda: _client_spider_ended(zap, scan))
+    except ZapCallError as error:
+        # ZAP does not know this scan: it restarted since.
+        if error.code != "illegal_parameter":
+            raise
+
+
+async def tidy(resources: Resources, row: ZapSettings, zap: ZapSession, borrowed: Borrowed) -> bool:
+    """Leaves nothing of a scan. False: ZAP is not usable until a later call succeeds."""
+    try:
+        async with asyncio.timeout(TIDY_SECONDS):
+            clean = await stop_everything(zap, borrowed.client_scan)
+            if clean:
+                await passive.clear_queue(zap)
+                await zap.reset()
+                clean = await give_back(zap, borrowed)
+    except (ZapError, TimeoutError):
+        clean = False
+    if clean:
+        await remember(resources, row, None)
+    else:
+        logger.error("ZAP could not be cleaned", event_type="zap.not_clean")
+    return clean
+
+
+async def recover(resources: Resources, row: ZapSettings, zap: ZapSession) -> bool:
+    """Finishes what a scan could not. To call before any use, with the lock."""
+    async with resources.database.sessions() as session:
+        current = await session.get(ZapSettings, 1)
+    if current is None or current.base_url != row.base_url or current.borrowed is None:
+        return True
+    return await tidy(resources, row, zap, Borrowed.model_validate(current.borrowed))

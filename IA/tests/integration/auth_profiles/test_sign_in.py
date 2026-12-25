@@ -433,6 +433,36 @@ async def test_what_was_authorized_is_checked_again_by_the_worker(
     assert lab.calls == []
 
 
+async def test_no_test_starts_during_a_scan(create, api, data, db, place):
+    profile = await create()
+    await db.execute(
+        "INSERT INTO scans (id, project_id, target_id, name, type, preset, status,"
+        " effective_configuration, configuration_hash, validated_at, authorized_until,"
+        " queued_at) VALUES (gen_random_uuid(), gen_random_uuid(), gen_random_uuid(), 'Scan',"
+        " 'BASELINE', 'FAST', 'QUEUED', '{}', 'x', now(), now(), now())"
+    )
+    try:
+        refusal = await api("POST", f"/{profile}/tests", START)
+        assert refusal.status_code == 409
+        assert "runs a scan" in refusal.json()["error"]["message"]
+        # A scan that no worker took does not block them for ever.
+        await db.execute("UPDATE scans SET queued_at = now() - interval '1 hour'")
+        assert (await data("POST", f"/{profile}/tests", START))["status"] == "QUEUED"
+    finally:
+        await db.execute("DELETE FROM scans")
+
+
+async def test_puts_zap_back_in_order_after_a_scan(create, test_profile, db, lab):
+    """Here ZAP cannot: the test does not use it."""
+    left = {"mode": "standard", "options": {"spider.MaxDepth": "5"}, "rules": {}}
+    await db.execute("UPDATE zap_settings SET borrowed = $1", json.dumps(left))
+    test = await test_profile(await create())
+    assert (test["status"], test["reason"]) == ("FAILED", "ZAP_ERROR")
+    assert "spider/stopAllScans" in lab.calls
+    assert "users/authenticateAsUser" not in lab.calls
+    assert await db.fetchval("SELECT borrowed FROM zap_settings")
+
+
 async def test_nothing_starts_outside_the_scope(create, api, lab):
     profile = await create()
     other = "https://customer.example"

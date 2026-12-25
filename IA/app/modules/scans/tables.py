@@ -1,19 +1,41 @@
-from datetime import datetime
+from datetime import UTC, datetime
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy import CheckConstraint, DateTime, Enum, ForeignKey, Index, String, func
+from sqlalchemy import (
+    CheckConstraint,
+    DateTime,
+    Enum,
+    ForeignKey,
+    Index,
+    SmallInteger,
+    String,
+    Text,
+    func,
+    text,
+)
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.database import Base
-from app.modules.scans.enums import ScanPreset, ScanStatus, ScanType
+from app.integrations.zap.enums import ZapRisk
+from app.modules.scans.enums import (
+    ScanAlertConfidence,
+    ScanError,
+    ScanPreset,
+    ScanResourceSource,
+    ScanStatus,
+    ScanStep,
+    ScanType,
+)
 
 _TIMESTAMP = DateTime(timezone=True)
+_ON_ZAP = "status IN ('QUEUED', 'RUNNING', 'CANCEL_REQUESTED')"
+_NOT_STARTED = "status IN ('DRAFT', 'READY')"
 
 
 class Scan(Base):
-    """A scan of a target. Nothing executes it yet.
+    """A scan of a target: its configuration, then its one execution.
 
     Users, projects and targets belong to backend-next. Its tables are out of reach, so
     there is no foreign key.
@@ -30,6 +52,17 @@ class Scan(Base):
             " AND (status = 'DRAFT') = (validated_at IS NULL)",
             "validated",
         ),
+        # ZAP has one session, so it runs one scan at a time.
+        Index(
+            "uq_scans_on_zap",
+            text("(true)"),
+            unique=True,
+            postgresql_where=text(_ON_ZAP),
+        ),
+        CheckConstraint(f"(finished_at IS NULL) = ({_NOT_STARTED} OR {_ON_ZAP})", "finished"),
+        CheckConstraint(f"(authorized_until IS NULL) = ({_NOT_STARTED})", "authorized"),
+        CheckConstraint("(error IS NOT NULL) = (status IN ('FAILED', 'TIMEOUT'))", "error"),
+        CheckConstraint("progress BETWEEN 0 AND 100", "progress"),
     )
     __mapper_args__ = {"eager_defaults": True}  # noqa: RUF012
 
@@ -58,8 +91,78 @@ class Scan(Base):
     validated_at: Mapped[datetime | None] = mapped_column(_TIMESTAMP)
     validated_by: Mapped[UUID | None]
 
+    # The execution
+    step: Mapped[ScanStep | None] = mapped_column(Enum(ScanStep, name="scan_step"))
+    # Of the step, as ZAP tells it. NULL: unknown.
+    progress: Mapped[int | None] = mapped_column(SmallInteger)
+    # Counts and warnings. See ScanSummary.
+    summary: Mapped[dict[str, Any] | None] = mapped_column(JSONB(none_as_null=True))
+    error: Mapped[ScanError | None] = mapped_column(Enum(ScanError, name="scan_error"))
+    # The end of the engagement: the scan stops there.
+    authorized_until: Mapped[datetime | None] = mapped_column(_TIMESTAMP)
+    started_by: Mapped[UUID | None]
+    cancel_requested_at: Mapped[datetime | None] = mapped_column(_TIMESTAMP)
+    queued_at: Mapped[datetime | None] = mapped_column(_TIMESTAMP)
+    started_at: Mapped[datetime | None] = mapped_column(_TIMESTAMP)
+    # The last sign of life of the worker.
+    heartbeat_at: Mapped[datetime | None] = mapped_column(_TIMESTAMP)
+    finished_at: Mapped[datetime | None] = mapped_column(_TIMESTAMP)
+
     archived_at: Mapped[datetime | None] = mapped_column(_TIMESTAMP)
     created_by: Mapped[UUID | None]
     updated_by: Mapped[UUID | None]
     created_at: Mapped[datetime] = mapped_column(_TIMESTAMP, server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(_TIMESTAMP, server_default=func.now())
+
+    @property
+    def duration_seconds(self) -> int | None:
+        if self.started_at is None:
+            return None
+        return round(((self.finished_at or datetime.now(UTC)) - self.started_at).total_seconds())
+
+
+class ScanResource(Base):
+    """An address of the application that a scan found, inside its scope."""
+
+    __tablename__ = "scan_resources"
+    __table_args__ = (Index("ix_scan_resources_scan_id_url", "scan_id", "url"),)
+
+    id: Mapped[UUID] = mapped_column(primary_key=True, server_default=func.gen_random_uuid())
+    scan_id: Mapped[UUID] = mapped_column(ForeignKey("scans.id", ondelete="CASCADE"))
+    source: Mapped[ScanResourceSource] = mapped_column(
+        Enum(ScanResourceSource, name="scan_resource_source")
+    )
+    # Without its secrets: see masking.py.
+    url: Mapped[str] = mapped_column(String(600))
+    # NULL: ZAP does not tell them for a browser.
+    method: Mapped[str | None] = mapped_column(String(20))
+    status_code: Mapped[int | None]
+
+
+class ScanAlert(Base):
+    """An alert, as ZAP raised it: nobody judged it.
+
+    Its description, its remediation and its documentation are in zap_rules.
+    """
+
+    __tablename__ = "scan_alerts"
+    __table_args__ = (Index("ix_scan_alerts_scan_id_risk", "scan_id", "risk"),)
+
+    id: Mapped[UUID] = mapped_column(primary_key=True, server_default=func.gen_random_uuid())
+    scan_id: Mapped[UUID] = mapped_column(ForeignKey("scans.id", ondelete="CASCADE"))
+    plugin_id: Mapped[int]
+    # The key of zap_rules, which may not have it: there is no foreign key.
+    alert_ref: Mapped[str] = mapped_column(String(40))
+    name: Mapped[str] = mapped_column(String(300))
+    risk: Mapped[ZapRisk] = mapped_column(Enum(ZapRisk, name="zap_risk"))
+    confidence: Mapped[ScanAlertConfidence] = mapped_column(
+        Enum(ScanAlertConfidence, name="scan_alert_confidence")
+    )
+    cwe_id: Mapped[int | None]
+    wasc_id: Mapped[int | None]
+    # Without their secrets: see masking.py.
+    url: Mapped[str] = mapped_column(String(600))
+    method: Mapped[str] = mapped_column(String(20))
+    param: Mapped[str | None] = mapped_column(String(300))
+    evidence: Mapped[str | None] = mapped_column(String(600))
+    details: Mapped[str | None] = mapped_column(Text)

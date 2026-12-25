@@ -1,0 +1,130 @@
+"""Reads what a scan found, before ZAP forgets it."""
+
+from collections import Counter
+from dataclasses import dataclass, field
+from typing import Any
+from uuid import UUID
+
+from sqlalchemy import insert
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.integrations.zap import passive
+from app.integrations.zap.enums import ZapRisk
+from app.integrations.zap.passive import RaisedAlert
+from app.integrations.zap.session import unreadable
+from app.integrations.zap.spiders import TraditionalSpider
+from app.modules.scans.enums import (
+    ScanAlertConfidence,
+    ScanError,
+    ScanResourceSource,
+    ScanWarning,
+)
+from app.modules.scans.execution import Execution, StopScanError
+from app.modules.scans.masking import mask_text, mask_url
+from app.modules.scans.schemas import ScanAlertCounts
+from app.modules.scans.tables import ScanAlert, ScanResource
+
+MAX_RESOURCES = 5_000
+MAX_ALERTS = 5_000
+
+type _Row = dict[str, Any]
+
+
+@dataclass(slots=True)
+class Found:
+    resources: list[_Row] = field(default_factory=list[_Row])
+    alerts: list[_Row] = field(default_factory=list[_Row])
+
+    async def store(self, session: AsyncSession, scan_id: UUID) -> None:
+        for table, rows in ((ScanResource, self.resources), (ScanAlert, self.alerts)):
+            if rows:
+                await session.execute(insert(table), [row | {"scan_id": scan_id} for row in rows])
+
+
+async def collect(run: Execution, found: Found) -> None:
+    """Fills `found` as it goes: a failure keeps what was read before it."""
+    await run.show()
+    await _collect_resources(run, found)
+    await run.show()
+    run.counted(resources=len(found.resources), messages=await run.zap.count_exchanges())
+    if run.configuration.passive_scan is not None:
+        run.counted(pending_analysis=await passive.pending(run.zap))
+        await _collect_alerts(run, found)
+        counts = Counter(alert["risk"].value.lower() for alert in found.alerts)
+        run.counted(alerts=ScanAlertCounts.model_validate(counts))
+
+
+def check_origins(run: Execution, sites: list[Any]) -> None:
+    """The last guard. ZAP blocks before it sends, so this never happens."""
+    if not all(run.perimeter.allows_origin(str(site)) for site in sites):
+        raise StopScanError(ScanError.OUT_OF_SCOPE)
+
+
+async def _collect_resources(run: Execution, found: Found) -> None:
+    seen: set[str] = set()
+
+    def keep(source: ScanResourceSource, url: str, method: str | None, status: int | None) -> None:
+        if not run.perimeter.holds(url):
+            if run.perimeter.excludes(url):
+                run.warn(ScanWarning.EXCLUDED_PATH_REACHED)
+            return
+        masked = mask_url(url)
+        if masked in seen:
+            return
+        if len(found.resources) >= MAX_RESOURCES:
+            run.warn(ScanWarning.RESULTS_TRUNCATED)
+            return
+        seen.add(masked)
+        found.resources.append(
+            {"source": source, "url": masked, "method": method, "status_code": status}
+        )
+
+    if run.traditional_scan is not None:
+        spider = TraditionalSpider(run.zap, max_children=1)
+        for item in await spider.results(run.traditional_scan):
+            status = str(item.get("statusCode", ""))
+            keep(
+                ScanResourceSource.TRADITIONAL_SPIDER,
+                str(item.get("url", "")),
+                str(item.get("method", ""))[:20] or None,
+                int(status) if status.isdigit() and status != "0" else None,
+            )
+    if run.borrowed is not None and run.borrowed.client_scan is not None:
+        # It has no results of its own: what the site tree has more than the others.
+        for url in await run.zap.items("core", "urls", baseurl=""):
+            keep(ScanResourceSource.CLIENT_SPIDER, str(url), None, None)
+    check_origins(run, await run.zap.items("core", "sites"))
+
+
+async def _collect_alerts(run: Execution, found: Found) -> None:
+    async for page in passive.alerts(run.zap):
+        await run.show()
+        for alert in page:
+            if not run.perimeter.holds(alert.url):
+                continue
+            if len(found.alerts) >= MAX_ALERTS:
+                run.warn(ScanWarning.RESULTS_TRUNCATED)
+                return
+            found.alerts.append(_row_of(alert))
+
+
+def _row_of(alert: RaisedAlert) -> _Row:
+    try:
+        risk = ZapRisk(alert.risk.upper())
+        confidence = ScanAlertConfidence(alert.confidence.upper().replace(" ", "_"))
+    except ValueError:
+        raise unreadable() from None
+    return {
+        "plugin_id": alert.plugin_id,
+        "alert_ref": alert.alert_ref,
+        "name": alert.name[:300],
+        "risk": risk,
+        "confidence": confidence,
+        "cwe_id": alert.cwe_id,
+        "wasc_id": alert.wasc_id,
+        "url": mask_url(alert.url),
+        "method": alert.method[:20],
+        "param": mask_text(alert.param, 300),
+        "evidence": mask_text(alert.evidence, 600),
+        "details": mask_text(alert.other, 2_000),
+    }

@@ -19,9 +19,86 @@ class ScanPreset(StrEnum):
 
 
 class ScanStatus(StrEnum):
+    """The moves between them are in lifecycle.py."""
+
     DRAFT = "DRAFT"
     # Validated: its configuration no longer changes.
     READY = "READY"
+    QUEUED = "QUEUED"
+    RUNNING = "RUNNING"
+    # Until ZAP confirms that it stopped.
+    CANCEL_REQUESTED = "CANCEL_REQUESTED"
+    COMPLETED = "COMPLETED"
+    FAILED = "FAILED"
+    CANCELLED = "CANCELLED"
+    # The analysis did not end in time. What it found is kept.
+    TIMEOUT = "TIMEOUT"
+
+
+class ScanStep(StrEnum):
+    """Where a running scan is. It is not a status."""
+
+    PREPARING = "PREPARING"
+    TRADITIONAL_SPIDER = "TRADITIONAL_SPIDER"
+    CLIENT_SPIDER = "CLIENT_SPIDER"
+    PASSIVE_SCAN = "PASSIVE_SCAN"
+    COLLECTING = "COLLECTING"
+    CLEANING = "CLEANING"
+
+
+class ScanError(StrEnum):
+    """Why a scan did not complete."""
+
+    # Refused before the first request to the application.
+    CONFIGURATION_ALTERED = "CONFIGURATION_ALTERED"
+    NOT_ALLOWED = "NOT_ALLOWED"
+    ZAP_BUSY = "ZAP_BUSY"
+    # Somebody else's work is in this ZAP: a scan would erase it.
+    ZAP_IN_USE = "ZAP_IN_USE"
+    ZAP_NOT_CLEAN = "ZAP_NOT_CLEAN"
+    TARGET_UNREACHABLE = "TARGET_UNREACHABLE"
+    # ZAP reached the Internet, or nothing proves that it cannot.
+    NETWORK_NOT_RESTRICTED = "NETWORK_NOT_RESTRICTED"
+    NETWORK_NOT_VERIFIED = "NETWORK_NOT_VERIFIED"
+
+    AUTHORIZATION_EXPIRED = "AUTHORIZATION_EXPIRED"
+    BROWSER_UNAVAILABLE = "BROWSER_UNAVAILABLE"
+    OUT_OF_SCOPE = "OUT_OF_SCOPE"
+    ANALYSIS_UNFINISHED = "ANALYSIS_UNFINISHED"
+    STOP_NOT_CONFIRMED = "STOP_NOT_CONFIRMED"
+    ZAP_ERROR = "ZAP_ERROR"
+    WORKER_LOST = "WORKER_LOST"
+    INTERNAL_ERROR = "INTERNAL_ERROR"
+
+
+class ScanWarning(StrEnum):
+    """What to know about the results of a scan, even a completed one."""
+
+    TRADITIONAL_SPIDER_TIME_LIMIT = "TRADITIONAL_SPIDER_TIME_LIMIT"
+    CLIENT_SPIDER_TIME_LIMIT = "CLIENT_SPIDER_TIME_LIMIT"
+    # Requested in spite of the exclusion. These resources are not kept.
+    EXCLUDED_PATH_REACHED = "EXCLUDED_PATH_REACHED"
+    RESULTS_TRUNCATED = "RESULTS_TRUNCATED"
+    RESULTS_NOT_COLLECTED = "RESULTS_NOT_COLLECTED"
+    # ZAP stays unavailable until it is put back in order.
+    ZAP_NOT_CLEANED = "ZAP_NOT_CLEANED"
+
+
+class ScanResourceSource(StrEnum):
+    """The spider that found it first."""
+
+    TRADITIONAL_SPIDER = "TRADITIONAL_SPIDER"
+    CLIENT_SPIDER = "CLIENT_SPIDER"
+
+
+class ScanAlertConfidence(StrEnum):
+    """As ZAP says it. FALSE_POSITIVE is its own mark, not a verdict of ours."""
+
+    FALSE_POSITIVE = "FALSE_POSITIVE"
+    LOW = "LOW"
+    MEDIUM = "MEDIUM"
+    HIGH = "HIGH"
+    CONFIRMED = "CONFIRMED"
 
 
 class ScanBrowser(StrEnum):

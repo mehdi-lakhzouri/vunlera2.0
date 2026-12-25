@@ -14,7 +14,6 @@ from datetime import UTC, datetime
 from typing import Any
 from uuid import UUID
 
-from redis.exceptions import LockError
 from sqlalchemy import update
 
 from app.core.credentials import CredentialCipher, CredentialError
@@ -24,6 +23,7 @@ from app.integrations.zap.address import origin_of
 from app.integrations.zap.authentication import Exchange, Params, ZapAuthentication
 from app.integrations.zap.client import ZapCallError, ZapError
 from app.integrations.zap.connection import open_zap
+from app.integrations.zap.instance import ZapBusyError, recover, zap_alone
 from app.integrations.zap.tables import ZapSettings
 from app.modules.auth_profiles.enums import (
     AuthMethod,
@@ -53,9 +53,9 @@ logger = get_logger(__name__)
 
 RUN_SECONDS = 210
 _CLEANUP_SECONDS = 25
+_RECOVERY_SECONDS = 35
 # A test that runs for longer than this lost its worker.
 LOST_AFTER_SECONDS = 300
-_LOCK = "zap-session"
 _FIREFOX = "firefox-headless"
 _HTML = re.compile(r"^content-type:[ \t]*text/html", re.IGNORECASE | re.MULTILINE)
 _CHALLENGE = re.compile(
@@ -140,19 +140,16 @@ async def _zap_alone(resources: Resources, test_id: UUID) -> AsyncGenerator[None
         test = await session.get(AuthProfileTest, test_id)
     if test is None or test.status is not AuthTestStatus.QUEUED:
         raise _NothingToDoError
-    lock = resources.redis.lock(
-        f"{resources.settings.redis_key_prefix}{_LOCK}", timeout=LOST_AFTER_SECONDS
-    )
     patience = (test.authorized_until - datetime.now(UTC)).total_seconds()
     if patience <= 0:
         raise _StopError(Reason.AUTHORIZATION_EXPIRED)
-    if not await lock.acquire(blocking_timeout=patience):
-        raise _StopError(Reason.ZAP_BUSY)
     try:
-        yield
-    finally:
-        with suppress(LockError):
-            await lock.release()
+        async with zap_alone(
+            resources, lease_seconds=LOST_AFTER_SECONDS, patience_seconds=patience
+        ):
+            yield
+    except ZapBusyError:
+        raise _StopError(Reason.ZAP_BUSY) from None
 
 
 async def _run(resources: Resources, test_id: UUID) -> None:
@@ -163,6 +160,10 @@ async def _run(resources: Resources, test_id: UUID) -> None:
         async with open_zap(job.zap, cipher, resources.settings) as client:
             # The browser needs a while, and ZAP answers once it is done.
             zap = ZapAuthentication(client, str(test_id), timeout_seconds=RUN_SECONDS)
+            async with asyncio.timeout(_RECOVERY_SECONDS):
+                # What a scan may have left.
+                if not await recover(resources, job.zap, zap):
+                    raise _StopError(Reason.ZAP_ERROR)
             async with asyncio.timeout(_CLEANUP_SECONDS):
                 if (
                     job.profile.method is AuthMethod.AI_ASSISTED

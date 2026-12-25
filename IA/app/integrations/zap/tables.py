@@ -98,6 +98,10 @@ class ZapSettings(Base):
     # Of the add-ons and their versions: they bring the policies and the rules.
     policies_add_ons_hash: Mapped[str | None] = mapped_column(String(64))
 
+    # What a scan changed in ZAP and has not put back yet: see borrowing.py. ZAP is not
+    # used for anything else meanwhile. NULL: it is clean.
+    borrowed: Mapped[dict[str, Any] | None] = mapped_column(JSONB(none_as_null=True))
+
     # Users of backend-next. Its tables are out of reach, so there is no foreign key.
     created_by: Mapped[UUID | None]
     updated_by: Mapped[UUID | None]
@@ -114,7 +118,7 @@ class ZapSettings(Base):
         """Another address is another ZAP."""
         self.forget_check()
         self.version = self.add_ons = self.inventory_at = None
-        self.last_success_at = self.last_failure_at = None
+        self.last_success_at = self.last_failure_at = self.borrowed = None
         # The rules stay until the next synchronization replaces them.
         self.rules_sync_attempted_at = self.rules_synced_at = self.rules_sync_error = None
         self.rules_added = self.rules_modified = self.rules_unavailable = None

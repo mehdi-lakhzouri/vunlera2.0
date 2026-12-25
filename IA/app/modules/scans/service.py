@@ -1,31 +1,35 @@
-"""Prepares and checks scans. Calls nobody: what ZAP has comes from the stored catalogs."""
+"""Prepares scans, and asks for their execution. Calls nobody: see checks.py."""
 
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import timedelta
 from uuid import UUID
 
-from sqlalchemy import ColumnElement, and_, func, select
+from sqlalchemy import ColumnElement, func, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings
 from app.core.exceptions import AppError, ErrorCode, conflict, invalid, not_found
-from app.integrations.zap.capabilities import detect
 from app.integrations.zap.enums import (
-    ZapAttackStrength,
     ZapCapabilityName,
-    ZapPolicyStatus,
-    ZapRuleType,
 )
 from app.integrations.zap.policies.catalog import EvaluatedPolicy, one_policy
-from app.integrations.zap.policies.compatibility import configured_rules
-from app.integrations.zap.tables import ZapRule, ZapScanPolicy, ZapSettings
-from app.modules.auth_profiles.readiness import capabilities
+from app.integrations.zap.tables import ZapScanPolicy, ZapSettings
 from app.modules.auth_profiles.tables import AuthProfile
+from app.modules.scans import lifecycle
+from app.modules.scans.checks import (
+    available_engines,
+    engine_issues,
+    execution_issues,
+    frozen_configuration,
+    policy_issues,
+    profile_issues,
+    rule_issues,
+)
 from app.modules.scans.configuration import (
     PRESETS,
     STAGES,
     EffectiveConfiguration,
-    PassiveScan,
     PolicyReference,
     ProfileReference,
     ScanScope,
@@ -33,7 +37,7 @@ from app.modules.scans.configuration import (
     limits,
     resolve,
 )
-from app.modules.scans.enums import ScanPreset, ScanStatus, ScanType
+from app.modules.scans.enums import ScanPreset, ScanStatus
 from app.modules.scans.schemas import (
     ScanChoices,
     ScanEngineOut,
@@ -45,6 +49,7 @@ from app.modules.scans.schemas import (
     ScanPreviewOut,
     ScansQuery,
     ScanTypeOut,
+    StartIn,
 )
 from app.modules.scans.tables import Scan
 
@@ -66,12 +71,10 @@ class Place:
     actor_id: UUID | None
 
 
-def utc_now() -> datetime:
-    return datetime.now(UTC)
-
-
-async def options(session: AsyncSession) -> ScanOptionsOut:
-    available = _available(await session.get(ZapSettings, 1))
+async def options(session: AsyncSession, settings: Settings) -> ScanOptionsOut:
+    available = available_engines(await session.get(ZapSettings, 1))
+    if not settings.scan_client_spider_enabled:
+        available.discard(ZapCapabilityName.CLIENT_SPIDER)
     return ScanOptionsOut(
         types=[
             ScanTypeOut(
@@ -89,24 +92,19 @@ async def options(session: AsyncSession) -> ScanOptionsOut:
     )
 
 
-def _available(zap: ZapSettings | None) -> set[ZapCapabilityName]:
-    installed = [add_on["id"] for add_on in (zap and zap.add_ons) or []]
-    return {capability.name for capability in detect(installed) if capability.available}
-
-
 # Reading
 
 
-async def find(session: AsyncSession, place: Place, scan_id: UUID) -> Scan:
-    scan = await session.scalar(
-        select(Scan)
-        .where(
-            Scan.id == scan_id,
-            Scan.project_id == place.project_id,
-            Scan.target_id == place.target_id,
-        )
-        .with_for_update()
+async def find(
+    session: AsyncSession, place: Place, scan_id: UUID, *, to_change: bool = True
+) -> Scan:
+    """Without the lock, the readers do not make a running scan wait."""
+    scans = select(Scan).where(
+        Scan.id == scan_id,
+        Scan.project_id == place.project_id,
+        Scan.target_id == place.target_id,
     )
+    scan = await session.scalar(scans.with_for_update() if to_change else scans)
     if scan is None:
         raise not_found("Scan")
     return scan
@@ -183,7 +181,7 @@ async def update(session: AsyncSession, place: Place, scan: Scan, body: ScanPatc
 
 def touch(scan: Scan, place: Place) -> None:
     scan.updated_by = place.actor_id
-    scan.updated_at = utc_now()
+    scan.updated_at = lifecycle.utc_now()
 
 
 async def _policy(session: AsyncSession, choices: ScanChoices) -> EvaluatedPolicy | None:
@@ -247,94 +245,13 @@ async def preview(
         zap_version=zap and zap.version,
     )
     found = [
-        *_engine_issues(configuration, zap, settings),
-        *await _rule_issues(session, configuration.passive_scan),
-        *_policy_issues(choices.type, policy),
-        *_profile_issues(profile, zap, settings),
+        *engine_issues(configuration, zap, settings),
+        *await rule_issues(session, configuration.passive_scan),
+        *policy_issues(choices.type, policy),
+        *profile_issues(profile, zap, settings),
     ]
     issues = [ScanIssueOut(field=field, message=message) for field, message in found]
     return ScanPreviewOut(configuration=configuration, issues=issues)
-
-
-type _Issues = list[tuple[str, str]]
-
-
-def _engine_issues(
-    configuration: EffectiveConfiguration, zap: ZapSettings | None, settings: Settings
-) -> _Issues:
-    if capabilities(settings, zap).blockers:
-        return [("zap", "ZAP is not connected.")]
-    client, ajax = configuration.client_spider, configuration.ajax_spider
-    used = {
-        ZapCapabilityName.TRADITIONAL_SPIDER: configuration.traditional_spider.enabled,
-        ZapCapabilityName.CLIENT_SPIDER: client is not None and client.enabled,
-        ZapCapabilityName.AJAX_SPIDER: ajax is not None and ajax.enabled,
-        ZapCapabilityName.PASSIVE_SCAN: configuration.passive_scan is not None,
-        ZapCapabilityName.ACTIVE_SCAN: STAGES[configuration.type].active_scan,
-    }
-    available = _available(zap)
-    return [
-        ("zap", f"ZAP lacks an add-on for {name}.")
-        for name, needed in used.items()
-        if needed and name not in available
-    ]
-
-
-async def _rule_issues(session: AsyncSession, passive: PassiveScan | None) -> _Issues:
-    wanted = {rule.plugin_id for rule in passive.rules} if passive else set[int]()
-    if not wanted:
-        return []
-    known = await session.scalars(
-        select(ZapRule.plugin_id).where(
-            and_(
-                ZapRule.plugin_id.in_(wanted),
-                ZapRule.rule_type == ZapRuleType.PASSIVE,
-                ZapRule.unavailable_at.is_(None),
-            )
-        )
-    )
-    return [
-        ("customization.passiveScan.rules", f"{plugin_id} is not a passive rule of ZAP.")
-        for plugin_id in sorted(wanted - set(known))
-    ]
-
-
-_POLICY_ISSUES = {
-    ZapPolicyStatus.UNAVAILABLE: "ZAP no longer has this policy.",
-    ZapPolicyStatus.STALE: "ZAP changed since the policies were read: synchronize them.",
-    ZapPolicyStatus.INCOMPATIBLE: "This policy enables rules that ZAP cannot run.",
-}
-
-
-def _policy_issues(scan_type: ScanType, policy: EvaluatedPolicy | None) -> _Issues:
-    if not STAGES[scan_type].active_scan:
-        return []
-    issues = [("type", "Active scans cannot be validated yet: their safeguards do not exist.")]
-    if policy is None:
-        return [*issues, ("policyId", "An active scan needs a policy.")]
-    if message := _POLICY_ISSUES.get(policy.compatibility.status):
-        issues.append(("policyId", message))
-    if any(
-        rule.enabled and rule.attack_strength is ZapAttackStrength.INSANE
-        for rule in configured_rules(policy.row)
-    ):
-        issues.append(("policyId", "The attack strength INSANE is not allowed."))
-    return issues
-
-
-def _profile_issues(
-    profile: AuthProfile | None, zap: ZapSettings | None, settings: Settings
-) -> _Issues:
-    if profile is None:
-        return []
-    if not profile.enabled or profile.archived_at or profile.deleted_at:
-        return [("authProfileId", "This profile is disabled, archived or deleted.")]
-    if profile.credential_ciphertext is None:
-        return [("authProfileId", "This profile has no credentials.")]
-    methods = capabilities(settings, zap).methods
-    if any(method.missing_add_ons for method in methods if method.method is profile.method):
-        return [("authProfileId", "ZAP lacks an add-on for the method of this profile.")]
-    return []
 
 
 async def validate(
@@ -353,5 +270,59 @@ async def validate(
     scan.status = ScanStatus.READY
     scan.effective_configuration = result.configuration.model_dump(mode="json", by_alias=True)
     scan.configuration_hash = result.configuration.digest()
-    scan.validated_at, scan.validated_by = utc_now(), place.actor_id
+    scan.validated_at, scan.validated_by = lifecycle.utc_now(), place.actor_id
     touch(scan, place)
+
+
+# Executing
+
+# No scan lasts longer, whatever the engagement allows.
+_LONGEST = timedelta(hours=3)
+
+
+async def start(
+    session: AsyncSession, place: Place, scan: Scan, body: StartIn, settings: Settings
+) -> None:
+    """Refuses, with an explanation, what the worker would refuse."""
+    if scan.archived_at:
+        raise conflict("The scan is archived.")
+    if scan.status is not ScanStatus.READY:
+        raise conflict("Only a validated scan can start, and only once.")
+    configuration = frozen_configuration(scan)
+    if configuration is None:
+        raise conflict("The configuration of the scan was altered. Create another scan.")
+    if configuration.scope != body.scope:
+        raise conflict("The scope changed since the validation. Create another scan.")
+    zap = await session.get(ZapSettings, 1)
+    if issues := await execution_issues(session, configuration, zap, settings):
+        raise conflict(" ".join(message for _, message in issues))
+    now = lifecycle.utc_now()
+    if body.authorized_until <= now:
+        raise conflict("The engagement is over.")
+    if await lifecycle.zap_is_taken(session):
+        raise conflict(_TAKEN)
+    try:
+        await lifecycle.move(
+            session,
+            ScanStatus.QUEUED,
+            Scan.id == scan.id,
+            queued_at=now,
+            started_by=place.actor_id,
+            authorized_until=min(body.authorized_until, now + _LONGEST),
+        )
+    except IntegrityError:
+        # Two of them started together: the index decides.
+        raise conflict(_TAKEN) from None
+
+
+_TAKEN = "ZAP already runs a scan. Wait for its end."
+
+
+async def cancel(session: AsyncSession, scan: Scan) -> None:
+    """Asking twice changes nothing."""
+    if scan.status in {ScanStatus.CANCEL_REQUESTED, ScanStatus.CANCELLED}:
+        return
+    if scan.status not in lifecycle.ACTIVE:
+        raise conflict("The scan is not running.")
+    await lifecycle.cancel(session, Scan.id == scan.id)
+    await session.refresh(scan)

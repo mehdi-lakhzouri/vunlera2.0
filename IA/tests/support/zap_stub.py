@@ -13,6 +13,7 @@ from urllib.parse import parse_qs, urlsplit
 
 from pydantic import SecretStr
 
+from tests.support.scan_stub import ScanStub
 from tests.support.sign_in_stub import SignInStub
 
 ZAP_KEY = "zap-test-key-0123456789"
@@ -89,8 +90,9 @@ class ZapStub:
         self.requests: list[tuple[str, str | None]] = []
         self.requires_key = True
         self.secret = SecretStr(ZAP_KEY)
-        # Answers the POST requests: only the authentication tests make some.
+        # One of them answers the POST requests.
         self.sign_in: SignInStub | None = None
+        self.scan: ScanStub | None = None
 
 
 @contextmanager
@@ -104,10 +106,11 @@ def zap_stub(certificate: tuple[Path, Path] | None = None) -> Generator[ZapStub]
         def do_POST(self) -> None:
             form = self.rfile.read(int(self.headers["Content-Length"])).decode()
             stub.requests.append((self.path, self.headers["X-ZAP-API-Key"]))
-            if stub.sign_in is None or self.headers["X-ZAP-API-Key"] != stub.key:
+            answering = stub.scan or stub.sign_in
+            if answering is None or self.headers["X-ZAP-API-Key"] != stub.key:
                 self.close_connection = True
                 return
-            status, body = stub.sign_in.post(self.path, form)
+            status, body = answering.post(self.path, form)
             payload = (body if isinstance(body, str) else json.dumps(body)).encode()
             self.send_response(status)
             self.send_header("Content-Length", str(len(payload)))

@@ -94,6 +94,9 @@ class Settings(_EnvironmentSettings):
     worker_retry_backoff_max_seconds: int = Field(default=120, ge=1)
     worker_result_ttl_seconds: int = Field(default=3_600, ge=60)
 
+    # Scans. The browser of ZAP may submit forms, and no option of ZAP prevents it.
+    scan_client_spider_enabled: bool = False
+
     # Logging and documentation. The defaults depend on APP_ENV.
     log_level: LogLevel = "INFO"
     log_format: LogFormat = "json"

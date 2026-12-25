@@ -2,12 +2,19 @@ from datetime import datetime
 from typing import Annotated, ClassVar
 from uuid import UUID
 
-from pydantic import ConfigDict, Field, StringConstraints
+from pydantic import AwareDatetime, ConfigDict, Field, StringConstraints
 
 from app.core.responses import ApiModel, Patch, Record
 from app.integrations.zap.enums import ZapCapabilityName
 from app.modules.scans.configuration import EffectiveConfiguration, ScanScope, ScanSettings
-from app.modules.scans.enums import ScanPreset, ScanStatus, ScanType
+from app.modules.scans.enums import (
+    ScanError,
+    ScanPreset,
+    ScanStatus,
+    ScanStep,
+    ScanType,
+    ScanWarning,
+)
 
 Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=120)]
 
@@ -52,6 +59,11 @@ class ValidateIn(ApiModel):
     scope: ScanScope = Field(description="Approved: backend-next has just checked it.")
 
 
+class StartIn(ApiModel):
+    scope: ScanScope = Field(description="As it is now: it must be the validated one.")
+    authorized_until: AwareDatetime = Field(description="The end of the engagement.")
+
+
 class ScansQuery(ApiModel):
     # The target comes in the same query.
     model_config = ConfigDict(extra="ignore")
@@ -64,6 +76,32 @@ class ScansQuery(ApiModel):
     archived: bool = False
 
 
+class ScanAlertCounts(Record):
+    high: int = 0
+    medium: int = 0
+    low: int = 0
+    informational: int = 0
+
+
+class ScanSummary(Record):
+    """Counts of ZAP while the scan runs, then of what is stored."""
+
+    resources: int | None = Field(
+        default=None, description="Different addresses kept. Null until the end."
+    )
+    messages: int | None = Field(default=None, description="Requests made through ZAP.")
+    alerts: ScanAlertCounts | None = Field(
+        default=None, description="By severity. Null: nothing was analysed."
+    )
+    pending_analysis: int | None = Field(
+        default=None, description="Messages that ZAP has not analysed. Null: unknown."
+    )
+    partial: bool = Field(
+        default=True, description="False: every step ended. It does not prove a full coverage."
+    )
+    warnings: list[ScanWarning] = Field(default_factory=list[ScanWarning])
+
+
 class ScanListItemOut(Record):
     id: UUID
     project_id: UUID
@@ -74,6 +112,16 @@ class ScanListItemOut(Record):
     status: ScanStatus
     policy_id: UUID | None
     auth_profile_id: UUID | None
+    step: ScanStep | None = Field(description="Null when the scan does not run.")
+    progress: int | None = Field(
+        description="Of the step, in percent, as ZAP estimates it. Null: unknown."
+    )
+    error: ScanError | None = Field(description="Why it failed, or did not end in time.")
+    summary: ScanSummary | None = Field(description="Null until it runs.")
+    queued_at: datetime | None
+    started_at: datetime | None
+    finished_at: datetime | None
+    duration_seconds: int | None = Field(description="So far, for a running scan.")
     validated_at: datetime | None
     archived_at: datetime | None
     created_by: UUID | None
@@ -88,6 +136,8 @@ class ScanOut(ScanListItemOut):
     )
     configuration_hash: str | None = Field(description="SHA-256 of the effective configuration.")
     validated_by: UUID | None
+    started_by: UUID | None
+    cancel_requested_at: datetime | None
     updated_by: UUID | None
 
 
@@ -127,7 +177,7 @@ class ScanLimitOut(ApiModel):
 
 class ScanEngineOut(ApiModel):
     engine: ZapCapabilityName
-    available: bool = Field(description="In ZAP, says its last check.")
+    available: bool = Field(description="In ZAP, says its last check, and allowed here.")
 
 
 class ScanOptionsOut(ApiModel):

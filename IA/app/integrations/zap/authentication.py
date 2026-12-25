@@ -18,11 +18,9 @@ from urllib.parse import urlencode, urlsplit
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
-from app.integrations.zap.client import ZapClient, ZapError
-from app.integrations.zap.enums import ZapCheckStatus
+from app.integrations.zap.client import ZapClient
+from app.integrations.zap.session import CONTEXT_PREFIX, ZapSession, inside, unreadable
 
-CONTEXT_PREFIX = "vunlera-auth-"
-_DEFAULT_CONTEXT = "Default Context"
 _ZEST = "Mozilla Zest"
 _SCRIPT_TYPE = "authentication"
 _PAGE = 5
@@ -56,53 +54,13 @@ class Exchange(BaseModel):
         return found[1] if found else None
 
 
-def _unreadable() -> ZapError:
-    return ZapError(ZapCheckStatus.UNKNOWN_ERROR, "ZAP gave an unexpected answer.")
-
-
-class ZapAuthentication:
+class ZapAuthentication(ZapSession):
     """One context, for one sign-in. Starts and ends with a new ZAP session."""
 
     def __init__(self, zap: ZapClient, name: str, timeout_seconds: float) -> None:
-        self._zap = zap
-        self._name = f"{CONTEXT_PREFIX}{name}"
-        self._timeout = timeout_seconds
+        super().__init__(zap, timeout_seconds)
+        self._name = f"{CONTEXT_PREFIX}auth-{name}"
         self._context = self._user = ""
-
-    async def _call(self, kind: str, component: str, name: str, /, **params: str) -> dict[str, Any]:
-        path = f"/JSON/{component}/{kind}/{name}/"
-        body = await self._zap.post(path, params, self._timeout)
-        try:
-            content: Any = json.loads(body)
-        except ValueError:
-            raise _unreadable() from None
-        if not isinstance(content, dict):
-            raise _unreadable()
-        return cast("dict[str, Any]", content)
-
-    async def _action(self, component: str, name: str, /, **params: str) -> dict[str, Any]:
-        return await self._call("action", component, name, **params)
-
-    async def _view(self, component: str, name: str, /, **params: str) -> dict[str, Any]:
-        return await self._call("view", component, name, **params)
-
-    # The ZAP session
-
-    async def holds_foreign_work(self) -> bool:
-        """True when a new session would erase what somebody else did in this ZAP."""
-        contexts = (await self._view("context", "contextList")).get("contextList")
-        if not isinstance(contexts, list):
-            raise _unreadable()
-        names = {str(name) for name in cast("list[Any]", contexts)}
-        ours = {name for name in names if name.startswith(CONTEXT_PREFIX)}
-        if names - ours - {_DEFAULT_CONTEXT}:
-            return True
-        # Those of a test that was interrupted.
-        return not ours and await self.count_exchanges() > 0
-
-    async def reset(self) -> None:
-        """Forgets the contexts, the users, the history and the session tokens."""
-        await self._action("core", "newSession", name="", overwrite="true")
 
     # Exchanges
 
@@ -111,16 +69,16 @@ class ZapAuthentication:
         try:
             return Exchange.model_validate(content)
         except ValidationError:
-            raise _unreadable() from None
+            raise unreadable() from None
 
     async def request(self, url: str, cookie: str | None = None) -> Exchange:
         """Requests a page outside any context, without following a redirection."""
         if cookie is None:
-            answer = await self._action("core", "accessUrl", url=url, followRedirects="false")
+            answer = await self.action("core", "accessUrl", url=url, followRedirects="false")
             found = answer.get("accessUrl")
         else:
             lines = [f"GET {url} HTTP/1.1", f"Host: {urlsplit(url).netloc}", f"Cookie: {cookie}"]
-            answer = await self._action(
+            answer = await self.action(
                 "core",
                 "sendRequest",
                 request="\r\n".join([*lines, "", ""]),
@@ -129,19 +87,11 @@ class ZapAuthentication:
             found = answer.get("sendRequest")
         return self._exchange(cast("list[Any]", found)[0] if isinstance(found, list) else None)
 
-    async def count_exchanges(self) -> int:
-        try:
-            return int(
-                (await self._view("core", "numberOfMessages", baseurl=""))["numberOfMessages"]
-            )
-        except (KeyError, ValueError):
-            raise _unreadable() from None
-
     async def exchanges(self, after: int) -> AsyncIterator[Exchange]:
         """What ZAP really sent, in order. A blocked request is not in there."""
         start = after + 1
         while True:
-            page = await self._view(
+            page = await self.view(
                 "core", "messages", baseurl="", start=str(start), count=str(_PAGE)
             )
             messages: list[Any] = page.get("messages") or []
@@ -162,23 +112,23 @@ class ZapAuthentication:
         session: tuple[str, Params],
         proof: tuple[str, str],
     ) -> None:
-        created = await self._action("context", "newContext", contextName=self._name)
+        created = await self.action("context", "newContext", contextName=self._name)
         self._context = str(created.get("contextId", ""))
         for origin in origins:
-            await self._action(
+            await self.action(
                 "context",
                 "includeInContext",
                 contextName=self._name,
-                regex=rf"\Q{origin}\E([/?#].*)?",
+                regex=inside(origin),
             )
-        await self._action(
+        await self.action(
             "sessionManagement",
             "setSessionManagementMethod",
             contextId=self._context,
             methodName=session[0],
             methodConfigParams=urlencode(session[1]),
         )
-        await self._action(
+        await self.action(
             "authentication",
             "setAuthenticationMethod",
             contextId=self._context,
@@ -186,7 +136,7 @@ class ZapAuthentication:
             authMethodConfigParams=urlencode(method[1]),
         )
         url, text = proof
-        await self._action(
+        await self.action(
             "authentication",
             "setLoggedInIndicator",
             contextId=self._context,
@@ -194,11 +144,11 @@ class ZapAuthentication:
         )
         # After the method, which resets it.
         await self._poll_at(url)
-        user = await self._action("users", "newUser", contextId=self._context, name=self._name)
+        user = await self.action("users", "newUser", contextId=self._context, name=self._name)
         self._user = str(user.get("userId", ""))
 
     async def _poll_at(self, url: str) -> None:
-        await self._action(
+        await self.action(
             "context",
             "setContextCheckingStrategy",
             contextName=self._name,
@@ -211,7 +161,7 @@ class ZapAuthentication:
         )
 
     async def _as_user(self, name: str, /, **params: str) -> dict[str, Any]:
-        return await self._action(
+        return await self.action(
             "users", name, contextId=self._context, userId=self._user, **params
         )
 
@@ -246,7 +196,7 @@ class ZapAuthentication:
 
     async def generated_script(self) -> str | None:
         """The name of the script that replaced the AI method: it does once it succeeds."""
-        answer = await self._view(
+        answer = await self.view(
             "authentication", "getAuthenticationMethod", contextId=self._context
         )
         method = answer.get("method")
@@ -256,7 +206,7 @@ class ZapAuthentication:
 
     async def ai_answered(self) -> bool:
         """False: ZAP has no model, or could not reach it."""
-        answer = await self._view("stats", "allSitesStats", keyPrefix="stats.auth.ai")
+        answer = await self.view("stats", "allSitesStats", keyPrefix="stats.auth.ai")
         return "stats.auth.ai." in json.dumps(answer)
 
     async def download_script(self, name: str) -> str:
@@ -274,8 +224,8 @@ class ZapAuthentication:
         try:
             path = str(json.loads(body)["Uploaded"])
         except (ValueError, KeyError, TypeError):
-            raise _unreadable() from None
-        await self._action(
+            raise unreadable() from None
+        await self.action(
             "script",
             "load",
             scriptName=name,
@@ -285,4 +235,4 @@ class ZapAuthentication:
         )
 
     async def remove_script(self, name: str) -> None:
-        await self._action("script", "remove", scriptName=name)
+        await self.action("script", "remove", scriptName=name)

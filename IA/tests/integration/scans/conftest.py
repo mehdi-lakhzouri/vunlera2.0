@@ -1,16 +1,25 @@
 import json
 from collections.abc import AsyncIterator, Awaitable, Callable
+from datetime import UTC, datetime, timedelta
 from typing import Any
 from uuid import UUID, uuid4
 
 import asyncpg
 import httpx
 import pytest
+from fastapi import FastAPI
 
+from app.core.config import Settings
+from app.core.credentials import CredentialCipher
+from app.integrations.zap import instance
 from app.integrations.zap.policies.discovery import add_ons_hash
+from app.modules.scans import execution_router, runner, stages
 from tests.support.environment import RUNTIME_URL
 from tests.support.processes import ROOT, run
+from tests.support.scan_stub import APP as LAB
+from tests.support.scan_stub import ScanStub
 from tests.support.tokens import bearer, service_token
+from tests.support.zap_stub import ZapStub, zap_stub
 
 ACTOR = str(uuid4())
 APP = "https://shop.example.com"
@@ -24,6 +33,7 @@ SCOPE = {
     "includePaths": ["/"],
     "excludePaths": ["/admin"],
 }
+LAB_SCOPE = SCOPE | {"baseUrl": LAB, "allowedOrigins": [LAB]}
 PASSIVE_RULE, ACTIVE_RULE = 10038, 40012
 # Nothing may show it.
 CIPHERTEXT = "encrypted-credentials"
@@ -161,6 +171,72 @@ def profile(db: asyncpg.Connection, place: dict[str, str]) -> Callable[..., Awai
         )
 
     return add
+
+
+# A scan that runs
+
+
+@pytest.fixture
+def lab() -> ScanStub:
+    return ScanStub()
+
+
+@pytest.fixture
+async def zap(
+    db: asyncpg.Connection, settings: Settings, lab: ScanStub, monkeypatch: pytest.MonkeyPatch
+) -> AsyncIterator[ZapStub]:
+    """ZAP answers, and the scans do not wait between two questions."""
+    monkeypatch.setattr(stages, "POLL_SECONDS", 0.01)
+    monkeypatch.setattr(instance, "_POLL_SECONDS", 0.01)
+    with zap_stub() as running:
+        running.scan = lab
+        cipher = CredentialCipher(settings.credential_encryption_key)
+        await db.execute(
+            "UPDATE zap_settings SET base_url = $1, credential_ciphertext = $2",
+            running.url,
+            cipher.encrypt(running.secret),
+        )
+        yield running
+
+
+@pytest.fixture
+def queue(monkeypatch: pytest.MonkeyPatch) -> list[UUID]:
+    """What would go to the worker."""
+    queued: list[UUID] = []
+    monkeypatch.setattr(execution_router, "_enqueue", queued.append)
+    return queued
+
+
+@pytest.fixture
+def ready(data: Data) -> Callable[..., Awaitable[str]]:
+    async def add(**choices: Any) -> str:
+        options = {name: choices.pop(name) for name in ("project", "target") if name in choices}
+        scan = await data("POST", "", scan_body(**choices), **options)
+        await data("POST", f"/{scan['id']}/validate", {"scope": LAB_SCOPE}, **options)
+        return scan["id"]
+
+    return add
+
+
+@pytest.fixture
+def run_scan(
+    zap: ZapStub, data: Data, queue: list[UUID], ready: Callable[..., Awaitable[str]], app: FastAPI
+) -> Data:
+    """Starts a scan, runs it as the worker would, and returns how it ended."""
+
+    async def execute(**choices: Any) -> dict[str, Any]:
+        scan = await ready(**choices)
+        started = await data("POST", f"/{scan}/start", start_body())
+        assert started["status"] == "QUEUED"
+        await runner.run_scan(app.state.resources, queue.pop())
+        return await data("GET", f"/{scan}")
+
+    return execute
+
+
+def start_body(hours: float = 1, **changes: Any) -> dict[str, Any]:
+    until = datetime.now(UTC) + timedelta(hours=hours)
+    return {"scope": LAB_SCOPE, "authorizedUntil": until.isoformat()} | changes
 
 
 def scan_body(**changes: Any) -> dict[str, Any]:
