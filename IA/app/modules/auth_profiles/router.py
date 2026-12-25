@@ -13,11 +13,11 @@ from sqlalchemy import delete, func, select
 
 from app.core.credentials import CipherDep
 from app.core.database import SessionDep, save
-from app.core.exceptions import AppError, ErrorCode, conflict, invalid, not_found
+from app.core.exceptions import AppError, ErrorCode, conflict, not_found
 from app.core.logging import get_logger
 from app.core.resources import ResourcesDep
-from app.core.responses import ApiResponse, success
-from app.core.security import CallerDep
+from app.core.responses import ApiResponse, CountOut, success
+from app.core.security import CallerDep, ProjectDep
 from app.integrations.zap.tables import ZapSettings
 from app.modules.auth_profiles import service
 from app.modules.auth_profiles.enums import AuthTestReason, AuthTestStatus
@@ -32,7 +32,6 @@ from app.modules.auth_profiles.schemas import (
     AuthScriptOut,
     AuthTestOut,
     AuthTestPageOut,
-    CountOut,
     CredentialsIn,
     DuplicateIn,
     ProfilesQuery,
@@ -47,15 +46,6 @@ logger = get_logger(__name__)
 router = APIRouter(prefix="/auth-profiles", tags=["Authentication profiles"])
 
 _DUPLICATE = "Another profile of this target already has this name."
-
-
-def _project(caller: CallerDep) -> UUID:
-    if caller.project_id is None:
-        raise invalid("projectId", "is missing from the service token")
-    return caller.project_id
-
-
-ProjectDep = Annotated[UUID, Depends(_project)]
 
 
 def _place(

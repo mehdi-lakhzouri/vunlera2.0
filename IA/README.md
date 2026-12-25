@@ -420,6 +420,45 @@ AUTH_LAB_ZAP_URL=http://127.0.0.1:8080 AUTH_LAB_ZAP_KEY=... \
 
 Checked with ZAP 2.17.1, `authhelper` 0.45.0 and `llm` 0.3.0. NTLM was not.
 
+## Scans
+
+`ai.scans` holds the scans of the targets: what was chosen, and once validated what would
+run. **Nothing here starts a scan or calls ZAP**: the checks use what the last connection
+check and synchronizations stored.
+
+| Type        | Spiders           | Passive scan | Active scan | Can be validated |
+| ----------- | ----------------- | ------------ | ----------- | ---------------- |
+| `DISCOVERY` | HTML and browser  | No           | No          | Yes              |
+| `BASELINE`  | HTML and browser  | Yes          | No          | Yes              |
+| `ACTIVE`    | HTML              | No           | Yes         | Not yet          |
+| `FULL`      | HTML and browser  | Yes          | Yes         | Not yet          |
+
+`ACTIVE` and `FULL` need a policy of the catalog and stay drafts until the safeguards of
+active scans exist.
+
+| Preset     | What it does                                                                |
+| ---------- | --------------------------------------------------------------------------- |
+| `FAST`     | Traditional spider only, 2 minutes, depth 2                                 |
+| `BALANCED` | Traditional and client spiders, 5 minutes each, depth 5                     |
+| `CUSTOM`   | `BALANCED`, except what `customization` changes                             |
+
+- **One source.** Presets, limits and types are in `app/modules/scans/configuration.py`.
+  `GET /scans/options` gives them to the clients, which must not copy them.
+- **Effective configuration** = preset, then customization, then safeguards: in scope only,
+  browser requests out of the scope blocked (`STRICT`), no form sent by the traditional
+  spider, logout links avoided. No request can hold a safeguard. A browser spider may still
+  submit a form.
+- **Validation** stores that configuration as JSONB with its SHA-256. It names the
+  policy and the authentication profile, never their credentials. Later changes of a
+  preset, a policy or a profile do not change it.
+- **Refused at validation**: ZAP not connected, a missing add-on, a rule that is not a
+  passive rule of the catalog, a disabled profile or one without credentials.
+- `max_wait_minutes` is a limit of Vunlera, not a setting of ZAP. The browser is always
+  `firefox-headless`; ZAP cannot tell whether it is installed.
+- In ZAP the settings of the passive scan and of the AJAX spider, and some of the client
+  spider, belong to the whole instance: an execution must run one scan at a time and put
+  them back.
+
 ## Service authentication
 
 backend-next checks the user, the role and the project, then calls this API with
