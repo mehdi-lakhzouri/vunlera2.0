@@ -53,6 +53,46 @@ it("checks a customization against the limits of the API", () => {
   ).toContain("Keep at least one spider")
 })
 
+it("asks what to attack with, and who signs in", () => {
+  expect(mistakes({ ...start, type: "ACTIVE" })).toEqual([
+    "policyId: Choose a policy: it says what the attack tries.",
+  ])
+  expect(mistakes({ ...start, access: "SIGNED_IN" })).toEqual([
+    "authProfileId: Choose the profile that signs in.",
+  ])
+  const { traditionalSpider, activeScan } = start.settings
+  const attack = {
+    ...custom({
+      traditionalSpider: { ...traditionalSpider, enabled: false },
+      activeScan: { ...activeScan, inputs: [], threadCount: 21 },
+    }),
+    type: "ACTIVE" as const,
+    policyId: "z1",
+  }
+  // The client spider is on, and an active scan does not run it.
+  expect(mistakes(attack)).toEqual([
+    "settings.traditionalSpider.enabled: Keep this spider: without it, there is nothing to attack.",
+    "settings.activeScan.inputs: Choose at least one place to attack.",
+    "settings.activeScan.threadCount: From 1 attack to 20 attacks.",
+  ])
+  expect(mistakes({ ...attack, type: "BASELINE" })).toEqual([])
+})
+
+it("sends a policy and a profile only when they serve", () => {
+  const chosen = { ...start, policyId: "z1", authProfileId: "a1" }
+  expect(toScanBody(chosen, options)).toMatchObject({
+    policyId: null,
+    authProfileId: null,
+  })
+  expect(
+    toScanBody({ ...chosen, type: "FULL", access: "SIGNED_IN" }, options),
+  ).toMatchObject({
+    name: expect.stringMatching(/^Full scan, /) as string,
+    policyId: "z1",
+    authProfileId: "a1",
+  })
+})
+
 it("names a scan that has no name, and customizes only when asked", () => {
   expect(toScanBody(start, options)).toMatchObject({
     name: expect.stringMatching(/^Baseline scan, /) as string,
@@ -72,14 +112,27 @@ it("copies the settings of a former scan, neither its name nor its type if it ca
     ...completed,
     type: "ACTIVE" as const,
     preset: "CUSTOM" as const,
+    policyId: "z1",
+    authProfileId: "a1",
     customization: settings,
   }
   expect(toScanValues(options, { scan: former, copied: true })).toMatchObject({
     name: "",
-    type: "BASELINE",
+    type: "ACTIVE",
+    policyId: "z1",
+    access: "SIGNED_IN",
+    authProfileId: "a1",
     preset: "CUSTOM",
     settings,
     authorised: false,
   })
+  const withoutAttack = {
+    ...options,
+    types: options.types.map((option) => ({
+      ...option,
+      canBeValidated: option.type !== "ACTIVE",
+    })),
+  }
+  expect(toScanValues(withoutAttack, { scan: former }).type).toBe("BASELINE")
   expect(toScanValues(options, { scan: former }).name).toBe("Nightly")
 })

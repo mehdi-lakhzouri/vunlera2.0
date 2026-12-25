@@ -1,10 +1,11 @@
 import type {
-  PassiveRule,
   ScanLimit,
   ScanSettings,
   ScanSettingsInput,
   ScanType,
 } from "@/lib/api/models"
+import { attackChanges } from "@/lib/scan-attack"
+import { humanize } from "@/lib/utils"
 
 /*
  * What each parameter of a scan is called and means. Their values, their limits
@@ -12,7 +13,11 @@ import type {
  */
 
 /** The parts of the settings that this platform runs. */
-export type SettingSection = "traditionalSpider" | "clientSpider" | "passiveScan"
+export type SettingSection =
+  "traditionalSpider" | "clientSpider" | "passiveScan" | "activeScan"
+
+/** Settings, or an effective configuration. Null: not part of this scan. */
+export type SectionValues = { [Section in SettingSection]?: object | null }
 
 export interface SettingInfo {
   section: SettingSection
@@ -24,17 +29,26 @@ export interface SettingInfo {
   unit: string
   /** How many of the API's units make one of these. */
   scale: number
+  /** What it says without a value, for one that may have none. */
+  none?: string
 }
 
-type Row = readonly [key: string, label: string, unit: string, info: string]
+type Row = readonly [
+  key: string,
+  label: string,
+  unit: string,
+  info: string,
+  none?: string,
+]
 
 const inSection = (section: SettingSection, rows: readonly Row[]) =>
-  rows.map(([key, label, unit, info]): SettingInfo => ({
+  rows.map(([key, label, unit, info, none]): SettingInfo => ({
     section,
     key,
     label,
     unit,
     info,
+    none,
     scale: key.endsWith("Bytes") ? 1024 : 1,
   }))
 
@@ -93,6 +107,39 @@ export const SETTINGS: readonly SettingInfo[] = [
       "How long the analysis may continue once the exploration has ended.",
     ],
   ]),
+  ...inSection("activeScan", [
+    [
+      "maxDurationMinutes",
+      "Time limit",
+      "min",
+      "The attack stops after this time, even if rules are left.",
+    ],
+    [
+      "maxRuleDurationMinutes",
+      "Time for one rule",
+      "min",
+      "ZAP goes on to the next rule after this time. It keeps a slow rule from taking all of it.",
+    ],
+    [
+      "threadCount",
+      "Parallel attacks",
+      "attacks",
+      "How many attacks it runs at once. More is faster, and heavier for the application.",
+    ],
+    [
+      "maxAlertsPerRule",
+      "Alerts per rule",
+      "alerts",
+      "ZAP skips the rest of a rule after this many alerts: the same weakness is often everywhere.",
+    ],
+    [
+      "requestsPerSecond",
+      "Requests per second",
+      "per s",
+      "A ceiling for an application that is easily slowed down. The attack takes longer.",
+      "No limit",
+    ],
+  ]),
 ]
 
 export const settingsOf = (section: SettingSection) =>
@@ -103,7 +150,7 @@ export const settingPath = ({ section, key }: SettingInfo) => `${section}.${key}
 
 /** The value of a parameter. Undefined: the section is not part of this scan. */
 export function settingValue(
-  settings: { [Section in SettingSection]?: object | null },
+  settings: SectionValues,
   { section, key }: SettingInfo,
 ): number | undefined {
   const values = settings[section] as Record<string, unknown> | null | undefined
@@ -118,6 +165,7 @@ const ONE: Record<string, string> = {
   requests: "request",
   windows: "window",
   alerts: "alert",
+  attacks: "attack",
 }
 
 /** "5 min", "512 KB", "1 window". */
@@ -126,28 +174,68 @@ export function formatSetting({ unit, scale }: SettingInfo, value: number): stri
   return `${NUMBER.format(shown)} ${shown === 1 ? (ONE[unit] ?? unit) : unit}`
 }
 
+/** What a parameter says. Undefined: the section is not part of this scan. */
+export function settingText(
+  settings: SectionValues,
+  setting: SettingInfo,
+): string | undefined {
+  const value = settingValue(settings, setting)
+  if (value !== undefined) return formatSetting(setting, value)
+  return settings[setting.section] ? setting.none : undefined
+}
+
 /** Undefined while the options load: the field then has no bounds to show. */
 export function limitOf(limits: readonly ScanLimit[], setting: SettingInfo) {
   const path = settingPath(setting)
   return limits.find(({ field }) => field === path)
 }
 
-/** Only discovery leaves the pages alone. */
-export const analyses = (type: ScanType): boolean => type !== "DISCOVERY"
+const SPIDERS = ["traditionalSpider", "clientSpider"] as const
 
-export const sectionsOf = (type: ScanType): SettingSection[] => [
-  "traditionalSpider",
-  "clientSpider",
-  ...(analyses(type) ? (["passiveScan"] as const) : []),
-]
+/** What each type of scan does: the API refuses the settings of the other parts. */
+const SECTIONS: Record<ScanType, readonly SettingSection[]> = {
+  DISCOVERY: SPIDERS,
+  BASELINE: [...SPIDERS, "passiveScan"],
+  ACTIVE: ["traditionalSpider", "activeScan"],
+  FULL: [...SPIDERS, "passiveScan", "activeScan"],
+}
 
-const sameRules = (a: readonly PassiveRule[], b: readonly PassiveRule[]) =>
-  a.length === b.length &&
-  a.every(({ pluginId, alertThreshold }) =>
-    b.some(
-      (rule) => rule.pluginId === pluginId && rule.alertThreshold === alertThreshold,
-    ),
-  )
+export const sectionsOf = (type: ScanType) => SECTIONS[type]
+
+const having = (section: SettingSection) => (type: ScanType) =>
+  SECTIONS[type].includes(section)
+
+export const analyses = having("passiveScan")
+export const attacks = having("activeScan")
+export const usesBrowser = having("clientSpider")
+export const reportsAlerts = (type: ScanType) => analyses(type) || attacks(type)
+
+type Whole = Pick<ScanSettings, SettingSection>
+type Part = {
+  [Section in SettingSection]: Section extends "traditionalSpider"
+    ? Whole[Section]
+    : Whole[Section] | null
+}
+
+/** The settings of the parts that a type of scan runs: the others are null. */
+export function partsOf(settings: Whole, type: ScanType): Part {
+  const { traditionalSpider, clientSpider, passiveScan, activeScan } = settings
+  return {
+    traditionalSpider,
+    clientSpider: usesBrowser(type) ? clientSpider : null,
+    passiveScan: analyses(type) ? passiveScan : null,
+    activeScan: attacks(type) ? activeScan : null,
+  }
+}
+
+const asText = (value: unknown) =>
+  JSON.stringify(value instanceof Object ? Object.entries(value).sort() : value)
+
+/** The order of a list says nothing: the API has its own. */
+const same = (a: unknown, b: unknown): boolean =>
+  Array.isArray(a) && Array.isArray(b)
+    ? a.map(asText).sort().join() === b.map(asText).sort().join()
+    : a === b
 
 /**
  * What differs from the preset that a customization starts from: the API keeps
@@ -162,10 +250,8 @@ export function customizationOf(
   for (const section of sectionsOf(type)) {
     const values = settings[section] as Record<string, unknown>
     const former = start[section] as Record<string, unknown>
-    const differences = Object.entries(values).filter(([key, value]) =>
-      key === "rules"
-        ? !sameRules(value as PassiveRule[], former[key] as PassiveRule[])
-        : value !== former[key],
+    const differences = Object.entries(values).filter(
+      ([key, value]) => !same(value, former[key]),
     )
     if (differences.length > 0) changed[section] = Object.fromEntries(differences)
   }
@@ -183,19 +269,16 @@ const SECTION_LABELS: Record<SettingSection, string> = {
   traditionalSpider: "Traditional spider",
   clientSpider: "Client spider",
   passiveScan: "Passive analysis",
+  activeScan: "Attack",
 }
 
 const onOrOff = (enabled: boolean) => (enabled ? "On" : "Off")
-const lower = (value: string) => value.charAt(0) + value.slice(1).toLowerCase()
 
 /** The same differences, for a person. */
-export function changesOf(
-  settings: { [Section in SettingSection]: object | null },
-  start: ScanSettings,
-): SettingChange[] {
+export function changesOf(settings: Part, start: ScanSettings): SettingChange[] {
   const changes: SettingChange[] = []
-  for (const section of ["traditionalSpider", "clientSpider"] as const) {
-    const values = settings[section] as { enabled: boolean } | null
+  for (const section of SPIDERS) {
+    const values = settings[section]
     if (!values || values.enabled === start[section].enabled) continue
     changes.push({
       label: SECTION_LABELS[section],
@@ -203,44 +286,45 @@ export function changesOf(
       to: onOrOff(values.enabled),
     })
   }
-  const passive = settings.passiveScan as ScanSettings["passiveScan"] | null
+  const { passiveScan: passive, activeScan: attack } = settings
   if (passive && passive.alertThreshold !== start.passiveScan.alertThreshold) {
     changes.push({
       label: `${SECTION_LABELS.passiveScan}, sensitivity`,
-      from: lower(start.passiveScan.alertThreshold),
-      to: lower(passive.alertThreshold),
+      from: humanize(start.passiveScan.alertThreshold),
+      to: humanize(passive.alertThreshold),
     })
   }
   for (const setting of SETTINGS) {
     const { section, label } = setting
     const spider = settings[section] as { enabled?: boolean } | null
     if (spider?.enabled === false) continue
-    const from = settingValue(start, setting)
-    const to = settingValue(settings, setting)
-    if (from === undefined || to === undefined || from === to) continue
+    const from = settingText(start, setting)
+    const to = settingText(settings, setting)
+    if (!from || !to || from === to) continue
     changes.push({
       label: `${SECTION_LABELS[section]}, ${label.toLowerCase()}`,
-      from: formatSetting(setting, from),
-      to: formatSetting(setting, to),
+      from,
+      to,
     })
   }
-  if (passive && !sameRules(passive.rules, start.passiveScan.rules)) {
-    const { length } = passive.rules
+  if (passive && !same(passive.rules, start.passiveScan.rules)) {
     changes.push({
       label: "Rules with their own sensitivity",
       from: String(start.passiveScan.rules.length || "None"),
-      to: String(length || "None"),
+      to: String(passive.rules.length || "None"),
     })
   }
+  if (attack) changes.push(...attackChanges(attack, start.activeScan))
   return changes
 }
 
 /** Minutes that the steps may take together. ZAP often needs less. */
-export const longestMinutes = (settings: {
-  [Section in SettingSection]: object | null
-}): number =>
-  SETTINGS.filter(({ key }) => /Duration|Wait/.test(key)).reduce((total, setting) => {
-    const section = settings[setting.section] as { enabled?: boolean } | null
+export const longestMinutes = (settings: SectionValues): number =>
+  SETTINGS.filter(({ key }) =>
+    ["maxDurationMinutes", "maxWaitMinutes"].includes(key),
+  ).reduce((total, setting) => {
+    const section = settings[setting.section] as
+      { enabled?: boolean } | null | undefined
     if (!section || section.enabled === false) return total
     return total + (settingValue(settings, setting) ?? 0)
   }, 0)

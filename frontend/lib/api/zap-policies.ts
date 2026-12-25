@@ -12,12 +12,16 @@ import { keys, useApiMutation } from "./query";
 /** Under `keys.zap`: another ZAP is another catalog. */
 export const zapPolicies = [...keys.zap, "policies"] as const;
 
-export const useZapPolicies = (query: QueryOf<"ZapPoliciesController_list_v1">) =>
+export const useZapPolicies = (
+  query: QueryOf<"ZapPoliciesController_list_v1">,
+  enabled = true,
+) =>
   useQuery({
     queryKey: [...zapPolicies, "list", query],
     queryFn: ({ signal }) =>
       call(() => http.GET("/api/v1/zap/policies", { params: { query }, signal })),
     placeholderData: keepPreviousData,
+    enabled,
   });
 
 export const useZapPolicyStats = () =>

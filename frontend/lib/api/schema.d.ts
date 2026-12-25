@@ -1914,6 +1914,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/projects/{projectId}/targets/{targetId}/scans/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Keep the report of a scan that ran in another ZAP.
+         * @description It becomes a COMPLETED scan with the alerts that are inside the approved scope.
+         */
+        post: operations["ScansController_import_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/projects/{projectId}/targets/{targetId}/scans/{id}": {
         parameters: {
             query?: never;
@@ -3749,7 +3769,7 @@ export interface components {
             pagination?: components["schemas"]["PaginationMeta"];
         };
         /** @enum {string} */
-        AuditAction: "LOGIN_SUCCESS" | "LOGIN_FAILED" | "ACCOUNT_LOCKED" | "LOGOUT" | "SESSION_REVOKED" | "SESSION_TERMINATED" | "REAUTHENTICATED" | "REAUTHENTICATION_FAILED" | "ACCESS_DENIED" | "MFA_ENABLED" | "MFA_DISABLED" | "MFA_FAILED" | "MFA_RESET" | "MFA_BACKUP_CODES_REGENERATED" | "PASSKEY_ADDED" | "PASSKEY_REMOVED" | "EMAIL_VERIFIED" | "EMAIL_CHANGE_REQUESTED" | "EMAIL_CHANGED" | "PASSWORD_CHANGED" | "PASSWORD_RESET_REQUESTED" | "PASSWORD_RESET" | "ACCOUNT_CREATED" | "ACCOUNT_UPDATED" | "ACCOUNT_SUSPENDED" | "ACCOUNT_REACTIVATED" | "ACCOUNT_DELETED" | "ACCOUNT_RESTORED" | "ACCOUNT_PERMANENTLY_DELETED" | "ROLE_CHANGED" | "SECURITY_POLICY_UPDATED" | "INVITATION_CREATED" | "INVITATION_RESENT" | "INVITATION_REVOKED" | "INVITATION_ACCEPTED" | "INVITATION_REFUSED" | "INVITATION_DELIVERY_FAILED" | "PROJECT_CREATED" | "PROJECT_UPDATED" | "PROJECT_OWNER_CHANGED" | "PROJECT_ARCHIVED" | "PROJECT_UNARCHIVED" | "PROJECT_DELETED" | "PROJECT_RESTORED" | "PROJECT_PERMANENTLY_DELETED" | "PROJECT_MEMBER_ADDED" | "PROJECT_MEMBER_ROLE_CHANGED" | "PROJECT_MEMBER_REMOVED" | "TARGET_CREATED" | "TARGET_UPDATED" | "TARGET_SCOPE_APPROVED" | "TARGET_ARCHIVED" | "TARGET_UNARCHIVED" | "TARGET_DELETED" | "TARGET_RESTORED" | "TARGET_PERMANENTLY_DELETED" | "AI_PROVIDER_CREATED" | "AI_PROVIDER_UPDATED" | "AI_PROVIDER_TESTED" | "AI_MODEL_CREATED" | "AI_MODEL_UPDATED" | "AI_PROFILE_UPDATED" | "AI_POLICY_UPDATED" | "ZAP_SETTINGS_UPDATED" | "ZAP_API_KEY_REPLACED" | "ZAP_ENABLED" | "ZAP_DISABLED" | "ZAP_CONNECTION_TESTED" | "ZAP_RULES_SYNCED" | "ZAP_POLICIES_SYNCED" | "AUTH_PROFILE_CREATED" | "AUTH_PROFILE_DUPLICATED" | "AUTH_PROFILE_UPDATED" | "AUTH_PROFILE_CREDENTIALS_REPLACED" | "AUTH_PROFILE_ENABLED" | "AUTH_PROFILE_DISABLED" | "AUTH_PROFILE_ARCHIVED" | "AUTH_PROFILE_UNARCHIVED" | "AUTH_PROFILE_DELETED" | "AUTH_PROFILE_RESTORED" | "AUTH_SCRIPT_APPROVED" | "AUTH_SCRIPT_REMOVED" | "AUTH_TEST_STARTED" | "AUTH_TEST_CANCELLED" | "SCAN_CREATED" | "SCAN_UPDATED" | "SCAN_VALIDATED" | "SCAN_ARCHIVED" | "SCAN_STARTED" | "SCAN_CANCELLED";
+        AuditAction: "LOGIN_SUCCESS" | "LOGIN_FAILED" | "ACCOUNT_LOCKED" | "LOGOUT" | "SESSION_REVOKED" | "SESSION_TERMINATED" | "REAUTHENTICATED" | "REAUTHENTICATION_FAILED" | "ACCESS_DENIED" | "MFA_ENABLED" | "MFA_DISABLED" | "MFA_FAILED" | "MFA_RESET" | "MFA_BACKUP_CODES_REGENERATED" | "PASSKEY_ADDED" | "PASSKEY_REMOVED" | "EMAIL_VERIFIED" | "EMAIL_CHANGE_REQUESTED" | "EMAIL_CHANGED" | "PASSWORD_CHANGED" | "PASSWORD_RESET_REQUESTED" | "PASSWORD_RESET" | "ACCOUNT_CREATED" | "ACCOUNT_UPDATED" | "ACCOUNT_SUSPENDED" | "ACCOUNT_REACTIVATED" | "ACCOUNT_DELETED" | "ACCOUNT_RESTORED" | "ACCOUNT_PERMANENTLY_DELETED" | "ROLE_CHANGED" | "SECURITY_POLICY_UPDATED" | "INVITATION_CREATED" | "INVITATION_RESENT" | "INVITATION_REVOKED" | "INVITATION_ACCEPTED" | "INVITATION_REFUSED" | "INVITATION_DELIVERY_FAILED" | "PROJECT_CREATED" | "PROJECT_UPDATED" | "PROJECT_OWNER_CHANGED" | "PROJECT_ARCHIVED" | "PROJECT_UNARCHIVED" | "PROJECT_DELETED" | "PROJECT_RESTORED" | "PROJECT_PERMANENTLY_DELETED" | "PROJECT_MEMBER_ADDED" | "PROJECT_MEMBER_ROLE_CHANGED" | "PROJECT_MEMBER_REMOVED" | "TARGET_CREATED" | "TARGET_UPDATED" | "TARGET_SCOPE_APPROVED" | "TARGET_ARCHIVED" | "TARGET_UNARCHIVED" | "TARGET_DELETED" | "TARGET_RESTORED" | "TARGET_PERMANENTLY_DELETED" | "AI_PROVIDER_CREATED" | "AI_PROVIDER_UPDATED" | "AI_PROVIDER_TESTED" | "AI_MODEL_CREATED" | "AI_MODEL_UPDATED" | "AI_PROFILE_UPDATED" | "AI_POLICY_UPDATED" | "ZAP_SETTINGS_UPDATED" | "ZAP_API_KEY_REPLACED" | "ZAP_ENABLED" | "ZAP_DISABLED" | "ZAP_CONNECTION_TESTED" | "ZAP_RULES_SYNCED" | "ZAP_POLICIES_SYNCED" | "AUTH_PROFILE_CREATED" | "AUTH_PROFILE_DUPLICATED" | "AUTH_PROFILE_UPDATED" | "AUTH_PROFILE_CREDENTIALS_REPLACED" | "AUTH_PROFILE_ENABLED" | "AUTH_PROFILE_DISABLED" | "AUTH_PROFILE_ARCHIVED" | "AUTH_PROFILE_UNARCHIVED" | "AUTH_PROFILE_DELETED" | "AUTH_PROFILE_RESTORED" | "AUTH_SCRIPT_APPROVED" | "AUTH_SCRIPT_REMOVED" | "AUTH_TEST_STARTED" | "AUTH_TEST_CANCELLED" | "SCAN_CREATED" | "SCAN_UPDATED" | "SCAN_VALIDATED" | "SCAN_ARCHIVED" | "SCAN_STARTED" | "SCAN_CANCELLED" | "SCAN_IMPORTED";
         /** @enum {string} */
         AuditOutcome: "SUCCESS" | "FAILURE" | "DENIED";
         /** @enum {string} */
@@ -5576,7 +5596,7 @@ export interface components {
             passiveScan: boolean;
             /** @description It needs a policy. */
             activeScan: boolean;
-            /** @description False: only a draft can be saved for now. */
+            /** @description False: ZAP lacks an engine, or a policy that it can run. */
             canBeValidated: boolean;
         };
         /** @enum {string} */
@@ -5636,11 +5656,80 @@ export interface components {
             /** @description The exceptions. */
             rules: components["schemas"]["PassiveRuleDto"][];
         };
+        /**
+         * @description Where ZAP writes its attacks. PLAIN_BODY: a body that it cannot take apart.
+         * @enum {string}
+         */
+        ScanAttackInput: "QUERY" | "POST_DATA" | "PLAIN_BODY" | "COOKIES" | "HEADERS" | "URL_PATH";
+        /**
+         * @description Bodies whose values ZAP attacks one by one.
+         * @enum {string}
+         */
+        ScanBodyFormat: "MULTIPART" | "XML" | "JSON" | "GWT" | "ODATA" | "DWR";
+        /** @enum {string} */
+        ScanParameterLocation: "ANY" | "QUERY" | "POST_DATA" | "JSON" | "COOKIE" | "HEADER" | "URL_PATH";
+        ExcludedParameterDto: {
+            /** @description Exact. */
+            name: string;
+            location: components["schemas"]["ScanParameterLocation"];
+        };
+        ActiveRuleDto: {
+            /** @description In the policy. */
+            pluginId: number;
+            /**
+             * @description How many requests it sends.
+             * @enum {string}
+             */
+            attackStrength: "LOW" | "MEDIUM" | "HIGH";
+            /**
+             * @description OFF: the rule does not run.
+             * @enum {string}
+             */
+            alertThreshold: "OFF" | "LOW" | "MEDIUM" | "HIGH";
+        };
+        ActiveScanDto: {
+            maxDurationMinutes: number;
+            /** @description Then ZAP goes on with the next rule. */
+            maxRuleDurationMinutes: number;
+            threadCount: number;
+            maxAlertsPerRule: number;
+            /** @description Of ZAP, spiders included. Null: as fast as the application answers. */
+            requestsPerSecond: number | null;
+            /** @description Where ZAP writes its attacks. PLAIN_BODY: a body that it cannot take apart. */
+            inputs: components["schemas"]["ScanAttackInput"][];
+            /** @description Bodies whose values ZAP attacks one by one. */
+            bodyFormats: components["schemas"]["ScanBodyFormat"][];
+            /** @description Never attacked. */
+            excludedParameters: components["schemas"]["ExcludedParameterDto"][];
+            /** @description Asks for a new token when a request needs one. ZAP then advises one thread. */
+            handleAntiCsrfTokens: boolean;
+            /** @description Also for the requests without a parameter. */
+            scanAllHeaders: boolean;
+            scanNullJsonValues: boolean;
+            /** @description To the pages that have none, so that they are attacked. */
+            addQueryParameter: boolean;
+            encodeCookieValues: boolean;
+            /** @description Adds a header with the number of the rule to each request. */
+            identifyRequests: boolean;
+            /**
+             * @description Of every rule that is not in rules. Null: as in the policy.
+             * @enum {string|null}
+             */
+            attackStrength: "LOW" | "MEDIUM" | "HIGH" | null;
+            /**
+             * @description Of every rule that is not in rules. Null: as in the policy.
+             * @enum {string|null}
+             */
+            alertThreshold: "LOW" | "MEDIUM" | "HIGH" | null;
+            /** @description The exceptions. */
+            rules: components["schemas"]["ActiveRuleDto"][];
+        };
         ScanSettingsDto: {
             traditionalSpider: components["schemas"]["TraditionalSpiderDto"];
             clientSpider: components["schemas"]["ClientSpiderDto"];
             ajaxSpider: components["schemas"]["AjaxSpiderDto"];
             passiveScan: components["schemas"]["PassiveScanDto"];
+            activeScan: components["schemas"]["ActiveScanDto"];
         };
         ScanPresetOptionDto: {
             preset: components["schemas"]["ScanPreset"];
@@ -5655,7 +5744,7 @@ export interface components {
         };
         ScanEngineDto: {
             engine: components["schemas"]["ZapCapabilityName"];
-            /** @description In ZAP, says its last check, and allowed here. */
+            /** @description In ZAP, says its last check. */
             available: boolean;
         };
         ScanOptionsDto: {
@@ -5673,20 +5762,41 @@ export interface components {
          * @description Null when the scan does not run.
          * @enum {string}
          */
-        ScanStep: "PREPARING" | "TRADITIONAL_SPIDER" | "CLIENT_SPIDER" | "PASSIVE_SCAN" | "COLLECTING" | "CLEANING";
+        ScanStep: "PREPARING" | "SIGNING_IN" | "TRADITIONAL_SPIDER" | "CLIENT_SPIDER" | "PASSIVE_SCAN" | "ACTIVE_SCAN" | "COLLECTING" | "CLEANING";
         /**
          * @description Why it failed, or did not end in time.
          * @enum {string}
          */
-        ScanError: "CONFIGURATION_ALTERED" | "NOT_ALLOWED" | "ZAP_BUSY" | "ZAP_IN_USE" | "ZAP_NOT_CLEAN" | "TARGET_UNREACHABLE" | "AUTHORIZATION_EXPIRED" | "BROWSER_UNAVAILABLE" | "OUT_OF_SCOPE" | "ANALYSIS_UNFINISHED" | "STOP_NOT_CONFIRMED" | "ZAP_ERROR" | "WORKER_LOST" | "INTERNAL_ERROR";
+        ScanError: "CONFIGURATION_ALTERED" | "NOT_ALLOWED" | "ZAP_BUSY" | "ZAP_IN_USE" | "ZAP_NOT_CLEAN" | "TARGET_UNREACHABLE" | "POLICY_CHANGED" | "SIGN_IN_FAILED" | "SESSION_LOST" | "AUTHORIZATION_EXPIRED" | "BROWSER_UNAVAILABLE" | "OUT_OF_SCOPE" | "ANALYSIS_UNFINISHED" | "STOP_NOT_CONFIRMED" | "ZAP_ERROR" | "WORKER_LOST" | "INTERNAL_ERROR";
         ScanAlertCountsDto: {
             high: number;
             medium: number;
             low: number;
             informational: number;
         };
+        ScanSignInDto: {
+            signedIn: boolean;
+            /** @description Why it is not signed in. */
+            reason: components["schemas"]["AuthTestReason"] | null;
+            /**
+             * Format: date-time
+             * @description Of the last check of the session.
+             */
+            checkedAt: string;
+            /** @description More than one: it had ended. */
+            signIns: number;
+        };
+        ScanAttackDto: {
+            /** @description Sent by the active scanner. */
+            requests: number;
+            rulesTotal: number;
+            rulesDone: number;
+            /** @description Too long, or not for this application. */
+            rulesSkipped: number;
+            currentRule: string | null;
+        };
         /** @enum {string} */
-        ScanWarning: "TRADITIONAL_SPIDER_TIME_LIMIT" | "CLIENT_SPIDER_TIME_LIMIT" | "EXCLUDED_PATH_REACHED" | "RESULTS_TRUNCATED" | "RESULTS_NOT_COLLECTED" | "ZAP_NOT_CLEANED";
+        ScanWarning: "TRADITIONAL_SPIDER_TIME_LIMIT" | "CLIENT_SPIDER_TIME_LIMIT" | "ACTIVE_SCAN_TIME_LIMIT" | "ACTIVE_RULES_SKIPPED" | "NOTHING_ATTACKED" | "SIGNED_IN_AGAIN" | "OUT_OF_SCOPE_IGNORED" | "EXCLUDED_PATH_REACHED" | "RESULTS_TRUNCATED" | "RESULTS_NOT_COLLECTED" | "ZAP_NOT_CLEANED";
         ScanSummaryDto: {
             /** @description Different addresses kept. Null until the end. */
             resources: number | null;
@@ -5696,6 +5806,10 @@ export interface components {
             alerts: components["schemas"]["ScanAlertCountsDto"] | null;
             /** @description Messages that ZAP has not analysed. Null: unknown. */
             pendingAnalysis: number | null;
+            /** @description Null: anonymous, or not signed in yet. */
+            signIn: components["schemas"]["ScanSignInDto"] | null;
+            /** @description Null: nothing was attacked. */
+            attack: components["schemas"]["ScanAttackDto"] | null;
             /** @description False: every step ended. It does not prove that the application was fully covered. */
             partial: boolean;
             warnings: components["schemas"]["ScanWarning"][];
@@ -5736,6 +5850,11 @@ export interface components {
             validatedAt: string | null;
             /** Format: date-time */
             archivedAt: string | null;
+            /**
+             * Format: date-time
+             * @description Not null: the report of a scan that ran elsewhere.
+             */
+            importedAt: string | null;
             /** Format: uuid */
             createdBy: string | null;
             /** Format: date-time */
@@ -5785,6 +5904,11 @@ export interface components {
             validatedAt: string | null;
             /** Format: date-time */
             archivedAt: string | null;
+            /**
+             * Format: date-time
+             * @description Not null: the report of a scan that ran elsewhere.
+             */
+            importedAt: string | null;
             /** Format: uuid */
             createdBy: string | null;
             /** Format: date-time */
@@ -5806,12 +5930,21 @@ export interface components {
             /** @description Of the policy when the scan was validated. */
             configurationHash: string;
         };
+        EffectiveActiveRuleDto: {
+            pluginId: number;
+            attackStrength: components["schemas"]["ZapAttackStrength"];
+            alertThreshold: components["schemas"]["ZapAlertThreshold"];
+            /** @description Not as in the policy. */
+            changed: boolean;
+        };
         ScanProfileReferenceDto: {
             /** Format: uuid */
             id: string;
             name: string;
             method: components["schemas"]["AuthMethod"];
             revision: number;
+            /** @description Of the approved script that signs in, when there is one. */
+            scriptHash: string | null;
         };
         ScanSafeguardsDto: {
             /** @enum {boolean} */
@@ -5837,6 +5970,10 @@ export interface components {
             /** @description Null: not for this type. */
             passiveScan: components["schemas"]["PassiveScanDto"] | null;
             activePolicy: components["schemas"]["ScanPolicyReferenceDto"] | null;
+            /** @description Null: not for this type. */
+            activeScan: components["schemas"]["ActiveScanDto"] | null;
+            /** @description Those that run: the policy, with the changes of activeScan. */
+            activeRules: components["schemas"]["EffectiveActiveRuleDto"][];
             /** @description Null: anonymous. */
             authentication: components["schemas"]["ScanProfileReferenceDto"] | null;
             safeguards: components["schemas"]["ScanSafeguardsDto"];
@@ -5879,6 +6016,11 @@ export interface components {
             validatedAt: string | null;
             /** Format: date-time */
             archivedAt: string | null;
+            /**
+             * Format: date-time
+             * @description Not null: the report of a scan that ran elsewhere.
+             */
+            importedAt: string | null;
             /** Format: uuid */
             createdBy: string | null;
             /** Format: date-time */
@@ -5945,16 +6087,54 @@ export interface components {
             /** @description The exceptions. */
             rules?: components["schemas"]["PassiveRuleDto"][];
         };
+        ActiveScanInput: {
+            maxDurationMinutes?: number;
+            /** @description Then ZAP goes on with the next rule. */
+            maxRuleDurationMinutes?: number;
+            threadCount?: number;
+            maxAlertsPerRule?: number;
+            /** @description Of ZAP, spiders included. Null: as fast as the application answers. */
+            requestsPerSecond?: number | null;
+            /** @description Where ZAP writes its attacks. PLAIN_BODY: a body that it cannot take apart. */
+            inputs?: components["schemas"]["ScanAttackInput"][];
+            /** @description Bodies whose values ZAP attacks one by one. */
+            bodyFormats?: components["schemas"]["ScanBodyFormat"][];
+            /** @description Never attacked. */
+            excludedParameters?: components["schemas"]["ExcludedParameterDto"][];
+            /** @description Asks for a new token when a request needs one. ZAP then advises one thread. */
+            handleAntiCsrfTokens?: boolean;
+            /** @description Also for the requests without a parameter. */
+            scanAllHeaders?: boolean;
+            scanNullJsonValues?: boolean;
+            /** @description To the pages that have none, so that they are attacked. */
+            addQueryParameter?: boolean;
+            encodeCookieValues?: boolean;
+            /** @description Adds a header with the number of the rule to each request. */
+            identifyRequests?: boolean;
+            /**
+             * @description Of every rule that is not in rules. Null: as in the policy.
+             * @enum {string|null}
+             */
+            attackStrength?: "LOW" | "MEDIUM" | "HIGH" | null;
+            /**
+             * @description Of every rule that is not in rules. Null: as in the policy.
+             * @enum {string|null}
+             */
+            alertThreshold?: "LOW" | "MEDIUM" | "HIGH" | null;
+            /** @description The exceptions. */
+            rules?: components["schemas"]["ActiveRuleDto"][];
+        };
         ScanSettingsInput: {
             traditionalSpider?: components["schemas"]["TraditionalSpiderInput"];
             clientSpider?: components["schemas"]["ClientSpiderInput"];
             ajaxSpider?: components["schemas"]["AjaxSpiderInput"];
             passiveScan?: components["schemas"]["PassiveScanInput"];
+            activeScan?: components["schemas"]["ActiveScanInput"];
         };
         CreateScanDto: {
             /** @example Weekly check */
             name: string;
-            /** @description ACTIVE and FULL can be saved, but not validated yet. */
+            /** @description ACTIVE and FULL attack: they need a policy. */
             type: components["schemas"]["ScanType"];
             /** @default BALANCED */
             preset: components["schemas"]["ScanPreset"];
@@ -5967,7 +6147,7 @@ export interface components {
             policyId?: string | null;
             /**
              * Format: uuid
-             * @description Of the same target. Null: anonymous.
+             * @description Of the same target, for a scan of any type that runs signed in. Null: anonymous.
              */
             authProfileId?: string | null;
         };
@@ -5979,9 +6159,11 @@ export interface components {
             configuration: components["schemas"]["EffectiveScanConfigurationDto"];
             /** @description What prevents the validation. Empty: nothing. */
             issues: components["schemas"]["ScanIssueDto"][];
+            /** @description What the user did not ask for. It prevents nothing. */
+            notices: components["schemas"]["ScanIssueDto"][];
         };
         PreviewScanDto: {
-            /** @description ACTIVE and FULL can be saved, but not validated yet. */
+            /** @description ACTIVE and FULL attack: they need a policy. */
             type: components["schemas"]["ScanType"];
             /** @default BALANCED */
             preset: components["schemas"]["ScanPreset"];
@@ -5994,14 +6176,23 @@ export interface components {
             policyId?: string | null;
             /**
              * Format: uuid
-             * @description Of the same target. Null: anonymous.
+             * @description Of the same target, for a scan of any type that runs signed in. Null: anonymous.
              */
             authProfileId?: string | null;
+        };
+        ImportScanDto: {
+            /** @example Nightly build */
+            name: string;
+            /**
+             * Format: binary
+             * @description The report "Traditional JSON" of ZAP. At most 10 MB.
+             */
+            report: string;
         };
         UpdateScanDto: {
             /** @example Weekly check */
             name?: string;
-            /** @description ACTIVE and FULL can be saved, but not validated yet. */
+            /** @description ACTIVE and FULL attack: they need a policy. */
             type?: components["schemas"]["ScanType"];
             /** @default BALANCED */
             preset: components["schemas"]["ScanPreset"];
@@ -6014,7 +6205,7 @@ export interface components {
             policyId?: string | null;
             /**
              * Format: uuid
-             * @description Of the same target. Null: anonymous.
+             * @description Of the same target, for a scan of any type that runs signed in. Null: anonymous.
              */
             authProfileId?: string | null;
         };
@@ -6066,6 +6257,8 @@ export interface components {
             url: string;
             method: string;
             param: string | null;
+            /** @description What an active rule sent. */
+            attack: string | null;
             /** @description A short extract, whose secrets are masked. */
             evidence: string | null;
             details: string | null;
@@ -14463,6 +14656,121 @@ export interface operations {
             };
             /** @description NOT_FOUND, TARGET_NOT_FOUND, PROJECT_NOT_FOUND */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+            /** @description AI_SERVICE_UNAVAILABLE */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+        };
+    };
+    ScansController_import_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                targetId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["ImportScanDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["ScanDto"];
+                        meta: components["schemas"]["ResponseMeta"];
+                        /** @example null */
+                        error: Record<string, never> | null;
+                    };
+                };
+            };
+            /** @description VALIDATION_ERROR */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+            /** @description FORBIDDEN, PROJECT_ACCESS_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+            /** @description NOT_FOUND, TARGET_NOT_FOUND, PROJECT_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+            /** @description TARGET_SCOPE_NOT_APPROVED, CONFLICT, TARGET_ARCHIVED, PROJECT_ARCHIVED */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+            /** @description PAYLOAD_TOO_LARGE */
+            413: {
                 headers: {
                     [name: string]: unknown;
                 };
