@@ -81,7 +81,7 @@ export function Kpi({
               alarming === "warning" && "text-amber-600 dark:text-amber-400",
             )}
           >
-            {value ?? NOT_KNOWN}
+            {value?.toLocaleString("en-GB") ?? NOT_KNOWN}
           </p>
         )}
         <p className="mt-0.5 text-xs text-muted-foreground">{description}</p>

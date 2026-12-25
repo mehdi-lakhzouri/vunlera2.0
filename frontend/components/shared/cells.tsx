@@ -11,6 +11,7 @@ export function RowTitle({
   href,
   onOpen,
   mono,
+  wide,
 }: {
   title: string
   subtitle?: React.ReactNode
@@ -19,11 +20,13 @@ export function RowTitle({
   href?: string
   onOpen?: () => void
   mono?: boolean
+  /** For long names. */
+  wide?: boolean
 }) {
   const className =
     "block max-w-full truncate rounded-sm text-left text-sm font-medium outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/30"
   return (
-    <div className="flex max-w-72 items-center gap-3">
+    <div className={cn("flex items-center gap-3", wide ? "max-w-96" : "max-w-72")}>
       {media}
       <div className="min-w-0">
         {href ? (
