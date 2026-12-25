@@ -129,8 +129,9 @@ async def test_a_lost_session_stops_the_attack(run_scan, data, lab, account, pol
     scan = await run_scan(type="ACTIVE", policyId=await policy(), authProfileId=await account())
     assert (scan["status"], scan["error"]) == ("FAILED", "SESSION_LOST")
     assert told(scan) == (False, "LOGIN_FAILED", 2)
-    # What the scan found before is kept.
+    # What the scan found before is kept. ZAP tried again: it did not sign in again.
     assert scan["summary"]["partial"] is True
+    assert "SIGNED_IN_AGAIN" not in scan["summary"]["warnings"]
     assert (await data("GET", f"/{scan['id']}/alerts"))["total"] == 1
     assert untouched(lab)
 

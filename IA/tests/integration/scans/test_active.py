@@ -210,11 +210,14 @@ async def test_a_cancelled_attack_stops_and_keeps_its_results(
     async with asyncio.timeout(10):
         while (await data("GET", f"/{scan}"))["progress"] != 30:  # noqa: ASYNC110
             await asyncio.sleep(0.02)
+    # More than at the last time that Vunlera counted them.
+    lab.attack_requests = 75
     await data("POST", f"/{scan}/cancel")
     await job
     ended = await data("GET", f"/{scan}")
     assert (ended["status"], ended["error"]) == ("CANCELLED", None)
     assert ended["summary"]["partial"] is True
+    assert ended["summary"]["attack"]["requests"] == 75
     assert (await data("GET", f"/{scan}/alerts"))["total"] == 1
     assert untouched(lab)
 

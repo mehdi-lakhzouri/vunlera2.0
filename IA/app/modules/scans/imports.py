@@ -1,8 +1,10 @@
 """Keeps the report of a scan that another ZAP ran. Nothing runs here."""
 
+from typing import Annotated, Any
 from uuid import UUID
 
-from pydantic import Field
+from pydantic import Field, ValidationError, ValidatorFunctionWrapHandler, WrapValidator
+from pydantic_core import PydanticCustomError
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -23,11 +25,21 @@ from app.modules.scans.service import Place
 from app.modules.scans.tables import Scan
 
 
+def _read(value: Any, read: ValidatorFunctionWrapHandler) -> ZapReport:
+    """The place of a mistake inside a file helps nobody: only another file does."""
+    try:
+        return read(value)
+    except ValidationError:
+        raise PydanticCustomError("report", "must be the JSON report of ZAP") from None
+
+
 class ImportIn(ApiModel):
     id: UUID = Field(description="Chosen by backend-next, which audits it first.")
     name: Name
     scope: ScanScope = Field(description="What is outside is not kept.")
-    report: ZapReport = Field(description="The JSON report of ZAP.")
+    report: Annotated[ZapReport, WrapValidator(_read)] = Field(
+        description="The JSON report of ZAP."
+    )
 
 
 async def import_report(session: AsyncSession, place: Place, body: ImportIn) -> Scan:

@@ -159,7 +159,11 @@ async def test_many_alerts_are_bounded(data, monkeypatch):
 )
 async def test_another_file_is_refused(api, db, wrong):
     refusal = await api("POST", "/import", body(report=wrong))
-    assert refusal.status_code in {400, 422}, refusal.text
+    assert refusal.status_code == 400, refusal.text
+    # One sentence that a person can use, not the place of a field inside the file.
+    assert refusal.json()["error"]["details"] == [
+        {"field": "report", "messages": ["must be the JSON report of ZAP"]}
+    ]
     assert await db.fetchval("SELECT count(*) FROM scans") == 0
 
 

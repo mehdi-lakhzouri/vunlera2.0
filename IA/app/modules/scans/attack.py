@@ -3,12 +3,13 @@
 ZAP does it all. This only sets its limits, starts it, and stops it.
 """
 
+from contextlib import suppress
 from urllib.parse import urlsplit
 
 from app.integrations.zap.active import BODY_FORMATS, INPUTS, PARAMETER_TYPES, ActiveScanner
 from app.integrations.zap.additions import add_policy, exclude_parameters, limit_rate
 from app.integrations.zap.borrowing import CALLBACKS, NO_CALLBACKS
-from app.integrations.zap.client import PolicyRule, ZapCallError
+from app.integrations.zap.client import PolicyRule, ZapCallError, ZapError
 from app.integrations.zap.policies.discovery import configuration as policy_configuration
 from app.modules.scans.active_settings import ActiveScan
 from app.modules.scans.configuration import EffectiveRule
@@ -104,7 +105,7 @@ async def attack(run: Execution, settings: ActiveScan) -> None:
         run.warn(ScanWarning.NOTHING_ATTACKED)
         return
 
-    async def tell(run: Execution) -> None:
+    async def read() -> None:
         state = await scanner.state(scan)
         run.counted(
             attack=ScanAttack(
@@ -115,10 +116,20 @@ async def attack(run: Execution, settings: ActiveScan) -> None:
                 current_rule=state.current_rule,
             )
         )
+
+    async def tell(run: Execution) -> None:
+        await read()
         await count(run)
 
     limit = settings.max_duration_minutes * 60
-    if await follow(run, scanner, scan, limit, limit + GRACE_SECONDS, tell):
+    try:
+        reached = await follow(run, scanner, scan, limit, limit + GRACE_SECONDS, tell)
+    except StopScanError:
+        # Its last figures are those of a few seconds ago.
+        with suppress(ZapError):
+            await read()
+        raise
+    if reached:
         run.warn(ScanWarning.ACTIVE_SCAN_TIME_LIMIT)
     elif (state := run.summary.attack) and state.rules_done < state.rules_total:
         run.warn(ScanWarning.ACTIVE_RULES_SKIPPED)

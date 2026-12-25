@@ -113,8 +113,9 @@ async def check(run: Execution, *, now: bool = False) -> None:
                 problem = await _problem(session)
             if problem is Reason.LOGIN_FAILED:
                 await _sign_in_again(session)
-                run.warn(ScanWarning.SIGNED_IN_AGAIN)
                 problem = await _problem(session)
+                if problem is None:
+                    run.warn(ScanWarning.SIGNED_IN_AGAIN)
             if problem is not None:
                 raise SigningError(problem)
 
