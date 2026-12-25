@@ -16,8 +16,13 @@ const at = ({ projectId, id }: TargetPath) => ({
   params: { path: { projectId, id } },
 });
 
-export const useTargets = (projectId: string, query: TargetFilters) =>
+export const useTargets = (
+  projectId: string,
+  query: TargetFilters,
+  enabled = true,
+) =>
   useQuery({
+    enabled,
     queryKey: [...keys.targets, "list", projectId, query],
     queryFn: ({ signal }) =>
       call(() =>
@@ -33,8 +38,9 @@ export const useTargets = (projectId: string, query: TargetFilters) =>
         : undefined,
   });
 
-export const useProjectTarget = (path: TargetPath) =>
+export const useProjectTarget = (path: TargetPath, enabled = true) =>
   useQuery({
+    enabled,
     queryKey: [...keys.targets, "detail", path.projectId, path.id],
     queryFn: () =>
       callData(() =>
