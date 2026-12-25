@@ -49,8 +49,14 @@ export const SyncButton = ({
   sync,
   isSyncing,
   variant,
-}: ReturnType<typeof useCatalogSync> & { variant?: "outline" }) => (
+  what,
+}: ReturnType<typeof useCatalogSync> & {
+  variant?: "outline"
+  /** Where the page does not tell, such as "the rules". */
+  what?: string
+}) => (
   <Button
+    type="button"
     size="sm"
     variant={variant}
     disabled={isSyncing}
@@ -58,7 +64,7 @@ export const SyncButton = ({
     onClick={sync}
   >
     <RefreshCw className={cn("size-4", isSyncing && "animate-spin")} />
-    {isSyncing ? "Synchronizing…" : "Synchronize"}
+    {isSyncing ? "Synchronizing…" : ["Synchronize", what].filter(Boolean).join(" ")}
   </Button>
 )
 

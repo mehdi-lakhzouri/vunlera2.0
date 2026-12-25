@@ -7,8 +7,12 @@ import { Crosshair, FolderOpen, ShieldAlert, Tag } from "lucide-react"
 import { ChoiceField } from "@/components/forms/choice-field"
 import { FormField, TextField } from "@/components/forms/fields"
 import { ProjectPicker, TargetPicker } from "@/components/forms/search-select"
-import { TYPE_VALUES, TYPES } from "@/components/scans/scan-meta"
+import { TYPES } from "@/components/scans/scan-meta"
 import { AccessCard } from "@/components/scans/wizard/access-card"
+import {
+  BlockerBadge,
+  TypeAvailability,
+} from "@/components/scans/wizard/type-availability"
 import {
   EngagementBadge,
   EnvironmentBadge,
@@ -16,7 +20,6 @@ import {
 } from "@/components/shared/badges"
 import { targetHref } from "@/components/targets/use-target-actions"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
-import { Badge } from "@/components/ui/badge"
 import { Card, CardContent } from "@/components/ui/card"
 import { FieldGroup } from "@/components/ui/field"
 import type { Project, ScanOptions, Target } from "@/lib/api/models"
@@ -39,14 +42,11 @@ export function GeneralStep({
   const { control, setValue } = useFormContext<ScanValues>()
   const [chosen, type] = useWatch({ control, name: ["project", "type"] })
 
-  const runs = (type: string) =>
-    options.types.find((option) => option.type === type)?.canBeValidated
-  const choices = TYPE_VALUES.map((value) => ({
-    value,
-    ...TYPES[value],
-    disabled: !runs(value),
-    // Without a ZAP that can attack, and a policy that it can run.
-    mark: runs(value) ? null : <Badge variant="outline">Needs ZAP</Badge>,
+  const choices = options.types.map(({ type, blocker }) => ({
+    value: type,
+    ...TYPES[type],
+    disabled: !!blocker,
+    mark: blocker ? <BlockerBadge code={blocker.code} /> : null,
   }))
 
   return (
@@ -109,6 +109,7 @@ export function GeneralStep({
               need="required"
               choices={choices}
             />
+            <TypeAvailability options={options} />
             <TextField
               control={control}
               name="name"

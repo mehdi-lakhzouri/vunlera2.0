@@ -1,6 +1,6 @@
 import { expect, it } from "vitest"
 
-import { completed, options } from "@/components/scans/scan-fixtures"
+import { completed, options, withBlocker } from "@/components/scans/scan-fixtures"
 import {
   scanSchema,
   toScanBody,
@@ -126,13 +126,9 @@ it("copies the settings of a former scan, neither its name nor its type if it ca
     settings,
     authorised: false,
   })
-  const withoutAttack = {
-    ...options,
-    types: options.types.map((option) => ({
-      ...option,
-      canBeValidated: option.type !== "ACTIVE",
-    })),
-  }
-  expect(toScanValues(withoutAttack, { scan: former }).type).toBe("BASELINE")
+  // A draft keeps its type, even when that type cannot run now.
+  expect(toScanValues(withBlocker("POLICIES_STALE"), { scan: former }).type).toBe(
+    "ACTIVE",
+  )
   expect(toScanValues(options, { scan: former }).name).toBe("Nightly")
 })

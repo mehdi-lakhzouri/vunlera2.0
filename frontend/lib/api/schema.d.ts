@@ -1846,7 +1846,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Types, presets, limits, and which engines ZAP has. */
+        /** Types and why some cannot run, presets, limits, engines of ZAP. */
         get: operations["ScanOptionsController_options_v1"];
         put?: never;
         post?: never;
@@ -5590,14 +5590,21 @@ export interface components {
         };
         /** @enum {string} */
         ScanType: "DISCOVERY" | "BASELINE" | "ACTIVE" | "FULL";
+        /** @enum {string} */
+        ScanBlocker: "ZAP_NOT_CONFIGURED" | "ZAP_DISABLED" | "ZAP_NOT_CONNECTED" | "ADD_ONS_MISSING" | "RULES_NOT_SYNCHRONIZED" | "POLICIES_NOT_SYNCHRONIZED" | "POLICIES_STALE" | "POLICIES_INCOMPATIBLE" | "NO_POLICY";
+        ScanBlockerDto: {
+            code: components["schemas"]["ScanBlocker"];
+            /** @description For ADD_ONS_MISSING, and for ADMIN only. */
+            missingAddOns: string[];
+        };
         ScanTypeOptionDto: {
             type: components["schemas"]["ScanType"];
             browserSpiders: boolean;
             passiveScan: boolean;
             /** @description It needs a policy. */
             activeScan: boolean;
-            /** @description False: ZAP lacks an engine, or a policy that it can run. */
-            canBeValidated: boolean;
+            /** @description What to fix first before this type can run. Null: nothing. */
+            blocker: components["schemas"]["ScanBlockerDto"] | null;
         };
         /** @enum {string} */
         ScanPreset: "FAST" | "BALANCED" | "CUSTOM";

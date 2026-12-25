@@ -134,17 +134,14 @@ export function toScanValues(
     copied?: boolean
   } = {},
 ): ScanValues {
-  // A former scan may be of a type that cannot run: the form does not offer it.
-  const runs = options.types.some(
-    ({ type, canBeValidated }) => type === scan?.type && canBeValidated,
-  )
   return {
     name: scan && !copied ? scan.name : "",
     project,
     target,
     access: scan?.authProfileId ? "SIGNED_IN" : "ANONYMOUS",
     authProfileId: scan?.authProfileId ?? null,
-    type: scan && runs ? scan.type : "BASELINE",
+    // Even when it cannot run now: the form says why, and a draft must not change by itself.
+    type: scan?.type ?? "BASELINE",
     policyId: scan?.policyId ?? null,
     preset: scan?.preset ?? "BALANCED",
     settings: scan?.customization ?? startingSettings(options),

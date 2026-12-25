@@ -108,6 +108,7 @@ export type ScanSettings = Schemas["ScanSettingsDto"];
 export type ScanSettingsInput = Schemas["ScanSettingsInput"];
 export type ScanConfiguration = Schemas["EffectiveScanConfigurationDto"];
 export type ScanOptions = Schemas["ScanOptionsDto"];
+export type ScanBlocker = Schemas["ScanBlocker"];
 export type ScanLimit = Schemas["ScanLimitDto"];
 export type ScanIssue = Schemas["ScanIssueDto"];
 export type ScanPreview = Schemas["ScanPreviewDto"];

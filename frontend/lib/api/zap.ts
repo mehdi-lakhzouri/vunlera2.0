@@ -2,7 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 
 import { callData, http } from "./http";
 import type { BodyOf } from "./models";
-import { keys, useApiMutation } from "./query";
+import { keys, scanReadiness, useApiMutation } from "./query";
 
 /*
  * ZAP is configured and called by the Python service. backend-next checks the
@@ -53,7 +53,7 @@ export const useZapAddOns = (enabled = true) =>
   });
 
 /** The status of ZAP is also in the AI engine's, on System Health. */
-const onZap = { invalidates: [keys.zap, keys.ai] };
+const onZap = { invalidates: [keys.zap, keys.ai, ...scanReadiness] };
 
 export const useSaveZapSettings = () =>
   useApiMutation(

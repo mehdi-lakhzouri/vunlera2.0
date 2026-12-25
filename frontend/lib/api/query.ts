@@ -32,6 +32,12 @@ export const keys = {
   scans: ["scans"],
 } as const satisfies Record<string, QueryKey>;
 
+/** What depends on ZAP and its catalogs: which scans can run, and why not. */
+export const scanReadiness: QueryKey[] = [
+  [...keys.scans, "options"],
+  [...keys.scans, "preview"],
+];
+
 /** Already shown by the session provider, or chosen by the user. */
 const isHandled = (error: unknown): boolean =>
   isApiError(error) &&

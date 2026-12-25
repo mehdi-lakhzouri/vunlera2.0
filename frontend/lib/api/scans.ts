@@ -38,12 +38,16 @@ export const ACTIVE_STATUSES: readonly ScanStatus[] = [
 export const isActive = (scan: { status: ScanStatus } | undefined): boolean =>
   !!scan && ACTIVE_STATUSES.includes(scan.status);
 
-/** The types, the presets and the limits. They only change with the platform. */
+/** Somebody else may fix what blocks a type: whoever waits for it sees it change. */
+const BLOCKED_POLL_MS = 30_000;
+
+/** The types and what blocks them, the presets and the limits. */
 export const useScanOptions = () =>
   useQuery({
     queryKey: [...keys.scans, "options"],
     queryFn: () => callData(() => http.GET("/api/v1/scan-options")),
-    staleTime: 5 * 60_000,
+    refetchInterval: ({ state }) =>
+      state.data?.types.some(({ blocker }) => blocker) && BLOCKED_POLL_MS,
   });
 
 export const useScans = (query: ScanFilters, enabled = true) =>
