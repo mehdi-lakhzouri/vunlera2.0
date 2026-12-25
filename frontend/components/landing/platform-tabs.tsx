@@ -45,16 +45,16 @@ const CAPABILITIES: Capability[] = [
     label: "Governance",
     icon: ShieldCheck,
     headline: "Nothing attacks a host by accident.",
-    body: "Every launchable thing is an entity with an owner, a lifecycle and an audit trail. Active scans additionally need a policy, a guardrail set and an approval bound to the specific launch intent.",
+    body: "Every launchable thing is an entity with an owner, a lifecycle and an audit trail. Active scans additionally need an attack policy, and a person who confirms the attack.",
     points: [
       "Targets classified LOCAL → PROD, with allowed hosts and a reachability check",
       "Include / exclude scopes bound to every scan, with activate & archive states",
-      "Intent-bound approvals — an approval cannot be replayed against another launch",
+      "An approved scope and an open testing period, checked again when the scan starts",
       "Project-scoped RBAC resolved in the service layer, plus an append-only audit log",
     ],
     meta: [
       { label: "Roles", value: "Admin · Pentester · Viewer" },
-      { label: "Blocked without approval", value: "Active scans" },
+      { label: "Read only", value: "Viewer" },
     ],
   },
   {

@@ -21,6 +21,7 @@ import {
 import { FieldError } from "@/components/ui/field"
 import { Switch } from "@/components/ui/switch"
 import type { ScanOptions } from "@/lib/api/models"
+import { sectionsOf } from "@/lib/scan-settings"
 import { chosenSettings, type ScanValues } from "@/lib/scan-values"
 
 const SPIDERS = [
@@ -39,11 +40,12 @@ const SPIDERS = [
 ] as const
 
 export function DiscoveryStep({ options }: { options: ScanOptions }) {
+  const sections = sectionsOf(useScanChoices().type)
   return (
     <div className="flex flex-col gap-5">
       <PresetChoice />
       <PresetNotice options={options} />
-      {SPIDERS.map((spider) => (
+      {SPIDERS.filter(({ section }) => sections.includes(section)).map((spider) => (
         <SpiderCard key={spider.section} {...spider} options={options} />
       ))}
     </div>

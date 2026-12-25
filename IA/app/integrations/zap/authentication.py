@@ -14,12 +14,13 @@ import json
 import re
 from collections.abc import AsyncIterator, Mapping
 from typing import Any, cast
-from urllib.parse import urlencode, urlsplit
+from urllib.parse import urlencode, urljoin, urlsplit
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
+from app.integrations.zap.additions import remove_script
 from app.integrations.zap.client import ZapClient
-from app.integrations.zap.session import CONTEXT_PREFIX, ZapSession, inside, unreadable
+from app.integrations.zap.session import Visitor, ZapSession, unreadable
 
 _ZEST = "Mozilla Zest"
 _SCRIPT_TYPE = "authentication"
@@ -43,10 +44,20 @@ class Exchange(BaseModel):
         return self.request_header.split(" ", 2)[1]
 
     @property
+    def sends_data(self) -> bool:
+        return not self.request_header.startswith(("GET ", "HEAD ", "OPTIONS "))
+
+    @property
     def status(self) -> int:
         """0: nothing was sent. ZAP adds such entries for the folders of its site tree."""
         parts = self.response_header.split(None, 2)
         return int(parts[1]) if len(parts) > 1 and parts[1].isdigit() else 0
+
+    @property
+    def redirection(self) -> str | None:
+        """Where the answer sends the browser, if anywhere."""
+        found = re.search(r"^location:[ \t]*(\S+)", self.response_header, re.I | re.M)
+        return urljoin(self.url, found[1]) if found and 300 <= self.status < 400 else None
 
     @property
     def cookie(self) -> str | None:
@@ -55,12 +66,16 @@ class Exchange(BaseModel):
 
 
 class ZapAuthentication(ZapSession):
-    """One context, for one sign-in. Starts and ends with a new ZAP session."""
+    """One context and its user. Starts and ends with a new ZAP session."""
 
     def __init__(self, zap: ZapClient, name: str, timeout_seconds: float) -> None:
         super().__init__(zap, timeout_seconds)
-        self._name = f"{CONTEXT_PREFIX}auth-{name}"
+        self.name = name
         self._context = self._user = ""
+
+    @property
+    def visitor(self) -> Visitor:
+        return Visitor(self.name, self._context, self.name, self._user)
 
     # Exchanges
 
@@ -107,20 +122,13 @@ class ZapAuthentication(ZapSession):
 
     async def configure(
         self,
-        origins: list[str],
+        context_id: str,
         method: tuple[str, Params],
         session: tuple[str, Params],
         proof: tuple[str, str],
     ) -> None:
-        created = await self.action("context", "newContext", contextName=self._name)
-        self._context = str(created.get("contextId", ""))
-        for origin in origins:
-            await self.action(
-                "context",
-                "includeInContext",
-                contextName=self._name,
-                regex=inside(origin),
-            )
+        """The context must exist, under the name of this object. So will its user."""
+        self._context = context_id
         await self.action(
             "sessionManagement",
             "setSessionManagementMethod",
@@ -144,14 +152,14 @@ class ZapAuthentication(ZapSession):
         )
         # After the method, which resets it.
         await self._poll_at(url)
-        user = await self.action("users", "newUser", contextId=self._context, name=self._name)
+        user = await self.action("users", "newUser", contextId=self._context, name=self.name)
         self._user = str(user.get("userId", ""))
 
     async def _poll_at(self, url: str) -> None:
         await self.action(
             "context",
             "setContextCheckingStrategy",
-            contextName=self._name,
+            contextName=self.name,
             checkingStrategy="POLL_URL",
             pollUrl=url,
             pollData="",
@@ -216,15 +224,7 @@ class ZapAuthentication(ZapSession):
         return body.decode()
 
     async def load_script(self, name: str, content: str) -> None:
-        body = await self._zap.post(
-            "/OTHER/core/other/fileUpload/",
-            {"fileName": f"{name}.zst", "fileContents": content},
-            self._timeout,
-        )
-        try:
-            path = str(json.loads(body)["Uploaded"])
-        except (ValueError, KeyError, TypeError):
-            raise unreadable() from None
+        path = await self.upload(f"{name}.zst", content)
         await self.action(
             "script",
             "load",
@@ -235,4 +235,4 @@ class ZapAuthentication(ZapSession):
         )
 
     async def remove_script(self, name: str) -> None:
-        await self.action("script", "remove", scriptName=name)
+        await remove_script(self, name)

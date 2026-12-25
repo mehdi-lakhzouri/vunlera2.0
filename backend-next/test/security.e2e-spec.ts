@@ -95,6 +95,7 @@ const NOT_VIEWER = [
   `POST ${AUTH_PROFILES}/{id}/tests/{testId}/cancel`,
   `POST ${SCANS}`,
   `POST ${SCANS}/preview`,
+  `POST ${SCANS}/import`,
   `PATCH ${SCANS}/{id}`,
   `POST ${SCANS}/{id}/validate`,
   `POST ${SCANS}/{id}/archive`,

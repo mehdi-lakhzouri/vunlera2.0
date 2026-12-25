@@ -17,9 +17,8 @@ const matrix: [PermissionRequest, boolean, boolean, boolean][] = [
   [{ authProfile: ['read'] }, true, true, false],
   [{ authProfile: ['configure'] }, true, true, false],
   [{ authProfile: ['delete'] }, true, false, false],
-  [{ passiveScan: ['execute'] }, true, true, false],
-  [{ activeScan: ['request'] }, true, true, false],
-  [{ activeScan: ['approve'] }, true, false, false],
+  [{ scan: ['read'] }, true, true, true],
+  [{ scan: ['execute'] }, true, true, false],
   [{ scanPolicy: ['manage'] }, true, false, false],
   [{ guardrail: ['publish'] }, true, false, false],
   [{ finding: ['read'] }, true, true, true],
@@ -43,7 +42,7 @@ describe('permission matrix', () => {
   it('needs every requested permission, not just one', () => {
     expect(
       hasPermission(GlobalRole.PENTESTER, {
-        activeScan: ['request', 'approve'],
+        authProfile: ['configure', 'delete'],
       }),
     ).toBe(false);
   });

@@ -5,13 +5,15 @@ all of the above, with the cookies and the passwords that ZAP remembers.
 """
 
 import json
+from collections.abc import Iterable
+from dataclasses import dataclass
 from typing import Any, cast
 
 from app.integrations.zap.client import ZapClient, ZapError
 from app.integrations.zap.enums import ZapCheckStatus
 
-# Of every context that this service creates.
-CONTEXT_PREFIX = "vunlera-"
+# Of everything that this service creates: contexts, policies, rate limits and scripts.
+OWN_PREFIX = "vunlera-"
 _DEFAULT_CONTEXT = "Default Context"
 
 
@@ -19,11 +21,27 @@ def unreadable() -> ZapError:
     return ZapError(ZapCheckStatus.UNKNOWN_ERROR, "ZAP gave an unexpected answer.")
 
 
+def quoted(text: str) -> str:
+    """This text and nothing else, in a Java expression: as Pattern.quote does."""
+    # The text cannot end its own quotation.
+    return rf"\Q{text.replace(r'\E', r'\E\\E\Q')}\E"
+
+
 def inside(prefix: str) -> str:
     """The addresses under an origin or a path, by whole segments. ZAP matches it whole."""
-    # As Pattern.quote does in Java: the text cannot end its own quotation.
-    quoted = prefix.rstrip("/").replace(r"\E", r"\E\\E\Q")
-    return rf"\Q{quoted}\E([/?#].*)?"
+    return rf"{quoted(prefix.rstrip('/'))}([/?#].*)?"
+
+
+@dataclass(frozen=True, slots=True)
+class Visitor:
+    """Who visits the application, and where: a context and one of its users. Without a
+    user, anybody.
+    """
+
+    context: str
+    context_id: str
+    user: str | None = None
+    user_id: str | None = None
 
 
 class ZapSession:
@@ -79,9 +97,30 @@ class ZapSession:
         A history alone does not count: nobody could clear it in a ZAP without a window.
         """
         names = {str(name) for name in await self.items("context", "contextList")}
-        return any(
-            name != _DEFAULT_CONTEXT and not name.startswith(CONTEXT_PREFIX) for name in names
+        return any(name != _DEFAULT_CONTEXT and not name.startswith(OWN_PREFIX) for name in names)
+
+    async def open_context(
+        self, name: str, included: Iterable[str], excluded: Iterable[str] = ()
+    ) -> str:
+        """Its number. The addresses are expressions, such as those of `inside`."""
+        created = await self.action("context", "newContext", contextName=name)
+        for pattern in included:
+            await self.action("context", "includeInContext", contextName=name, regex=pattern)
+        for pattern in excluded:
+            await self.action("context", "excludeFromContext", contextName=name, regex=pattern)
+        return str(created.get("contextId", ""))
+
+    async def upload(self, file_name: str, content: str) -> str:
+        """Its path on the machine of ZAP, which must allow the transfers."""
+        body = await self._zap.post(
+            "/OTHER/core/other/fileUpload/",
+            {"fileName": file_name, "fileContents": content},
+            self._timeout,
         )
+        try:
+            return str(json.loads(body)["Uploaded"])
+        except (ValueError, KeyError, TypeError):
+            raise unreadable() from None
 
     async def reset(self) -> None:
         """Forgets the contexts, the users, the history, the alerts and the cookies."""

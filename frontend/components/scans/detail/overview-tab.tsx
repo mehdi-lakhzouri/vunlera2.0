@@ -2,6 +2,7 @@
 
 import Link from "next/link"
 import {
+  FileInput,
   FileSearch,
   Info,
   Send,
@@ -10,16 +11,19 @@ import {
   TriangleAlert,
 } from "lucide-react"
 
+import { PolicyName } from "@/components/scans/attack-view"
+import { AttackProgress } from "@/components/scans/detail/attack-progress"
+import { SignInState } from "@/components/scans/detail/sign-in-state"
 import { usePeople } from "@/components/scans/detail/use-people"
 import { formatDuration, PRESETS, TYPES } from "@/components/scans/scan-meta"
 import { ScanPlan } from "@/components/scans/scan-plan"
 import { DetailField, DetailSection } from "@/components/shared/detail-sheet"
 import { Kpi, KpiRow } from "@/components/shared/kpi"
 import { Panel } from "@/components/shared/panel"
-import { targetHref } from "@/components/targets/use-target-actions"
+import { profilesHref, targetHref } from "@/components/targets/use-target-actions"
 import type { Project, Scan, ScanSettings, Target, ZapRisk } from "@/lib/api/models"
 import { isActive } from "@/lib/api/scans"
-import { analyses } from "@/lib/scan-settings"
+import { attacks, partsOf, reportsAlerts } from "@/lib/scan-settings"
 import { formatDateTime } from "@/lib/utils"
 
 const ALERT_KPIS = [
@@ -43,38 +47,52 @@ export function OverviewTab({
   onRisk,
 }: {
   scan: Scan
-  /** Those it runs with, or would. */
-  settings: ScanSettings | NonNullable<Scan["effectiveConfiguration"]>
+  /** What a draft would run with. Afterwards, the frozen configuration says it. */
+  settings: ScanSettings
   project: Project
   target: Target
   onRisk: (risk: ZapRisk) => void
 }) {
   const nameOf = usePeople(project)
-  const { summary } = scan
+  const { summary, effectiveConfiguration: frozen } = scan
+  const ended = !isActive(scan)
   // One that failed before anything has no figure to show.
   const shows =
     !!summary &&
-    !isActive(scan) &&
+    ended &&
     [summary.resources, summary.messages, summary.alerts].some((known) => known != null)
-  const analysed = analyses(scan.type)
+  const alerting = reportsAlerts(scan.type)
 
   return (
     <>
       {shows ? (
-        <KpiRow className={analysed ? undefined : "md:grid-cols-2 xl:grid-cols-2"}>
-          <Kpi
-            title="Resources"
-            icon={FileSearch}
-            value={summary.resources ?? undefined}
-            description="Different addresses kept"
-          />
-          <Kpi
-            title="Requests"
-            icon={Send}
-            value={summary.messages ?? undefined}
-            description="Sent through ZAP"
-          />
-          {analysed
+        <KpiRow
+          className={
+            scan.importedAt
+              ? "md:grid-cols-4 xl:grid-cols-4"
+              : alerting
+                ? undefined
+                : "md:grid-cols-2 xl:grid-cols-2"
+          }
+        >
+          {/* A report holds alerts only. */}
+          {scan.importedAt ? null : (
+            <>
+              <Kpi
+                title="Resources"
+                icon={FileSearch}
+                value={summary.resources ?? undefined}
+                description="Different addresses kept"
+              />
+              <Kpi
+                title="Requests"
+                icon={Send}
+                value={summary.messages ?? undefined}
+                description="In the history of ZAP"
+              />
+            </>
+          )}
+          {alerting
             ? ALERT_KPIS.map(({ risk, key, title, ...kpi }) => (
                 <Kpi
                   key={risk}
@@ -89,14 +107,50 @@ export function OverviewTab({
         </KpiRow>
       ) : null}
       <div className="grid grid-cols-1 items-start gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
-        <Panel
-          title={scan.startedAt ? "What it does" : "What it will do"}
-          description={TYPES[scan.type].hint}
-        >
-          <ScanPlan
-            plan={{ ...settings, passiveScan: analysed ? settings.passiveScan : null }}
-          />
-        </Panel>
+        {scan.importedAt ? (
+          <Panel
+            title="Where it comes from"
+            icon={FileInput}
+            description="A report of a ZAP that Vunlera did not drive."
+          >
+            <p className="text-sm text-pretty text-muted-foreground">
+              Only its alerts inside the approved scope were kept. A report tells
+              neither the settings of the scan, nor the pages that it visited. Its type
+              is deduced from its rules.
+            </p>
+          </Panel>
+        ) : (
+          <div className="flex flex-col gap-5">
+            <Panel
+              title={scan.startedAt ? "What it does" : "What it will do"}
+              description={TYPES[scan.type].hint}
+            >
+              <ScanPlan
+                plan={
+                  frozen ?? {
+                    ...partsOf(settings, scan.type),
+                    authentication: scan.authProfileId,
+                  }
+                }
+              />
+            </Panel>
+            {ended && summary?.attack ? (
+              <Panel
+                title="The attack"
+                description="The rules that ZAP ran to their end, and those that it gave up."
+              >
+                <AttackProgress live={false} attack={summary.attack} />
+              </Panel>
+            ) : null}
+            {ended && summary?.signIn ? (
+              <SignInState
+                live={false}
+                signIn={summary.signIn}
+                profile={frozen?.authentication?.name}
+              />
+            ) : null}
+          </div>
+        )}
         <DetailSection title="Details">
           <DetailField label="Target">
             <Link href={targetHref(target)} className="hover:underline">
@@ -112,9 +166,34 @@ export function OverviewTab({
             </Link>
           </DetailField>
           <DetailField label="Type">{TYPES[scan.type].label}</DetailField>
-          <DetailField label="Preset">{PRESETS[scan.preset].label}</DetailField>
-          <DetailField label="Created by">{nameOf(scan.createdBy)}</DetailField>
-          <DetailField label="Created">{formatDateTime(scan.createdAt)}</DetailField>
+          {scan.importedAt ? null : (
+            <>
+              <DetailField label="Preset">{PRESETS[scan.preset].label}</DetailField>
+              <DetailField label="Visits it">
+                {scan.authProfileId ? (
+                  <Link href={profilesHref(target)} className="hover:underline">
+                    Signed in
+                    {frozen?.authentication
+                      ? `, with ${frozen.authentication.name}`
+                      : null}
+                  </Link>
+                ) : (
+                  "Anonymously"
+                )}
+              </DetailField>
+            </>
+          )}
+          {attacks(scan.type) && !scan.importedAt ? (
+            <DetailField label="Attack policy">
+              <PolicyName id={scan.policyId} name={frozen?.activePolicy?.name} />
+            </DetailField>
+          ) : null}
+          <DetailField label={scan.importedAt ? "Imported by" : "Created by"}>
+            {nameOf(scan.createdBy)}
+          </DetailField>
+          <DetailField label={scan.importedAt ? "Imported" : "Created"}>
+            {formatDateTime(scan.createdAt)}
+          </DetailField>
           {scan.startedAt ? (
             <>
               <DetailField label="Started by">{nameOf(scan.startedBy)}</DetailField>

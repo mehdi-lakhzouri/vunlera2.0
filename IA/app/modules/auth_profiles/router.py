@@ -39,6 +39,7 @@ from app.modules.auth_profiles.schemas import (
     TestsQuery,
 )
 from app.modules.auth_profiles.service import Place
+from app.modules.auth_profiles.status import close_lost_tests
 from app.modules.auth_profiles.tables import AuthProfile, AuthProfileTest
 
 logger = get_logger(__name__)
@@ -363,7 +364,7 @@ async def _find_test(
     session: SessionDep, place: Place, profile_id: UUID, test_id: UUID
 ) -> AuthProfileTest:
     await service.find(session, place, profile_id)
-    await service.close_lost_tests(session, [profile_id])
+    await close_lost_tests(session, [profile_id])
     test = await session.scalar(
         select(AuthProfileTest).where(
             AuthProfileTest.id == test_id, AuthProfileTest.profile_id == profile_id
@@ -382,7 +383,7 @@ async def list_tests(
     place: PlaceDep,
 ) -> ApiResponse[AuthTestPageOut]:
     await service.find(session, place, profile_id)
-    await service.close_lost_tests(session, [profile_id])
+    await close_lost_tests(session, [profile_id])
     tests = select(AuthProfileTest).where(AuthProfileTest.profile_id == profile_id)
     total = await session.scalar(select(func.count()).select_from(tests.subquery()))
     page = await session.scalars(

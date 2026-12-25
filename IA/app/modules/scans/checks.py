@@ -12,29 +12,42 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings
 from app.integrations.zap.capabilities import detect
+from app.integrations.zap.client import PolicyRule
 from app.integrations.zap.enums import (
     ZapAttackStrength,
     ZapCapabilityName,
     ZapPolicyStatus,
     ZapRuleType,
 )
-from app.integrations.zap.policies.catalog import EvaluatedPolicy
+from app.integrations.zap.policies.catalog import EvaluatedPolicy, one_policy
 from app.integrations.zap.policies.compatibility import configured_rules
 from app.integrations.zap.tables import ZapRule, ZapSettings
+from app.modules.auth_profiles.enums import AuthMethod, AuthProfileStatus
 from app.modules.auth_profiles.readiness import capabilities
+from app.modules.auth_profiles.schemas import Verification, addresses, configuration_adapter
+from app.modules.auth_profiles.status import status_of
 from app.modules.auth_profiles.tables import AuthProfile
-from app.modules.scans.configuration import STAGES, EffectiveConfiguration, PassiveScan
-from app.modules.scans.enums import ScanType
+from app.modules.scans.configuration import (
+    STAGES,
+    EffectiveConfiguration,
+    PassiveScan,
+    ScanSettings,
+)
+from app.modules.scans.perimeter import Perimeter
 from app.modules.scans.tables import Scan
+from app.modules.scans.tuning import hidden_defaults
 
 # Field and message.
 type Issues = list[tuple[str, str]]
 
 
+def _installed(zap: ZapSettings | None) -> list[str]:
+    return [add_on["id"] for add_on in (zap and zap.add_ons) or []]
+
+
 def available_engines(zap: ZapSettings | None) -> set[ZapCapabilityName]:
     """What the add-ons of ZAP allow, says its last check."""
-    installed = [add_on["id"] for add_on in (zap and zap.add_ons) or []]
-    return {capability.name for capability in detect(installed) if capability.available}
+    return {found.name for found in detect(_installed(zap)) if found.available}
 
 
 def engine_issues(
@@ -58,6 +71,13 @@ def engine_issues(
     ]
     if used[ZapCapabilityName.AJAX_SPIDER]:
         issues.append(("ajaxSpider", "The AJAX spider is not available yet."))
+    if not configuration.explores:
+        issues.append(("traditionalSpider", "Nothing would explore the application: turn it on."))
+    active = configuration.active_scan
+    if active and active.requests_per_second and "network" not in _installed(zap):
+        issues.append(
+            ("customization.activeScan.requestsPerSecond", "ZAP lacks its add-on `network`.")
+        )
     return issues
 
 
@@ -87,35 +107,116 @@ _POLICY_ISSUES = {
 }
 
 
-def policy_issues(scan_type: ScanType, policy: EvaluatedPolicy | None) -> Issues:
-    if not STAGES[scan_type].active_scan:
+def policy_issues(configuration: EffectiveConfiguration, policy: EvaluatedPolicy | None) -> Issues:
+    settings = configuration.active_scan
+    if settings is None:
         return []
-    issues = [("type", "Active scans cannot be validated yet: their safeguards do not exist.")]
     if policy is None:
-        return [*issues, ("policyId", "An active scan needs a policy.")]
+        return [("policyId", "An active scan needs a policy.")]
     if message := _POLICY_ISSUES.get(policy.compatibility.status):
-        issues.append(("policyId", message))
-    if any(
-        rule.enabled and rule.attack_strength is ZapAttackStrength.INSANE
-        for rule in configured_rules(policy.row)
-    ):
+        return [("policyId", message)]
+
+    known = {rule.plugin_id: rule for rule in configured_rules(policy.row)}
+    missing = {rule.plugin_id for rule in policy.compatibility.missing}
+    runs = {rule.plugin_id: rule for rule in configuration.active_rules}
+    issues: Issues = []
+    for rule in settings.rules:
+        found = known.get(rule.plugin_id)
+        if found is None or rule.plugin_id in missing:
+            issues.append((_ACTIVE_RULES, f"{rule.plugin_id} is not an active rule of ZAP."))
+        elif rule.plugin_id in runs and not found.dependencies_available:
+            issues.append((_ACTIVE_RULES, f"{rule.plugin_id} needs a rule that ZAP does not have."))
+    if settings.changes_rules:
+        issues += [
+            (_ACTIVE_RULES, f"{plugin_id} needs the rule {needed}, which is off.")
+            for plugin_id in runs
+            for needed in known[plugin_id].dependencies
+            if needed in known and needed not in runs
+        ]
+    if not runs:
+        issues.append(("policyId", "No rule of this policy would run."))
+    if any(rule.attack_strength is ZapAttackStrength.INSANE for rule in runs.values()):
         issues.append(("policyId", "The attack strength INSANE is not allowed."))
     return issues
 
 
-def profile_issues(
-    profile: AuthProfile | None, zap: ZapSettings | None, settings: Settings
+_ACTIVE_RULES = "customization.activeScan.rules"
+
+_PROFILE_ISSUES = {
+    AuthProfileStatus.DISABLED: "This profile is disabled, archived or deleted.",
+    AuthProfileStatus.NOT_TESTED: "Test this profile first: a scan needs one that signs in.",
+    AuthProfileStatus.TESTING: "A test of this profile is running. Wait for its end.",
+    AuthProfileStatus.FAILED: "The last test of this profile failed.",
+    AuthProfileStatus.INCONCLUSIVE: "The last test of this profile did not prove the sign-in.",
+    AuthProfileStatus.STALE: "Test this profile again: it, the scope or ZAP changed, or its last"
+    " test is too old.",
+}
+
+
+async def profile_issues(
+    session: AsyncSession, configuration: EffectiveConfiguration, profile: AuthProfile | None
 ) -> Issues:
-    if profile is None:
+    """The tests of the profile already checked its credentials, and what ZAP has."""
+    if configuration.authentication is None:
         return []
-    if not profile.enabled or profile.archived_at or profile.deleted_at:
-        return [("authProfileId", "This profile is disabled, archived or deleted.")]
-    if profile.credential_ciphertext is None:
-        return [("authProfileId", "This profile has no credentials.")]
-    methods = capabilities(settings, zap).methods
-    if any(method.missing_add_ons for method in methods if method.method is profile.method):
-        return [("authProfileId", "ZAP lacks an add-on for the method of this profile.")]
-    return []
+    if profile is None:
+        return [("authProfileId", "This profile no longer exists.")]
+    status = await status_of(session, profile, configuration.scope.revision)
+    if message := _PROFILE_ISSUES.get(status):
+        return [("authProfileId", message)]
+    issues: Issues = []
+    if profile.method is AuthMethod.AI_ASSISTED and profile.script_approved_at is None:
+        issues.append(("authProfileId", "Approve the script of this profile first."))
+    perimeter = Perimeter(configuration.scope)
+    used = addresses(
+        configuration_adapter.validate_python(profile.configuration),
+        Verification.model_validate(profile.verification),
+    )
+    # A scope often excludes the logout address, which is only used once the scan is over.
+    if any(not perimeter.holds(url) for name, url in used if not name.endswith("logoutUrl")):
+        issues.append(
+            ("authProfileId", "The login or proof page of this profile is out of the scope.")
+        )
+    return issues
+
+
+async def find_issues(
+    session: AsyncSession,
+    configuration: EffectiveConfiguration,
+    chosen: tuple[EvaluatedPolicy | None, AuthProfile | None],
+    settings: Settings,
+) -> Issues:
+    zap = await session.get(ZapSettings, 1)
+    policy, profile = chosen
+    return [
+        *engine_issues(configuration, zap, settings),
+        *await rule_issues(session, configuration.passive_scan),
+        *policy_issues(configuration, policy),
+        *await profile_issues(session, configuration, profile),
+    ]
+
+
+def find_notices(
+    chosen: ScanSettings,
+    configuration: EffectiveConfiguration,
+    policy: list[PolicyRule],
+    profile: AuthProfile | None,
+) -> Issues:
+    """What the user did not ask for, and should know. It prevents nothing."""
+    notices: Issues = []
+    client, active = configuration.client_spider, configuration.active_scan
+    if client and chosen.client_spider.enabled and not client.enabled:
+        notices.append(
+            ("clientSpider", "It is off: ZAP cannot sign in its browsers with this profile.")
+        )
+    if profile and not profile.verification.get("logoutUrl"):
+        notices.append(
+            ("authProfileId", "This profile has no logout address: its session outlives the scan.")
+        )
+    if active and (unknown := hidden_defaults(policy, active)):
+        text = f"{unknown} rules follow the default of the policy, which ZAP does not tell."
+        notices.append(("activeRules", f"{text} They get MEDIUM."))
+    return notices
 
 
 # Before an execution
@@ -134,16 +235,24 @@ def frozen_configuration(scan: Scan) -> EffectiveConfiguration | None:
 
 
 async def execution_issues(
-    session: AsyncSession,
-    configuration: EffectiveConfiguration,
-    zap: ZapSettings | None,
-    settings: Settings,
+    session: AsyncSession, configuration: EffectiveConfiguration, settings: Settings
 ) -> Issues:
-    """ZAP and this server may have changed since the validation."""
-    issues = engine_issues(configuration, zap, settings)
-    issues += await rule_issues(session, configuration.passive_scan)
-    if STAGES[configuration.type].active_scan:
-        issues.append(("type", "Active scans cannot run yet."))
-    if configuration.authentication is not None:
-        issues.append(("authentication", "Scans with a profile cannot run yet."))
-    return issues
+    """ZAP, the policy, the profile and this server may have changed since the validation."""
+    policy, profile = None, None
+    changed: Issues = []
+    if (reference := configuration.active_policy) is not None:
+        policy = await one_policy(session, reference.id)
+        if policy.row.configuration_hash != reference.configuration_hash:
+            changed.append(("policyId", "The policy changed since the validation."))
+    if (used := configuration.authentication) is not None:
+        profile = await session.get(AuthProfile, used.id)
+        if profile and (profile.revision, script_in_use(profile)) != (
+            used.revision,
+            used.script_hash,
+        ):
+            changed.append(("authProfileId", "The profile changed since the validation."))
+    return changed or await find_issues(session, configuration, (policy, profile), settings)
+
+
+def script_in_use(profile: AuthProfile) -> str | None:
+    return profile.script_hash if profile.script_approved_at else None

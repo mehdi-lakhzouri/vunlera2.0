@@ -1,7 +1,7 @@
 "use client"
 
 import Link from "next/link"
-import { Gauge, ScanLine, ShieldCheck, Target } from "lucide-react"
+import { Gauge, ScanLine, Target } from "lucide-react"
 
 import {
   EmptyRow,
@@ -16,10 +16,8 @@ import { scanHref, TYPES } from "@/components/scans/scan-meta"
 import { NOT_KNOWN } from "@/components/shared/kpi"
 import { LoadError } from "@/components/shared/load-error"
 import { Panel } from "@/components/shared/panel"
-import { Badge } from "@/components/ui/badge"
 import { Progress } from "@/components/ui/progress"
 import { useScanCount, useScans } from "@/lib/api/scans"
-import { formatRelativeTime } from "@/lib/utils"
 
 /** The latest that ran, and how many ended in each way. */
 export function useScanFigures() {
@@ -115,57 +113,10 @@ export function RecentScans() {
   )
 }
 
-/* What only the findings and the active scans will fill. */
+/* What only the findings will fill. */
 
 interface Props {
   findings: FindingStats | null
-}
-
-export function PendingApprovals({ findings }: Props) {
-  return (
-    <Panel
-      title="Pending Approvals"
-      description="Protected active scans awaiting a decision"
-      link={
-        findings ? { href: "/active-scan-approvals", label: "Review all" } : undefined
-      }
-    >
-      {findings?.pendingApprovals.length ? (
-        <ul className="space-y-3">
-          {findings.pendingApprovals.slice(0, 6).map((approval) => (
-            <li key={approval.id}>
-              <Link
-                href="/active-scan-approvals"
-                className="flex items-center gap-4 rounded-lg border border-yellow-500/30 bg-yellow-500/5 p-3 transition-colors hover:bg-yellow-500/10"
-              >
-                <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="truncate text-sm font-medium">
-                      {approval.target}
-                    </span>
-                    <Badge
-                      variant="outline"
-                      className="border-amber-300 bg-amber-50 text-xs text-amber-600 dark:border-amber-500/35 dark:bg-amber-500/10 dark:text-amber-400"
-                    >
-                      {approval.riskLevel}
-                    </Badge>
-                  </div>
-                  <p className="mt-0.5 truncate text-xs text-muted-foreground">
-                    {approval.policy} · {approval.candidates} candidates
-                  </p>
-                </div>
-                <span className="shrink-0 text-xs text-muted-foreground">
-                  {formatRelativeTime(approval.requestedAt)}
-                </span>
-              </Link>
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <EmptyRow icon={ShieldCheck} text="No pending approval." />
-      )}
-    </Panel>
-  )
 }
 
 export function TargetCoverage({ findings }: Props) {

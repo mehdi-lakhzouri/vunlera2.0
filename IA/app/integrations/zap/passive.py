@@ -33,6 +33,8 @@ class RaisedAlert(BaseModel):
     url: str
     method: str
     param: str = ""
+    # What an active rule sent. Empty for a passive one.
+    attack: str = ""
     evidence: str = ""
     other: str = ""
 

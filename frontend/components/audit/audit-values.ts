@@ -124,4 +124,5 @@ export const AUDIT_ACTIONS = valuesOf<AuditAction>({
   SCAN_ARCHIVED: true,
   SCAN_STARTED: true,
   SCAN_CANCELLED: true,
+  SCAN_IMPORTED: true,
 });

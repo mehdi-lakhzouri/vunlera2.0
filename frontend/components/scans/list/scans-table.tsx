@@ -21,6 +21,7 @@ import {
 } from "@/components/scans/list/scan-groups"
 import {
   newScanHref,
+  originOf,
   PRESET_VALUES,
   PRESETS,
   scanHref,
@@ -147,7 +148,7 @@ function columnsOf(
         return (
           <RowTitle
             title={scan.name}
-            subtitle={`${label} · ${PRESETS[scan.preset].label}`}
+            subtitle={`${label} · ${originOf(scan)}`}
             href={scanHref(scan)}
             media={
               <span className="flex size-8 shrink-0 items-center justify-center rounded-xl bg-muted text-muted-foreground">

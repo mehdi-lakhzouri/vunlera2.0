@@ -1,17 +1,22 @@
 import { Injectable } from '@nestjs/common';
 import { AiServiceClient } from '../../core/ai-service/ai-service.client';
+import { FileStorage } from '../../core/storage/file-storage';
+import { reportFolder } from '../scans/report-file';
 
 /** Shorter than the transaction that waits for it. */
 const TIMEOUT_MS = 3_000;
 
 /**
  * What a project or a target asks when it changes. Its authentication profiles and its
- * scans are in the Python service, so no foreign key takes care of them. Without
- * `targetId`: the whole project.
+ * scans are in the Python service, and the imported reports in the file storage, so no
+ * foreign key takes care of them. Without `targetId`: the whole project.
  */
 @Injectable()
 export class AiCleanupService {
-  constructor(private readonly ai: AiServiceClient) {}
+  constructor(
+    private readonly ai: AiServiceClient,
+    private readonly files: FileStorage,
+  ) {}
 
   /**
    * Stops the sign-in tests and the scans. After the change is committed, so that none
@@ -33,12 +38,13 @@ export class AiCleanupService {
     projectId: string,
     targetId?: string,
   ): Promise<{ authProfiles: number; scans: number }> {
-    if (!this.ai.configured) return { authProfiles: 0, scans: 0 };
-    const [scans, authProfiles] = await Promise.all(
-      ['/scans', '/auth-profiles'].map((path) =>
-        this.call('DELETE', path, projectId, targetId),
-      ),
-    );
+    const count = (path: string) =>
+      this.ai.configured ? this.call('DELETE', path, projectId, targetId) : 0;
+    const [scans, authProfiles] = await Promise.all([
+      count('/scans'),
+      count('/auth-profiles'),
+    ]);
+    await this.files.removeFolder(reportFolder(projectId, targetId));
     return { authProfiles, scans };
   }
 

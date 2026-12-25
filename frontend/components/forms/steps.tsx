@@ -98,7 +98,7 @@ export function StepsNav<T extends FieldValues>({
 }) {
   return (
     <div className="@container">
-      <ol className="-mr-2.5 -ml-1 flex items-center gap-1.5 @lg:gap-3" aria-label="Steps">
+      <ol className="-mx-1 flex items-center gap-1.5 sm:-mr-2.5 @lg:gap-3" aria-label="Steps">
         {steps.map(({ title, icon: Icon }, index) => {
           const done = index < step
           const current = index === step
@@ -140,6 +140,8 @@ export function StepsNav<T extends FieldValues>({
                     className={cn(
                       !current && "max-sm:sr-only",
                       !current && steps.length > 4 && "@max-3xl:sr-only",
+                      // On a phone, a long path has no room for any name.
+                      steps.length > 4 && "@max-md:sr-only",
                     )}
                   >
                     {title}

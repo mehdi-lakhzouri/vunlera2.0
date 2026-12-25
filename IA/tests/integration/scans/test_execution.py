@@ -6,27 +6,15 @@ from uuid import UUID, uuid4
 import pytest
 
 from app.modules.scans import runner, stages
-from tests.integration.scans.conftest import LAB_SCOPE, start_body
+from tests.integration.scans.conftest import (
+    LAB_SCOPE,
+    borrowed,
+    reaches,
+    start_body,
+    untouched,
+)
 from tests.support.processes import ROOT, run
-from tests.support.scan_stub import APP, OPTIONS, SECRET, ScanStub, alert
-
-
-def untouched(lab: ScanStub) -> bool:
-    """ZAP is as it was before the scan."""
-    before = ScanStub()
-    return (
-        lab.mode == before.mode
-        and lab.options == OPTIONS
-        and lab.rules == before.rules
-        and lab.passive_enabled
-        and list(lab.contexts) == ["Default Context"]
-        and not lab.messages
-        and set(lab.scans) == set(lab.ended)
-    )
-
-
-async def borrowed(db):
-    return await db.fetchval("SELECT borrowed FROM zap_settings")
+from tests.support.scan_stub import APP, SECRET, alert
 
 
 async def test_a_baseline_explores_then_analyses(run_scan, data, lab, db):
@@ -44,6 +32,8 @@ async def test_a_baseline_explores_then_analyses(run_scan, data, lab, db):
         "messages": 5,
         "alerts": {"high": 0, "medium": 1, "low": 0, "informational": 0},
         "pendingAnalysis": 0,
+        "signIn": None,
+        "attack": None,
         "partial": False,
         "warnings": [],
     }
@@ -160,7 +150,7 @@ async def test_the_configuration_cannot_change_after_the_validation(
 
 async def test_a_spider_that_ignores_its_limit_is_stopped(run_scan, lab, monkeypatch):
     lab.polls = None
-    monkeypatch.setattr(stages, "_GRACE_SECONDS", -120)
+    monkeypatch.setattr(stages, "GRACE_SECONDS", -120)
     scan = await run_scan(type="DISCOVERY", preset="FAST")
     assert scan["status"] == "COMPLETED"
     assert "spider/stopAllScans" in lab.called
@@ -173,7 +163,7 @@ async def test_an_analysis_that_does_not_end_is_partial(run_scan, data, lab, mon
     # The analysis found something before it stalled.
     lab.hooks["pscan/recordsToScan"] = lambda: lab.raised or lab.raised.append(alert())
     monkeypatch.setattr(stages, "monotonic", lambda: next(clock))
-    monkeypatch.setattr(stages, "_GRACE_SECONDS", 1_000_000)
+    monkeypatch.setattr(stages, "GRACE_SECONDS", 1_000_000)
     scan = await run_scan(preset="FAST")
     assert (scan["status"], scan["error"]) == ("TIMEOUT", "ANALYSIS_UNFINISHED")
     assert scan["summary"]["partial"] is True
@@ -182,12 +172,6 @@ async def test_an_analysis_that_does_not_end_is_partial(run_scan, data, lab, mon
     assert (await data("GET", f"/{scan['id']}/alerts"))["total"] == 1
     assert (await data("GET", f"/{scan['id']}/resources"))["total"] == 3
     assert untouched(lab)
-
-
-async def running(data, scan: str, step: str) -> None:
-    async with asyncio.timeout(20):
-        while (await data("GET", f"/{scan}"))["step"] != step:  # noqa: ASYNC110
-            await asyncio.sleep(0.02)
 
 
 @pytest.mark.parametrize("step", ["TRADITIONAL_SPIDER", "CLIENT_SPIDER", "PASSIVE_SCAN"])
@@ -200,7 +184,7 @@ async def test_a_cancellation_waits_for_zap(zap, data, api, ready, queue, app, l
     scan = await ready()
     await data("POST", f"/{scan}/start", start_body())
     job = asyncio.create_task(runner.run_scan(app.state.resources, queue.pop()))
-    await running(data, scan, step)
+    await reaches(data, scan, step)
     first = await data("POST", f"/{scan}/cancel")
     again = await data("POST", f"/{scan}/cancel")
     assert {first["status"], again["status"]} <= {"CANCEL_REQUESTED", "CANCELLED"}
@@ -237,7 +221,7 @@ async def test_a_cancellation_that_zap_ignores_is_not_a_success(
     scan = await ready(preset="FAST")
     await data("POST", f"/{scan}/start", start_body())
     job = asyncio.create_task(runner.run_scan(app.state.resources, queue.pop()))
-    await running(data, scan, "TRADITIONAL_SPIDER")
+    await reaches(data, scan, "TRADITIONAL_SPIDER")
     await data("POST", f"/{scan}/cancel")
     await job
     ended = await data("GET", f"/{scan}")
@@ -303,7 +287,7 @@ async def test_a_scan_erased_while_it_runs_still_cleans_zap(zap, data, ready, qu
     scan = await ready(preset="FAST")
     await data("POST", f"/{scan}/start", start_body())
     job = asyncio.create_task(runner.run_scan(app.state.resources, queue.pop()))
-    await running(data, scan, "TRADITIONAL_SPIDER")
+    await reaches(data, scan, "TRADITIONAL_SPIDER")
     await data("DELETE", "")
     await job
     assert await db.fetchval("SELECT count(*) FROM scan_resources") == 0
@@ -372,7 +356,7 @@ async def test_a_lost_lease_leaves_zap_to_its_new_user(zap, data, ready, queue, 
     scan = await ready(preset="FAST")
     await data("POST", f"/{scan}/start", start_body())
     job = asyncio.create_task(runner.run_scan(app.state.resources, queue.pop()))
-    await running(data, scan, "TRADITIONAL_SPIDER")
+    await reaches(data, scan, "TRADITIONAL_SPIDER")
     resources = app.state.resources
     await resources.redis.delete(f"{resources.settings.redis_key_prefix}zap-session")
     await job
@@ -403,7 +387,7 @@ async def test_a_lost_worker_is_noticed(zap, data, ready, queue, db):
 # Starting
 
 
-async def test_starting_explains_its_refusals(zap, data, api, ready, queue, profile, db, app):
+async def test_starting_explains_its_refusals(zap, data, api, ready, queue, db):
     draft = (await data("POST", "", {"id": str(uuid4()), "name": "A", "type": "BASELINE"}))["id"]
 
     async def refusal(scan: str, **changes) -> str:
@@ -415,9 +399,6 @@ async def test_starting_explains_its_refusals(zap, data, api, ready, queue, prof
     scan = await ready()
     assert "scope changed" in await refusal(scan, scope=LAB_SCOPE | {"revision": 4})
     assert "engagement is over" in await refusal(scan, hours=-1)
-    signed_in = await ready(authProfileId=await profile())
-    assert "with a profile" in await refusal(signed_in)
-
     fast = await ready(preset="FAST")
     await db.execute("UPDATE zap_settings SET last_status = 'UNREACHABLE'")
     assert "not connected" in await refusal(fast)

@@ -18,7 +18,7 @@ import { useTarget } from "@/hooks/use-target"
 import type { Scan, ScanAlert, ScanAlertConfidence, ZapRisk } from "@/lib/api/models"
 import { isActive, useScanAlerts } from "@/lib/api/scans"
 import type { NavItem } from "@/lib/navigation"
-import { analyses } from "@/lib/scan-settings"
+import { attacks, reportsAlerts } from "@/lib/scan-settings"
 import { returnFocusTo } from "@/lib/utils"
 
 type Filters = {
@@ -37,13 +37,13 @@ const CONFIDENCES: ScanAlertConfidence[] = [
 
 /** The alerts as ZAP gave them. Vunlera says nothing yet about their truth. */
 export function AlertsTab({ scan, page }: { scan: Scan; page: NavItem }) {
-  if (!analyses(scan.type)) {
+  if (!reportsAlerts(scan.type)) {
     return (
       <Frame>
         <EmptyState
           icon={Info}
           title="A discovery reports no alert"
-          description="It lists the pages of the application. Run a baseline scan to analyse its answers."
+          description="It lists the pages of the application. Run a baseline scan to analyse its answers, or an active one to attack it."
         />
       </Frame>
     )
@@ -133,7 +133,7 @@ function Alerts({ scan, page }: { scan: Scan; page: NavItem }) {
           title: "ZAP reported nothing",
           description: scan.summary?.pendingAnalysis
             ? "The scan ended before its passive rules had read every answer."
-            : "Its passive rules found nothing in the answers of this scan. That does not prove that the application is safe.",
+            : `${attacks(scan.type) ? "Its attacks" : "Its passive rules"} found nothing. That does not prove that the application is safe.`,
         }}
       />
       {details.target ? (

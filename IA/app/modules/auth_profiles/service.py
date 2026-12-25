@@ -1,13 +1,11 @@
 """Reads and changes the profiles of one target. backend-next has checked the access."""
 
 import json
-from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from uuid import UUID
 
 from sqlalchemy import ColumnElement, and_, func, or_, select, update
-from sqlalchemy.dialects.postgresql import distinct_on
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings
@@ -19,14 +17,11 @@ from app.integrations.zap.tables import ZapSettings
 from app.modules.auth_profiles.enums import (
     AuthMethod,
     AuthProfileState,
-    AuthProfileStatus,
     AuthScriptStatus,
-    AuthTestReason,
     AuthTestStatus,
     AuthTestVerdict,
 )
 from app.modules.auth_profiles.readiness import capabilities, check_transfer, fingerprint
-from app.modules.auth_profiles.runner import LOST_AFTER_SECONDS
 from app.modules.auth_profiles.schemas import (
     AuthProfileOut,
     AuthProfilePatch,
@@ -38,6 +33,7 @@ from app.modules.auth_profiles.schemas import (
     addresses,
     configuration_adapter,
 )
+from app.modules.auth_profiles.status import ACTIVE_TESTS, close_lost_tests, judge, latest
 from app.modules.auth_profiles.tables import AuthProfile, AuthProfileTest
 from app.modules.scans.lifecycle import zap_is_taken
 
@@ -46,9 +42,6 @@ _AUTHORIZED_SECONDS = 120
 # Bounded attempts: an application may lock the account.
 MAX_TESTS = 5
 _TESTS_WINDOW = timedelta(minutes=15)
-_FRESH = timedelta(days=30)
-
-_ACTIVE = (AuthTestStatus.QUEUED, AuthTestStatus.RUNNING)
 
 
 @dataclass(frozen=True, slots=True)
@@ -132,35 +125,6 @@ def set_credentials(
 # Tests
 
 
-def _lost(now: datetime) -> ColumnElement[bool]:
-    """No worker took it, or the one that did disappeared."""
-    return or_(
-        and_(
-            AuthProfileTest.status == AuthTestStatus.QUEUED,
-            AuthProfileTest.authorized_until < now - timedelta(seconds=30),
-        ),
-        and_(
-            AuthProfileTest.status == AuthTestStatus.RUNNING,
-            AuthProfileTest.started_at < now - timedelta(seconds=LOST_AFTER_SECONDS),
-        ),
-    )
-
-
-async def close_lost_tests(session: AsyncSession, profile_ids: Iterable[UUID]) -> None:
-    now = utc_now()
-    await session.execute(
-        update(AuthProfileTest)
-        .where(AuthProfileTest.profile_id.in_(profile_ids), _lost(now))
-        .values(
-            status=AuthTestStatus.TIMED_OUT,
-            reason=AuthTestReason.WORKER_LOST,
-            step=None,
-            finished_at=now,
-        )
-        .execution_options(synchronize_session=False)
-    )
-
-
 async def cancel_tests(session: AsyncSession, which: ColumnElement[bool]) -> int:
     """At once when it waits. Between two steps when it runs."""
     now = utc_now()
@@ -239,7 +203,7 @@ async def create_test(
     await close_lost_tests(session, [profile.id])
     recent = AuthProfileTest.profile_id == profile.id
     if await session.scalar(
-        select(func.count()).where(recent, AuthProfileTest.status.in_(_ACTIVE))
+        select(func.count()).where(recent, AuthProfileTest.status.in_(ACTIVE_TESTS))
     ):
         raise conflict("A test of this profile is already running.")
     attempts = await session.scalar(
@@ -268,24 +232,6 @@ async def create_test(
 # Reading
 
 
-def _status(
-    profile: AuthProfile,
-    last: AuthProfileTest | None,
-    judged: AuthProfileTest | None,
-    current: tuple[int, str | None],
-) -> AuthProfileStatus:
-    if not profile.enabled or profile.archived_at or profile.deleted_at:
-        return AuthProfileStatus.DISABLED
-    if last and last.status in _ACTIVE:
-        return AuthProfileStatus.TESTING
-    if judged is None or judged.verdict is None or judged.finished_at is None:
-        return AuthProfileStatus.NOT_TESTED
-    tested = (judged.profile_revision, judged.scope_revision, judged.zap_fingerprint)
-    if tested != (profile.revision, *current) or judged.finished_at < utc_now() - _FRESH:
-        return AuthProfileStatus.STALE
-    return AuthProfileStatus(judged.verdict)
-
-
 def script_of(profile: AuthProfile) -> AuthScriptSummary | None:
     if profile.script_hash is None or profile.script_generated_at is None:
         return None
@@ -299,28 +245,15 @@ def script_of(profile: AuthProfile) -> AuthScriptSummary | None:
     )
 
 
-async def _latest(
-    session: AsyncSession, ids: list[UUID], *where: ColumnElement[bool]
-) -> dict[UUID, AuthProfileTest]:
-    tests = await session.scalars(
-        select(AuthProfileTest)
-        .where(AuthProfileTest.profile_id.in_(ids), *where)
-        .ext(distinct_on(AuthProfileTest.profile_id))
-        .order_by(AuthProfileTest.profile_id, AuthProfileTest.created_at.desc())
-        .execution_options(populate_existing=True)
-    )
-    return {test.profile_id: test for test in tests}
-
-
 async def describe(
     session: AsyncSession, place: Place, profiles: list[AuthProfile]
 ) -> list[AuthProfileOut]:
     await session.flush()
     ids = [profile.id for profile in profiles]
     await close_lost_tests(session, ids)
-    last = await _latest(session, ids)
-    judged = await _latest(session, ids, AuthProfileTest.verdict.is_not(None))
-    verified = await _latest(session, ids, AuthProfileTest.verdict == AuthTestVerdict.VERIFIED)
+    last = await latest(session, ids)
+    judged = await latest(session, ids, AuthProfileTest.verdict.is_not(None))
+    verified = await latest(session, ids, AuthProfileTest.verdict == AuthTestVerdict.VERIFIED)
     current = (place.scope_revision, fingerprint(await session.get(ZapSettings, 1)))
     return [
         AuthProfileOut.model_validate(
@@ -330,7 +263,7 @@ async def describe(
                 if hasattr(profile, name)
             }
             | {
-                "status": _status(profile, last.get(profile.id), judged.get(profile.id), current),
+                "status": judge(profile, last.get(profile.id), judged.get(profile.id), current),
                 "verified_at": (v := verified.get(profile.id)) and v.finished_at,
                 "has_credentials": profile.credential_ciphertext is not None,
                 "script": script_of(profile),

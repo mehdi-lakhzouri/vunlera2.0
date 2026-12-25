@@ -59,7 +59,6 @@ const findings: FindingStats = {
     { month: "Dec", CRITICAL: 7, HIGH: 0, MEDIUM: 0, LOW: 0, INFO: 0 },
   ],
   findingsBySeverity: { CRITICAL: 7, HIGH: 0, MEDIUM: 0, LOW: 0, INFO: 0 },
-  pendingApprovals: [],
   coverage: {
     percentage: 50,
     scannedTargets30d: 1,
@@ -137,8 +136,6 @@ it("fills every part once there are findings", async () => {
   expect(await screen.findByText("Audit / Shop · Baseline")).toBeTruthy()
   expect(screen.getByText("3 alerts")).toBeTruthy()
   expect(screen.getByText("1 min 05 s")).toBeTruthy()
-  tab("Pending Approvals")
-  expect(await screen.findByText("No pending approval.")).toBeTruthy()
   tab("Activity")
   expect(await screen.findByText("To Audit")).toBeTruthy()
 })

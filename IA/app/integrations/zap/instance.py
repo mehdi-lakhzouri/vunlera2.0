@@ -14,6 +14,8 @@ from sqlalchemy import CursorResult, null, update
 from app.core.logging import get_logger
 from app.core.resources import Resources
 from app.integrations.zap import passive
+from app.integrations.zap.active import ActiveScanner
+from app.integrations.zap.additions import remove_additions
 from app.integrations.zap.borrowing import Borrowed, give_back
 from app.integrations.zap.client import ZapCallError, ZapError
 from app.integrations.zap.session import ZapSession
@@ -79,14 +81,19 @@ async def remember(resources: Resources, row: ZapSettings, borrowed: Borrowed | 
         raise ZapLostError
 
 
-async def stop_everything(zap: ZapSession, client_scan: str | None) -> bool:
+async def stop_everything(zap: ZapSession, borrowed: Borrowed) -> bool:
     """Whether ZAP confirms that nothing sends requests any more."""
     try:
         async with asyncio.timeout(_STOP_SECONDS):
+            if borrowed.attacks:
+                # First: it is what does the most to the application.
+                await zap.action("ascan", "stopAllScans")
             await zap.action("spider", "stopAllScans")
-            if client_scan is not None:
-                await _stop_client_spider(zap, client_scan)
+            if borrowed.client_scan is not None:
+                await _stop_client_spider(zap, borrowed.client_scan)
             await _until(lambda: _traditional_spiders_ended(zap))
+            if borrowed.attacks:
+                await _until(ActiveScanner(zap).all_ended)
     except (ZapError, TimeoutError):
         return False
     return True
@@ -134,10 +141,11 @@ async def tidy(resources: Resources, row: ZapSettings, zap: ZapSession, borrowed
     """Leaves nothing of a scan. False: ZAP is not usable until a later call succeeds."""
     try:
         async with asyncio.timeout(TIDY_SECONDS):
-            clean = await stop_everything(zap, borrowed.client_scan)
+            clean = await stop_everything(zap, borrowed)
             if clean:
                 await passive.clear_queue(zap)
-                await _forget(zap, browsers=borrowed.client_scan is not None)
+                await _forget(zap, browsers=borrowed.uses_browsers)
+                await remove_additions(zap, borrowed)
                 clean = await give_back(zap, borrowed)
     except (ZapError, TimeoutError):
         clean = False

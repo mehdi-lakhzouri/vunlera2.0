@@ -27,8 +27,8 @@ const statements = {
   target: ['read', 'configure', 'delete'],
   scope: ['read', 'configure', 'approve'],
   authProfile: ['read', 'configure', 'delete'],
-  passiveScan: ['read', 'execute'],
-  activeScan: ['read', 'request', 'approve'],
+  // Of every type: the approved scope and the testing period protect the targets.
+  scan: ['read', 'execute'],
   scanPolicy: ['manage'],
   guardrail: ['publish'],
   finding: ['read', 'validate'],
@@ -52,8 +52,7 @@ const viewer = {
   project: ['read'],
   target: ['read'],
   scope: ['read'],
-  passiveScan: ['read'],
-  activeScan: ['read'],
+  scan: ['read'],
   finding: ['read'],
   report: ['read'],
   // The summary only: which model serves which task.
@@ -68,8 +67,7 @@ const pentester = {
   // Approving is for the owner of the project: TargetsService checks it.
   scope: ['read', 'configure', 'approve'],
   authProfile: ['read', 'configure'],
-  passiveScan: ['read', 'execute'],
-  activeScan: ['read', 'request'],
+  scan: ['read', 'execute'],
   finding: ['read', 'validate'],
   aiAgent: ['execute'],
   report: ['read', 'generate'],
@@ -85,9 +83,6 @@ const admin = {
   project: [...statements.project],
   target: [...statements.target],
   authProfile: [...statements.authProfile],
-  // An admin may request and approve, but never approve their own request.
-  // That rule needs the request itself and belongs to the scan module.
-  activeScan: [...statements.activeScan],
   scanPolicy: ['manage'],
   guardrail: ['publish'],
   auditLog: ['read'],

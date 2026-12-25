@@ -117,6 +117,13 @@ export type ScanSiteNode = Schemas["ScanSiteNodeDto"];
 export type ScanAlert = Schemas["ScanAlertDto"];
 export type ScanAlertConfidence = Schemas["ScanAlertConfidence"];
 export type PassiveRule = Schemas["PassiveRuleDto"];
+export type ActiveScanSettings = Schemas["ActiveScanDto"];
+export type ActiveRule = Schemas["ActiveRuleDto"];
+export type EffectiveActiveRule = Schemas["EffectiveActiveRuleDto"];
+export type ExcludedParameter = Schemas["ExcludedParameterDto"];
+export type ScanAttackInput = Schemas["ScanAttackInput"];
+export type ScanBodyFormat = Schemas["ScanBodyFormat"];
+export type ScanParameterLocation = Schemas["ScanParameterLocation"];
 
 /** Query string of an operation, by its Swagger id. */
 export type QueryOf<Id extends keyof operations> = NonNullable<

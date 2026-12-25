@@ -1,5 +1,7 @@
 import { CirclePause, Radio, TriangleAlert } from "lucide-react"
 
+import { AttackProgress } from "@/components/scans/detail/attack-progress"
+import { SignInState } from "@/components/scans/detail/sign-in-state"
 import { alertsIn } from "@/components/scans/list/scan-cells"
 import { formatDuration, STEPS, stepsOf } from "@/components/scans/scan-meta"
 import { ScanTrack } from "@/components/scans/scan-track"
@@ -83,7 +85,7 @@ export function LiveCard({
             label="Time so far"
             value={durationSeconds === null ? null : formatDuration(durationSeconds)}
           />
-          <Figure label="Requests through ZAP" value={asText(summary?.messages)} />
+          <Figure label="Requests in ZAP" value={asText(summary?.messages)} />
           {alerts === null ? null : (
             <Figure label="ZAP alerts so far" value={asText(alerts)} />
           )}
@@ -94,6 +96,14 @@ export function LiveCard({
             />
           ) : null}
         </dl>
+        {summary?.attack ? <AttackProgress live attack={summary.attack} /> : null}
+        {summary?.signIn ? (
+          <SignInState
+            live
+            signIn={summary.signIn}
+            profile={scan.effectiveConfiguration?.authentication?.name}
+          />
+        ) : null}
         {waits ? (
           <Alert className="border-yellow-500/40 bg-yellow-500/10">
             <TriangleAlert />

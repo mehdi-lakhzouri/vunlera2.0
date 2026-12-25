@@ -28,9 +28,11 @@ export type ScanStatus = keyof typeof ScanStatus;
 
 export const ScanStep = {
   PREPARING: 'PREPARING',
+  SIGNING_IN: 'SIGNING_IN',
   TRADITIONAL_SPIDER: 'TRADITIONAL_SPIDER',
   CLIENT_SPIDER: 'CLIENT_SPIDER',
   PASSIVE_SCAN: 'PASSIVE_SCAN',
+  ACTIVE_SCAN: 'ACTIVE_SCAN',
   COLLECTING: 'COLLECTING',
   CLEANING: 'CLEANING',
 } as const;
@@ -43,6 +45,9 @@ export const ScanError = {
   ZAP_IN_USE: 'ZAP_IN_USE',
   ZAP_NOT_CLEAN: 'ZAP_NOT_CLEAN',
   TARGET_UNREACHABLE: 'TARGET_UNREACHABLE',
+  POLICY_CHANGED: 'POLICY_CHANGED',
+  SIGN_IN_FAILED: 'SIGN_IN_FAILED',
+  SESSION_LOST: 'SESSION_LOST',
   AUTHORIZATION_EXPIRED: 'AUTHORIZATION_EXPIRED',
   BROWSER_UNAVAILABLE: 'BROWSER_UNAVAILABLE',
   OUT_OF_SCOPE: 'OUT_OF_SCOPE',
@@ -57,12 +62,49 @@ export type ScanError = keyof typeof ScanError;
 export const ScanWarning = {
   TRADITIONAL_SPIDER_TIME_LIMIT: 'TRADITIONAL_SPIDER_TIME_LIMIT',
   CLIENT_SPIDER_TIME_LIMIT: 'CLIENT_SPIDER_TIME_LIMIT',
+  ACTIVE_SCAN_TIME_LIMIT: 'ACTIVE_SCAN_TIME_LIMIT',
+  ACTIVE_RULES_SKIPPED: 'ACTIVE_RULES_SKIPPED',
+  NOTHING_ATTACKED: 'NOTHING_ATTACKED',
+  SIGNED_IN_AGAIN: 'SIGNED_IN_AGAIN',
+  OUT_OF_SCOPE_IGNORED: 'OUT_OF_SCOPE_IGNORED',
   EXCLUDED_PATH_REACHED: 'EXCLUDED_PATH_REACHED',
   RESULTS_TRUNCATED: 'RESULTS_TRUNCATED',
   RESULTS_NOT_COLLECTED: 'RESULTS_NOT_COLLECTED',
   ZAP_NOT_CLEANED: 'ZAP_NOT_CLEANED',
 } as const;
 export type ScanWarning = keyof typeof ScanWarning;
+
+/** Where ZAP writes its attacks. PLAIN_BODY: a body that it cannot take apart. */
+export const ScanAttackInput = {
+  QUERY: 'QUERY',
+  POST_DATA: 'POST_DATA',
+  PLAIN_BODY: 'PLAIN_BODY',
+  COOKIES: 'COOKIES',
+  HEADERS: 'HEADERS',
+  URL_PATH: 'URL_PATH',
+} as const;
+export type ScanAttackInput = keyof typeof ScanAttackInput;
+
+export const ScanBodyFormat = {
+  MULTIPART: 'MULTIPART',
+  XML: 'XML',
+  JSON: 'JSON',
+  GWT: 'GWT',
+  ODATA: 'ODATA',
+  DWR: 'DWR',
+} as const;
+export type ScanBodyFormat = keyof typeof ScanBodyFormat;
+
+export const ScanParameterLocation = {
+  ANY: 'ANY',
+  QUERY: 'QUERY',
+  POST_DATA: 'POST_DATA',
+  JSON: 'JSON',
+  COOKIE: 'COOKIE',
+  HEADER: 'HEADER',
+  URL_PATH: 'URL_PATH',
+} as const;
+export type ScanParameterLocation = keyof typeof ScanParameterLocation;
 
 export const ScanResourceSource = {
   TRADITIONAL_SPIDER: 'TRADITIONAL_SPIDER',

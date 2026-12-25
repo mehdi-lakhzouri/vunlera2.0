@@ -33,7 +33,11 @@ export const isActive = (
   test: Pick<AuthTest, "status"> | null | undefined,
 ): boolean => test?.status === "QUEUED" || test?.status === "RUNNING";
 
-export const useAuthProfiles = (place: TargetPlace, query: AuthProfileFilters) =>
+export const useAuthProfiles = (
+  place: TargetPlace,
+  query: AuthProfileFilters,
+  enabled = true,
+) =>
   useQuery({
     queryKey: [...keys.authProfiles, "list", place.targetId, query],
     queryFn: ({ signal }) =>
@@ -41,6 +45,7 @@ export const useAuthProfiles = (place: TargetPlace, query: AuthProfileFilters) =
         http.GET(PROFILES, { params: { ...inTarget(place), query }, signal }),
       ),
     placeholderData: keepPreviousData,
+    enabled,
     refetchInterval: ({ state }) =>
       state.data?.data.some(({ lastTest }) => isActive(lastTest)) && POLL_MS,
   });

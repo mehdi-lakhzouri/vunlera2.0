@@ -120,6 +120,11 @@ function Found({ alert }: { alert: ScanAlert }) {
             {alert.param}
           </DetailField>
         ) : null}
+        {alert.attack ? (
+          <DetailField label="What ZAP sent" wide mono>
+            {alert.attack}
+          </DetailField>
+        ) : null}
         {alert.evidence ? (
           <DetailField label="Evidence, an extract without its secrets" wide mono>
             {alert.evidence}

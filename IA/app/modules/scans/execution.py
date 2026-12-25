@@ -7,11 +7,13 @@ from uuid import UUID
 from sqlalchemy import select, update
 
 from app.core.resources import Resources
+from app.integrations.zap.authentication import ZapAuthentication
 from app.integrations.zap.borrowing import Borrowed
 from app.integrations.zap.client import ZapClient
 from app.integrations.zap.instance import Lease, remember
-from app.integrations.zap.session import CONTEXT_PREFIX, ZapSession
+from app.integrations.zap.session import OWN_PREFIX, Visitor, ZapSession
 from app.integrations.zap.tables import ZapSettings
+from app.modules.auth_profiles.signing import Account
 from app.modules.scans.configuration import EffectiveConfiguration
 from app.modules.scans.enums import ScanError, ScanStatus, ScanStep, ScanWarning
 from app.modules.scans.lifecycle import utc_now
@@ -30,6 +32,17 @@ class StopScanError(Exception):
 
 
 @dataclass(slots=True)
+class SignedIn:
+    """The user of the scan in the application: see signed_in.py."""
+
+    zap: ZapAuthentication
+    account: Account
+    sign_ins: int = 0
+    # Of the monotonic clock.
+    checked_at: float = 0
+
+
+@dataclass(slots=True)
 class Execution:
     resources: Resources
     scan_id: UUID
@@ -44,13 +57,25 @@ class Execution:
     step: ScanStep = ScanStep.PREPARING
     # Set once ZAP has to be put back in order.
     borrowed: Borrowed | None = None
+    # None: anonymous.
+    session: SignedIn | None = None
+    # Who the spiders and the attacks are, once the context is open.
+    visitor: Visitor | None = None
     traditional_scan: str | None = None
+    # The site tree when the browsers stopped: an attack adds its own addresses to it.
+    browsed: list[str] | None = None
     # Before that, ZAP only holds our own checks.
     explored: bool = False
 
     @property
-    def context(self) -> str:
-        return f"{CONTEXT_PREFIX}scan-{self.scan_id}"
+    def own_name(self) -> str:
+        """Of the context, and of everything else that the scan creates in ZAP."""
+        return f"{OWN_PREFIX}scan-{self.scan_id}"
+
+    @property
+    def add_ons(self) -> set[str]:
+        """Of ZAP, says its last check."""
+        return {add_on["id"] for add_on in self.row.add_ons or []}
 
     def warn(self, warning: ScanWarning) -> None:
         if warning not in self.summary.warnings:

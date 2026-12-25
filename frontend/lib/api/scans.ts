@@ -169,6 +169,26 @@ export const useCreateScan = () =>
     quietly,
   );
 
+/** The report of a ZAP that ran elsewhere. */
+export const useImportScan = () =>
+  useApiMutation(
+    ({ place, name, report }: { place: TargetPlace; name: string; report: File }) =>
+      callData(() =>
+        http.POST(`${SCANS}/import`, {
+          params: inTarget(place),
+          // The schema has no type for a file.
+          body: { name, report: "" },
+          bodySerializer: () => {
+            const form = new FormData();
+            form.append("name", name);
+            form.append("report", report);
+            return form;
+          },
+        }),
+      ),
+    quietly,
+  );
+
 export const useUpdateScan = () =>
   useApiMutation(
     ({

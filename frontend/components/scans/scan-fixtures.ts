@@ -1,4 +1,5 @@
 import type {
+  AuthProfile,
   Project,
   Scan,
   ScanConfiguration,
@@ -6,6 +7,8 @@ import type {
   ScanSearchItem,
   ScanSettings,
   Target,
+  ZapPolicy,
+  ZapPolicyRule,
 } from "@/lib/api/models"
 
 /* What the tests of the scans start from. The numbers are those of the API. */
@@ -65,6 +68,25 @@ const balanced = {
     maxWaitMinutes: 10,
     rules: [],
   },
+  activeScan: {
+    maxDurationMinutes: 30,
+    maxRuleDurationMinutes: 5,
+    threadCount: 4,
+    maxAlertsPerRule: 25,
+    requestsPerSecond: null,
+    inputs: ["QUERY", "POST_DATA", "PLAIN_BODY"],
+    bodyFormats: ["MULTIPART", "XML", "JSON", "GWT", "ODATA", "DWR"],
+    excludedParameters: [],
+    handleAntiCsrfTokens: true,
+    scanAllHeaders: false,
+    scanNullJsonValues: false,
+    addQueryParameter: false,
+    encodeCookieValues: false,
+    identifyRequests: false,
+    attackStrength: null,
+    alertThreshold: null,
+    rules: [],
+  },
 } as unknown as ScanSettings
 
 const fast: ScanSettings = {
@@ -76,15 +98,80 @@ const fast: ScanSettings = {
   },
   clientSpider: { ...balanced.clientSpider, enabled: false },
   passiveScan: { ...balanced.passiveScan, maxAlertsPerRule: 10, maxWaitMinutes: 5 },
+  activeScan: { ...balanced.activeScan, maxDurationMinutes: 10 },
 }
+
+export const policy: ZapPolicy = {
+  id: "z1",
+  name: "Dev Standard",
+  description: "The rules that developers can act on.",
+  source: "ADD_ON",
+  sourceName: "scanpolicies",
+  status: "AVAILABLE",
+  enabledRules: 1,
+  disabledRules: 1,
+  missingRules: 0,
+  zapVersion: "2.17.1",
+  lastSyncedAt: NOW,
+  updatedAt: NOW,
+  configurationHash: "b".repeat(64),
+  available: true,
+  unavailableAt: null,
+  createdAt: NOW,
+}
+
+/** One that the policy turns on, and one that it does not. */
+export const policyRules = [
+  {
+    pluginId: 40018,
+    name: "SQL Injection",
+    enabled: true,
+    attackStrength: "DEFAULT",
+    alertThreshold: "DEFAULT",
+    dependencies: [],
+    dependenciesAvailable: true,
+    available: true,
+    maturity: "release",
+    addOnId: "ascanrules",
+    alerts: [
+      { id: "r1", name: "SQL Injection", alertRef: "40018", risk: "HIGH", cweId: 89 },
+    ],
+  },
+  {
+    pluginId: 40012,
+    name: "Cross Site Scripting (Reflected)",
+    enabled: false,
+    attackStrength: "DEFAULT",
+    alertThreshold: "OFF",
+    dependencies: [],
+    dependenciesAvailable: true,
+    available: true,
+    maturity: "release",
+    addOnId: "ascanrules",
+    alerts: [],
+  },
+] as unknown as ZapPolicyRule[]
+
+export const profile = {
+  id: "a1",
+  projectId: "p1",
+  targetId: "t1",
+  name: "Customer",
+  role: "Customer account",
+  testIdentity: "alice@example.com",
+  method: "BROWSER",
+  status: "VERIFIED",
+  verifiedAt: NOW,
+  lastTest: null,
+} as unknown as AuthProfile
 
 const KB = 1024
 export const options = {
   types: [
     { type: "DISCOVERY", canBeValidated: true },
     { type: "BASELINE", canBeValidated: true },
-    { type: "ACTIVE", canBeValidated: false },
-    { type: "FULL", canBeValidated: false },
+    { type: "ACTIVE", canBeValidated: true },
+    { type: "FULL", canBeValidated: true },
   ],
   presets: [
     { preset: "FAST", settings: fast },
@@ -104,6 +191,11 @@ export const options = {
     ["passiveScan.maxAlertsPerRule", 1, 100],
     ["passiveScan.maxBodySizeBytes", 64 * KB, 10_240 * KB],
     ["passiveScan.maxWaitMinutes", 1, 30],
+    ["activeScan.maxDurationMinutes", 1, 120],
+    ["activeScan.maxRuleDurationMinutes", 1, 60],
+    ["activeScan.threadCount", 1, 20],
+    ["activeScan.maxAlertsPerRule", 1, 100],
+    ["activeScan.requestsPerSecond", 1, 200],
   ].map(([field, minimum, maximum]) => ({ field, minimum, maximum })),
   engines: [
     { engine: "TRADITIONAL_SPIDER", available: true },
@@ -121,6 +213,8 @@ export const configuration = {
   ajaxSpider: null,
   passiveScan: balanced.passiveScan,
   activePolicy: null,
+  activeScan: null,
+  activeRules: [],
   authentication: null,
   zapVersion: "2.17.1",
 } as unknown as ScanConfiguration
@@ -145,6 +239,7 @@ export const scan: Scan = {
   durationSeconds: null,
   validatedAt: NOW,
   archivedAt: null,
+  importedAt: null,
   createdBy: "u1",
   createdAt: NOW,
   updatedAt: NOW,
@@ -162,6 +257,8 @@ export const summary = {
   messages: 340,
   alerts: { high: 1, medium: 2, low: 3, informational: 4 },
   pendingAnalysis: 0,
+  signIn: null,
+  attack: null,
   partial: false,
   warnings: [],
 } satisfies Scan["summary"]

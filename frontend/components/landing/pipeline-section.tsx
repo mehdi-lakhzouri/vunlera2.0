@@ -40,7 +40,7 @@ const STAGES: Stage[] = [
     icon: Gavel,
     step: "01",
     title: "Govern",
-    body: "Targets, scopes, policies and approvals are database entities. An attacking scan cannot start without all four.",
+    body: "Targets, approved scopes, testing periods and attack policies come first. An attacking scan cannot start without all four.",
     tag: "RBAC · audit log",
   },
   {

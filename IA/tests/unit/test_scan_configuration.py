@@ -94,7 +94,7 @@ def test_refuses_choices_that_contradict_the_type(scan_type, sections, field):
 
 def test_every_limit_holds_and_nothing_is_unlimited():
     bounds = limits()
-    assert len(bounds) == 16
+    assert len(bounds) == 21
     for field, minimum, maximum in bounds:
         section, name = field.split(".")
         assert minimum >= 1

@@ -1,6 +1,7 @@
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import type { Principal } from '../../common/context/request-context';
+import { invalidField } from '../../common/errors/app-error';
 import { ErrorCode } from '../../common/errors/error-codes';
 import {
   Paginated,
@@ -9,6 +10,7 @@ import {
 import { USER_REF } from '../../common/http/user-ref';
 import { AiServiceClient } from '../../core/ai-service/ai-service.client';
 import { PrismaService } from '../../core/prisma/prisma.service';
+import { FileStorage } from '../../core/storage/file-storage';
 import type { Project, Target } from '../../generated/prisma/client';
 import {
   AuditedCallsService,
@@ -33,8 +35,11 @@ import type {
   ScanPreviewDto,
   ScanSearchItemDto,
 } from './dto/scan.responses';
+import { reportKey } from './report-file';
 
 const SCANS = '/scans';
+/** Thousands of alerts to check and to write. */
+const IMPORT_TIMEOUT_MS = 15_000;
 
 const addressOf = ({ targetId }: Place, path = ''): string =>
   `${SCANS}${path}?targetId=${targetId}`;
@@ -48,6 +53,14 @@ const scopeOf = (target: Target) => ({
   excludePaths: target.excludePaths,
 });
 
+const parsed = (report: Buffer): unknown => {
+  try {
+    return JSON.parse(report.toString());
+  } catch {
+    throw invalidField('report', 'must be the JSON report of ZAP');
+  }
+};
+
 /**
  * The scans of the targets. The Python service holds, checks and runs them; here are
  * the access, the scope, the engagement and the audit.
@@ -59,6 +72,7 @@ export class ScansService {
     private readonly access: ProjectAccessService,
     private readonly ai: AiServiceClient,
     private readonly calls: AuditedCallsService,
+    private readonly files: FileStorage,
   ) {}
 
   options(): Promise<ScanOptionsDto> {
@@ -182,20 +196,20 @@ export class ScansService {
     const project = await this.prisma.db.project.findUniqueOrThrow({
       where: { id: projectId },
     });
-    const { configuration, issues } = await this.ai.call<ScanPreviewDto>(
+    const preview = await this.ai.call<ScanPreviewDto>(
       'POST',
       addressOf(place, '/preview'),
       { projectId, body: { ...body, scope: scopeOf(target) } },
     );
     const refusal = testingRefusal(target, project);
-    if (!refusal) return { configuration, issues };
+    if (!refusal) return preview;
     const field =
       refusal.code === ErrorCode.TARGET_SCOPE_NOT_APPROVED
         ? 'scope'
         : 'engagement';
     return {
-      configuration,
-      issues: [{ field, message: refusal.message }, ...issues],
+      ...preview,
+      issues: [{ field, message: refusal.message }, ...preview.issues],
     };
   }
 
@@ -239,8 +253,15 @@ export class ScansService {
     );
   }
 
-  /** Python checks the rest: the configuration, the network, and that ZAP is free. */
-  start(actor: Principal, place: Place, id: string) {
+  /** Python checks the rest: the configuration, the policy, the profile, and ZAP. */
+  async start(actor: Principal, place: Place, id: string): Promise<ScanDto> {
+    await this.access.assertCanWrite(actor, place.projectId);
+    // The audit trail tells what was launched. A validated scan no longer changes.
+    const { type, policyId, authProfileId, configurationHash } = await this.get(
+      actor,
+      place,
+      id,
+    );
     return this.change(
       actor,
       place,
@@ -255,7 +276,48 @@ export class ScansService {
           authorizedUntil: project.engagementEndsAt,
         };
       },
+      { type, policyId, authProfileId, configurationHash },
     );
+  }
+
+  /**
+   * Runs nothing, so the testing period may be over. The file is kept as it was sent.
+   * It is stored first: without it, nothing is imported.
+   */
+  async import(
+    actor: Principal,
+    place: Place,
+    name: unknown,
+    file: Buffer = Buffer.alloc(0),
+  ): Promise<ScanDto> {
+    await this.access.assertCanWrite(actor, place.projectId);
+    const { name: targetName } = await findTarget(this.prisma, place);
+    const report = parsed(file);
+    const id = randomUUID();
+    const reportFile = reportKey(place, targetName, id);
+    const reportHash = createHash('sha256').update(file).digest('hex');
+    await this.files.save(reportFile, file, 'application/json');
+    try {
+      return await this.change(
+        actor,
+        place,
+        AuditAction.SCAN_IMPORTED,
+        id,
+        { method: 'POST', path: '/import', timeoutMs: IMPORT_TIMEOUT_MS },
+        (target, project) => {
+          const refusal = testingRefusal(target, project);
+          if (refusal?.code === ErrorCode.TARGET_SCOPE_NOT_APPROVED) {
+            throw refusal;
+          }
+          return { id, name, report, scope: scopeOf(target) };
+        },
+        { ...redacted({ name }), reportHash, reportFile },
+      );
+    } catch (err) {
+      // The storage logs its own failure: the one of the scan is what matters here.
+      await this.files.remove(reportFile).catch(() => undefined);
+      throw err;
+    }
   }
 
   /** Stopping needs no open target: it must stay possible when the rest is not. */
@@ -281,20 +343,34 @@ export class ScansService {
     place: Place,
     action: AuditAction,
     id: string,
-    request: { method: 'POST' | 'PATCH'; path: string; body?: ForwardedBody },
+    {
+      method,
+      path,
+      body,
+      timeoutMs,
+    }: {
+      method: 'POST' | 'PATCH';
+      path: string;
+      body?: ForwardedBody;
+      timeoutMs?: number;
+    },
     authorise?: (target: Target, project: Project) => ForwardedBody,
+    details?: ForwardedBody,
   ): Promise<ScanDto> {
     const { projectId } = place;
     await this.access.assertCanWrite(actor, projectId);
     return this.calls.audited(
-      this.event(place, action, id, request.body),
+      this.event(place, action, id, {
+        ...details,
+        ...(body && { changes: redacted(body) }),
+      }),
       async (tx) => {
         const { target, project } = await lockOpenTarget(tx, place);
-        return this.ai.call<ScanDto>(
-          request.method,
-          addressOf(place, request.path),
-          { projectId, body: authorise?.(target, project) ?? request.body },
-        );
+        return this.ai.call<ScanDto>(method, addressOf(place, path), {
+          projectId,
+          body: authorise?.(target, project) ?? body,
+          timeoutMs,
+        });
       },
     );
   }
@@ -303,14 +379,14 @@ export class ScansService {
     { projectId, targetId }: Place,
     action: AuditAction,
     id: string,
-    changes?: ForwardedBody,
+    details?: ForwardedBody,
   ): AuditEvent {
     return {
       action,
       resourceType: 'scan',
       resourceId: id,
       projectId,
-      metadata: { targetId, ...(changes && { changes: redacted(changes) }) },
+      metadata: { targetId, ...details },
     };
   }
 }

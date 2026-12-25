@@ -6,6 +6,9 @@ import {
   completed,
   configuration,
   options,
+  policy,
+  policyRules,
+  profile,
   project,
   scan,
   target,
@@ -30,6 +33,7 @@ const patch = vi.spyOn(http, "PATCH")
 
 let shown: { project: Project; target: Target }
 let issues: ScanIssue[]
+let notices: ScanIssue[]
 let refused: Record<string, never>
 
 /** The calls that change something, by the end of their path. */
@@ -42,28 +46,35 @@ beforeAll(completeDom)
 beforeEach(() => {
   shown = { project, target }
   issues = []
+  notices = []
   refused = {}
   router.push.mockClear()
   post.mockReset()
   patch.mockReset()
   get.mockReset()
-  get.mockImplementation((async (path: string) =>
-    answer(path.includes("targets") ? shown.target : shown.project)) as never)
+  get.mockImplementation((async (path: string) => {
+    if (path.endsWith("/auth-profiles")) return answer([profile])
+    if (path.includes("/auth-profiles/")) return answer(profile)
+    if (path.endsWith("/policies/{id}/rules")) return answer(policyRules)
+    if (path.endsWith("/policies/{id}")) return answer(policy)
+    if (path.endsWith("/policies")) return answer([policy])
+    return answer(path.includes("targets") ? shown.target : shown.project)
+  }) as never)
   post.mockImplementation((async (path: string) => {
     const end = path.split("/").at(-1)!
     if (refused[end]) return refused[end]
-    return answer(end === "preview" ? { configuration, issues } : scan)
+    return answer(end === "preview" ? { configuration, issues, notices } : scan)
   }) as never)
   patch.mockResolvedValue(answer(scan))
 })
 afterEach(cleanup)
 
-function open(draft?: Scan, places = true) {
+function open(draft?: Scan, places = true, given = options) {
   show(
     <ScanWizard
-      options={options}
+      options={given}
       draft={draft}
-      start={toScanValues(options, {
+      start={toScanValues(given, {
         project: places ? { id: "p1", label: "Audit" } : null,
         target: places ? { id: "t1", label: "Shop" } : null,
         scan: draft,
@@ -88,13 +99,112 @@ async function review() {
 }
 
 it("explains the types that cannot run, without offering them", async () => {
-  open()
+  open(undefined, true, {
+    ...options,
+    types: options.types.map((option) => ({
+      ...option,
+      canBeValidated: !["ACTIVE", "FULL"].includes(option.type),
+    })),
+  })
   await heading("What do you want to scan?")
   for (const name of [/^Active/, /^Full/]) {
     const choice = screen.getByRole<HTMLButtonElement>("radio", { name })
     expect(choice.disabled).toBe(true)
   }
-  expect(screen.getAllByText("Not available yet")).toHaveLength(2)
+  expect(screen.getAllByText("Needs ZAP")).toHaveLength(2)
+})
+
+/** Opens a picker of the form, and takes this option. */
+async function pick(name: RegExp, option: RegExp) {
+  fireEvent.click(await screen.findByRole("combobox", { name }))
+  fireEvent.click(await screen.findByRole("option", { name: option }))
+}
+const titles = () =>
+  within(screen.getByRole("list", { name: "Steps" }))
+    .getAllByRole("button")
+    .map(({ textContent }) => textContent)
+
+it("shows the steps of the type, and no other", async () => {
+  open()
+  expect(titles()).toContain("Passive analysis")
+  expect(titles()).not.toContain("Attack")
+  fireEvent.click(screen.getByRole("radio", { name: /^Active/ }))
+  await waitFor(() => expect(titles()).toContain("Attack"))
+  expect(titles()).not.toContain("Passive analysis")
+  // An active scan has no browser to explore with.
+  expect(screen.queryByRole("heading", { name: "Client spider" })).toBeNull()
+  fireEvent.click(screen.getByRole("radio", { name: /^Full/ }))
+  await waitFor(() => expect(titles()).toHaveLength(6))
+})
+
+it("attacks with a policy, once someone holds the button", async () => {
+  open()
+  fireEvent.click(screen.getByRole("radio", { name: /^Active/ }))
+  step("Attack")
+  // Without a policy, there is nothing to attack with.
+  await heading("What should ZAP try, and how hard?")
+  step("Review")
+  expect(await screen.findByText(/^Choose a policy: it says/)).toBeTruthy()
+  await pick(/^Attack policy/, /Dev Standard/)
+  expect(await screen.findByText("SQL Injection")).toBeTruthy()
+
+  await review()
+  fireEvent.click(screen.getByRole("checkbox", { name: /I am allowed to test/ }))
+  fireEvent.click(await screen.findByRole("button", { name: "Start scan" }))
+  const dialog = await screen.findByRole("alertdialog")
+  expect(within(dialog).getByText(/^Attack with Active scan, /)).toBeTruthy()
+  expect(calls()).toEqual([])
+  fireEvent.click(
+    within(dialog).getByRole("button", { name: "Hold to start the attack" }),
+  )
+  await waitFor(() => expect(router.push).toHaveBeenCalled())
+  expect(calls()[0].body).toMatchObject({ type: "ACTIVE", policyId: "z1" })
+  expect(calls().map(({ path }) => path)).toEqual(["", "/{id}/validate", "/{id}/start"])
+})
+
+it("changes a rule for this scan, and goes back to the policy", async () => {
+  open()
+  fireEvent.click(screen.getByRole("radio", { name: /^Active/ }))
+  step("Attack")
+  await pick(/^Attack policy/, /Dev Standard/)
+  // The values of a preset are only to read.
+  await screen.findByText("SQL Injection")
+  expect(screen.queryByRole("switch", { name: "Run SQL Injection" })).toBeNull()
+  fireEvent.click(screen.getAllByRole("button", { name: "Customise" }).at(-1)!)
+
+  const run = await screen.findByRole("switch", { name: "Run SQL Injection" })
+  fireEvent.click(run)
+  const cross = screen.getByRole("switch", { name: /^Run Cross Site/ })
+  fireEvent.click(cross)
+  press("Save as draft")
+  await waitFor(() => expect(router.push).toHaveBeenCalled())
+  expect(calls()[0].body).toMatchObject({
+    customization: {
+      activeScan: {
+        rules: [
+          { pluginId: 40018, attackStrength: "MEDIUM", alertThreshold: "OFF" },
+          { pluginId: 40012, attackStrength: "MEDIUM", alertThreshold: "MEDIUM" },
+        ],
+      },
+    },
+  })
+})
+
+it("signs in with a profile of the target", async () => {
+  notices = [{ field: "clientSpider", message: "It is off." }]
+  open()
+  fireEvent.click(screen.getByRole("radio", { name: /^Signed in/ }))
+  press(/^Next/)
+  expect(await screen.findByText("Choose the profile that signs in.")).toBeTruthy()
+  await pick(/^Authentication profile/, /Customer/)
+  expect(await screen.findByText("alice@example.com")).toBeTruthy()
+  const plan = screen.getByRole("list", { name: "Steps of the scan" })
+  expect(within(plan).getByText("Sign in")).toBeTruthy()
+  await review()
+  expect(await screen.findByText("It is off.")).toBeTruthy()
+  press("Save as draft")
+  await waitFor(() => expect(router.push).toHaveBeenCalled())
+  expect(calls()[0].body).toMatchObject({ type: "BASELINE", authProfileId: "a1" })
 })
 
 it("goes nowhere without a target", async () => {
@@ -126,6 +236,8 @@ it("saves, validates and starts, in that order, once it is confirmed", async () 
         type: "BASELINE",
         preset: "BALANCED",
         customization: null,
+        policyId: null,
+        authProfileId: null,
       },
     },
     { path: "/{id}/validate", body: undefined },

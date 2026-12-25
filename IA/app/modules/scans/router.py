@@ -16,6 +16,7 @@ from app.core.resources import ResourcesDep
 from app.core.responses import ApiResponse, CountOut, success
 from app.core.security import CallerDep, ProjectDep
 from app.modules.scans import lifecycle, service
+from app.modules.scans.imports import ImportIn, import_report
 from app.modules.scans.schemas import (
     PreviewIn,
     ScanIn,
@@ -105,6 +106,11 @@ async def create_scan(body: ScanIn, session: SessionDep, place: PlaceDep) -> Api
     session.add(scan)
     await save(session, "This scan already exists.")
     return success(ScanOut.model_validate(scan))
+
+
+@router.post("/import", summary="Keep the report of another ZAP.", status_code=HTTPStatus.CREATED)
+async def import_scan(body: ImportIn, session: SessionDep, place: PlaceDep) -> ApiResponse[ScanOut]:
+    return success(ScanOut.model_validate(await import_report(session, place, body)))
 
 
 @router.get("/{scan_id}", summary="One scan.")

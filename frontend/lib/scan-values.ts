@@ -9,14 +9,16 @@ import type {
   ScanType,
 } from "@/lib/api/models"
 import {
+  attacks,
   customizationOf,
   formatSetting,
   limitOf,
   sectionsOf,
   SETTINGS,
   settingValue,
+  usesBrowser,
 } from "@/lib/scan-settings"
-import { formatDate } from "@/lib/utils"
+import { formatDate, humanize } from "@/lib/utils"
 
 /** The label travels with the id, as in the pickers. */
 interface Place {
@@ -30,7 +32,12 @@ export interface ScanValues {
   name: string
   project: Place | null
   target: Place | null
+  /** Whether ZAP signs in first, with a profile of the target. */
+  access: "ANONYMOUS" | "SIGNED_IN"
+  authProfileId: string | null
   type: ScanType
+  /** What an attack tries. */
+  policyId: string | null
   preset: ScanPreset
   /** Of CUSTOM. The other presets have their own, which nobody changes. */
   settings: ScanSettings
@@ -42,47 +49,60 @@ const NAME_MAX = 120
 
 /** The bounds are those of the API, so that they cannot differ from it. */
 export const scanSchema = ({ limits }: Pick<ScanOptions, "limits">) =>
-  z
-    .custom<ScanValues>()
-    .superRefine(({ name, project, target, type, preset, settings }, context) => {
-      const refuse = (path: string, message: string) =>
-        context.addIssue({ code: "custom", path: path.split("."), message })
+  z.custom<ScanValues>().superRefine((values, context) => {
+    const { name, project, target, type, preset, settings } = values
+    const refuse = (path: string, message: string) =>
+      context.addIssue({ code: "custom", path: path.split("."), message })
 
-      if (name.trim().length > NAME_MAX) {
-        refuse("name", `Use at most ${NAME_MAX} characters.`)
-      }
-      if (!project) refuse("project", "Choose a project.")
-      if (!target) refuse("target", "Choose a target.")
-      if (preset !== "CUSTOM") return
+    if (name.trim().length > NAME_MAX) {
+      refuse("name", `Use at most ${NAME_MAX} characters.`)
+    }
+    if (!project) refuse("project", "Choose a project.")
+    if (!target) refuse("target", "Choose a target.")
+    if (values.access === "SIGNED_IN" && !values.authProfileId) {
+      refuse("authProfileId", "Choose the profile that signs in.")
+    }
+    if (attacks(type) && !values.policyId) {
+      refuse("policyId", "Choose a policy: it says what the attack tries.")
+    }
+    if (preset !== "CUSTOM") return
 
-      const { traditionalSpider, clientSpider } = settings
-      if (!traditionalSpider.enabled && !clientSpider.enabled) {
+    const { traditionalSpider, clientSpider, activeScan } = settings
+    const explores =
+      traditionalSpider.enabled || (usesBrowser(type) && clientSpider.enabled)
+    if (!explores) {
+      refuse(
+        "settings.traditionalSpider.enabled",
+        usesBrowser(type)
+          ? "Keep at least one spider: without it, there is nothing to look at."
+          : "Keep this spider: without it, there is nothing to attack.",
+      )
+    }
+    if (attacks(type) && activeScan.inputs.length === 0) {
+      refuse("settings.activeScan.inputs", "Choose at least one place to attack.")
+    }
+    for (const setting of SETTINGS) {
+      const { section, key } = setting
+      if (!sectionsOf(type).includes(section)) continue
+      const values = settings[section]
+      if ("enabled" in values && !values.enabled) continue
+      const limit = limitOf(limits, setting)
+      const value = settingValue(settings, setting)
+      if (!limit || (value === undefined && setting.none)) continue
+      const { minimum, maximum } = limit
+      if (
+        value === undefined ||
+        !Number.isInteger(value) ||
+        value < minimum ||
+        value > maximum
+      ) {
         refuse(
-          "settings.traditionalSpider.enabled",
-          "Keep at least one spider: without it, there is nothing to look at.",
+          `settings.${section}.${key}`,
+          `From ${formatSetting(setting, minimum)} to ${formatSetting(setting, maximum)}.`,
         )
       }
-      for (const setting of SETTINGS) {
-        const { section, key } = setting
-        if (!sectionsOf(type).includes(section)) continue
-        if (section !== "passiveScan" && !settings[section].enabled) continue
-        const limit = limitOf(limits, setting)
-        const value = settingValue(settings, setting)
-        if (!limit) continue
-        const { minimum, maximum } = limit
-        if (
-          value === undefined ||
-          !Number.isInteger(value) ||
-          value < minimum ||
-          value > maximum
-        ) {
-          refuse(
-            `settings.${section}.${key}`,
-            `From ${formatSetting(setting, minimum)} to ${formatSetting(setting, maximum)}.`,
-          )
-        }
-      }
-    })
+    }
+  })
 
 const settingsFor = ({ presets }: ScanOptions, preset: ScanPreset) => {
   const found = presets.find((option) => option.preset === preset)
@@ -122,7 +142,10 @@ export function toScanValues(
     name: scan && !copied ? scan.name : "",
     project,
     target,
+    access: scan?.authProfileId ? "SIGNED_IN" : "ANONYMOUS",
+    authProfileId: scan?.authProfileId ?? null,
     type: scan && runs ? scan.type : "BASELINE",
+    policyId: scan?.policyId ?? null,
     preset: scan?.preset ?? "BALANCED",
     settings: scan?.customization ?? startingSettings(options),
     authorised: false,
@@ -130,16 +153,19 @@ export function toScanValues(
 }
 
 export const suggestedName = (type: ScanType): string =>
-  `${type === "DISCOVERY" ? "Discovery" : "Baseline"} scan, ${formatDate(new Date().toISOString())}`
+  `${humanize(type)} scan, ${formatDate(new Date().toISOString())}`
 
 /** What the preview and the save have in common. */
 export function toChoices(
-  { type, preset, settings }: Pick<ScanValues, "type" | "preset" | "settings">,
+  { type, preset, settings, policyId, access, authProfileId }: ScanValues,
   options: ScanOptions,
 ): Omit<ScanBody, "name"> {
   return {
     type,
     preset,
+    // Null, and not left out: a draft may have had one.
+    policyId: attacks(type) ? policyId : null,
+    authProfileId: access === "SIGNED_IN" ? authProfileId : null,
     customization:
       preset === "CUSTOM"
         ? customizationOf(settings, startingSettings(options), type)

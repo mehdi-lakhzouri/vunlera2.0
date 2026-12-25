@@ -3,12 +3,13 @@
 import { useFormContext, useWatch } from "react-hook-form"
 
 import { CheckboxField } from "@/components/forms/fields"
+import { AttackPanel } from "@/components/scans/attack-view"
 import {
   AnalysisPanel,
   ChangesPanel,
   ExplorationPanel,
 } from "@/components/scans/configuration-view"
-import { MissingAlert, type Check } from "@/components/scans/scan-checks"
+import { MissingAlert, NoticesAlert, type Check } from "@/components/scans/scan-checks"
 import { PRESETS, TYPES } from "@/components/scans/scan-meta"
 import { DetailField, DetailSection } from "@/components/shared/detail-sheet"
 import { LoadError } from "@/components/shared/load-error"
@@ -37,11 +38,12 @@ export function ReviewStep({
     control,
     name: ["name", "project", "target", "type", "preset"],
   })
-  const configuration = preview.data?.configuration
+  const { configuration, notices = [] } = preview.data ?? {}
 
   return (
     <div className="flex flex-col gap-5">
       <MissingAlert checks={checks} />
+      <NoticesAlert notices={notices} />
       <DetailSection title="Summary">
         <DetailField label="Name" wide>
           {name.trim() || suggestedName(type)}
@@ -50,6 +52,16 @@ export function ReviewStep({
         <DetailField label="Target">{target?.label}</DetailField>
         <DetailField label="Type">{TYPES[type].label}</DetailField>
         <DetailField label="Preset">{PRESETS[preset].label}</DetailField>
+        <DetailField label="Visits it">
+          {configuration?.authentication
+            ? `Signed in, with ${configuration.authentication.name}`
+            : "Anonymously"}
+        </DetailField>
+        {configuration?.activePolicy ? (
+          <DetailField label="Attack policy">
+            {configuration.activePolicy.name}
+          </DetailField>
+        ) : null}
       </DetailSection>
       {preview.error && !configuration ? (
         <LoadError error={preview.error} onRetry={() => void preview.refetch()} />
@@ -61,7 +73,16 @@ export function ReviewStep({
             />
           ) : null}
           <ExplorationPanel settings={configuration} />
-          <AnalysisPanel passiveScan={configuration.passiveScan} />
+          {configuration.passiveScan ? (
+            <AnalysisPanel passiveScan={configuration.passiveScan} />
+          ) : null}
+          {configuration.activeScan ? (
+            <AttackPanel
+              attack={configuration.activeScan}
+              policyId={null}
+              configuration={configuration}
+            />
+          ) : null}
         </>
       ) : (
         <Skeleton className="h-64 rounded-3xl" />

@@ -1,5 +1,6 @@
 import { ArrowRight, Lock, TriangleAlert } from "lucide-react"
 
+import { OwnRules } from "@/components/scans/own-rules"
 import { SettingList } from "@/components/scans/setting-field"
 import { STEPS } from "@/components/scans/scan-meta"
 import { Panel } from "@/components/shared/panel"
@@ -29,11 +30,9 @@ import { humanize } from "@/lib/utils"
 /* The parts of an effective configuration: the review of the wizard and the page of
    a scan show the same ones. */
 
-type Settings =
-  | Pick<ScanSettings, "traditionalSpider" | "clientSpider">
-  | Pick<ScanConfiguration, "traditionalSpider" | "clientSpider">
+type Exploration = Pick<ScanConfiguration, "traditionalSpider" | "clientSpider">
 
-export function ExplorationPanel({ settings }: { settings: Settings }) {
+export function ExplorationPanel({ settings }: { settings: Exploration }) {
   const spiders = [
     ["TRADITIONAL_SPIDER", "traditionalSpider", settings.traditionalSpider],
     ["CLIENT_SPIDER", "clientSpider", settings.clientSpider],
@@ -42,17 +41,19 @@ export function ExplorationPanel({ settings }: { settings: Settings }) {
     <Panel title="Exploration" description="How ZAP looks for the pages.">
       <div className="flex flex-col gap-5">
         {spiders.map(([step, section, spider]) => {
+          // Null: this type of scan has none.
+          if (!spider) return null
           const { icon: Icon } = STEPS[step]
           return (
             <section key={step} className="flex flex-col gap-3">
               <h3 className="flex items-center gap-2 text-sm font-medium">
                 <Icon className="size-4 text-muted-foreground" aria-hidden="true" />
                 {step === "CLIENT_SPIDER" ? "Client spider" : "Traditional spider"}
-                <Badge variant={spider?.enabled ? "secondary" : "outline"}>
-                  {spider?.enabled ? "On" : "Off"}
+                <Badge variant={spider.enabled ? "secondary" : "outline"}>
+                  {spider.enabled ? "On" : "Off"}
                 </Badge>
               </h3>
-              {spider?.enabled ? (
+              {spider.enabled ? (
                 <SettingList section={section} settings={settings} />
               ) : null}
             </section>
@@ -66,17 +67,8 @@ export function ExplorationPanel({ settings }: { settings: Settings }) {
 export function AnalysisPanel({
   passiveScan,
 }: {
-  passiveScan: ScanSettings["passiveScan"] | null
+  passiveScan: ScanSettings["passiveScan"]
 }) {
-  if (!passiveScan) {
-    return (
-      <Panel title="Analysis" description="This scan only looks for the pages.">
-        <p className="text-sm text-muted-foreground">
-          A discovery reports no alert. A baseline scan does both.
-        </p>
-      </Panel>
-    )
-  }
   const { alertThreshold, rules } = passiveScan
   return (
     <Panel title="Analysis" description="How ZAP reads the answers it received.">
@@ -92,16 +84,13 @@ export function AnalysisPanel({
           </span>
         </p>
         {rules.length > 0 ? (
-          <ul className="flex flex-wrap gap-1.5">
-            {rules.map(({ pluginId, alertThreshold }) => (
-              <li key={pluginId}>
-                <Badge variant="outline">
-                  <span className="font-mono">{pluginId}</span>
-                  {humanize(alertThreshold)}
-                </Badge>
-              </li>
-            ))}
-          </ul>
+          <OwnRules
+            type="PASSIVE"
+            rules={rules.map(({ pluginId, alertThreshold }) => ({
+              pluginId,
+              levels: humanize(alertThreshold),
+            }))}
+          />
         ) : null}
       </div>
     </Panel>
@@ -111,7 +100,7 @@ export function AnalysisPanel({
 export const ScopePanel = ({ scope }: { scope: ScanConfiguration["scope"] }) => (
   <Panel
     title="Scope"
-    description="ZAP refuses every request outside these rules."
+    description="The addresses that this scan may visit."
     badge={`Revision ${scope.revision}`}
   >
     <ScopeMap
@@ -123,10 +112,6 @@ export const ScopePanel = ({ scope }: { scope: ScanConfiguration["scope"] }) => 
 
 const SAFEGUARDS = [
   {
-    title: "Nothing outside the scope",
-    text: "ZAP blocks the request before it leaves, for the browser as well.",
-  },
-  {
     title: "No form sent by the traditional spider",
     text: "It reads the forms and never submits them.",
   },
@@ -134,14 +119,55 @@ const SAFEGUARDS = [
     title: "Logout links are avoided",
     text: "ZAP stays away from the links that look like a sign-out.",
   },
-  {
-    title: "No attack",
-    text: "Discovery and baseline scans only visit pages and read their answers.",
-  },
 ] as const
 
+const VISIT = [
+  {
+    title: "Nothing outside the scope",
+    text: "ZAP blocks the request before it leaves, for the browser as well.",
+  },
+  ...SAFEGUARDS,
+  {
+    title: "No attack",
+    text: "This scan only visits pages and reads their answers.",
+  },
+]
+
+const ATTACK = [
+  {
+    title: "No other host",
+    text: "ZAP explores and attacks the allowed addresses only.",
+  },
+  ...SAFEGUARDS,
+  {
+    title: "No call to an outside server",
+    text: "Some rules make the application call the internet to prove a weakness. Here they find nothing.",
+  },
+]
+
+const CAUTIONS = {
+  browser: {
+    title: "The browser may still send a form",
+    text: "ZAP cannot prevent it in the client spider. Leave out the paths that create orders, messages or accounts.",
+  },
+  attack: {
+    title: "The attack sends forms, and may guess addresses",
+    text: "Some rules, such as the search for hidden files, try addresses of their own on the allowed hosts, even on an excluded path. Turn them off when it matters.",
+  },
+}
+
 /** Applied to every scan. Nobody can turn them off, here or through the API. */
-export function SafeguardsPanel({ withBrowser }: { withBrowser: boolean }) {
+export function SafeguardsPanel({
+  withBrowser,
+  withAttack,
+}: {
+  withBrowser: boolean
+  withAttack: boolean
+}) {
+  const cautions = [
+    ...(withBrowser ? [CAUTIONS.browser] : []),
+    ...(withAttack ? [CAUTIONS.attack] : []),
+  ]
   return (
     <Panel
       title="Always on"
@@ -149,19 +175,22 @@ export function SafeguardsPanel({ withBrowser }: { withBrowser: boolean }) {
       description="Safeguards of the platform. No setting changes them."
     >
       <ItemGroup className="gap-2">
-        {SAFEGUARDS.map(({ title, text }) => (
+        {(withAttack ? ATTACK : VISIT).map(({ title, text }) => (
           <Item key={title} size="xs" variant="muted" role="listitem">
             <ItemMedia variant="icon">
               <Lock className="text-muted-foreground" />
             </ItemMedia>
             <ItemContent>
               <ItemTitle>{title}</ItemTitle>
-              <ItemDescription className="text-xs">{text}</ItemDescription>
+              <ItemDescription className="line-clamp-none text-xs">
+                {text}
+              </ItemDescription>
             </ItemContent>
           </Item>
         ))}
-        {withBrowser ? (
+        {cautions.map(({ title, text }) => (
           <Item
+            key={title}
             size="xs"
             variant="outline"
             role="listitem"
@@ -171,14 +200,13 @@ export function SafeguardsPanel({ withBrowser }: { withBrowser: boolean }) {
               <TriangleAlert className="text-yellow-600 dark:text-yellow-500" />
             </ItemMedia>
             <ItemContent>
-              <ItemTitle>The browser may still send a form</ItemTitle>
-              <ItemDescription className="text-xs">
-                ZAP cannot prevent it in the client spider. Leave out the paths that
-                create orders, messages or accounts.
+              <ItemTitle>{title}</ItemTitle>
+              <ItemDescription className="line-clamp-none text-xs">
+                {text}
               </ItemDescription>
             </ItemContent>
           </Item>
-        ) : null}
+        ))}
       </ItemGroup>
     </Panel>
   )

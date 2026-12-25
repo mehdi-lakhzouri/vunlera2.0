@@ -107,6 +107,8 @@ class Settings(_EnvironmentSettings):
     credential_encryption_key: SecretStr
     trusted_origins: Annotated[tuple[str, ...], NoDecode] = ()
     request_max_body_bytes: int = Field(default=1_048_576, ge=1_024)
+    # Of an imported ZAP report. backend-next has the same limit.
+    scan_report_max_bytes: int = Field(default=10_485_760, ge=1_024)
     request_timeout_seconds: float = Field(default=30, gt=0, le=600)
 
     @model_validator(mode="before")

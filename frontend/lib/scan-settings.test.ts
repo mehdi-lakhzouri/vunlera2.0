@@ -7,7 +7,10 @@ import {
   formatSetting,
   limitOf,
   longestMinutes,
+  partsOf,
+  sectionsOf,
   SETTINGS,
+  settingText,
 } from "@/lib/scan-settings"
 
 const [fast, balanced] = options.presets.map(({ settings }) => settings)
@@ -56,9 +59,45 @@ it("tells a person the same differences", () => {
 })
 
 it("adds up the limits of the steps that run", () => {
-  expect(longestMinutes(balanced)).toBe(20)
-  expect(longestMinutes(fast)).toBe(7)
-  expect(longestMinutes({ ...balanced, passiveScan: null })).toBe(10)
+  expect(longestMinutes(partsOf(balanced, "BASELINE"))).toBe(20)
+  expect(longestMinutes(partsOf(fast, "BASELINE"))).toBe(7)
+  expect(longestMinutes(partsOf(balanced, "DISCOVERY"))).toBe(10)
+  // Neither the browser nor the analysis, and not the time of one rule.
+  expect(longestMinutes(partsOf(balanced, "ACTIVE"))).toBe(35)
+  expect(longestMinutes(partsOf(balanced, "FULL"))).toBe(50)
+})
+
+it("customizes an attack, whatever the order of its lists", () => {
+  const { activeScan } = balanced
+  const reordered = {
+    ...balanced,
+    activeScan: { ...activeScan, inputs: activeScan.inputs.toReversed() },
+  }
+  expect(customizationOf(reordered, balanced, "ACTIVE")).toEqual({})
+  const slower = {
+    ...deeper,
+    activeScan: { ...activeScan, requestsPerSecond: 5, inputs: ["QUERY" as const] },
+  }
+  // An active scan has no analysis: its settings would be refused.
+  expect(customizationOf(slower, balanced, "ACTIVE")).toEqual({
+    traditionalSpider: { maxDepth: 8 },
+    activeScan: { requestsPerSecond: 5, inputs: ["QUERY"] },
+  })
+  expect(customizationOf(slower, balanced, "BASELINE")).not.toHaveProperty("activeScan")
+  expect(changesOf(partsOf(slower, "ACTIVE"), balanced)).toContainEqual({
+    label: "Attack, requests per second",
+    from: "No limit",
+    to: "5 per s",
+  })
+})
+
+it("says what each type of scan does", () => {
+  expect(sectionsOf("DISCOVERY")).toEqual(["traditionalSpider", "clientSpider"])
+  expect(sectionsOf("ACTIVE")).toEqual(["traditionalSpider", "activeScan"])
+  expect(sectionsOf("FULL")).toHaveLength(4)
+  const rate = SETTINGS.find(({ key }) => key === "requestsPerSecond")!
+  expect(settingText(balanced, rate)).toBe("No limit")
+  expect(settingText(partsOf(balanced, "BASELINE"), rate)).toBeUndefined()
 })
 
 it("writes a value with its unit", () => {

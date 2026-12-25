@@ -3,6 +3,7 @@ import {
   Gauge,
   Globe,
   Inbox,
+  KeyRound,
   Link2,
   MonitorPlay,
   Rabbit,
@@ -48,12 +49,12 @@ export const TYPES: Record<ScanType, Meaning> = {
   ACTIVE: {
     label: "Active",
     icon: Swords,
-    hint: "Attacks the pages to prove weaknesses. Its safeguards are not built yet.",
+    hint: "Follows the links, then attacks what it found, with the rules of a policy.",
   },
   FULL: {
     label: "Full",
     icon: Bug,
-    hint: "Baseline and active together. It waits for the active scan.",
+    hint: "Baseline first, then the attack. The most complete, and the longest.",
   },
 }
 export const TYPE_VALUES = Object.keys(TYPES) as ScanType[]
@@ -93,6 +94,12 @@ export const STEPS: Record<ScanStep, StepMeaning> = {
     doing: "Preparing ZAP",
     hint: "Gives ZAP the scope and the safeguards, then checks that the application answers.",
   },
+  SIGNING_IN: {
+    label: "Sign in",
+    icon: KeyRound,
+    doing: "Signing in",
+    hint: "ZAP signs in with the profile, then the proof page must show the expected account.",
+  },
   TRADITIONAL_SPIDER: {
     label: "Follow links",
     icon: Link2,
@@ -110,6 +117,12 @@ export const STEPS: Record<ScanStep, StepMeaning> = {
     icon: ScanEye,
     doing: "Analysing the answers",
     hint: "The passive rules read the answers already received. They send nothing.",
+  },
+  ACTIVE_SCAN: {
+    label: "Attack",
+    icon: Swords,
+    doing: "Attacking the application",
+    hint: "The rules of the policy send their attacks to the pages that were found.",
   },
   COLLECTING: {
     label: "Collect",
@@ -131,14 +144,19 @@ const STEP_VALUES = Object.keys(STEPS) as ScanStep[]
  * say it the same way.
  */
 export const stepsOf = (plan: {
+  /** Whether it signs in, and with what. */
+  authentication: unknown
   traditionalSpider: { enabled: boolean }
   clientSpider: { enabled: boolean } | null
   passiveScan: object | null
+  activeScan: object | null
 }): ScanStep[] =>
   STEP_VALUES.filter((step) => {
+    if (step === "SIGNING_IN") return !!plan.authentication
     if (step === "TRADITIONAL_SPIDER") return plan.traditionalSpider.enabled
     if (step === "CLIENT_SPIDER") return !!plan.clientSpider?.enabled
     if (step === "PASSIVE_SCAN") return !!plan.passiveScan
+    if (step === "ACTIVE_SCAN") return !!plan.activeScan
     return true
   })
 
@@ -179,6 +197,20 @@ export const ERRORS: Record<ScanError, Explanation> = {
   TARGET_UNREACHABLE: {
     title: "The application did not answer",
     advice: "Check that it is running, and that the ZAP machine can reach its address.",
+  },
+  POLICY_CHANGED: {
+    title: "The policy is no longer the one that was validated",
+    advice:
+      "Nothing was attacked. An administrator synchronizes the policies, then prepare a new scan.",
+  },
+  SIGN_IN_FAILED: {
+    title: "ZAP could not sign in",
+    advice: "Nothing was explored. Test the profile on the target, then scan again.",
+  },
+  SESSION_LOST: {
+    title: "The session was lost, and ZAP could not sign in again",
+    advice:
+      "What was found before is kept. The attack may have locked the account, or ended its session.",
   },
   AUTHORIZATION_EXPIRED: {
     title: "The testing period ended during the scan",
@@ -230,6 +262,29 @@ export const WARNINGS: Record<ScanWarning, Explanation> = {
     title: "The browser had more to explore",
     advice: "The client spider reached its time limit.",
   },
+  ACTIVE_SCAN_TIME_LIMIT: {
+    title: "The attack had more to try",
+    advice: "It reached its time limit.",
+  },
+  ACTIVE_RULES_SKIPPED: {
+    title: "ZAP gave up some rules",
+    advice:
+      "They took too long, found enough already, or do not suit this application. It may still have what they look for.",
+  },
+  NOTHING_ATTACKED: {
+    title: "The attack sent nothing",
+    advice:
+      "No page that was found had something to attack. Explore further, or attack more places.",
+  },
+  SIGNED_IN_AGAIN: {
+    title: "ZAP had to sign in again",
+    advice:
+      "The session ended during the scan. Some pages may have been seen signed out.",
+  },
+  OUT_OF_SCOPE_IGNORED: {
+    title: "Some findings were left out",
+    advice: "They were about addresses outside the approved scope.",
+  },
   EXCLUDED_PATH_REACHED: {
     title: "An excluded path was requested",
     advice: "ZAP loaded a page that the scope excludes. Its results are not kept.",
@@ -258,6 +313,13 @@ export const statusOf = (
   scan: Pick<ScanItem, "status" | "summary">,
 ): ScanStatus | "PARTIAL" =>
   scan.status === "COMPLETED" && isPartial(scan) ? "PARTIAL" : scan.status
+
+/** Its preset, or that it ran in another ZAP. */
+export const originOf = ({
+  preset,
+  importedAt,
+}: Pick<ScanItem, "preset" | "importedAt">): string =>
+  importedAt ? "Imported" : PRESETS[preset].label
 
 /** Over, whatever the outcome. */
 export const hasEnded = ({ status }: Pick<ScanItem, "status">): boolean =>

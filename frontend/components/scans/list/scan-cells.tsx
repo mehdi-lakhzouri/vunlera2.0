@@ -72,7 +72,7 @@ export function ResultsCell({ scan }: { scan: ScanItem }) {
   if (!alerts && resources === null) return <NotKnown />
   const pages = (
     <span className="block text-xs text-muted-foreground tabular-nums">
-      {count(resources, "resource")}
+      {scan.importedAt ? "from a report" : count(resources, "resource")}
       {/* "0 alerts" says nothing of the answers that were not analysed. */}
       {isPartial(scan) ? ", partial" : null}
     </span>
@@ -122,9 +122,13 @@ const RiskList = ({ alerts }: { alerts: NonNullable<ScanSummary["alerts"]> }) =>
 
 /** When it ran, and for how long. */
 export function RunCell({ scan }: { scan: ScanItem }) {
-  const { startedAt, durationSeconds } = scan
+  const { startedAt, importedAt, durationSeconds } = scan
   if (!startedAt) {
-    return <span className="text-xs text-muted-foreground">Not run</span>
+    return (
+      <span className="text-xs text-muted-foreground">
+        {importedAt ? "In another ZAP" : "Not run"}
+      </span>
+    )
   }
   return (
     <div className="flex flex-col">

@@ -39,6 +39,7 @@ async def test_alerts_keep_what_zap_said(run_scan, data, lab, db):
         "url": f"{APP}/about?token=***",
         "method": "GET",
         "param": "CSP",
+        "attack": None,
         "evidence": "sid=[REDACTED]",
         "details": None,
         "description": "What it means",
