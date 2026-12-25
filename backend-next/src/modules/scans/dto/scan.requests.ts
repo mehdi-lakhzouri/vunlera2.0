@@ -16,7 +16,7 @@ export class CreateScanDto {
   @ApiProperty({
     enum: ScanType,
     enumName: 'ScanType',
-    description: 'ACTIVE and FULL can be saved, but not validated yet.',
+    description: 'ACTIVE and FULL attack: they need a policy.',
   })
   type!: ScanType;
   @ApiPropertyOptional({
@@ -38,7 +38,8 @@ export class CreateScanDto {
   policyId?: string | null;
   @ApiPropertyOptional({
     ...REFERENCE,
-    description: 'Of the same target. Null: anonymous.',
+    description:
+      'Of the same target, for a scan of any type that runs signed in. Null: anonymous.',
   })
   authProfileId?: string | null;
 }
@@ -47,3 +48,14 @@ export class PreviewScanDto extends OmitType(CreateScanDto, ['name']) {}
 
 /** `customization` is replaced whole, and forgotten with another preset than CUSTOM. */
 export class UpdateScanDto extends PartialType(CreateScanDto) {}
+
+export class ImportScanDto {
+  @ApiProperty({ minLength: 1, maxLength: 120, example: 'Nightly build' })
+  name!: string;
+  @ApiProperty({
+    type: String,
+    format: 'binary',
+    description: 'The report "Traditional JSON" of ZAP. At most 10 MB.',
+  })
+  report!: string;
+}

@@ -18,5 +18,5 @@ export const TargetId = () => Param('targetId', ParseUUIDPipe);
 export const Id = () => Param('id', ParseUUIDPipe);
 
 /** For ADMIN, the owner and PENTESTER members. */
-export const Prepare = () => RequirePermissions({ passiveScan: ['execute'] });
-export const Read = () => RequirePermissions({ passiveScan: ['read'] });
+export const Prepare = () => RequirePermissions({ scan: ['execute'] });
+export const Read = () => RequirePermissions({ scan: ['read'] });

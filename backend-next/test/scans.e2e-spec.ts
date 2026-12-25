@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import type { GlobalRole, User } from '../src/generated/prisma/client';
 import {
   AiServiceStub,
@@ -136,11 +136,14 @@ describe('Scans (e2e)', () => {
       ['post', `/${ID}/start`],
       ['post', `/${ID}/cancel`],
     ];
+    const REPORT = Buffer.from('{}');
     let scans: string;
     let ids: { projectId: string; targetId: string };
     beforeAll(async () => {
       ({ scans, ...ids } = await place());
     });
+    const sendReport = (browser: Browser) =>
+      browser.post(`${scans}/import`).attach('report', REPORT, 'zap.json');
     const send = (browser: Browser, method: string, path: string) =>
       browser[method as 'post'](`${scans}${path}`);
 
@@ -164,6 +167,7 @@ describe('Scans (e2e)', () => {
           const res = await send(browser, method, path).send({});
           expect([path, res.status < 300]).toEqual([path, true]);
         }
+        await sendReport(browser).expect(201);
       }
     });
 
@@ -174,6 +178,10 @@ describe('Scans (e2e)', () => {
         // A private project does not exist for who is not in it.
         await send(outsider.browser, method, path).send({}).expect(404);
       }
+      await sendReport(reader.browser).expect(403);
+      await sendReport(viewer.browser).expect(403);
+      await sendReport(outsider.browser).expect(404);
+      await sendReport(app.browser()).expect(401);
       for (const path of READS) {
         await outsider.browser.get(`${scans}${path}`).expect(404);
         await app.browser().get(`${scans}${path}`).expect(401);
@@ -400,6 +408,13 @@ describe('Scans (e2e)', () => {
 
     it('starts with the approved scope and the end of the engagement', async () => {
       const { projectId, targetId, project, scans } = await place();
+      const launched = {
+        type: 'FULL',
+        policyId: randomUUID(),
+        authProfileId: randomUUID(),
+        configurationHash: 'a'.repeat(64),
+      };
+      stub.reply = () => ({ status: 200, data: { ...launched, name: 'Any' } });
       const { engagementEndsAt } = dataOf<{ engagementEndsAt: string }>(
         (await admin.get(project).expect(200)).body,
       );
@@ -408,22 +423,28 @@ describe('Scans (e2e)', () => {
         .send({ scope: {}, authorizedUntil: inDays(900) });
       expect(res.status).toBe(202);
       expect(stub.calls.map(pathOf)).toEqual([
+        `GET /api/v1/scans/${ID}?targetId=${targetId}`,
         `POST /api/v1/scans/${ID}/start?targetId=${targetId}`,
       ]);
-      expect(stub.calls[0].body).toEqual({
+      expect(stub.calls[1].body).toEqual({
         scope: { ...SCOPE, revision: 1, baseUrl: APP },
         authorizedUntil: engagementEndsAt,
       });
       await pentester.browser.post(`${scans}/${ID}/cancel`).expect(200);
-      expect(await entries(projectId)).toMatchObject(
-        ['SCAN_STARTED', 'SCAN_CANCELLED'].map((action) => ({
-          action,
-          actorId: pentester.user.id,
-          resourceId: ID,
-          outcome: 'SUCCESS',
-          metadata: { targetId },
-        })),
-      );
+      const entry = {
+        actorId: pentester.user.id,
+        resourceId: ID,
+        outcome: 'SUCCESS',
+      };
+      expect(await entries(projectId)).toMatchObject([
+        // What was launched, and not only that something was.
+        {
+          ...entry,
+          action: 'SCAN_STARTED',
+          metadata: { targetId, ...launched },
+        },
+        { ...entry, action: 'SCAN_CANCELLED', metadata: { targetId } },
+      ]);
     });
 
     it('does not start without an approved scope or out of the period', async () => {
@@ -435,17 +456,17 @@ describe('Scans (e2e)', () => {
           engagementEndsAt: inDays(-1),
         })
         .expect(200);
-      stub.calls.length = 0;
+      const started = () =>
+        stub.calls.filter(({ path }) => path.includes('/start'));
       const late = await owner.browser.post(`${scans}/${ID}/start`).expect(409);
       expect(codeOf(late.body)).toBe('ENGAGEMENT_NOT_OPEN');
       await owner.browser
         .patch(target)
         .send({ scope: { ...SCOPE, excludePaths: [] } })
         .expect(200);
-      stub.calls.length = 0;
       const res = await owner.browser.post(`${scans}/${ID}/start`).expect(409);
       expect(codeOf(res.body)).toBe('TARGET_SCOPE_NOT_APPROVED');
-      expect(stub.calls).toEqual([]);
+      expect(started()).toEqual([]);
     });
 
     it('stops the scans when what allowed them changes', async () => {
@@ -513,6 +534,96 @@ describe('Scans (e2e)', () => {
     });
   });
 
+  describe('imports', () => {
+    const REPORT = {
+      '@programName': 'ZAP',
+      site: [{ alerts: [{ evidence: 'not for the audit' }] }],
+    };
+    const file = Buffer.from(JSON.stringify(REPORT));
+    const send = (scans: string, content = file, name = 'Nightly') =>
+      pentester.browser
+        .post(`${scans}/import`)
+        .field('name', name)
+        .field('scope', '{}')
+        .attach('report', content, 'zap.json');
+
+    it('gives the report and the approved scope to the service', async () => {
+      const { projectId, targetId, scans } = await place();
+      await send(scans).expect(201);
+      expect(stub.calls.map(pathOf)).toEqual([
+        `POST /api/v1/scans/import?targetId=${targetId}`,
+      ]);
+      const sent = stub.calls[0].body as { id: string };
+      expect(sent).toEqual({
+        id: expect.any(String) as string,
+        name: 'Nightly',
+        report: REPORT,
+        scope: { ...SCOPE, revision: 1, baseUrl: APP },
+      });
+      const logs = await entries(projectId);
+      expect(logs).toMatchObject([
+        {
+          action: 'SCAN_IMPORTED',
+          actorId: pentester.user.id,
+          resourceId: sent.id,
+          outcome: 'SUCCESS',
+          metadata: {
+            targetId,
+            name: 'Nightly',
+            reportHash: createHash('sha256').update(file).digest('hex'),
+          },
+        },
+      ]);
+      expect(JSON.stringify(logs)).not.toContain('not for the audit');
+    });
+
+    it('takes a larger file than any other request, up to a limit', async () => {
+      const { projectId, scans } = await place();
+      const report = (size: number) =>
+        Buffer.from(JSON.stringify({ text: 'x'.repeat(size) }));
+      await send(scans, report(3_000_000)).expect(201);
+      const res = await send(scans, report(10_500_000)).expect(413);
+      expect(codeOf(res.body)).toBe('PAYLOAD_TOO_LARGE');
+      expect(stub.calls).toHaveLength(1);
+      expect(await entries(projectId)).toHaveLength(1);
+    });
+
+    it('refuses what is not a file of JSON', async () => {
+      const { scans } = await place();
+      const refused = [
+        await send(scans, Buffer.from('<html>')),
+        await send(scans, Buffer.from('')),
+        await pentester.browser.post(`${scans}/import`).field('name', 'None'),
+        await pentester.browser.post(`${scans}/import`).send({ report: '{}' }),
+      ];
+      for (const res of refused) {
+        expect(res.status).toBe(400);
+        expect(res.body).toMatchObject({
+          error: { details: [{ field: 'report' }] },
+        });
+      }
+      expect(stub.calls).toEqual([]);
+    });
+
+    it('needs an approved scope, but no open testing period', async () => {
+      const { project, target, scans } = await place();
+      await admin
+        .patch(project)
+        .send({
+          engagementStartsAt: inDays(-2),
+          engagementEndsAt: inDays(-1),
+        })
+        .expect(200);
+      await send(scans).expect(201);
+      await owner.browser
+        .patch(target)
+        .send({ scope: { ...SCOPE, excludePaths: [] } })
+        .expect(200);
+      const res = await send(scans).expect(409);
+      expect(codeOf(res.body)).toBe('TARGET_SCOPE_NOT_APPROVED');
+    });
+  });
+
   describe('scope and testing period', () => {
     const ID = randomUUID();
     const issuesOf = async (scans: string) => {
@@ -546,7 +657,15 @@ describe('Scans (e2e)', () => {
         .send({ environment: 'PRODUCTION' })
         .expect(200);
       await owner.browser.post(scans).send(scanBody()).expect(201);
-      expect(await issuesOf(scans)).toEqual(['scope']);
+      stub.reply = () => ({
+        status: 200,
+        data: { configuration: {}, issues: [], notices: [{ field: 'x' }] },
+      });
+      const told = await owner.browser.post(`${scans}/preview`).send({});
+      expect(dataOf(told.body)).toMatchObject({
+        issues: [{ field: 'scope' }],
+        notices: [{ field: 'x' }],
+      });
       stub.calls.length = 0;
       const res = await owner.browser.post(`${scans}/${ID}/validate`);
       expect(res.status).toBe(409);

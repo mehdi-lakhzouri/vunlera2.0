@@ -309,28 +309,37 @@ Under `/projects/:projectId/targets/:targetId/scans`. A scan is prepared as a `D
 then validated: it becomes `READY`, its configuration no longer changes, and it can run
 once. The Python service holds, checks and runs the scans: see
 [its README](../IA/README.md#scans) for the presets, the statuses and what is
-refused. Only `DISCOVERY` and `BASELINE` run, without signing in.
+refused. `ACTIVE` and `FULL` attack the target with a policy of ZAP, and any type can run
+signed in, with an authentication profile of the target.
 
 | Action                             | Who                                   |
 | ---------------------------------- | ------------------------------------- |
 | Read, search                       | ADMIN, the owner, members             |
 | `GET /scan-options`                | Every role                            |
-| Everything else                    | ADMIN, the owner, PENTESTER members   |
+| Everything else, attacks included  | ADMIN, the owner, PENTESTER members   |
+
+A `VIEWER` never launches a scan. No type needs another approval: the approved scope and the
+open testing period are the authorisation.
 
 - **Search.** `GET /api/v1/scans` lists the scans of every project one can open, with the names
   of the project, the target and the creator. Another project gives an empty list.
 - **Preview** saves nothing. It answers the effective configuration, and `issues`: all that
-  would prevent the validation, the scope and the testing period included.
+  would prevent the validation, the scope and the testing period included. `notices` prevent
+  nothing.
 - **Validation** needs an approved scope and an `OPEN` engagement, read under the lock that
   every change of the target takes.
 - **Start** checks them again and answers at once: read the scan again to follow it.
 - **Withdrawal** stops the scans, as it does the sign-in tests. If the Python service is down
   the scan goes on until the end of the engagement or its own limits: cancel it then.
+- **Import.** `POST …/scans/import` takes the report *Traditional JSON* of another ZAP, in
+  `multipart/form-data`, up to 10 MB. It needs an approved scope, whose limits filter the
+  alerts, but no open testing period: nothing runs.
 - **Results**: `/:id/resources`, `/:id/site-tree?parent=` and `/:id/alerts`. The alerts are
   those of ZAP: nobody has reviewed them.
 - **Scope.** The service gets the scope of the target. One sent in a request is ignored.
 - **Audit.** `SCAN_CREATED`, `SCAN_UPDATED`, `SCAN_VALIDATED`, `SCAN_ARCHIVED`,
-  `SCAN_STARTED`, `SCAN_CANCELLED`.
+  `SCAN_STARTED`, `SCAN_CANCELLED`, `SCAN_IMPORTED`. A start names the type, the policy, the
+  profile and the hash of the configuration; an import, the hash of the report.
 
 ## AI settings
 

@@ -1,4 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
+import { AuthTestReason } from '../../auth-profiles/dto/auth-profile.enums';
 import { ZapRisk } from '../../zap/dto/zap.enums';
 import {
   ScanAlertConfidence,
@@ -17,6 +18,35 @@ export class ScanAlertCountsDto {
   @ApiProperty(INTEGER) medium!: number;
   @ApiProperty(INTEGER) low!: number;
   @ApiProperty(INTEGER) informational!: number;
+}
+
+/** The session of the scan in the application, for a scan with a profile. */
+export class ScanSignInDto {
+  @ApiProperty() signedIn!: boolean;
+  @ApiProperty({
+    enum: AuthTestReason,
+    enumName: 'AuthTestReason',
+    nullable: true,
+    description: 'Why it is not signed in.',
+  })
+  reason!: AuthTestReason | null;
+  @ApiProperty({ type: Date, description: 'Of the last check of the session.' })
+  checkedAt!: string;
+  @ApiProperty({ ...INTEGER, description: 'More than one: it had ended.' })
+  signIns!: number;
+}
+
+export class ScanAttackDto {
+  @ApiProperty({ ...INTEGER, description: 'Sent by the active scanner.' })
+  requests!: number;
+  @ApiProperty(INTEGER) rulesTotal!: number;
+  @ApiProperty(INTEGER) rulesDone!: number;
+  @ApiProperty({
+    ...INTEGER,
+    description: 'Too long, or not for this application.',
+  })
+  rulesSkipped!: number;
+  @ApiProperty(NULLABLE_TEXT) currentRule!: string | null;
 }
 
 /** Counts of ZAP while the scan runs, then of what is stored. */
@@ -42,6 +72,18 @@ export class ScanSummaryDto {
     description: 'Messages that ZAP has not analysed. Null: unknown.',
   })
   pendingAnalysis!: number | null;
+  @ApiProperty({
+    type: ScanSignInDto,
+    nullable: true,
+    description: 'Null: anonymous, or not signed in yet.',
+  })
+  signIn!: ScanSignInDto | null;
+  @ApiProperty({
+    type: ScanAttackDto,
+    nullable: true,
+    description: 'Null: nothing was attacked.',
+  })
+  attack!: ScanAttackDto | null;
   @ApiProperty({
     description:
       'False: every step ended. It does not prove that the application was fully covered.',
@@ -96,6 +138,11 @@ export class ScanAlertDto {
   @ApiProperty() url!: string;
   @ApiProperty() method!: string;
   @ApiProperty(NULLABLE_TEXT) param!: string | null;
+  @ApiProperty({
+    ...NULLABLE_TEXT,
+    description: 'What an active rule sent.',
+  })
+  attack!: string | null;
   @ApiProperty({
     ...NULLABLE_TEXT,
     description: 'A short extract, whose secrets are masked.',

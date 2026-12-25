@@ -7,9 +7,13 @@ import {
   Patch,
   Post,
   Query,
+  UploadedFile,
+  UseInterceptors,
 } from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
 import {
   ApiBody,
+  ApiConsumes,
   ApiCookieAuth,
   ApiOperation,
   ApiParam,
@@ -23,6 +27,7 @@ import type { ForwardedBody } from '../ai/audited-calls.service';
 import { ListScansQueryDto, SearchScansQueryDto } from './dto/scan.query';
 import {
   CreateScanDto,
+  ImportScanDto,
   PreviewScanDto,
   UpdateScanDto,
 } from './dto/scan.requests';
@@ -45,6 +50,8 @@ import {
   WRITE,
 } from './scan-routes';
 import { ScansService } from './scans.service';
+
+const REPORT_BYTES = 10 * 1024 * 1024;
 
 @ApiTags('Scans')
 @ApiCookieAuth()
@@ -141,6 +148,36 @@ export class ScansController {
     @Body() body: ForwardedBody,
   ): Promise<ScanPreviewDto> {
     return this.scans.preview(user, { projectId, targetId }, body);
+  }
+
+  @Post('import')
+  @Prepare()
+  // After the guards, unlike the other bodies: this one is large.
+  @UseInterceptors(
+    FileInterceptor('report', { limits: { fileSize: REPORT_BYTES } }),
+  )
+  @ApiOperation({
+    summary: 'Keep the report of a scan that ran in another ZAP.',
+    description:
+      'It becomes a COMPLETED scan with the alerts that are inside the approved scope.',
+  })
+  @ApiConsumes('multipart/form-data')
+  @ApiBody({ type: ImportScanDto })
+  @ApiEnvelope(ScanDto, { status: 201 })
+  @ApiErrors({
+    ...WRITE,
+    409: `TARGET_SCOPE_NOT_APPROVED, ${CLOSED}`,
+    413: 'PAYLOAD_TOO_LARGE',
+  })
+  import(
+    @CurrentUser() user: Principal,
+    @ProjectId() projectId: string,
+    @TargetId() targetId: string,
+    @Body() { name }: ForwardedBody,
+    @UploadedFile() report?: { buffer: Buffer },
+  ): Promise<ScanDto> {
+    const place = { projectId, targetId };
+    return this.scans.import(user, place, name, report?.buffer);
   }
 
   @Get(':id')

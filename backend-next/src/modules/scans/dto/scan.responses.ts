@@ -1,7 +1,11 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { UserRef } from '../../../common/http/user-ref';
 import { AuthMethod } from '../../auth-profiles/dto/auth-profile.enums';
-import { ZapCapabilityName } from '../../zap/dto/zap.enums';
+import {
+  ZapAlertThreshold,
+  ZapAttackStrength,
+  ZapCapabilityName,
+} from '../../zap/dto/zap.enums';
 import {
   ScanError,
   ScanPreset,
@@ -11,6 +15,7 @@ import {
 } from './scan.enums';
 import { ScanSummaryDto } from './scan.results';
 import {
+  ActiveScanDto,
   AjaxSpiderDto,
   ClientSpiderDto,
   PassiveScanDto,
@@ -42,12 +47,27 @@ export class ScanPolicyReferenceDto {
   configurationHash!: string;
 }
 
+export class EffectiveActiveRuleDto {
+  @ApiProperty(INTEGER) pluginId!: number;
+  @ApiProperty({ enum: ZapAttackStrength, enumName: 'ZapAttackStrength' })
+  attackStrength!: ZapAttackStrength;
+  @ApiProperty({ enum: ZapAlertThreshold, enumName: 'ZapAlertThreshold' })
+  alertThreshold!: ZapAlertThreshold;
+  @ApiProperty({ description: 'Not as in the policy.' }) changed!: boolean;
+}
+
 export class ScanProfileReferenceDto {
   @ApiProperty(ID) id!: string;
   @ApiProperty() name!: string;
   @ApiProperty({ enum: AuthMethod, enumName: 'AuthMethod' })
   method!: AuthMethod;
   @ApiProperty(INTEGER) revision!: number;
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: 'Of the approved script that signs in, when there is one.',
+  })
+  scriptHash!: string | null;
 }
 
 /** Always applied: no request can change them. */
@@ -85,6 +105,17 @@ export class EffectiveScanConfigurationDto {
   passiveScan!: PassiveScanDto | null;
   @ApiProperty({ type: ScanPolicyReferenceDto, nullable: true })
   activePolicy!: ScanPolicyReferenceDto | null;
+  @ApiProperty({
+    type: ActiveScanDto,
+    nullable: true,
+    description: NOT_FOR_TYPE,
+  })
+  activeScan!: ActiveScanDto | null;
+  @ApiProperty({
+    type: [EffectiveActiveRuleDto],
+    description: 'Those that run: the policy, with the changes of activeScan.',
+  })
+  activeRules!: EffectiveActiveRuleDto[];
   @ApiProperty({
     type: ScanProfileReferenceDto,
     nullable: true,
@@ -153,6 +184,11 @@ export class ScanListItemDto {
   durationSeconds!: number | null;
   @ApiProperty(NULLABLE_DATE) validatedAt!: string | null;
   @ApiProperty(NULLABLE_DATE) archivedAt!: string | null;
+  @ApiProperty({
+    ...NULLABLE_DATE,
+    description: 'Not null: the report of a scan that ran elsewhere.',
+  })
+  importedAt!: string | null;
   @ApiProperty(NULLABLE_ID) createdBy!: string | null;
   @ApiProperty({ type: Date }) createdAt!: string;
   @ApiProperty({ type: Date }) updatedAt!: string;
@@ -207,6 +243,11 @@ export class ScanPreviewDto {
     description: 'What prevents the validation. Empty: nothing.',
   })
   issues!: ScanIssueDto[];
+  @ApiProperty({
+    type: [ScanIssueDto],
+    description: 'What the user did not ask for. It prevents nothing.',
+  })
+  notices!: ScanIssueDto[];
 }
 
 export class ScanTypeOptionDto {
@@ -214,7 +255,9 @@ export class ScanTypeOptionDto {
   @ApiProperty() browserSpiders!: boolean;
   @ApiProperty() passiveScan!: boolean;
   @ApiProperty({ description: 'It needs a policy.' }) activeScan!: boolean;
-  @ApiProperty({ description: 'False: only a draft can be saved for now.' })
+  @ApiProperty({
+    description: 'False: ZAP lacks an engine, or a policy that it can run.',
+  })
   canBeValidated!: boolean;
 }
 
@@ -233,9 +276,7 @@ export class ScanLimitDto {
 export class ScanEngineDto {
   @ApiProperty({ enum: ZapCapabilityName, enumName: 'ZapCapabilityName' })
   engine!: ZapCapabilityName;
-  @ApiProperty({
-    description: 'In ZAP, says its last check, and allowed here.',
-  })
+  @ApiProperty({ description: 'In ZAP, says its last check.' })
   available!: boolean;
 }
 

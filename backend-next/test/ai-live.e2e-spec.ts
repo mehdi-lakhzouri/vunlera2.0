@@ -321,6 +321,73 @@ const secret = process.env.TEST_AI_SERVICE_SECRET ?? '';
     }
     await admin.post(`${scan}/archive`).expect(200);
 
+    const attack = await admin
+      .post(`${target}/scans/preview`)
+      .send({
+        type: 'ACTIVE',
+        preset: 'CUSTOM',
+        customization: {
+          activeScan: {
+            threadCount: 2,
+            excludedParameters: [{ name: 'lang', location: 'COOKIE' }],
+            rules: [
+              {
+                pluginId: 40012,
+                attackStrength: 'LOW',
+                alertThreshold: 'HIGH',
+              },
+            ],
+          },
+        },
+      })
+      .expect(200);
+    expect(dataOf(attack.body)).toMatchObject({
+      configuration: { activeScan: { threadCount: 2 }, activeRules: [] },
+      issues: [{ field: 'zap' }, { field: 'policyId' }],
+      notices: [],
+    });
+    const report = {
+      '@programName': 'ZAP',
+      '@version': '2.17.0',
+      site: [
+        {
+          '@name': 'https://shop.example.com',
+          alerts: [
+            {
+              pluginid: '40012',
+              alertRef: '40012-1',
+              alert: 'Cross Site Scripting (Reflected)',
+              riskcode: '3',
+              confidence: '2',
+              instances: [
+                {
+                  uri: 'https://shop.example.com/?q=x',
+                  method: 'GET',
+                  param: 'q',
+                  attack: '<b>',
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    };
+    const imported = await admin
+      .post(`${target}/scans/import`)
+      .field('name', 'Elsewhere')
+      .attach('report', Buffer.from(JSON.stringify(report)), 'zap.json')
+      .expect(201);
+    expect(dataOf(imported.body)).toMatchObject({
+      type: 'ACTIVE',
+      status: 'COMPLETED',
+      summary: { alerts: { high: 1 } },
+    });
+    const { id: importId } = dataOf<{ id: string }>(imported.body);
+    const alerts = await admin.get(`${target}/scans/${importId}/alerts`);
+    expect(dataOf(alerts.body)).toMatchObject([
+      { pluginId: 40012, param: 'q', attack: '<b>' },
+    ]);
+
     await admin.delete(target).expect(200);
     await admin.delete(`${target}/permanent`).expect(200);
   });
