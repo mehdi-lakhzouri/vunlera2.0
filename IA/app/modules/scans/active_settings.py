@@ -60,7 +60,7 @@ class ExcludedParameter(ApiModel):
     name: Annotated[str, Field(min_length=1, max_length=100), AfterValidator(_name)] = Field(
         description="Its exact name."
     )
-    location: ParameterLocation = ParameterLocation.ANY
+    location: ParameterLocation
 
 
 class ActiveRule(ApiModel):

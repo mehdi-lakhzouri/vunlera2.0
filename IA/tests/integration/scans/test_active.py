@@ -153,7 +153,7 @@ async def test_the_limits_of_the_user_reach_zap_and_leave_it(run_scan, lab, poli
             requestsPerSecond=5,
             threadCount=1,
             excludedParameters=[
-                {"name": "token[]"},
+                {"name": "token[]", "location": "ANY"},
                 {"name": "lang", "location": "COOKIE"},
             ],
         )
