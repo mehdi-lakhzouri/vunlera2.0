@@ -626,7 +626,8 @@ uv run python -m app.modules.findings.backfill --apply
 ```
 
 It reads the alerts and never changes them. Each scan is one transaction, so it can be stopped
-and run again. In Docker: `docker exec vunlera_worker python -m app.modules.findings.backfill`.
+and run again. In Docker:
+`docker exec vunlera_worker sh /worker.sh python -m app.modules.findings.backfill`.
 
 ## Service authentication
 
