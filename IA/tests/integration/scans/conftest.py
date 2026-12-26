@@ -246,6 +246,7 @@ async def zap(
 ) -> AsyncIterator[ZapStub]:
     """ZAP answers, and the scans do not wait between two questions."""
     monkeypatch.setattr(stages, "POLL_SECONDS", 0.01)
+    monkeypatch.setattr(runner, "POLL_SECONDS", 0.01)
     monkeypatch.setattr(signed_in, "_WAIT_SECONDS", 0.01)
     monkeypatch.setattr(instance, "_POLL_SECONDS", 0.01)
     monkeypatch.setattr(instance, "_QUIET_SECONDS", 0.01)

@@ -486,7 +486,8 @@ scope and the end of the engagement, and ZAP refuses what is outside its context
   `ai.zap_settings` before they change, and put back after success, failure or cancellation.
   While that is not confirmed, the next use of ZAP cleans it first, or is refused.
 - **Patience.** While it follows ZAP, a scan asks again for about three minutes when ZAP is too
-  busy to answer. It never repeats an action, such as a start.
+  busy to answer, or hangs up. It also insists when it stops ZAP and when it reads the results.
+  It never repeats an action that starts something.
 - **Partial results are kept**, and `summary.partial` says so. `partial: false` means that
   every step ended, not that the application was fully covered.
 - **Results.** At most 5,000 resources and 5,000 alerts, the risk and confidence as ZAP gave

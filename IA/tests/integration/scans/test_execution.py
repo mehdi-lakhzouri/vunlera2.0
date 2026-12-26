@@ -187,6 +187,28 @@ async def test_a_zap_too_busy_to_answer_is_asked_again(run_scan, lab, slow, call
     assert lab.called.count("clientSpider/scan") == 1
 
 
+@pytest.mark.parametrize(
+    "call",
+    ["spider/status", "spider/stopAllScans", "spider/scans", "core/sites", "alert/alerts"],
+)
+async def test_a_zap_that_hangs_up_loses_nothing(run_scan, data, lab, call):
+    lab.hang_ups[call] = 2
+    scan = await run_scan()
+    assert (scan["status"], scan["error"]) == ("COMPLETED", None)
+    assert lab.hang_ups[call] == 0
+    # Read again from the start, stored once.
+    assert (await data("GET", f"/{scan['id']}/resources"))["total"] == 5
+    assert (await data("GET", f"/{scan['id']}/alerts"))["total"] == 1
+    assert untouched(lab)
+
+
+async def test_a_stop_that_zap_is_slow_to_obey_loses_nothing(run_scan, data, lab, slow):
+    slow(lab, "spider/stopAllScans", 2)
+    scan = await run_scan()
+    assert (scan["status"], scan["error"]) == ("COMPLETED", None)
+    assert (await data("GET", f"/{scan['id']}/alerts"))["total"] == 1
+
+
 async def test_a_zap_that_stays_silent_ends_the_scan(run_scan, lab, slow, monkeypatch):
     monkeypatch.setattr(stages, "PATIENCE_SECONDS", 0.5)
     slow(lab, "spider/status", 1_000)

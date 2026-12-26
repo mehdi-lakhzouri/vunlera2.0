@@ -4,7 +4,9 @@ Whatever happens, ZAP is stopped and put back in order before the scan is over. 
 cannot be, the scan says so, and ZAP is not used again until that is done.
 """
 
+import asyncio
 from dataclasses import dataclass, field
+from time import monotonic
 from uuid import UUID
 
 from app.core.credentials import CredentialCipher
@@ -30,12 +32,12 @@ from app.modules.scans.attack import attack
 from app.modules.scans.checks import execution_issues, frozen_configuration
 from app.modules.scans.collection import Found, collect
 from app.modules.scans.enums import ScanError, ScanStatus, ScanStep, ScanWarning
-from app.modules.scans.execution import Execution, SignedIn, StopScanError
+from app.modules.scans.execution import PATIENCE_SECONDS, Execution, SignedIn, StopScanError
 from app.modules.scans.lifecycle import SILENT_SECONDS, move, utc_now
 from app.modules.scans.perimeter import Perimeter
 from app.modules.scans.preparation import prepare
 from app.modules.scans.schemas import ScanSummary
-from app.modules.scans.stages import analyse, explore
+from app.modules.scans.stages import POLL_SECONDS, analyse, explore
 from app.modules.scans.tables import Scan
 
 logger = get_logger(__name__)
@@ -210,8 +212,18 @@ async def _close(run: Execution, outcome: _Outcome) -> None:
 
 
 async def _collect(run: Execution, outcome: _Outcome) -> None:
+    started = monotonic()
     try:
-        await collect(run, outcome.found)
+        while True:
+            try:
+                return await collect(run, outcome.found)
+            except ZapError as error:
+                if not error.may_pass or monotonic() - started > PATIENCE_SECONDS:
+                    raise
+            # From the start: it only reads.
+            outcome.found = Found()
+            await run.show()
+            await asyncio.sleep(POLL_SECONDS)
     except StopScanError as stop:
         outcome.fail(stop.error or ScanError.INTERNAL_ERROR)
     except ZapError:

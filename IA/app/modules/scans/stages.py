@@ -8,7 +8,6 @@ from time import monotonic
 
 from app.integrations.zap import passive
 from app.integrations.zap.client import ZapError
-from app.integrations.zap.enums import ZapCheckStatus
 from app.integrations.zap.instance import stop_everything
 from app.integrations.zap.session import Visitor
 from app.integrations.zap.spiders import ClientSpider, TraditionalSpider, Work
@@ -37,7 +36,7 @@ async def patiently[T](run: Execution, read: Callable[[], Awaitable[T]]) -> T:
             return await read()
         except ZapError as error:
             since = since or monotonic()
-            if error.status is not ZapCheckStatus.TIMEOUT or monotonic() - since > PATIENCE_SECONDS:
+            if not error.may_pass or monotonic() - since > PATIENCE_SECONDS:
                 raise
         await run.go_on()
         await asyncio.sleep(POLL_SECONDS)

@@ -38,6 +38,11 @@ class ZapError(Exception):
         self.status = status
         self.message = message
 
+    @property
+    def may_pass(self) -> bool:
+        """No answer at all: a busy ZAP is late, or hangs up. The same call may work later."""
+        return self.status in (ZapCheckStatus.TIMEOUT, ZapCheckStatus.UNREACHABLE)
+
 
 class ZapCallError(ZapError):
     """ZAP understood the call, and refused it."""

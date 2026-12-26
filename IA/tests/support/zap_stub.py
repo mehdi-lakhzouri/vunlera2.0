@@ -111,6 +111,9 @@ def zap_stub(certificate: tuple[Path, Path] | None = None) -> Generator[ZapStub]
                 self.close_connection = True
                 return
             status, body = answering.post(self.path, form)
+            if status == 0:
+                self.close_connection = True
+                return
             payload = (body if isinstance(body, str) else json.dumps(body)).encode()
             self.send_response(status)
             self.send_header("Content-Length", str(len(payload)))

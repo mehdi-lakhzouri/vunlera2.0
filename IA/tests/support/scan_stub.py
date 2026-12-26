@@ -98,6 +98,8 @@ class ScanStub(AttackStub, UserStub):
     failures: dict[str, int] = field(default_factory=dict[str, int])
     hooks: dict[str, Callable[[], None]] = field(default_factory=dict[str, Callable[[], None]])
     delays: dict[str, float] = field(default_factory=dict[str, float])
+    # Path to the number of times ZAP hangs up instead of answering.
+    hang_ups: dict[str, int] = field(default_factory=dict[str, int])
     calls: list[tuple[str, dict[str, str]]] = field(
         default_factory=list[tuple[str, dict[str, str]]]
     )
@@ -114,6 +116,9 @@ class ScanStub(AttackStub, UserStub):
         time.sleep(self.delays.get(call, 0))
         if hook := self.hooks.get(call):
             hook()
+        if self.hang_ups.get(call, 0) > 0:
+            self.hang_ups[call] -= 1
+            return 0, {}
         if self.failures.get(call, 0) > 0:
             self.failures[call] -= 1
             return 500, {"code": "internal_error", "message": "Internal Error"}
