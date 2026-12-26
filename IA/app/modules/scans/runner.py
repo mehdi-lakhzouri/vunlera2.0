@@ -27,6 +27,7 @@ from app.integrations.zap.session import ZapSession
 from app.integrations.zap.tables import ZapSettings
 from app.modules.auth_profiles.signing import SigningError, open_account
 from app.modules.auth_profiles.tables import AuthProfile
+from app.modules.findings.linking import link_results
 from app.modules.scans import signed_in
 from app.modules.scans.attack import attack
 from app.modules.scans.checks import execution_issues, frozen_configuration
@@ -259,3 +260,7 @@ async def _finish(resources: Resources, scan_id: UUID, outcome: _Outcome) -> Non
         error=outcome.error.value if outcome.error and status is not ScanStatus.CANCELLED else None,
         warnings=summary["warnings"],
     )
+    if done:
+        # Of its own: the results are already safe.
+        async with resources.database.sessions.begin() as session:
+            await link_results(session, scan_id)

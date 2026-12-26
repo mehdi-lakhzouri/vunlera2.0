@@ -62,6 +62,8 @@ def _tables(services: None) -> None:
 
 
 async def clear(connection: asyncpg.Connection) -> None:
+    # They hold the alerts of the scans.
+    await connection.execute("DELETE FROM findings")
     for table in ("scans", "auth_profiles", "zap_scan_policies", "zap_rules", "zap_settings"):
         await connection.execute(f"DELETE FROM {table}")
 

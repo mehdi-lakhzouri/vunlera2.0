@@ -1,0 +1,53 @@
+"""Findings, to read only: the scans and the imports write them.
+
+backend-next checks the user first, and says which targets the user can read.
+"""
+
+from typing import Annotated
+from uuid import UUID
+
+from fastapi import APIRouter, Query
+
+from app.core.database import SessionDep
+from app.core.responses import ApiResponse, success
+from app.core.security import ProjectDep
+from app.modules.findings import queries
+from app.modules.findings.schemas import (
+    FindingDetailOut,
+    FindingFilters,
+    FindingPageOut,
+    FindingsSearchIn,
+    FindingStatsOut,
+    OccurrencePageOut,
+)
+
+router = APIRouter(prefix="/findings", tags=["Findings"])
+
+
+@router.post("/search", summary="Search the findings of several targets. Changes nothing.")
+async def search_findings(
+    body: FindingsSearchIn, session: SessionDep
+) -> ApiResponse[FindingPageOut]:
+    return success(await queries.search(session, body))
+
+
+@router.post("/stats", summary="Count the findings of several targets. Changes nothing.")
+async def count_findings(body: FindingFilters, session: SessionDep) -> ApiResponse[FindingStatsOut]:
+    return success(await queries.stats(session, body))
+
+
+@router.get("/{finding_id}", summary="One finding, with the documentation of its rule.")
+async def get_finding(finding_id: UUID, session: SessionDep) -> ApiResponse[FindingDetailOut]:
+    """The caller checks its target before it shows it: nobody knows the project yet."""
+    return success(await queries.detail(session, finding_id))
+
+
+@router.get("/{finding_id}/occurrences", summary="Every alert behind a finding, newest first.")
+async def list_occurrences(
+    finding_id: UUID,
+    session: SessionDep,
+    project_id: ProjectDep,
+    page: Annotated[int, Query(ge=1, le=1_000)] = 1,
+    limit: Annotated[int, Query(ge=1, le=100)] = 20,
+) -> ApiResponse[OccurrencePageOut]:
+    return success(await queries.occurrences(session, project_id, finding_id, page, limit))
