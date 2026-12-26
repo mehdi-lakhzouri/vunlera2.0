@@ -4,6 +4,7 @@ import { ZapRisk } from '../../zap/dto/zap.enums';
 import {
   ScanAlertConfidence,
   ScanResourceSource,
+  ScanRuleState,
   ScanWarning,
 } from './scan.enums';
 
@@ -49,6 +50,31 @@ export class ScanAttackDto {
   @ApiProperty(NULLABLE_TEXT) currentRule!: string | null;
 }
 
+/** A rule of the attack, as ZAP left it. */
+export class ScanAttackRuleDto {
+  @ApiProperty(INTEGER) pluginId!: number;
+  @ApiProperty() name!: string;
+  @ApiProperty({
+    description: 'ZAP runs every rule on each origin of the scope.',
+  })
+  host!: string;
+  @ApiProperty({
+    enum: ScanRuleState,
+    enumName: 'ScanRuleState',
+    description: 'INTERRUPTED: it was running when the attack stopped.',
+  })
+  state!: ScanRuleState;
+  @ApiProperty({
+    ...NULLABLE_TEXT,
+    description: 'Why it was skipped, in the words of ZAP.',
+  })
+  reason!: string | null;
+  @ApiProperty({ ...INTEGER, description: 'Zero: it found nothing to try.' })
+  requests!: number;
+  @ApiProperty(INTEGER) alerts!: number;
+  @ApiProperty(INTEGER) seconds!: number;
+}
+
 /** Counts of ZAP while the scan runs, then of what is stored. */
 export class ScanSummaryDto {
   @ApiProperty({
@@ -84,6 +110,12 @@ export class ScanSummaryDto {
     description: 'Null: nothing was attacked.',
   })
   attack!: ScanAttackDto | null;
+  @ApiProperty({
+    ...INTEGER,
+    description:
+      'Times that ZAP or the application did not answer, and was asked again.',
+  })
+  retries!: number;
   @ApiProperty({
     description:
       'False: every step ended. It does not prove that the application was fully covered.',

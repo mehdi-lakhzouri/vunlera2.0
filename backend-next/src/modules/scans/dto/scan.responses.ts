@@ -14,7 +14,7 @@ import {
   ScanStep,
   ScanType,
 } from './scan.enums';
-import { ScanSummaryDto } from './scan.results';
+import { ScanAttackRuleDto, ScanSummaryDto } from './scan.results';
 import {
   ActiveScanDto,
   AjaxSpiderDto,
@@ -89,7 +89,7 @@ export class EffectiveScanConfigurationDto {
   @ApiProperty({
     type: ClientSpiderDto,
     nullable: true,
-    description: NOT_FOR_TYPE,
+    description: 'Null: an older active scan.',
   })
   clientSpider!: ClientSpiderDto | null;
   @ApiProperty({
@@ -212,6 +212,13 @@ export class ScanSearchItemDto extends ScanListItemDto {
 }
 
 export class ScanDto extends ScanListItemDto {
+  @ApiProperty({
+    type: [ScanAttackRuleDto],
+    nullable: true,
+    description:
+      'Null until the scan is over, or when nothing was attacked or recorded.',
+  })
+  attackRules!: ScanAttackRuleDto[] | null;
   @ApiProperty({ type: ScanSettingsDto, nullable: true })
   customization!: ScanSettingsDto | null;
   @ApiProperty({
@@ -263,7 +270,6 @@ export class ScanBlockerDto {
 
 export class ScanTypeOptionDto {
   @ApiProperty(TYPE) type!: ScanType;
-  @ApiProperty() browserSpiders!: boolean;
   @ApiProperty() passiveScan!: boolean;
   @ApiProperty({ description: 'It needs a policy.' }) activeScan!: boolean;
   @ApiProperty({

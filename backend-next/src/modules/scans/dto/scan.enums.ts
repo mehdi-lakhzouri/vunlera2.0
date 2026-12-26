@@ -51,6 +51,14 @@ export const ScanStep = {
 } as const;
 export type ScanStep = keyof typeof ScanStep;
 
+export const ScanRuleState = {
+  COMPLETED: 'COMPLETED',
+  SKIPPED: 'SKIPPED',
+  INTERRUPTED: 'INTERRUPTED',
+  NOT_STARTED: 'NOT_STARTED',
+} as const;
+export type ScanRuleState = keyof typeof ScanRuleState;
+
 export const ScanError = {
   CONFIGURATION_ALTERED: 'CONFIGURATION_ALTERED',
   NOT_ALLOWED: 'NOT_ALLOWED',
