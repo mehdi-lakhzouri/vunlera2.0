@@ -35,6 +35,11 @@ async def prepare(run: Execution) -> None:
     await attack.prepare(run)
     context_id = await _open_context(run)
     await signed_in.sign_in(run, context_id)
+    client = run.configuration.client_spider
+    if run.session is not None and client is not None and client.enabled:
+        await signed_in.sign_out(run)
+        await zap.reset()
+        await signed_in.leave_to_browsers(run, await _open_context(run))
     # Whatever happens next, ZAP refuses what is outside the context.
     await set_mode(zap, "protect")
 
@@ -101,17 +106,25 @@ def _options(run: Execution) -> dict[str, str]:
 
 async def _set_passive_rules(run: Execution) -> None:
     analysis = run.configuration.passive_scan
-    await passive.switch(run.zap, enabled=analysis is not None)
-    if analysis is None or run.borrowed is None:
+    # The type of the scan says what is analysed, but ZAP must still find the session.
+    finds_session = run.session is not None and run.session.account.uses_browser
+    await passive.switch(run.zap, enabled=analysis is not None or finds_session)
+    if run.borrowed is None or not (analysis or finds_session):
         return
-    thresholds: dict[int, str] = dict.fromkeys(run.borrowed.rules, analysis.alert_threshold)
-    exceptions: dict[int, str] = {r.plugin_id: r.alert_threshold for r in analysis.rules}
+    general = analysis.alert_threshold if analysis else OFF
+    thresholds: dict[int, str] = dict.fromkeys(run.borrowed.rules, general)
+    exceptions: dict[int, str] = (
+        {rule.plugin_id: rule.alert_threshold for rule in analysis.rules} if analysis else {}
+    )
     if not exceptions.keys() <= thresholds.keys():
         # ZAP lost a rule since the validation.
         raise StopScanError(ScanError.NOT_ALLOWED)
+    thresholds |= exceptions
+    if finds_session and thresholds.get(passive.SESSION_RULE) == OFF:
+        thresholds[passive.SESSION_RULE] = "MEDIUM"
     wanted = {
         rule: RuleState(threshold=threshold, enabled=threshold != OFF)
-        for rule, threshold in (thresholds | exceptions).items()
+        for rule, threshold in thresholds.items()
     }
     await set_rules(run.zap, wanted)
 

@@ -42,7 +42,7 @@ def _missing_add_ons(scan_type: ScanType, installed: Iterable[str]) -> list[str]
     found = {capability.name: capability.missing_add_ons for capability in detect(installed)}
     stages = STAGES[scan_type]
     spider = found[ZapCapabilityName.TRADITIONAL_SPIDER]
-    if stages.browser_spiders and not found[ZapCapabilityName.CLIENT_SPIDER]:
+    if not found[ZapCapabilityName.CLIENT_SPIDER]:
         # One spider is enough to explore.
         spider = []
     return [

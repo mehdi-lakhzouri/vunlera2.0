@@ -63,8 +63,8 @@ async def test_without_zap_no_type_can_run(blockers, policy, db, change, code):
     [
         ("ascanrules", ATTACKS),
         ("pscanrules", ("BASELINE", "FULL")),
-        # The others still have the browser spider.
-        ("spider", ("ACTIVE",)),
+        # The browser spider is enough.
+        ("spider", ()),
         ("client", ()),
     ],
 )

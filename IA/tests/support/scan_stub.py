@@ -12,13 +12,13 @@ from dataclasses import dataclass, field
 from typing import Any
 from urllib.parse import parse_qsl, urlsplit
 
+from app.integrations.zap.passive import SESSION_RULE
 from tests.support import attack_stub
 from tests.support.attack_stub import ApiError, AttackStub
 from tests.support.user_stub import UserStub
 
 APP = "http://app.lab:3000"
 SECRET = "hunter2-session-0123456789abcdef"
-RULES = (10038, 10020, 10010)
 
 OPTIONS = {
     "spider.MaxDepth": "5",
@@ -74,6 +74,7 @@ class ScanStub(AttackStub, UserStub):
             10038: {"alertThreshold": "DEFAULT", "enabled": "true"},
             10020: {"alertThreshold": "OFF", "enabled": "false"},
             10010: {"alertThreshold": "HIGH", "enabled": "true"},
+            SESSION_RULE: {"alertThreshold": "MEDIUM", "enabled": "true"},
         }
     )
     passive_enabled: bool = True
@@ -91,6 +92,8 @@ class ScanStub(AttackStub, UserStub):
     queue_shrinks: bool = True
     ignores_stop: bool = False
     browser_starts: bool = True
+    # What its browsers already showed: the client spider only follows what is new.
+    client_map: set[str] = field(default_factory=set[str])
     scans: dict[str, dict[str, Any]] = field(default_factory=dict[str, dict[str, Any]])
     ended: list[str] = field(default_factory=list[str])
 
@@ -189,6 +192,7 @@ class ScanStub(AttackStub, UserStub):
     def _core_newSession(self, name: str, overwrite: str) -> Any:
         self.contexts = {"Default Context": {}}
         self.messages.clear()
+        self.client_map.clear()
         self.raised.clear()
         self.queue = 0
         return {"Result": "OK"}
@@ -299,6 +303,8 @@ class ScanStub(AttackStub, UserStub):
     def _clientSpider_scan(self, url: str, contextName: str, scopeCheck: str, **_: str) -> Any:
         assert scopeCheck == "STRICT"
         pages = self.browser_pages if self.browser_starts else []
+        pages = [page for page in pages if page not in self.client_map]
+        self.client_map.update(pages)
         return {"scan": self._start("clientSpider", url, contextName, pages)}
 
     def _clientSpider_status(self, scanId: str) -> Any:
@@ -308,6 +314,9 @@ class ScanStub(AttackStub, UserStub):
         return self._stop(scanId)
 
     # The passive scanner
+
+    def finds_tokens(self) -> bool:
+        return self.passive_enabled and self.rules[SESSION_RULE]["enabled"] == "true"
 
     def _pscan_scanners(self) -> Any:
         return {

@@ -93,6 +93,9 @@ async def stop_everything(zap: ZapSession, borrowed: Borrowed) -> bool:
                 except ZapError as error:
                     if not error.may_pass:
                         return False
+                    logger.warning(
+                        "ZAP did not stop: asking again", event_type="zap.retry", why=error.message
+                    )
                 # Stopping twice does no harm.
                 await asyncio.sleep(_POLL_SECONDS)
     except TimeoutError:

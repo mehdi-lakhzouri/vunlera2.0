@@ -10,6 +10,7 @@ from sqlalchemy import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.integrations.zap import passive
+from app.integrations.zap.borrowing import OFF
 from app.integrations.zap.enums import ZapRisk
 from app.integrations.zap.passive import RaisedAlert
 from app.integrations.zap.session import unreadable
@@ -84,30 +85,45 @@ async def _collect_resources(run: Execution, found: Found) -> None:
             {"source": source, "url": masked, "method": method, "status_code": status}
         )
 
+    browsed: list[str] = []
+    if run.borrowed is not None and run.borrowed.client_scan is not None:
+        # It has no results of its own: what the site tree had before the other spider.
+        browsed = run.browsed or [
+            str(url) for url in await run.zap.items("core", "urls", baseurl="")
+        ]
+    first = {mask_url(url) for url in browsed}
     if run.traditional_scan is not None:
+        # Before the others: it is the only one that tells the method and the status.
         spider = TraditionalSpider(run.zap, max_children=1)
         for item in await spider.results(run.traditional_scan):
-            status = str(item.get("statusCode", ""))
+            url, status = str(item.get("url", "")), str(item.get("statusCode", ""))
             keep(
-                ScanResourceSource.TRADITIONAL_SPIDER,
-                str(item.get("url", "")),
+                ScanResourceSource.CLIENT_SPIDER
+                if mask_url(url) in first
+                else ScanResourceSource.TRADITIONAL_SPIDER,
+                url,
                 str(item.get("method", ""))[:20] or None,
                 int(status) if status.isdigit() and status != "0" else None,
             )
-    if run.borrowed is not None and run.borrowed.client_scan is not None:
-        # It has no results of its own: what the site tree has more than the others.
-        browsed = run.browsed or await run.zap.items("core", "urls", baseurl="")
-        for url in browsed:
-            keep(ScanResourceSource.CLIENT_SPIDER, str(url), None, None)
+    for url in browsed:
+        keep(ScanResourceSource.CLIENT_SPIDER, url, None, None)
     check_origins(run, await run.zap.items("core", "sites"))
 
 
 async def _collect_alerts(run: Execution, found: Found) -> None:
     secrets = run.session.account.secrets if run.session else ()
+    analysis = run.configuration.passive_scan
+    # Then the rule only ran to find the session: see preparation.py.
+    unasked = analysis is None or any(
+        rule.plugin_id == passive.SESSION_RULE and rule.alert_threshold == OFF
+        for rule in analysis.rules
+    )
     async for page in passive.alerts(run.zap):
         await run.show()
         for alert in page:
             if not run.perimeter.holds(alert.url):
+                continue
+            if unasked and alert.plugin_id == passive.SESSION_RULE:
                 continue
             if len(found.alerts) >= MAX_ALERTS:
                 run.warn(ScanWarning.RESULTS_TRUNCATED)

@@ -38,13 +38,38 @@ PARAMETER_TYPES = {
 
 
 @dataclass(frozen=True, slots=True)
+class AttackRule:
+    host: str
+    plugin_id: int
+    name: str
+    # "Complete", "Pending", a percentage, or why it was skipped.
+    status: str
+    seconds: int
+    requests: int
+    alerts: int
+
+    @property
+    def completed(self) -> bool:
+        return self.status == "Complete"
+
+    @property
+    def waiting(self) -> bool:
+        return self.status == "Pending"
+
+    @property
+    def running(self) -> bool:
+        return self.status.endswith("%")
+
+    @property
+    def skipped(self) -> bool:
+        """By a limit, by the user of ZAP, or because it does not apply."""
+        return not (self.completed or self.waiting or self.running)
+
+
+@dataclass(frozen=True, slots=True)
 class AttackState:
     requests: int
-    rules_total: int
-    rules_done: int
-    # By a time limit, by the user of ZAP, or because they do not apply.
-    rules_skipped: int
-    current_rule: str | None
+    rules: list[AttackRule]
 
 
 class ActiveScanner:
@@ -88,28 +113,31 @@ class ActiveScanner:
             rules = self._rules(await self._zap.items("ascan", "scanProgress", scanId=scan))
         except (StopIteration, KeyError, TypeError, ValueError):
             raise unreadable() from None
-        running = [name for name, status in rules if status.endswith("%")]
-        done = sum(status == "Complete" for _, status in rules)
-        waiting = sum(status == "Pending" for _, status in rules)
-        return AttackState(
-            requests=requests,
-            rules_total=len(rules),
-            rules_done=done,
-            rules_skipped=len(rules) - done - waiting - len(running),
-            current_rule=running[0][:200] if running else None,
-        )
+        return AttackState(requests, rules)
 
     @staticmethod
-    def _rules(content: list[Any]) -> list[tuple[str, str]]:
-        """Name and status, for each host: ZAP writes a list as [host, its rules, host, ...]."""
-        found: list[tuple[str, str]] = []
+    def _rules(content: list[Any]) -> list[AttackRule]:
+        """For each host: ZAP writes a list as [host, its rules, host, ...]."""
+        found: list[AttackRule] = []
+        host = ""
         for part in content:
             if not isinstance(part, dict):
+                host = str(part)
                 continue
             for rule in cast("dict[str, list[Any]]", part)["HostProcess"]:
                 fields: list[Any] = rule["Plugin"]
                 if len(fields) != _FIELDS:
                     raise ValueError
-                # Name, number, quality, status, time, requests, alerts.
-                found.append((str(fields[0]), str(fields[3])))
+                name, number, _quality, status, milliseconds, requests, alerts = fields
+                found.append(
+                    AttackRule(
+                        host=host[:300],
+                        plugin_id=int(number),
+                        name=str(name)[:200],
+                        status=str(status)[:200],
+                        seconds=round(int(milliseconds) / 1000),
+                        requests=int(requests),
+                        alerts=int(alerts),
+                    )
+                )
         return found

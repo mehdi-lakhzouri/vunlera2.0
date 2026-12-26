@@ -4,7 +4,7 @@ import asyncio
 
 import pytest
 
-from app.modules.scans import runner, stages
+from app.modules.scans import attack, runner, stages
 from tests.integration.scans.conftest import (
     ACTIVE_RULE,
     OTHER_RULE,
@@ -46,7 +46,19 @@ async def test_an_active_scan_explores_then_attacks(run_scan, data, lab, policy,
         "currentRule": None,
     }
     assert scan["summary"]["alerts"]["high"] == 1
-    assert scan["summary"]["warnings"] == []
+    assert (scan["summary"]["warnings"], scan["summary"]["retries"]) == ([], 0)
+    assert scan["attackRules"] == [
+        {
+            "pluginId": ACTIVE_RULE,
+            "name": lab.attacks[0]["rules"][0]["name"],
+            "host": APP,
+            "state": "COMPLETED",
+            "reason": None,
+            "requests": 20,
+            "alerts": 1,
+            "seconds": 0,
+        }
+    ]
 
     (attack,) = lab.attacks
     # The policy of the user, as it is: no copy, and nobody signed in.
@@ -56,13 +68,20 @@ async def test_an_active_scan_explores_then_attacks(run_scan, data, lab, policy,
     assert during["ascan.MaxScanDurationInMins"] == "30"
     assert during["ascan.HostPerScan"] == "1"
     assert during["ascan.TargetParamsInjectable"] == str(1 + 2 + 32)
-    # An active scan does not analyse passively, and has no browser.
-    assert "clientSpider/scan" not in lab.called
+    # An active scan does not analyse passively. Its browsers find what the HTML hides.
+    assert scan["summary"]["pendingAnalysis"] is None
+    assert "clientSpider/scan" in lab.called
     assert untouched(lab)
     assert await borrowed(db) is None
 
     (found,) = (await data("GET", f"/{scan['id']}/alerts"))["items"]
     assert (found["pluginId"], found["param"], found["attack"]) == (ACTIVE_RULE, "id", "'\"<b>")
+
+
+async def test_a_fast_active_scan_opens_no_browser(run_scan, lab, policy):
+    scan = await run_scan(**attacking(await policy()) | {"preset": "FAST"})
+    assert scan["status"] == "COMPLETED"
+    assert "clientSpider/scan" not in lab.called
 
 
 async def test_a_full_scan_does_it_all(run_scan, data, lab, policy):
@@ -75,7 +94,7 @@ async def test_a_full_scan_does_it_all(run_scan, data, lab, policy):
     }
     scan = await run_scan(**attacking(await policy(), "FULL"))
     assert scan["status"] == "COMPLETED"
-    assert steps == ["links", "browser", "attack"]
+    assert steps == ["browser", "links", "attack"]
     assert scan["summary"]["alerts"] == {"high": 1, "medium": 1, "low": 0, "informational": 0}
     assert (await data("GET", f"/{scan['id']}/alerts"))["total"] == 2
     assert untouched(lab)
@@ -136,6 +155,26 @@ async def test_a_policy_that_changed_in_zap_attacks_nobody(run_scan, lab, policy
     assert untouched(lab)
 
 
+async def test_a_policy_that_zap_gives_wrong_at_first(run_scan, lab, policy, monkeypatch):
+    """A ZAP that has just started."""
+    chosen = await policy(name="Default Policy")
+    rule = lab.policies["Default Policy"][0]
+    right = dict(rule)
+    rule["allDependenciesAvailable"] = "false"
+    seen, configuration = [], attack.policy_configuration
+
+    def read(rules: list) -> tuple:
+        seen.append(rules)
+        if len(seen) == 2:
+            rule.update(right)
+        return configuration(rules)
+
+    monkeypatch.setattr(attack, "policy_configuration", read)
+    scan = await run_scan(**attacking(chosen))
+    assert (scan["status"], scan["error"]) == ("COMPLETED", None)
+    assert scan["summary"]["retries"] == 2
+
+
 async def test_a_new_policy_in_the_catalog_needs_a_new_scan(data, api, ready, zap, policy, db):
     scan = await ready(**attacking(await policy()))
     await db.execute("UPDATE zap_scan_policies SET configuration_hash = $1", "c" * 64)
@@ -181,6 +220,8 @@ async def test_a_rule_that_zap_skipped_is_told(run_scan, lab, policy):
     assert scan["status"] == "COMPLETED"
     assert scan["summary"]["warnings"] == ["ACTIVE_RULES_SKIPPED"]
     assert scan["summary"]["attack"]["rulesSkipped"] == 1
+    (rule,) = scan["attackRules"]
+    assert (rule["state"], rule["reason"]) == ("SKIPPED", "Skipped, by user action")
 
 
 async def test_an_attack_that_ignores_its_limit_is_stopped(run_scan, lab, policy, monkeypatch):
@@ -205,7 +246,8 @@ async def test_a_cancelled_attack_stops_and_keeps_its_results(
 ):
     lab.attack_polls = None
     lab.attack_alerts = [alert(ACTIVE_RULE, risk="High")]
-    scan, job = await start(data, ready, queue, app, attacking(await policy()))
+    chosen = await policy(policy_rule(ACTIVE_RULE), policy_rule(OTHER_RULE))
+    scan, job = await start(data, ready, queue, app, attacking(chosen))
     await reaches(data, scan, "ACTIVE_SCAN")
     async with asyncio.timeout(10):
         while (await data("GET", f"/{scan}"))["progress"] != 30:  # noqa: ASYNC110
@@ -218,6 +260,8 @@ async def test_a_cancelled_attack_stops_and_keeps_its_results(
     assert (ended["status"], ended["error"]) == ("CANCELLED", None)
     assert ended["summary"]["partial"] is True
     assert ended["summary"]["attack"]["requests"] == 75
+    # What was not tested is told too.
+    assert [rule["state"] for rule in ended["attackRules"]] == ["INTERRUPTED", "NOT_STARTED"]
     assert (await data("GET", f"/{scan}/alerts"))["total"] == 1
     assert untouched(lab)
 
@@ -228,6 +272,7 @@ async def test_a_question_that_zap_fails_to_answer_does_not_end_the_attack(run_s
     scan = await run_scan(**attacking(await policy()))
     assert (scan["status"], scan["error"]) == ("COMPLETED", None)
     assert lab.failures["ascan/scans"] == 0
+    assert scan["summary"]["retries"] == 2
     assert lab.called.count("ascan/scan") == 1
 
 

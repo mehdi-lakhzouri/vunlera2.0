@@ -76,9 +76,6 @@ def test_a_named_preset_cannot_be_customized(preset):
     [
         (ScanType.DISCOVERY, {"passiveScan": {}}, "customization.passiveScan"),
         (ScanType.ACTIVE, {"passiveScan": {}}, "customization.passiveScan"),
-        (ScanType.ACTIVE, {"clientSpider": {"enabled": True}}, "customization.clientSpider"),
-        (ScanType.ACTIVE, {"ajaxSpider": {"enabled": True}}, "customization.ajaxSpider"),
-        (ScanType.ACTIVE, {"traditionalSpider": {"enabled": False}}, "customization"),
         (
             ScanType.BASELINE,
             {"traditionalSpider": {"enabled": False}, "clientSpider": {"enabled": False}},

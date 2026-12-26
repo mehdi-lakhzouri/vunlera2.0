@@ -83,7 +83,6 @@ async def options(session: AsyncSession, settings: Settings) -> ScanOptionsOut:
         types=[
             ScanTypeOut(
                 type=scan_type,
-                browser_spiders=stages.browser_spiders,
                 passive_scan=stages.passive_scan,
                 active_scan=stages.active_scan,
                 blocker=blocker_of(scan_type, zap, policies, settings),
@@ -259,8 +258,8 @@ async def preview(
     zap = await session.get(ZapSettings, 1)
     stages = STAGES[choices.type]
     attack = chosen.active_scan if stages.active_scan else None
-    client = chosen.client_spider if stages.browser_spiders else None
-    if client and profile and profile.method not in IN_BROWSER:
+    client = chosen.client_spider
+    if profile and profile.method not in IN_BROWSER:
         # ZAP would let its browsers explore as anybody, without a word.
         client = client.model_copy(update={"enabled": False})
     rules = configured_rules(policy.row) if policy else []
@@ -271,7 +270,7 @@ async def preview(
         scope=scope,
         traditional_spider=chosen.traditional_spider,
         client_spider=client,
-        ajax_spider=chosen.ajax_spider if stages.browser_spiders else None,
+        ajax_spider=chosen.ajax_spider,
         passive_scan=chosen.passive_scan if stages.passive_scan else None,
         active_policy=policy
         and PolicyReference(

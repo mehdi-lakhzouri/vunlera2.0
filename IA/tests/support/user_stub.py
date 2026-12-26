@@ -24,6 +24,11 @@ class UserStub:
     # How many times it lets the user in. None: always.
     accepted: int | None = None
     signed_in: bool = False
+    # The session is a token in a header, which ZAP must find in what the browser received.
+    uses_token: bool = False
+    # It keeps the number of the session of the browser, whoever signs in, and ZAP still
+    # holds that number from an earlier use.
+    keeps_sessions: bool = False
     # How many looks at the proof page before the session ends. None: it does not.
     looks: int | None = None
 
@@ -40,6 +45,11 @@ class UserStub:
 
     # Given by scan_stub.py
     messages: list[str] = field(default_factory=list[str])
+    browser_pages: list[str] = field(default_factory=list[str])
+    client_map: set[str] = field(default_factory=set[str])
+
+    def finds_tokens(self) -> bool:
+        raise NotImplementedError
 
     def _exchange(self, url: str, *, signed_in: bool = False) -> dict[str, str]:
         header, body = _PAGE, "<form><input name='password'></form>"
@@ -48,12 +58,20 @@ class UserStub:
                 header, body = f"HTTP/1.1 302 Found\r\nLocation: {location}\r\n\r\n", ""
         if url.endswith(ACCOUNT) and (signed_in or self.proof_is_public):
             body = self.account_page
-        request = f"GET {url} HTTP/1.1\r\nHost: app.lab:3000\r\n\r\n"
+        cookie = "Cookie: sid=earlier\r\n" if self.keeps_sessions else ""
+        request = f"GET {url} HTTP/1.1\r\nHost: app.lab:3000\r\n{cookie}\r\n"
         return {"requestHeader": request, "responseHeader": header, "responseBody": body}
 
     def _core_messages(self, baseurl: str, start: str, count: str) -> Any:
         first = int(start) - 1
         return {"messages": [self._exchange(u) for u in self.messages[first : first + int(count)]]}
+
+    def _core_sendRequest(self, request: str, followRedirects: str) -> Any:
+        """With the cookie of the earlier use."""
+        url = request.split()[1]
+        if url.endswith("/logout"):
+            self.signed_in = False
+        return {"sendRequest": [self._exchange(url, signed_in=self.signed_in)]}
 
     # The context and its user
 
@@ -95,7 +113,12 @@ class UserStub:
         self.messages += [self.user["config"].get("loginUrl", "http://app.lab:3000/login")]
         self.messages += self.also_visits
         known = (self.user["username"], self.user["password"]) == (USERNAME, PASSWORD)
+        detected = self.user["session"].startswith("autoDetect")
+        if self.uses_token and detected and not self.finds_tokens():
+            return OK
         if known and self.accepted != 0:
+            if self.user["method"].startswith("browser"):
+                self.client_map.update(self.browser_pages)
             self.signed_in = True
             self.accepted = None if self.accepted is None else self.accepted - 1
         return OK

@@ -38,6 +38,7 @@ async def patiently[T](run: Execution, read: Callable[[], Awaitable[T]]) -> T:
             since = since or monotonic()
             if not error.may_pass or monotonic() - since > PATIENCE_SECONDS:
                 raise
+            run.asks_again("ZAP", error.message)
         await run.go_on()
         await asyncio.sleep(POLL_SECONDS)
 
@@ -83,13 +84,15 @@ async def follow(
 async def explore(run: Execution) -> None:
     configuration = run.configuration
     run.explored = True
+    client = configuration.client_spider
+    if client is not None and client.enabled:
+        # First: it only follows what is new to ZAP, and what it finds helps the other one.
+        await run.enter(ScanStep.CLIENT_SPIDER)
+        await _crawl_with_browser(run, client)
+        await signed_in.sign_in_after_browsers(run)
     if configuration.traditional_spider.enabled:
         await run.enter(ScanStep.TRADITIONAL_SPIDER)
         await _crawl_links(run)
-    client = configuration.client_spider
-    if client is not None and client.enabled:
-        await run.enter(ScanStep.CLIENT_SPIDER)
-        await _crawl_with_browser(run, client)
 
 
 def _visitor(run: Execution) -> Visitor:
@@ -123,9 +126,8 @@ async def _crawl_with_browser(run: Execution, settings: ClientSpiderSettings) ->
     # Its limit does not count the pages that the browsers have already opened.
     if await follow(run, spider, scan, limit, 2 * limit + GRACE_SECONDS):
         run.warn(ScanWarning.CLIENT_SPIDER_TIME_LIMIT)
-    if run.session is None and await patiently(run, run.zap.count_exchanges) == before:
-        # ZAP does not say that its browser did not start. A signed-in scan has already
-        # used one, and its own checks count as exchanges.
+    if await patiently(run, run.zap.count_exchanges) == before:
+        # ZAP does not say that its browser did not start.
         raise StopScanError(ScanError.BROWSER_UNAVAILABLE)
     found = await patiently(run, lambda: run.zap.items("core", "urls", baseurl=""))
     run.browsed = [str(url) for url in found]

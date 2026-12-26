@@ -126,18 +126,17 @@ PRESETS = {ScanPreset.FAST: FAST, ScanPreset.BALANCED: BALANCED, ScanPreset.CUST
 
 @dataclass(frozen=True, slots=True)
 class Stages:
-    """What a type of scan does after the traditional spider."""
+    """What a type of scan does besides exploring."""
 
-    browser_spiders: bool
     passive_scan: bool
     active_scan: bool
 
 
 STAGES = {
-    ScanType.DISCOVERY: Stages(browser_spiders=True, passive_scan=False, active_scan=False),
-    ScanType.BASELINE: Stages(browser_spiders=True, passive_scan=True, active_scan=False),
-    ScanType.ACTIVE: Stages(browser_spiders=False, passive_scan=False, active_scan=True),
-    ScanType.FULL: Stages(browser_spiders=True, passive_scan=True, active_scan=True),
+    ScanType.DISCOVERY: Stages(passive_scan=False, active_scan=False),
+    ScanType.BASELINE: Stages(passive_scan=True, active_scan=False),
+    ScanType.ACTIVE: Stages(passive_scan=False, active_scan=True),
+    ScanType.FULL: Stages(passive_scan=True, active_scan=True),
 }
 
 
@@ -198,7 +197,7 @@ class EffectiveConfiguration(ApiModel):
     preset: ScanPreset
     scope: ScanScope
     traditional_spider: TraditionalSpider
-    client_spider: ClientSpider | None = Field(description="Null: not for this type.")
+    client_spider: ClientSpider | None = Field(description="Null: an older active scan.")
     ajax_spider: AjaxSpider | None = Field(description="Null: not for this type.")
     passive_scan: PassiveScan | None = Field(description="Null: not for this type.")
     active_policy: PolicyReference | None
@@ -236,22 +235,17 @@ def resolve(
 
     stages = STAGES[scan_type]
     sent = customization.model_fields_set
-    browser_spiders = (
-        ("client_spider", "clientSpider", customization.client_spider.enabled),
-        ("ajax_spider", "ajaxSpider", customization.ajax_spider.enabled),
-    )
-    for name, field, enabled in browser_spiders:
-        if name in sent and enabled and not stages.browser_spiders:
-            raise invalid(f"customization.{field}", f"is not for a scan of type {scan_type}")
     if "passive_scan" in sent and not stages.passive_scan:
         raise invalid("customization.passiveScan", f"is not for a scan of type {scan_type}")
     if "active_scan" in sent and not stages.active_scan:
         raise invalid("customization.activeScan", f"is not for a scan of type {scan_type}")
 
-    explores = customization.traditional_spider.enabled or (
-        stages.browser_spiders and any(enabled for *_, enabled in browser_spiders)
+    spiders = (
+        customization.traditional_spider,
+        customization.client_spider,
+        customization.ajax_spider,
     )
-    if not explores:
+    if not any(spider.enabled for spider in spiders):
         raise invalid("customization", "needs at least one spider")
     return customization
 
