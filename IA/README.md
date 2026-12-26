@@ -485,6 +485,8 @@ scope and the end of the engagement, and ZAP refuses what is outside its context
 - **Cleaning.** The settings of ZAP that belong to the whole instance are written down in
   `ai.zap_settings` before they change, and put back after success, failure or cancellation.
   While that is not confirmed, the next use of ZAP cleans it first, or is refused.
+- **Patience.** While it follows ZAP, a scan asks again for about three minutes when ZAP is too
+  busy to answer. It never repeats an action, such as a start.
 - **Partial results are kept**, and `summary.partial` says so. `partial: false` means that
   every step ended, not that the application was fully covered.
 - **Results.** At most 5,000 resources and 5,000 alerts, the risk and confidence as ZAP gave
@@ -531,7 +533,8 @@ policy.
 - ZAP signs in, then the proof page must show the expected text and the expected identity.
   A status 200 proves nothing. Otherwise: `SIGN_IN_FAILED`, and nothing is explored.
 - The session is checked every minute and at the end. ZAP signs in again by itself, and the
-  scan does once more, at most five times. When it cannot: `SESSION_LOST`, and the partial
+  scan does once more, at most five times. An application that does not answer, or
+  answers 5xx, has not lost the session: the scan waits for it for about three minutes. When it cannot: `SESSION_LOST`, and the partial
   results are kept.
 - ZAP can only sign in its browsers with the methods `BROWSER` and `AI_ASSISTED`. With any
   other one, the client spider is off, because it would explore as anybody.

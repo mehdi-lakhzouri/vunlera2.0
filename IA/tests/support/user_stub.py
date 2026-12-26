@@ -27,6 +27,9 @@ class UserStub:
     # How many looks at the proof page before the session ends. None: it does not.
     looks: int | None = None
 
+    # How many times the proof page answers that the application is overloaded.
+    overloaded: int = 0
+
     # ZAP
     user: dict[str, Any] = field(default_factory=dict[str, Any])
     scripts: dict[str, str] = field(default_factory=dict[str, str])
@@ -106,6 +109,10 @@ class UserStub:
             self.signed_in = self.signed_in and self.looks >= 0
         self.messages.append(url)
         found = self._exchange(url, signed_in=self.signed_in)
+        if self.overloaded:
+            self.overloaded -= 1
+            busy = {"responseHeader": "HTTP/1.1 503 Service Unavailable\r\n\r\n"}
+            found |= busy | {"responseBody": ""}
         return found | {
             "pollSuccessful": str(self.user["indicator"] in found["responseBody"]).lower()
         }

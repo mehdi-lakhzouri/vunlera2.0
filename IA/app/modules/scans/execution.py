@@ -21,6 +21,9 @@ from app.modules.scans.perimeter import Perimeter
 from app.modules.scans.schemas import ScanSummary
 from app.modules.scans.tables import Scan
 
+# How long a scan waits for a ZAP or an application that is too busy to answer.
+PATIENCE_SECONDS = 150
+
 
 class StopScanError(Exception):
     """The scan ends here. Without an error: somebody cancelled it."""

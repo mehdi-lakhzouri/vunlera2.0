@@ -157,6 +157,50 @@ async def test_a_spider_that_ignores_its_limit_is_stopped(run_scan, lab, monkeyp
     assert untouched(lab)
 
 
+@pytest.fixture
+def slow(monkeypatch):
+    """ZAP does not answer this call in time, so many times."""
+    monkeypatch.setattr(runner, "_CALL_SECONDS", 0.3)
+
+    def configure(lab, call: str, times: int) -> None:
+        lab.delays[call] = 0.6
+
+        def answered() -> None:
+            if lab.called.count(call) >= times:
+                lab.delays.pop(call, None)
+
+        lab.hooks[call] = answered
+
+    return configure
+
+
+@pytest.mark.parametrize(
+    "call", ["spider/status", "clientSpider/status", "core/urls", "pscan/recordsToScan"]
+)
+async def test_a_zap_too_busy_to_answer_is_asked_again(run_scan, lab, slow, call):
+    slow(lab, call, 2)
+    scan = await run_scan(type="BASELINE")
+    assert (scan["status"], scan["error"]) == ("COMPLETED", None)
+    assert lab.called.count(call) > 2
+    # Asked again for its progress, never told twice to start.
+    assert lab.called.count("spider/scan") == 1
+    assert lab.called.count("clientSpider/scan") == 1
+
+
+async def test_a_zap_that_stays_silent_ends_the_scan(run_scan, lab, slow, monkeypatch):
+    monkeypatch.setattr(stages, "PATIENCE_SECONDS", 0.5)
+    slow(lab, "spider/status", 1_000)
+    scan = await run_scan(type="DISCOVERY")
+    assert (scan["status"], scan["error"]) == ("FAILED", "ZAP_ERROR")
+
+
+async def test_an_action_without_an_answer_is_never_repeated(run_scan, lab, slow):
+    slow(lab, "spider/scan", 1_000)
+    scan = await run_scan(type="DISCOVERY")
+    assert (scan["status"], scan["error"]) == ("FAILED", "ZAP_ERROR")
+    assert lab.called.count("spider/scan") == 1
+
+
 async def test_an_analysis_that_does_not_end_is_partial(run_scan, data, lab, monkeypatch):
     lab.queue_shrinks = False
     clock = iter(range(0, 1_000_000, 400))

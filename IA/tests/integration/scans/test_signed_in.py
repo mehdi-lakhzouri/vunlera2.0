@@ -160,6 +160,59 @@ async def test_an_application_that_locks_accounts_is_spared(run_scan, lab, accou
     assert lab.called.count("users/authenticateAsUser") == 5
 
 
+@pytest.mark.parametrize("silence", ["refused", "overloaded", "hangs"])
+async def test_an_application_that_stops_answering_is_waited_for(
+    run_scan, lab, account, often, monkeypatch, silence
+):
+    def explored() -> None:
+        lab.hooks.clear()
+        if silence == "refused":
+            lab.failures["users/pollAsUser"] = 5
+        elif silence == "overloaded":
+            lab.overloaded = 5
+        else:
+            monkeypatch.setattr(signed_in, "_LOOK_SECONDS", 0.2)
+            lab.delays["users/pollAsUser"] = 0.5
+            lab.hooks["users/pollAsUser"] = lab.delays.clear
+
+    lab.hooks["spider/status"] = explored
+    scan = await run_scan(type="DISCOVERY", authProfileId=await account())
+    assert (scan["status"], scan["error"]) == ("COMPLETED", None)
+    # It never lost its session: nobody signed in again.
+    assert told(scan) == (True, None, 1)
+    assert scan["summary"]["warnings"] == []
+
+
+async def test_an_application_that_never_answers_again_ends_the_scan(
+    run_scan, lab, account, often, monkeypatch
+):
+    monkeypatch.setattr(signed_in, "PATIENCE_SECONDS", 0.1)
+    lab.hooks["spider/status"] = lambda: setattr(lab, "overloaded", 1_000)
+    scan = await run_scan(type="DISCOVERY", authProfileId=await account())
+    assert (scan["status"], scan["error"]) == ("FAILED", "SESSION_LOST")
+    assert told(scan) == (False, "TARGET_UNREACHABLE", 1)
+
+
+async def test_cancelling_while_the_application_does_not_answer(
+    zap, data, ready, queue, app, lab, account, often
+):
+    silent = asyncio.Event()
+    loop = asyncio.get_running_loop()
+
+    def explored() -> None:
+        lab.overloaded = 1_000_000
+        loop.call_soon_threadsafe(silent.set)
+
+    lab.hooks["spider/status"] = explored
+    scan = await ready(authProfileId=await account(), type="DISCOVERY")
+    await data("POST", f"/{scan}/start", start_body())
+    job = asyncio.create_task(runner.run_scan(app.state.resources, queue.pop()))
+    await asyncio.wait_for(silent.wait(), 20)
+    await data("POST", f"/{scan}/cancel")
+    await asyncio.wait_for(job, 20)
+    assert (await data("GET", f"/{scan}"))["status"] == "CANCELLED"
+
+
 async def test_cancelling_while_zap_signs_in(zap, data, ready, queue, app, lab, account):
     scan = await ready(authProfileId=await account(), type="DISCOVERY")
     await data("POST", f"/{scan}/start", start_body())
