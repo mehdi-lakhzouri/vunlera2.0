@@ -7,7 +7,7 @@ goes on without a word, as anybody: only the proof page tells.
 
 import asyncio
 from collections.abc import Generator
-from contextlib import contextmanager
+from contextlib import contextmanager, suppress
 from time import monotonic
 
 from app.core.logging import get_logger
@@ -17,7 +17,12 @@ from app.modules.auth_profiles.enums import AuthMethod
 from app.modules.auth_profiles.enums import AuthTestReason as Reason
 from app.modules.auth_profiles.signing import Proof, SigningError
 from app.modules.scans.enums import ScanError, ScanStep, ScanWarning
-from app.modules.scans.execution import Execution, SignedIn, StopScanError
+from app.modules.scans.execution import (
+    PATIENCE_SECONDS,
+    Execution,
+    SignedIn,
+    StopScanError,
+)
 from app.modules.scans.lifecycle import utc_now
 from app.modules.scans.schemas import ScanSignIn
 
@@ -27,8 +32,9 @@ logger = get_logger(__name__)
 SIGN_IN_SECONDS = 120
 _CHECK_EVERY = 60
 _CLOSE_SECONDS = 30
-# An application that is being attacked may stop answering for a moment.
-_SECOND_LOOK_SECONDS = 10
+_LOOK_SECONDS = 60
+# Between two looks at an application that does not answer.
+_WAIT_SECONDS = 10
 # An application may lock an account.
 _MAX_SIGN_INS = 5
 
@@ -85,13 +91,43 @@ async def sign_in(run: Execution, context_id: str) -> None:
             if account.script and not await run.client.supports_file_transfer():
                 raise SigningError(Reason.NOT_ALLOWED)
             script = await signing.load_approved_script(zap, account)
-            session.sign_ins = 1
+            session.sign_ins, session.opened = 1, True
             await signing.sign_in(zap, account, context_id, script)
             proof = await signing.prove(zap, account, before)
+            if not _is_expected(proof):
+                proof = await signing.settle(zap, account, proof)
             if proof.problem is not None and not _is_expected(proof):
                 raise SigningError(proof.problem)
     run.visitor = zap.visitor
     await run.go_on()
+
+
+async def leave_to_browsers(run: Execution, context_id: str) -> None:
+    """To call in a new session of ZAP. The user is there again, but not signed in: the
+    browsers of the client spider sign in by themselves.
+
+    ZAP writes what its browser shows during a sign-in in the map of the client spider,
+    which only follows what is new there. It would skip the first pages, and their menus.
+    """
+    if (session := run.session) is None:
+        return
+    account = session.account
+    await signing.make_user(session.zap, account, context_id, account.script)
+    run.visitor = session.zap.visitor
+
+
+async def sign_in_after_browsers(run: Execution) -> None:
+    """The account was proven before: this is not one more sign-in for the user."""
+    session = run.session
+    if session is None or session.opened:
+        return
+    await run.go_on()
+    session.opened = True
+    # When it fails, the check signs in once more.
+    with suppress(ZapCallError, TimeoutError):
+        async with asyncio.timeout(SIGN_IN_SECONDS):
+            await session.zap.sign_in()
+    await check(run, now=True)
 
 
 def _is_expected(proof: Proof) -> bool:
@@ -100,31 +136,53 @@ def _is_expected(proof: Proof) -> bool:
 
 
 async def check(run: Execution, *, now: bool = False) -> None:
-    """Every minute. A session that ended is opened again, and the scan stops if it cannot."""
+    """Every minute. A session that ended is opened again, and the scan stops if it cannot.
+    An application that is being attacked may also stop answering: that is not a lost session.
+    """
     session = run.session
-    if session is None or not (now or monotonic() - session.checked_at > _CHECK_EVERY):
+    if session is None or not session.opened:
+        return
+    if not now and monotonic() - session.checked_at <= _CHECK_EVERY:
         return
     await run.show()
     with _told(run, session, ScanError.SESSION_LOST):
-        async with asyncio.timeout(SIGN_IN_SECONDS):
-            problem = await _problem(session)
-            if problem is Reason.TARGET_UNREACHABLE:
-                await asyncio.sleep(_SECOND_LOOK_SECONDS)
-                problem = await _problem(session)
-            if problem is Reason.LOGIN_FAILED:
+        problem = await _answer(run, session)
+        if problem is Reason.LOGIN_FAILED:
+            await run.show()
+            async with asyncio.timeout(SIGN_IN_SECONDS):
                 await _sign_in_again(session)
-                problem = await _problem(session)
-                if problem is None:
-                    run.warn(ScanWarning.SIGNED_IN_AGAIN)
-            if problem is not None:
-                raise SigningError(problem)
+            await run.show()
+            problem = await _answer(run, session)
+            if problem is None:
+                run.warn(ScanWarning.SIGNED_IN_AGAIN)
+        if problem is not None:
+            raise SigningError(problem)
+
+
+async def _answer(run: Execution, session: SignedIn) -> Reason | None:
+    """What is wrong with the session, once the application answers."""
+    started = monotonic()
+    while (problem := await _problem(session)) is Reason.TARGET_UNREACHABLE:
+        if monotonic() - started > PATIENCE_SECONDS:
+            break
+        run.asks_again("application", problem.value)
+        await run.go_on()
+        await asyncio.sleep(_WAIT_SECONDS)
+    return problem
 
 
 async def _problem(session: SignedIn) -> Reason | None:
     try:
-        return (await signing.check_session(session.zap, session.account)).problem
-    except ZapCallError:
+        async with asyncio.timeout(_LOOK_SECONDS):
+            proof = await signing.check_session(session.zap, session.account)
+    except (ZapCallError, TimeoutError):
         return Reason.TARGET_UNREACHABLE
+    if proof.problem is Reason.LOGIN_FAILED and (
+        proof.page.status == 0 or proof.page.status >= 500
+    ):
+        # It says nothing about the session.
+        return Reason.TARGET_UNREACHABLE
+    return proof.problem
 
 
 async def _sign_in_again(session: SignedIn) -> None:
@@ -138,9 +196,9 @@ async def _sign_in_again(session: SignedIn) -> None:
 
 
 async def sign_out(run: Execution) -> None:
-    """Best effort, once nothing uses the session any more."""
+    """Best effort, when nothing uses the session."""
     session = run.session
-    if session is None or session.sign_ins == 0:
+    if session is None or not session.opened:
         return
     closed: bool | None = False
     try:
@@ -148,5 +206,6 @@ async def sign_out(run: Execution) -> None:
             closed = await signing.sign_out(session.zap, session.account)
     except (ZapError, TimeoutError):
         pass
+    session.opened = False
     if closed is False:
         logger.warning("The session was not closed", event_type="scan.session_not_closed")

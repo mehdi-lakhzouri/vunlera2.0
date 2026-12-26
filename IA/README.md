@@ -348,7 +348,9 @@ two steps. One test runs at a time, five per profile in 15 minutes.
 **Give a logout address whenever the application has one.** The browser method of ZAP
 keeps cookies until ZAP stops, even in a new session. With an application that renews its
 sessions, a wrong password could then look right. The service replays the old cookie by
-itself: if it still opens a session, the test is `INCONCLUSIVE`
+itself. If it still opens a session, which always happens when the application keeps its session
+number after a sign-in, the test uses the logout address, checks that the cookie opens nothing
+any more, and signs in once more. Otherwise it is `INCONCLUSIVE`
 (`PREVIOUS_SESSION_ACTIVE`). Without a logout address, wait for that session to expire or
 restart ZAP.
 
@@ -431,7 +433,7 @@ synchronizations stored. Starting one does: see [Running a scan](#running-a-scan
 | ----------- | ----------------- | ------------ | ----------- | ---------------- |
 | `DISCOVERY` | HTML and browser  | No           | No          | Yes              |
 | `BASELINE`  | HTML and browser  | Yes          | No          | Yes              |
-| `ACTIVE`    | HTML              | No           | Yes         | With a policy    |
+| `ACTIVE`    | HTML and browser  | No           | Yes         | With a policy    |
 | `FULL`      | HTML and browser  | Yes          | Yes         | With a policy    |
 
 Any type can run signed in: `authProfileId` is an option, not another type. See
@@ -455,6 +457,9 @@ Any type can run signed in: `authProfileId` is an option, not another type. See
 - **Refused at validation**: ZAP not connected, a missing add-on, a rule that is not in the
   catalog, a policy that is not `AVAILABLE` or that uses the strength `INSANE`, a profile
   that is not `VERIFIED` or whose pages are out of the scope.
+- **Availability.** `GET /scans/options` gives each type a `blocker`: a code of `ScanBlocker`,
+  the first thing to fix, or null. See `app/modules/scans/availability.py`. It informs the
+  screens and allows nothing: the validation, the start and the worker check again.
 - **Notices** prevent nothing: they tell what the user did not ask for.
 - `max_wait_minutes` is a limit of Vunlera, not a setting of ZAP. The browser is always
   `firefox-headless`; ZAP cannot tell whether it is installed.
@@ -482,6 +487,10 @@ scope and the end of the engagement, and ZAP refuses what is outside its context
 - **Cleaning.** The settings of ZAP that belong to the whole instance are written down in
   `ai.zap_settings` before they change, and put back after success, failure or cancellation.
   While that is not confirmed, the next use of ZAP cleans it first, or is refused.
+- **Patience.** While it follows ZAP, a scan asks again for about three minutes when ZAP is too
+  busy to answer, hangs up or fails on a question. It also insists when it stops ZAP and when
+  it reads the results. It never repeats an action that starts something. `summary.retries`
+  counts the questions asked again, and the log says why (`scan.retry`, `zap.retry`).
 - **Partial results are kept**, and `summary.partial` says so. `partial: false` means that
   every step ended, not that the application was fully covered.
 - **Results.** At most 5,000 resources and 5,000 alerts, the risk and confidence as ZAP gave
@@ -496,15 +505,21 @@ Known limits:
   is there, the task `zap.recover` stops ZAP and puts it back in order. Without any worker,
   ZAP goes on until its own limits.
 - ZAP does not say whether its passive scanner was on: it is left on.
+- A passive rule of ZAP (10112) finds the session of a browser. A signed-in scan with a browser
+  method runs it even when its type analyses nothing, or when the rule was set to `OFF`. Its
+  alerts are then left out of the results.
 
 ### Active scans
 
 An active scan attacks: only the approved scope and the testing period protect the
-application. The spiders run first, then ZAP attacks what they found with the rules of one
+application. The spiders run first, with a browser except in `FAST`, then ZAP attacks what they found with the rules of one
 policy.
 
 - **The policies of ZAP are never written.** Without a change to its rules, a scan uses the
-  policy as it is, once checked that it is the one of the validation (`POLICY_CHANGED`). With
+  policy as it is, once checked that it is the one of the validation (`POLICY_CHANGED`). It
+  reads a policy that differs up to four times: once, a ZAP that had just started gave another
+  content for a while. The cause is unknown, so the log says which rules and settings differ
+  (`scan.policy_differs`). With
   a change, it writes a temporary policy `vunlera-scan-<id>`, reads it again before the
   attack, and removes it.
 - In a temporary policy, a rule set to `DEFAULT` gets `MEDIUM`: ZAP does not tell the default
@@ -517,6 +532,9 @@ policy.
   internet, is off during a scan. The rules that need it find nothing.
 - `summary.attack` counts the requests and the rules. `ACTIVE_RULES_SKIPPED` means that ZAP
   gave up some rules, `NOTHING_ATTACKED` that it sent nothing.
+- `attackRules` tells what became of each rule at the end, for a stopped or failed scan too:
+  `COMPLETED`, `SKIPPED` with the reason of ZAP, `INTERRUPTED` or `NOT_STARTED`. Only a
+  completed rule was fully tested. It is null for the scans that ended before it existed.
 - ZAP only attacks addresses inside the scope, on the allowed origins. Some rules, such as the
   search for hidden files, also build their own addresses on the same host: they can reach a
   path outside `includePaths`, or an excluded one. Turn these rules off when it matters.
@@ -527,8 +545,13 @@ policy.
   its login page must not lead out of the scope.
 - ZAP signs in, then the proof page must show the expected text and the expected identity.
   A status 200 proves nothing. Otherwise: `SIGN_IN_FAILED`, and nothing is explored.
-- The session is checked every minute and at the end. ZAP signs in again by itself, and the
-  scan does once more, at most five times. When it cannot: `SESSION_LOST`, and the partial
+- The client spider only follows what is new to ZAP, and ZAP writes there what its own browser
+  shows while it signs in. So, once proven, the session is closed and ZAP starts again from
+  nothing: the browsers of the spider sign in by themselves, first, then the scan opens a
+  session for the rest. The application sees three sign-ins or more.
+- The session is checked every minute and at the end, except while the browsers explore. ZAP signs in again by itself, and the
+  scan does once more, at most five times. An application that does not answer, or
+  answers 5xx, has not lost the session: the scan waits for it for about three minutes. When it cannot: `SESSION_LOST`, and the partial
   results are kept.
 - ZAP can only sign in its browsers with the methods `BROWSER` and `AI_ASSISTED`. With any
   other one, the client spider is off, because it would explore as anybody.

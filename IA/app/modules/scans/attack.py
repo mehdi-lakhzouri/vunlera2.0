@@ -3,33 +3,78 @@
 ZAP does it all. This only sets its limits, starts it, and stops it.
 """
 
+import asyncio
 from contextlib import suppress
+from typing import Any
 from urllib.parse import urlsplit
 
-from app.integrations.zap.active import BODY_FORMATS, INPUTS, PARAMETER_TYPES, ActiveScanner
+from app.core.logging import get_logger
+from app.integrations.zap.active import (
+    BODY_FORMATS,
+    INPUTS,
+    PARAMETER_TYPES,
+    ActiveScanner,
+    AttackRule,
+)
 from app.integrations.zap.additions import add_policy, exclude_parameters, limit_rate
 from app.integrations.zap.borrowing import CALLBACKS, NO_CALLBACKS
 from app.integrations.zap.client import PolicyRule, ZapCallError, ZapError
 from app.integrations.zap.policies.discovery import configuration as policy_configuration
+from app.integrations.zap.tables import ZapScanPolicy
 from app.modules.scans.active_settings import ActiveScan
-from app.modules.scans.configuration import EffectiveRule
-from app.modules.scans.enums import ScanError, ScanStep, ScanWarning
+from app.modules.scans.configuration import EffectiveRule, PolicyReference
+from app.modules.scans.enums import ScanError, ScanRuleState, ScanStep, ScanWarning
 from app.modules.scans.execution import Execution, StopScanError
-from app.modules.scans.schemas import ScanAttack
+from app.modules.scans.schemas import ScanAttack, ScanAttackRule
 from app.modules.scans.stages import GRACE_SECONDS, count, follow
+
+logger = get_logger(__name__)
+
+_POLICY_READS = 4
+_POLICY_SECONDS = 5
 
 # Preparation
 
 
 async def check_policy(run: Execution) -> None:
-    """The one of ZAP must still be the one that the user saw."""
+    """The one of ZAP must still be the one that the user saw. Once, a ZAP that had just
+    started gave another content, then the right one again: it is asked a few times.
+    """
     if (policy := run.configuration.active_policy) is None:
         return
-    if policy.name not in await run.client.policy_names():
-        raise StopScanError(ScanError.POLICY_CHANGED)
-    _, found = policy_configuration(await run.client.policy_rules(policy.name))
-    if found != policy.configuration_hash:
-        raise StopScanError(ScanError.POLICY_CHANGED)
+    for attempt in range(_POLICY_READS):
+        if attempt:
+            run.asks_again("policy", "It is not the one of the scan.")
+            await run.go_on()
+            await asyncio.sleep(_POLICY_SECONDS)
+        rules: list[dict[str, Any]] = []
+        if policy.name in await run.client.policy_names():
+            rules, found = policy_configuration(await run.client.policy_rules(policy.name))
+            if found == policy.configuration_hash:
+                return
+        await _log_differences(run, policy, rules)
+    raise StopScanError(ScanError.POLICY_CHANGED)
+
+
+async def _log_differences(
+    run: Execution, policy: PolicyReference, rules: list[dict[str, Any]]
+) -> None:
+    """Which rules, and which of their settings: the hash alone tells nothing."""
+    async with run.resources.database.sessions() as session:
+        stored = await session.get(ZapScanPolicy, policy.id)
+    before = {rule["plugin_id"]: rule for rule in (stored.rules_config if stored else [])}
+    now = {rule["plugin_id"]: rule for rule in rules}
+    both = before.keys() & now.keys()
+    fields = {name for i in both for name in now[i] if now[i][name] != before[i].get(name)}
+    logger.warning(
+        "The policy of ZAP is not the one of the scan",
+        event_type="scan.policy_differs",
+        scan_id=str(run.scan_id),
+        missing=sorted(before.keys() - now.keys())[:20],
+        added=sorted(now.keys() - before.keys())[:20],
+        changed=sorted(i for i in both if now[i] != before[i])[:20],
+        fields=sorted(fields),
+    )
 
 
 def options(run: Execution) -> dict[str, str]:
@@ -89,6 +134,25 @@ def _values(rule: PolicyRule) -> tuple[str, str]:
 # Execution
 
 
+def _told(rule: AttackRule) -> ScanAttackRule:
+    if rule.completed:
+        state = ScanRuleState.COMPLETED
+    elif rule.waiting:
+        state = ScanRuleState.NOT_STARTED
+    else:
+        state = ScanRuleState.INTERRUPTED if rule.running else ScanRuleState.SKIPPED
+    return ScanAttackRule(
+        plugin_id=rule.plugin_id,
+        name=rule.name,
+        host=rule.host,
+        state=state,
+        reason=rule.status if rule.skipped else None,
+        requests=rule.requests,
+        alerts=rule.alerts,
+        seconds=rule.seconds,
+    )
+
+
 async def attack(run: Execution, settings: ActiveScan) -> None:
     policy = run.configuration.active_policy
     if policy is None or run.visitor is None:
@@ -107,13 +171,14 @@ async def attack(run: Execution, settings: ActiveScan) -> None:
 
     async def read() -> None:
         state = await scanner.state(scan)
+        run.attack_rules = [_told(rule) for rule in state.rules]
         run.counted(
             attack=ScanAttack(
                 requests=state.requests,
-                rules_total=state.rules_total,
-                rules_done=state.rules_done,
-                rules_skipped=state.rules_skipped,
-                current_rule=state.current_rule,
+                rules_total=len(state.rules),
+                rules_done=sum(rule.completed for rule in state.rules),
+                rules_skipped=sum(rule.skipped for rule in state.rules),
+                current_rule=next((rule.name for rule in state.rules if rule.running), None),
             )
         )
 

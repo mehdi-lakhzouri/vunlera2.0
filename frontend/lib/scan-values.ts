@@ -16,7 +16,6 @@ import {
   sectionsOf,
   SETTINGS,
   settingValue,
-  usesBrowser,
 } from "@/lib/scan-settings"
 import { formatDate, humanize } from "@/lib/utils"
 
@@ -68,14 +67,10 @@ export const scanSchema = ({ limits }: Pick<ScanOptions, "limits">) =>
     if (preset !== "CUSTOM") return
 
     const { traditionalSpider, clientSpider, activeScan } = settings
-    const explores =
-      traditionalSpider.enabled || (usesBrowser(type) && clientSpider.enabled)
-    if (!explores) {
+    if (!traditionalSpider.enabled && !clientSpider.enabled) {
       refuse(
         "settings.traditionalSpider.enabled",
-        usesBrowser(type)
-          ? "Keep at least one spider: without it, there is nothing to look at."
-          : "Keep this spider: without it, there is nothing to attack.",
+        "Keep at least one spider: without it, there is nothing to look at.",
       )
     }
     if (attacks(type) && activeScan.inputs.length === 0) {
@@ -134,17 +129,14 @@ export function toScanValues(
     copied?: boolean
   } = {},
 ): ScanValues {
-  // A former scan may be of a type that cannot run: the form does not offer it.
-  const runs = options.types.some(
-    ({ type, canBeValidated }) => type === scan?.type && canBeValidated,
-  )
   return {
     name: scan && !copied ? scan.name : "",
     project,
     target,
     access: scan?.authProfileId ? "SIGNED_IN" : "ANONYMOUS",
     authProfileId: scan?.authProfileId ?? null,
-    type: scan && runs ? scan.type : "BASELINE",
+    // Even when it cannot run now: the form says why, and a draft must not change by itself.
+    type: scan?.type ?? "BASELINE",
     policyId: scan?.policyId ?? null,
     preset: scan?.preset ?? "BALANCED",
     settings: scan?.customization ?? startingSettings(options),

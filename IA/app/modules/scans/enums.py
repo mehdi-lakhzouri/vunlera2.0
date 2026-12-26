@@ -6,7 +6,7 @@ class ScanType(StrEnum):
     DISCOVERY = "DISCOVERY"
     # Explores, and analyses the traffic without attacking.
     BASELINE = "BASELINE"
-    # Explores briefly, then attacks with a policy.
+    # Explores, then attacks with a policy, without analysing the traffic.
     ACTIVE = "ACTIVE"
     FULL = "FULL"
 
@@ -16,6 +16,22 @@ class ScanPreset(StrEnum):
     BALANCED = "BALANCED"
     # BALANCED, with the changes of the user.
     CUSTOM = "CUSTOM"
+
+
+class ScanBlocker(StrEnum):
+    """Why a type of scan cannot run now. An administrator can fix each of them."""
+
+    ZAP_NOT_CONFIGURED = "ZAP_NOT_CONFIGURED"
+    ZAP_DISABLED = "ZAP_DISABLED"
+    ZAP_NOT_CONNECTED = "ZAP_NOT_CONNECTED"
+    ADD_ONS_MISSING = "ADD_ONS_MISSING"
+    # For the types that attack.
+    RULES_NOT_SYNCHRONIZED = "RULES_NOT_SYNCHRONIZED"
+    POLICIES_NOT_SYNCHRONIZED = "POLICIES_NOT_SYNCHRONIZED"
+    # ZAP changed since they were read.
+    POLICIES_STALE = "POLICIES_STALE"
+    POLICIES_INCOMPATIBLE = "POLICIES_INCOMPATIBLE"
+    NO_POLICY = "NO_POLICY"
 
 
 class ScanStatus(StrEnum):
@@ -46,6 +62,17 @@ class ScanStep(StrEnum):
     ACTIVE_SCAN = "ACTIVE_SCAN"
     COLLECTING = "COLLECTING"
     CLEANING = "CLEANING"
+
+
+class ScanRuleState(StrEnum):
+    """Of a rule of the attack, once the scan is over."""
+
+    COMPLETED = "COMPLETED"
+    # ZAP gave it up, and says why.
+    SKIPPED = "SKIPPED"
+    # It was running when the attack stopped.
+    INTERRUPTED = "INTERRUPTED"
+    NOT_STARTED = "NOT_STARTED"
 
 
 class ScanError(StrEnum):

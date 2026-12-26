@@ -11,6 +11,9 @@ from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, ValidationEr
 from app.integrations.zap.session import ZapSession, unreadable
 
 _PAGE = 500
+# "Session Management Response Identified". Besides its alerts, it is what tells ZAP where
+# the session of a browser is: without it, a session in a header is never found.
+SESSION_RULE = 10112
 
 
 def _identifier(value: object) -> object:

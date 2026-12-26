@@ -7,7 +7,7 @@ import {
 
 import { call, callData, everyPage, http } from "./http";
 import type { QueryOf } from "./models";
-import { keys, useApiMutation } from "./query";
+import { keys, scanReadiness, useApiMutation } from "./query";
 
 /** Under `keys.zap`: another ZAP is another catalog. */
 export const zapPolicies = [...keys.zap, "policies"] as const;
@@ -96,5 +96,5 @@ export const useZapPolicyCompatibility = (id: string) =>
 /** Takes up to 25 seconds. A failed synchronization is an answer, not an error. */
 export const useSyncZapPolicies = () =>
   useApiMutation(() => callData(() => http.POST("/api/v1/zap/policies/sync")), {
-    invalidates: [zapPolicies],
+    invalidates: [zapPolicies, ...scanReadiness],
   });

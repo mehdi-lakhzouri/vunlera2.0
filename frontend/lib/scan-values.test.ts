@@ -1,6 +1,6 @@
 import { expect, it } from "vitest"
 
-import { completed, options } from "@/components/scans/scan-fixtures"
+import { completed, options, withBlocker } from "@/components/scans/scan-fixtures"
 import {
   scanSchema,
   toScanBody,
@@ -60,22 +60,22 @@ it("asks what to attack with, and who signs in", () => {
   expect(mistakes({ ...start, access: "SIGNED_IN" })).toEqual([
     "authProfileId: Choose the profile that signs in.",
   ])
-  const { traditionalSpider, activeScan } = start.settings
+  const { traditionalSpider, clientSpider, activeScan } = start.settings
   const attack = {
     ...custom({
       traditionalSpider: { ...traditionalSpider, enabled: false },
+      clientSpider: { ...clientSpider, enabled: false },
       activeScan: { ...activeScan, inputs: [], threadCount: 21 },
     }),
     type: "ACTIVE" as const,
     policyId: "z1",
   }
-  // The client spider is on, and an active scan does not run it.
   expect(mistakes(attack)).toEqual([
-    "settings.traditionalSpider.enabled: Keep this spider: without it, there is nothing to attack.",
+    "settings.traditionalSpider.enabled: Keep at least one spider: without it, there is nothing to look at.",
     "settings.activeScan.inputs: Choose at least one place to attack.",
     "settings.activeScan.threadCount: From 1 attack to 20 attacks.",
   ])
-  expect(mistakes({ ...attack, type: "BASELINE" })).toEqual([])
+  expect(mistakes({ ...attack, type: "BASELINE" })).toHaveLength(1)
 })
 
 it("sends a policy and a profile only when they serve", () => {
@@ -126,13 +126,9 @@ it("copies the settings of a former scan, neither its name nor its type if it ca
     settings,
     authorised: false,
   })
-  const withoutAttack = {
-    ...options,
-    types: options.types.map((option) => ({
-      ...option,
-      canBeValidated: option.type !== "ACTIVE",
-    })),
-  }
-  expect(toScanValues(withoutAttack, { scan: former }).type).toBe("BASELINE")
+  // A draft keeps its type, even when that type cannot run now.
+  expect(toScanValues(withBlocker("POLICIES_STALE"), { scan: former }).type).toBe(
+    "ACTIVE",
+  )
   expect(toScanValues(options, { scan: former }).name).toBe("Nightly")
 })

@@ -7,13 +7,14 @@ import {
   ZapCapabilityName,
 } from '../../zap/dto/zap.enums';
 import {
+  ScanBlocker,
   ScanError,
   ScanPreset,
   ScanStatus,
   ScanStep,
   ScanType,
 } from './scan.enums';
-import { ScanSummaryDto } from './scan.results';
+import { ScanAttackRuleDto, ScanSummaryDto } from './scan.results';
 import {
   ActiveScanDto,
   AjaxSpiderDto,
@@ -88,7 +89,7 @@ export class EffectiveScanConfigurationDto {
   @ApiProperty({
     type: ClientSpiderDto,
     nullable: true,
-    description: NOT_FOR_TYPE,
+    description: 'Null: an older active scan.',
   })
   clientSpider!: ClientSpiderDto | null;
   @ApiProperty({
@@ -211,6 +212,13 @@ export class ScanSearchItemDto extends ScanListItemDto {
 }
 
 export class ScanDto extends ScanListItemDto {
+  @ApiProperty({
+    type: [ScanAttackRuleDto],
+    nullable: true,
+    description:
+      'Null until the scan is over, or when nothing was attacked or recorded.',
+  })
+  attackRules!: ScanAttackRuleDto[] | null;
   @ApiProperty({ type: ScanSettingsDto, nullable: true })
   customization!: ScanSettingsDto | null;
   @ApiProperty({
@@ -250,15 +258,26 @@ export class ScanPreviewDto {
   notices!: ScanIssueDto[];
 }
 
+export class ScanBlockerDto {
+  @ApiProperty({ enum: ScanBlocker, enumName: 'ScanBlocker' })
+  code!: ScanBlocker;
+  @ApiProperty({
+    type: [String],
+    description: 'For ADD_ONS_MISSING, and for ADMIN only.',
+  })
+  missingAddOns!: string[];
+}
+
 export class ScanTypeOptionDto {
   @ApiProperty(TYPE) type!: ScanType;
-  @ApiProperty() browserSpiders!: boolean;
   @ApiProperty() passiveScan!: boolean;
   @ApiProperty({ description: 'It needs a policy.' }) activeScan!: boolean;
   @ApiProperty({
-    description: 'False: ZAP lacks an engine, or a policy that it can run.',
+    type: ScanBlockerDto,
+    nullable: true,
+    description: 'What to fix first before this type can run. Null: nothing.',
   })
-  canBeValidated!: boolean;
+  blocker!: ScanBlockerDto | null;
 }
 
 export class ScanPresetOptionDto {

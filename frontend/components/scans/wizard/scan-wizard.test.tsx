@@ -12,6 +12,7 @@ import {
   project,
   scan,
   target,
+  withBlocker,
 } from "@/components/scans/scan-fixtures"
 import { answer, completeDom, refusal, show } from "@/components/scans/scan-testing"
 import { EditScanPage, NewScanPage } from "@/components/scans/wizard/scan-form-page"
@@ -99,19 +100,14 @@ async function review() {
 }
 
 it("explains the types that cannot run, without offering them", async () => {
-  open(undefined, true, {
-    ...options,
-    types: options.types.map((option) => ({
-      ...option,
-      canBeValidated: !["ACTIVE", "FULL"].includes(option.type),
-    })),
-  })
+  open(undefined, true, withBlocker("POLICIES_STALE"))
   await heading("What do you want to scan?")
   for (const name of [/^Active/, /^Full/]) {
     const choice = screen.getByRole<HTMLButtonElement>("radio", { name })
     expect(choice.disabled).toBe(true)
   }
-  expect(screen.getAllByText("Needs ZAP")).toHaveLength(2)
+  expect(screen.getAllByText("Policies out of date")).toHaveLength(2)
+  expect(screen.getByText(/^Active and Full cannot run/)).toBeTruthy()
 })
 
 /** Opens a picker of the form, and takes this option. */
@@ -131,8 +127,6 @@ it("shows the steps of the type, and no other", async () => {
   fireEvent.click(screen.getByRole("radio", { name: /^Active/ }))
   await waitFor(() => expect(titles()).toContain("Attack"))
   expect(titles()).not.toContain("Passive analysis")
-  // An active scan has no browser to explore with.
-  expect(screen.queryByRole("heading", { name: "Client spider" })).toBeNull()
   fireEvent.click(screen.getByRole("radio", { name: /^Full/ }))
   await waitFor(() => expect(titles()).toHaveLength(6))
 })

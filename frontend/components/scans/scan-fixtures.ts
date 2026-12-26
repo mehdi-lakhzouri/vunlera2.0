@@ -2,10 +2,12 @@ import type {
   AuthProfile,
   Project,
   Scan,
+  ScanBlocker,
   ScanConfiguration,
   ScanOptions,
   ScanSearchItem,
   ScanSettings,
+  ScanType,
   Target,
   ZapPolicy,
   ZapPolicyRule,
@@ -168,10 +170,10 @@ export const profile = {
 const KB = 1024
 export const options = {
   types: [
-    { type: "DISCOVERY", canBeValidated: true },
-    { type: "BASELINE", canBeValidated: true },
-    { type: "ACTIVE", canBeValidated: true },
-    { type: "FULL", canBeValidated: true },
+    { type: "DISCOVERY", blocker: null },
+    { type: "BASELINE", blocker: null },
+    { type: "ACTIVE", blocker: null },
+    { type: "FULL", blocker: null },
   ],
   presets: [
     { preset: "FAST", settings: fast },
@@ -243,6 +245,7 @@ export const scan: Scan = {
   createdBy: "u1",
   createdAt: NOW,
   updatedAt: NOW,
+  attackRules: null,
   customization: null,
   effectiveConfiguration: configuration,
   configurationHash: "a".repeat(64),
@@ -259,6 +262,7 @@ export const summary = {
   pendingAnalysis: 0,
   signIn: null,
   attack: null,
+  retries: 0,
   partial: false,
   warnings: [],
 } satisfies Scan["summary"]
@@ -288,4 +292,17 @@ export const listed = (
   } as ScanSearchItem["creator"],
   canEdit: true,
   ...values,
+})
+
+/** The options when this blocks some of the types. */
+export const withBlocker = (
+  code: ScanBlocker,
+  types: ScanType[] = ["ACTIVE", "FULL"],
+  missingAddOns: string[] = [],
+): ScanOptions => ({
+  ...options,
+  types: options.types.map((option) => ({
+    ...option,
+    blocker: types.includes(option.type) ? { code, missingAddOns } : null,
+  })),
 })

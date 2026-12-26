@@ -24,7 +24,8 @@ from app.integrations.zap.tables import ZapSettings
 logger = get_logger(__name__)
 
 _LOCK = "zap-session"
-_STOP_SECONDS = 60
+# A busy ZAP takes long to obey. Its results are lost when it does not confirm in time.
+_STOP_SECONDS = 100
 _POLL_SECONDS = 1
 # How long the browsers of a stopped spider may still send requests, one after another.
 _QUIET_SECONDS = 5
@@ -85,18 +86,32 @@ async def stop_everything(zap: ZapSession, borrowed: Borrowed) -> bool:
     """Whether ZAP confirms that nothing sends requests any more."""
     try:
         async with asyncio.timeout(_STOP_SECONDS):
-            if borrowed.attacks:
-                # First: it is what does the most to the application.
-                await zap.action("ascan", "stopAllScans")
-            await zap.action("spider", "stopAllScans")
-            if borrowed.client_scan is not None:
-                await _stop_client_spider(zap, borrowed.client_scan)
-            await _until(lambda: _traditional_spiders_ended(zap))
-            if borrowed.attacks:
-                await _until(ActiveScanner(zap).all_ended)
-    except (ZapError, TimeoutError):
+            while True:
+                try:
+                    await _stop(zap, borrowed)
+                    return True
+                except ZapError as error:
+                    if not error.may_pass:
+                        return False
+                    logger.warning(
+                        "ZAP did not stop: asking again", event_type="zap.retry", why=error.message
+                    )
+                # Stopping twice does no harm.
+                await asyncio.sleep(_POLL_SECONDS)
+    except TimeoutError:
         return False
-    return True
+
+
+async def _stop(zap: ZapSession, borrowed: Borrowed) -> None:
+    if borrowed.attacks:
+        # First: it is what does the most to the application.
+        await zap.action("ascan", "stopAllScans")
+    await zap.action("spider", "stopAllScans")
+    if borrowed.client_scan is not None:
+        await _stop_client_spider(zap, borrowed.client_scan)
+    await _until(lambda: _traditional_spiders_ended(zap))
+    if borrowed.attacks:
+        await _until(ActiveScanner(zap).all_ended)
 
 
 async def _until(ended: Callable[[], Awaitable[bool]]) -> None:

@@ -2,7 +2,7 @@ import { keepPreviousData, useQuery } from "@tanstack/react-query";
 
 import { call, callData, everyPage, http } from "./http";
 import type { QueryOf } from "./models";
-import { keys, useApiMutation } from "./query";
+import { keys, scanReadiness, useApiMutation } from "./query";
 import { zapPolicies } from "./zap-policies";
 
 export type ZapRuleFilters = QueryOf<"ZapRulesController_list_v1">;
@@ -61,5 +61,5 @@ export const useZapRulesSync = () =>
  */
 export const useSyncZapRules = () =>
   useApiMutation(() => callData(() => http.POST("/api/v1/zap/rules/sync")), {
-    invalidates: [rules, zapPolicies],
+    invalidates: [rules, zapPolicies, ...scanReadiness],
   });

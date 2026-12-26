@@ -15,11 +15,12 @@ from app.core.config import Settings
 from app.core.credentials import CredentialCipher
 from app.integrations.zap import instance
 from app.integrations.zap.client import PolicyRule
+from app.integrations.zap.passive import SESSION_RULE
 from app.integrations.zap.policies.discovery import add_ons_hash, configuration
 from app.integrations.zap.tables import ZapSettings
 from app.modules.auth_profiles.readiness import fingerprint
 from app.modules.auth_profiles.scripts import hash_of
-from app.modules.scans import execution_router, runner, signed_in, stages
+from app.modules.scans import attack, execution_router, runner, signed_in, stages
 from tests.support.environment import RUNTIME_URL
 from tests.support.login_app import PASSWORD, USERNAME
 from tests.support.processes import ROOT, run
@@ -86,6 +87,7 @@ async def db() -> AsyncIterator[asyncpg.Connection]:
     )
     for plugin_id, kind in (
         (PASSIVE_RULE, "PASSIVE"),
+        (SESSION_RULE, "PASSIVE"),
         (ACTIVE_RULE, "ACTIVE"),
         (OTHER_RULE, "ACTIVE"),
         (SCRIPT_RULE, "ACTIVE"),
@@ -246,7 +248,9 @@ async def zap(
 ) -> AsyncIterator[ZapStub]:
     """ZAP answers, and the scans do not wait between two questions."""
     monkeypatch.setattr(stages, "POLL_SECONDS", 0.01)
-    monkeypatch.setattr(signed_in, "_SECOND_LOOK_SECONDS", 0.01)
+    monkeypatch.setattr(runner, "POLL_SECONDS", 0.01)
+    monkeypatch.setattr(attack, "_POLICY_SECONDS", 0.01)
+    monkeypatch.setattr(signed_in, "_WAIT_SECONDS", 0.01)
     monkeypatch.setattr(instance, "_POLL_SECONDS", 0.01)
     monkeypatch.setattr(instance, "_QUIET_SECONDS", 0.01)
     with zap_stub() as running:

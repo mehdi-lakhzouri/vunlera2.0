@@ -41,13 +41,13 @@ from app.modules.scans.tuning import hidden_defaults
 type Issues = list[tuple[str, str]]
 
 
-def _installed(zap: ZapSettings | None) -> list[str]:
+def installed_add_ons(zap: ZapSettings | None) -> list[str]:
     return [add_on["id"] for add_on in (zap and zap.add_ons) or []]
 
 
 def available_engines(zap: ZapSettings | None) -> set[ZapCapabilityName]:
     """What the add-ons of ZAP allow, says its last check."""
-    return {found.name for found in detect(_installed(zap)) if found.available}
+    return {found.name for found in detect(installed_add_ons(zap)) if found.available}
 
 
 def engine_issues(
@@ -74,7 +74,7 @@ def engine_issues(
     if not configuration.explores:
         issues.append(("traditionalSpider", "Nothing would explore the application: turn it on."))
     active = configuration.active_scan
-    if active and active.requests_per_second and "network" not in _installed(zap):
+    if active and active.requests_per_second and "network" not in installed_add_ons(zap):
         issues.append(
             ("customization.activeScan.requestsPerSecond", "ZAP lacks its add-on `network`.")
         )

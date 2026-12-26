@@ -99,6 +99,8 @@ export type ScanStatus = Schemas["ScanStatus"];
 export type ScanStep = Schemas["ScanStep"];
 export type ScanError = Schemas["ScanError"];
 export type ScanWarning = Schemas["ScanWarning"];
+export type ScanAttackRule = Schemas["ScanAttackRuleDto"];
+export type ScanRuleState = Schemas["ScanRuleState"];
 export type ScanSummary = Schemas["ScanSummaryDto"];
 export type ScanItem = Schemas["ScanListItemDto"];
 /** With the names of what it belongs to: across the projects. */
@@ -108,6 +110,7 @@ export type ScanSettings = Schemas["ScanSettingsDto"];
 export type ScanSettingsInput = Schemas["ScanSettingsInput"];
 export type ScanConfiguration = Schemas["EffectiveScanConfigurationDto"];
 export type ScanOptions = Schemas["ScanOptionsDto"];
+export type ScanBlocker = Schemas["ScanBlocker"];
 export type ScanLimit = Schemas["ScanLimitDto"];
 export type ScanIssue = Schemas["ScanIssueDto"];
 export type ScanPreview = Schemas["ScanPreviewDto"];

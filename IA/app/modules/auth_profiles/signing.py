@@ -219,10 +219,10 @@ def refuse_dangerous_script(account: Account, content: str) -> None:
         raise SigningError(Reason.SCRIPT_REFUSED) from None
 
 
-async def sign_in(
+async def make_user(
     zap: ZapAuthentication, account: Account, context_id: str, script: str | None
 ) -> None:
-    """Makes the user of the context. ZAP does not tell whether it worked: see `prove`."""
+    """The user of the context, with the credentials. Nothing is sent to the application."""
     await zap.configure(
         context_id,
         _method_of(account, script),
@@ -233,6 +233,14 @@ async def sign_in(
         await zap.set_cookies(account.verification.proof_url, account.cookies)
     else:
         await zap.set_password(account.username, account.password)
+
+
+async def sign_in(
+    zap: ZapAuthentication, account: Account, context_id: str, script: str | None
+) -> None:
+    """Makes the user, and signs in. ZAP does not tell whether it worked: see `prove`."""
+    await make_user(zap, account, context_id, script)
+    if account.method is not AuthMethod.MANUAL:
         await zap.sign_in()
 
 
@@ -247,6 +255,8 @@ class Proof:
     # None: it is the expected account.
     problem: Reason | None
     outside: tuple[str, ...] = ()
+    # The cookies of an earlier use, which still open a session.
+    leftover: str | None = field(default=None, repr=False)
 
 
 async def check_session(zap: ZapAuthentication, account: Account) -> Proof:
@@ -267,22 +277,57 @@ async def check_session(zap: ZapAuthentication, account: Account) -> Proof:
     return Proof(page, signed_in, problem)
 
 
-async def prove(zap: ZapAuthentication, account: Account, before: int) -> Proof:
-    """After a sign-in. `before`: how many exchanges ZAP had when it started."""
+async def prove(
+    zap: ZapAuthentication, account: Account, before: int, closed: str | None = None
+) -> Proof:
+    """After a sign-in. `before`: how many exchanges ZAP had when it started. `closed`:
+    cookies that opened nothing just before it. If they do now, this sign-in did it.
+    """
     proof = await check_session(zap, account)
     seen = await _review(zap, account.origins, before)
     if seen.outside:
         found = tuple(sorted(seen.outside)[:20])
         return Proof(proof.page, proof.signed_in, Reason.OUT_OF_SCOPE, found)
-    if seen.leftover and account.method is not AuthMethod.MANUAL:
+    unknown = _cookies(seen.leftover) - _cookies(closed)
+    if seen.leftover and unknown and account.method is not AuthMethod.MANUAL:
         # The browser of ZAP starts empty, but ZAP adds the cookies of earlier uses to its
         # requests. If they still open a session, this sign-in proves nothing.
         replayed = await zap.request(account.verification.proof_url, cookie=seen.leftover)
         if look(replayed, account.verification).logged_in_text:
-            return Proof(proof.page, True, Reason.PREVIOUS_SESSION_ACTIVE)
+            problem = Reason.PREVIOUS_SESSION_ACTIVE
+            return Proof(proof.page, True, problem, leftover=seen.leftover)
     if proof.problem is Reason.LOGIN_FAILED and seen.challenged:
         return Proof(proof.page, False, Reason.CHALLENGE)
     return proof
+
+
+def _cookies(header: str | None) -> set[str]:
+    return {pair.strip() for pair in (header or "").split(";")} - {""}
+
+
+async def settle(zap: ZapAuthentication, account: Account, proof: Proof) -> Proof:
+    """When an earlier use left a session, closes it, signs in once more and proves that."""
+    if proof.leftover is None or not await _close_leftover(zap, account, proof.leftover):
+        return proof
+    before = await zap.count_exchanges()
+    await zap.sign_in()
+    return await prove(zap, account, before, closed=proof.leftover)
+
+
+async def _close_leftover(zap: ZapAuthentication, account: Account, cookie: str) -> bool:
+    """Signs out the session that earlier uses left. False: it is still open.
+
+    An application that keeps its session number when somebody signs in gives the new
+    session to these cookies: only a sign-in after this one can be proven.
+    """
+    logout = account.verification.logout_url
+    if logout is None:
+        return False
+    # Also puts the proof page back as the one to poll: ZAP requests it after a sign-in.
+    await sign_out(zap, account)
+    await zap.request(logout, cookie=cookie)
+    after = await zap.request(account.verification.proof_url, cookie=cookie)
+    return after.status < 500 and not look(after, account.verification).logged_in_text
 
 
 @dataclass(slots=True)

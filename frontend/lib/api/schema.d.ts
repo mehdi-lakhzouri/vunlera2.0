@@ -1846,7 +1846,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Types, presets, limits, and which engines ZAP has. */
+        /** Types and why some cannot run, presets, limits, engines of ZAP. */
         get: operations["ScanOptionsController_options_v1"];
         put?: never;
         post?: never;
@@ -5590,14 +5590,20 @@ export interface components {
         };
         /** @enum {string} */
         ScanType: "DISCOVERY" | "BASELINE" | "ACTIVE" | "FULL";
+        /** @enum {string} */
+        ScanBlocker: "ZAP_NOT_CONFIGURED" | "ZAP_DISABLED" | "ZAP_NOT_CONNECTED" | "ADD_ONS_MISSING" | "RULES_NOT_SYNCHRONIZED" | "POLICIES_NOT_SYNCHRONIZED" | "POLICIES_STALE" | "POLICIES_INCOMPATIBLE" | "NO_POLICY";
+        ScanBlockerDto: {
+            code: components["schemas"]["ScanBlocker"];
+            /** @description For ADD_ONS_MISSING, and for ADMIN only. */
+            missingAddOns: string[];
+        };
         ScanTypeOptionDto: {
             type: components["schemas"]["ScanType"];
-            browserSpiders: boolean;
             passiveScan: boolean;
             /** @description It needs a policy. */
             activeScan: boolean;
-            /** @description False: ZAP lacks an engine, or a policy that it can run. */
-            canBeValidated: boolean;
+            /** @description What to fix first before this type can run. Null: nothing. */
+            blocker: components["schemas"]["ScanBlockerDto"] | null;
         };
         /** @enum {string} */
         ScanPreset: "FAST" | "BALANCED" | "CUSTOM";
@@ -5810,6 +5816,8 @@ export interface components {
             signIn: components["schemas"]["ScanSignInDto"] | null;
             /** @description Null: nothing was attacked. */
             attack: components["schemas"]["ScanAttackDto"] | null;
+            /** @description Times that ZAP or the application did not answer, and was asked again. */
+            retries: number;
             /** @description False: every step ended. It does not prove that the application was fully covered. */
             partial: boolean;
             warnings: components["schemas"]["ScanWarning"][];
@@ -5916,6 +5924,25 @@ export interface components {
             /** Format: date-time */
             updatedAt: string;
         };
+        /**
+         * @description INTERRUPTED: it was running when the attack stopped.
+         * @enum {string}
+         */
+        ScanRuleState: "COMPLETED" | "SKIPPED" | "INTERRUPTED" | "NOT_STARTED";
+        ScanAttackRuleDto: {
+            pluginId: number;
+            name: string;
+            /** @description ZAP runs every rule on each origin of the scope. */
+            host: string;
+            /** @description INTERRUPTED: it was running when the attack stopped. */
+            state: components["schemas"]["ScanRuleState"];
+            /** @description Why it was skipped, in the words of ZAP. */
+            reason: string | null;
+            /** @description Zero: it found nothing to try. */
+            requests: number;
+            alerts: number;
+            seconds: number;
+        };
         ScanScopeDto: {
             revision: number;
             baseUrl: string;
@@ -5963,7 +5990,7 @@ export interface components {
             preset: components["schemas"]["ScanPreset"];
             scope: components["schemas"]["ScanScopeDto"];
             traditionalSpider: components["schemas"]["TraditionalSpiderDto"];
-            /** @description Null: not for this type. */
+            /** @description Null: an older active scan. */
             clientSpider: components["schemas"]["ClientSpiderDto"] | null;
             /** @description Null: not for this type. */
             ajaxSpider: components["schemas"]["AjaxSpiderDto"] | null;
@@ -6027,6 +6054,8 @@ export interface components {
             createdAt: string;
             /** Format: date-time */
             updatedAt: string;
+            /** @description Null until the scan is over, or when nothing was attacked or recorded. */
+            attackRules: components["schemas"]["ScanAttackRuleDto"][] | null;
             customization: components["schemas"]["ScanSettingsDto"] | null;
             /** @description Null until the validation, and never changed after it. */
             effectiveConfiguration: components["schemas"]["EffectiveScanConfigurationDto"] | null;

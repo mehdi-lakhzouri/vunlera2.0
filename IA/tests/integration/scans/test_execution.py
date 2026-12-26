@@ -34,9 +34,11 @@ async def test_a_baseline_explores_then_analyses(run_scan, data, lab, db):
         "pendingAnalysis": 0,
         "signIn": None,
         "attack": None,
+        "retries": 0,
         "partial": False,
         "warnings": [],
     }
+    assert scan["attackRules"] is None
     assert scan["startedAt"] <= scan["finishedAt"]
     assert scan["durationSeconds"] >= 0
 
@@ -157,6 +159,77 @@ async def test_a_spider_that_ignores_its_limit_is_stopped(run_scan, lab, monkeyp
     assert untouched(lab)
 
 
+@pytest.fixture
+def slow(monkeypatch):
+    """ZAP does not answer this call in time, so many times."""
+    # Long enough for the other calls, even on a busy machine.
+    monkeypatch.setattr(runner, "_CALL_SECONDS", 2)
+
+    def configure(lab, call: str, times: int) -> None:
+        lab.delays[call] = 3
+
+        def answered() -> None:
+            if lab.called.count(call) >= times:
+                lab.delays.pop(call, None)
+
+        lab.hooks[call] = answered
+
+    return configure
+
+
+@pytest.mark.parametrize(
+    "call", ["spider/status", "clientSpider/status", "core/urls", "pscan/recordsToScan"]
+)
+async def test_a_zap_too_busy_to_answer_is_asked_again(run_scan, lab, slow, call):
+    slow(lab, call, 2)
+    scan = await run_scan(type="BASELINE")
+    assert (scan["status"], scan["error"]) == ("COMPLETED", None)
+    assert lab.called.count(call) > 2
+    # Asked again for its progress, never told twice to start.
+    assert lab.called.count("spider/scan") == 1
+    assert lab.called.count("clientSpider/scan") == 1
+
+
+@pytest.mark.parametrize(
+    "call",
+    ["spider/status", "spider/stopAllScans", "spider/scans", "core/sites", "alert/alerts"],
+)
+async def test_a_zap_that_hangs_up_loses_nothing(run_scan, data, lab, call):
+    lab.hang_ups[call] = 2
+    scan = await run_scan()
+    assert (scan["status"], scan["error"]) == ("COMPLETED", None)
+    assert lab.hang_ups[call] == 0
+    # The stop has its own patience, in the log only.
+    assert scan["summary"]["retries"] == (
+        0 if call in {"spider/stopAllScans", "spider/scans"} else 2
+    )
+    # Read again from the start, stored once.
+    assert (await data("GET", f"/{scan['id']}/resources"))["total"] == 5
+    assert (await data("GET", f"/{scan['id']}/alerts"))["total"] == 1
+    assert untouched(lab)
+
+
+async def test_a_stop_that_zap_is_slow_to_obey_loses_nothing(run_scan, data, lab, slow):
+    slow(lab, "spider/stopAllScans", 2)
+    scan = await run_scan()
+    assert (scan["status"], scan["error"]) == ("COMPLETED", None)
+    assert (await data("GET", f"/{scan['id']}/alerts"))["total"] == 1
+
+
+async def test_a_zap_that_stays_silent_ends_the_scan(run_scan, lab, slow, monkeypatch):
+    monkeypatch.setattr(stages, "PATIENCE_SECONDS", 0.5)
+    slow(lab, "spider/status", 1_000)
+    scan = await run_scan(type="DISCOVERY")
+    assert (scan["status"], scan["error"]) == ("FAILED", "ZAP_ERROR")
+
+
+async def test_an_action_without_an_answer_is_never_repeated(run_scan, lab, slow):
+    slow(lab, "spider/scan", 1_000)
+    scan = await run_scan(type="DISCOVERY")
+    assert (scan["status"], scan["error"]) == ("FAILED", "ZAP_ERROR")
+    assert lab.called.count("spider/scan") == 1
+
+
 async def test_an_analysis_that_does_not_end_is_partial(run_scan, data, lab, monkeypatch):
     lab.queue_shrinks = False
     clock = iter(range(0, 1_000_000, 400))
@@ -177,8 +250,8 @@ async def test_an_analysis_that_does_not_end_is_partial(run_scan, data, lab, mon
 @pytest.mark.parametrize("step", ["TRADITIONAL_SPIDER", "CLIENT_SPIDER", "PASSIVE_SCAN"])
 async def test_a_cancellation_waits_for_zap(zap, data, api, ready, queue, app, lab, step):
     lab.polls = None
-    if step != "TRADITIONAL_SPIDER":
-        lab.hooks["spider/status"] = lambda: lab.ended.append("0")
+    if step != "CLIENT_SPIDER":
+        lab.hooks["clientSpider/status"] = lambda: lab.ended.append("0")
     if step == "PASSIVE_SCAN":
         lab.polls, lab.queue_shrinks = 1, False
     scan = await ready()
@@ -192,7 +265,7 @@ async def test_a_cancellation_waits_for_zap(zap, data, api, ready, queue, app, l
     ended = await data("GET", f"/{scan}")
     assert (ended["status"], ended["error"]) == ("CANCELLED", None)
     assert ended["summary"]["partial"] is True
-    assert (await data("GET", f"/{scan}/resources"))["total"] >= 3
+    assert (await data("GET", f"/{scan}/resources"))["total"] >= 2
     assert untouched(lab)
     assert (await data("POST", f"/{scan}/cancel"))["finishedAt"] == ended["finishedAt"]
     assert (await api("POST", f"/{scan}/start", start_body())).status_code == 409
@@ -256,19 +329,29 @@ async def test_a_cleaning_that_fails_is_not_hidden(run_scan, lab, db):
     assert await borrowed(db)
 
 
-async def test_zap_that_fails_during_the_exploration(run_scan, lab):
-    lab.failures["spider/status"] = 1
+async def test_zap_that_fails_during_the_exploration(run_scan, lab, monkeypatch):
+    monkeypatch.setattr(stages, "PATIENCE_SECONDS", 0.1)
+    lab.failures["spider/status"] = 1_000
     scan = await run_scan()
     assert (scan["status"], scan["error"]) == ("FAILED", "ZAP_ERROR")
     assert untouched(lab)
+
+
+async def test_a_page_that_both_spiders_found_belongs_to_the_first(run_scan, data, lab):
+    lab.browser_pages.append(f"{APP}/about")
+    scan = await run_scan()
+    found = (await data("GET", f"/{scan['id']}/resources"))["items"]
+    about = next(item for item in found if item["url"] == f"{APP}/about")
+    # The other one knows how it was answered.
+    assert (about["source"], about["method"], about["statusCode"]) == ("CLIENT_SPIDER", "GET", 200)
 
 
 async def test_a_browser_that_does_not_start_is_told(run_scan, lab):
     lab.browser_starts = False
     scan = await run_scan()
     assert (scan["status"], scan["error"]) == ("FAILED", "BROWSER_UNAVAILABLE")
-    # The first spider did find something.
-    assert scan["summary"]["resources"] == 3
+    # Told at once: nothing else ran.
+    assert "spider/scan" not in lab.called
 
 
 async def test_the_end_of_the_engagement_stops_the_scan(zap, data, ready, queue, app, lab, db):

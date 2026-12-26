@@ -12,10 +12,12 @@ import {
   ScanLine,
   Settings2,
   ShieldAlert,
+  Swords,
 } from "lucide-react"
 
 import { ActivityTab } from "@/components/scans/detail/activity-tab"
 import { AlertsTab } from "@/components/scans/detail/alerts-tab"
+import { AttackRulesTab } from "@/components/scans/detail/attack-rules-tab"
 import { ConfigurationTab } from "@/components/scans/detail/configuration-tab"
 import { LiveCard } from "@/components/scans/detail/live-card"
 import { NotRefreshed, Outcome } from "@/components/scans/detail/outcome"
@@ -37,6 +39,7 @@ import { useProject } from "@/lib/api/projects"
 import { isActive, useScan, useScanOptions, type ScanPath } from "@/lib/api/scans"
 import { useProjectTarget } from "@/lib/api/targets"
 import { replaceAddress, SCANS_PAGE, type NavItem } from "@/lib/navigation"
+import { attacks } from "@/lib/scan-settings"
 import { chosenSettings, startingSettings } from "@/lib/scan-values"
 
 const BACK = { href: SCANS_PAGE.href, label: "Scans" }
@@ -166,6 +169,7 @@ function Details({
           page={page}
           counts={{
             resources: results?.resources ?? undefined,
+            rules: scan.attackRules?.length,
             alerts: (results && alertsIn(results)) ?? undefined,
           }}
           panels={{
@@ -189,6 +193,7 @@ function Details({
               />
             ),
             resources: <ResourcesTab scan={scan} />,
+            rules: <AttackRulesTab scan={scan} />,
             alerts: <AlertsTab scan={scan} page={page} />,
             activity: <ActivityTab scan={scan} project={project} />,
           }}
@@ -207,10 +212,12 @@ const pageOf = (scan: Scan): NavItem => ({
     { id: "overview", label: "Overview", icon: Gauge },
     { id: "configuration", label: "Configuration", icon: Settings2 },
     { id: "resources", label: "Resources", icon: FileSearch },
+    { id: "rules", label: "Attack rules", icon: Swords },
     { id: "alerts", label: "ZAP alerts", icon: ShieldAlert },
     { id: "activity", label: "Activity", icon: History },
+  ].filter(({ id }) => {
+    if (id === "rules" && !attacks(scan.type)) return false
     // A report holds alerts, and nothing of how they were found.
-  ].filter(
-    ({ id }) => !scan.importedAt || !["configuration", "resources"].includes(id),
-  ),
+    return !scan.importedAt || !["configuration", "resources", "rules"].includes(id)
+  }),
 })

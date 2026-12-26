@@ -103,6 +103,8 @@ class Scan(Base):
     progress: Mapped[int | None] = mapped_column(SmallInteger)
     # Counts and warnings. See ScanSummary.
     summary: Mapped[dict[str, Any] | None] = mapped_column(JSONB(none_as_null=True))
+    # What became of each rule of the attack. See ScanAttackRule.
+    attack_rules: Mapped[list[dict[str, Any]] | None] = mapped_column(JSONB(none_as_null=True))
     error: Mapped[ScanError | None] = mapped_column(Enum(ScanError, name="scan_error"))
     # The end of the engagement: the scan stops there.
     authorized_until: Mapped[datetime | None] = mapped_column(_TIMESTAMP)

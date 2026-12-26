@@ -6,6 +6,7 @@ from uuid import UUID
 
 from sqlalchemy import select, update
 
+from app.core.logging import get_logger
 from app.core.resources import Resources
 from app.integrations.zap.authentication import ZapAuthentication
 from app.integrations.zap.borrowing import Borrowed
@@ -18,8 +19,13 @@ from app.modules.scans.configuration import EffectiveConfiguration
 from app.modules.scans.enums import ScanError, ScanStatus, ScanStep, ScanWarning
 from app.modules.scans.lifecycle import utc_now
 from app.modules.scans.perimeter import Perimeter
-from app.modules.scans.schemas import ScanSummary
+from app.modules.scans.schemas import ScanAttackRule, ScanSummary
 from app.modules.scans.tables import Scan
+
+logger = get_logger(__name__)
+
+# How long a scan waits for a ZAP or an application that is too busy to answer.
+PATIENCE_SECONDS = 150
 
 
 class StopScanError(Exception):
@@ -38,6 +44,8 @@ class SignedIn:
     zap: ZapAuthentication
     account: Account
     sign_ins: int = 0
+    # The user of ZAP has a session. Its browsers open their own.
+    opened: bool = False
     # Of the monotonic clock.
     checked_at: float = 0
 
@@ -64,6 +72,8 @@ class Execution:
     traditional_scan: str | None = None
     # The site tree when the browsers stopped: an attack adds its own addresses to it.
     browsed: list[str] | None = None
+    # As ZAP told them last. None: nothing was attacked.
+    attack_rules: list[ScanAttackRule] | None = None
     # Before that, ZAP only holds our own checks.
     explored: bool = False
 
@@ -80,6 +90,18 @@ class Execution:
     def warn(self, warning: ScanWarning) -> None:
         if warning not in self.summary.warnings:
             self.counted(warnings=[*self.summary.warnings, warning])
+
+    def asks_again(self, what: str, why: str) -> None:
+        """The user sees how often, the log says why."""
+        self.counted(retries=self.summary.retries + 1)
+        logger.warning(
+            "No answer: asking again",
+            event_type="scan.retry",
+            scan_id=str(self.scan_id),
+            step=self.step.value,
+            what=what,
+            why=why,
+        )
 
     def counted(self, **changes: object) -> None:
         self.summary = self.summary.model_copy(update=changes)

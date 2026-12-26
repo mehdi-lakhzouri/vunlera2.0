@@ -323,6 +323,8 @@ open testing period are the authorisation.
 
 - **Search.** `GET /api/v1/scans` lists the scans of every project one can open, with the names
   of the project, the target and the creator. Another project gives an empty list.
+- **Options.** Each type has a `blocker`: why it cannot run now, such as `POLICIES_STALE`, or
+  null. Every role reads the code; only ADMIN gets the names of the missing add-ons.
 - **Preview** saves nothing. It answers the effective configuration, and `issues`: all that
   would prevent the validation, the scope and the testing period included. `notices` prevent
   nothing.

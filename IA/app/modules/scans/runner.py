@@ -4,7 +4,9 @@ Whatever happens, ZAP is stopped and put back in order before the scan is over. 
 cannot be, the scan says so, and ZAP is not used again until that is done.
 """
 
+import asyncio
 from dataclasses import dataclass, field
+from time import monotonic
 from uuid import UUID
 
 from app.core.credentials import CredentialCipher
@@ -30,12 +32,12 @@ from app.modules.scans.attack import attack
 from app.modules.scans.checks import execution_issues, frozen_configuration
 from app.modules.scans.collection import Found, collect
 from app.modules.scans.enums import ScanError, ScanStatus, ScanStep, ScanWarning
-from app.modules.scans.execution import Execution, SignedIn, StopScanError
+from app.modules.scans.execution import PATIENCE_SECONDS, Execution, SignedIn, StopScanError
 from app.modules.scans.lifecycle import SILENT_SECONDS, move, utc_now
 from app.modules.scans.perimeter import Perimeter
 from app.modules.scans.preparation import prepare
-from app.modules.scans.schemas import ScanSummary
-from app.modules.scans.stages import analyse, explore
+from app.modules.scans.schemas import ScanAttackRule, ScanSummary
+from app.modules.scans.stages import POLL_SECONDS, analyse, explore
 from app.modules.scans.tables import Scan
 
 logger = get_logger(__name__)
@@ -53,6 +55,7 @@ class _Outcome:
     stopped: bool = True
     summary: ScanSummary = field(default_factory=ScanSummary)
     found: Found = field(default_factory=Found)
+    attack_rules: list[ScanAttackRule] | None = None
 
     def fail(self, error: ScanError, status: ScanStatus = ScanStatus.FAILED) -> None:
         self.status, self.error = status, error
@@ -180,7 +183,7 @@ async def _execute(run: Execution, outcome: _Outcome) -> None:
             await _close(run, outcome)
     if outcome.status is ScanStatus.COMPLETED:
         run.counted(partial=False)
-    outcome.summary = run.summary
+    outcome.summary, outcome.attack_rules = run.summary, run.attack_rules
 
 
 async def _close(run: Execution, outcome: _Outcome) -> None:
@@ -210,8 +213,19 @@ async def _close(run: Execution, outcome: _Outcome) -> None:
 
 
 async def _collect(run: Execution, outcome: _Outcome) -> None:
+    started = monotonic()
     try:
-        await collect(run, outcome.found)
+        while True:
+            try:
+                return await collect(run, outcome.found)
+            except ZapError as error:
+                if not error.may_pass or monotonic() - started > PATIENCE_SECONDS:
+                    raise
+                run.asks_again("ZAP", error.message)
+            # From the start: it only reads.
+            outcome.found = Found()
+            await run.show()
+            await asyncio.sleep(POLL_SECONDS)
     except StopScanError as stop:
         outcome.fail(stop.error or ScanError.INTERNAL_ERROR)
     except ZapError:
@@ -223,16 +237,16 @@ async def _collect(run: Execution, outcome: _Outcome) -> None:
 async def _finish(resources: Resources, scan_id: UUID, outcome: _Outcome) -> None:
     """The status and the results appear together."""
     summary = outcome.summary.model_dump(mode="json")
+    rules = outcome.attack_rules and [r.model_dump(mode="json") for r in outcome.attack_rules]
+    results = {"summary": summary, "attack_rules": rules}
     async with resources.database.sessions.begin() as session:
         status, done = ScanStatus.CANCELLED, list[UUID]()
         if outcome.stopped:
             requested = Scan.status == ScanStatus.CANCEL_REQUESTED
-            done = await move(session, status, Scan.id == scan_id, requested, summary=summary)
+            done = await move(session, status, Scan.id == scan_id, requested, **results)
         if not done:
             status = outcome.status
-            done = await move(
-                session, status, Scan.id == scan_id, summary=summary, error=outcome.error
-            )
+            done = await move(session, status, Scan.id == scan_id, **results, error=outcome.error)
         if done:
             await outcome.found.store(session, scan_id)
     logger.info(

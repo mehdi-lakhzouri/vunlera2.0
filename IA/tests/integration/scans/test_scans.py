@@ -27,13 +27,7 @@ async def issues(data, **choices) -> list[str]:
 
 async def test_the_options_come_from_the_server(data):
     options = await data("GET", "/options")
-    assert {t["type"]: t["canBeValidated"] for t in options["types"]} == {
-        "DISCOVERY": True,
-        "BASELINE": True,
-        # Without a policy that ZAP can run.
-        "ACTIVE": False,
-        "FULL": False,
-    }
+    assert [t["type"] for t in options["types"]] == ["DISCOVERY", "BASELINE", "ACTIVE", "FULL"]
     assert [p["preset"] for p in options["presets"]] == ["FAST", "BALANCED", "CUSTOM"]
     assert {"field": "traditionalSpider.maxDepth", "minimum": 1, "maximum": 10} in options["limits"]
     assert all(engine["available"] for engine in options["engines"])

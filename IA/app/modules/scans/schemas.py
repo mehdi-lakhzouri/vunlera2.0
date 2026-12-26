@@ -9,8 +9,10 @@ from app.integrations.zap.enums import ZapCapabilityName
 from app.modules.auth_profiles.enums import AuthTestReason
 from app.modules.scans.configuration import EffectiveConfiguration, ScanScope, ScanSettings
 from app.modules.scans.enums import (
+    ScanBlocker,
     ScanError,
     ScanPreset,
+    ScanRuleState,
     ScanStatus,
     ScanStep,
     ScanType,
@@ -120,6 +122,19 @@ class ScanAttack(Record):
     current_rule: str | None
 
 
+class ScanAttackRule(Record):
+    """A rule of the attack, as ZAP left it."""
+
+    plugin_id: int
+    name: str
+    host: str = Field(description="ZAP runs every rule on each origin of the scope.")
+    state: ScanRuleState
+    reason: str | None = Field(description="Why it was skipped, in the words of ZAP.")
+    requests: int = Field(description="Zero: it found nothing to try.")
+    alerts: int
+    seconds: int
+
+
 class ScanSummary(Record):
     """Counts of ZAP while the scan runs, then of what is stored."""
 
@@ -135,6 +150,10 @@ class ScanSummary(Record):
     )
     sign_in: ScanSignIn | None = Field(default=None, description="Null: anonymous.")
     attack: ScanAttack | None = Field(default=None, description="Null: nothing was attacked.")
+    retries: int = Field(
+        default=0,
+        description="Times that ZAP or the application did not answer, and was asked again.",
+    )
     partial: bool = Field(
         default=True, description="False: every step ended. It does not prove a full coverage."
     )
@@ -172,6 +191,9 @@ class ScanListItemOut(Record):
 
 
 class ScanOut(ScanListItemOut):
+    attack_rules: list[ScanAttackRule] | None = Field(
+        description="Null until the scan is over, or when nothing was attacked."
+    )
     customization: ScanSettings | None
     effective_configuration: EffectiveConfiguration | None = Field(
         description="Null until the validation, and never changed after it."
@@ -199,13 +221,17 @@ class ScanPreviewOut(ApiModel):
     notices: list[ScanIssueOut] = Field(description="What to know. They prevent nothing.")
 
 
+class ScanBlockerOut(ApiModel):
+    code: ScanBlocker
+    missing_add_ons: list[str] = Field(default=[], description="For ADD_ONS_MISSING only.")
+
+
 class ScanTypeOut(ApiModel):
     type: ScanType
-    browser_spiders: bool
     passive_scan: bool
     active_scan: bool = Field(description="It needs a policy.")
-    can_be_validated: bool = Field(
-        description="False: an active scan needs its add-ons, and a policy that ZAP can run."
+    blocker: ScanBlockerOut | None = Field(
+        description="What to fix first before this type can run. Null: nothing."
     )
 
 

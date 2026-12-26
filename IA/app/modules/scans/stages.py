@@ -7,6 +7,7 @@ from collections.abc import Awaitable, Callable
 from time import monotonic
 
 from app.integrations.zap import passive
+from app.integrations.zap.client import ZapError
 from app.integrations.zap.instance import stop_everything
 from app.integrations.zap.session import Visitor
 from app.integrations.zap.spiders import ClientSpider, TraditionalSpider, Work
@@ -14,7 +15,7 @@ from app.modules.scans import signed_in
 from app.modules.scans.configuration import ClientSpider as ClientSpiderSettings
 from app.modules.scans.configuration import PassiveScan
 from app.modules.scans.enums import ScanError, ScanStatus, ScanStep, ScanWarning
-from app.modules.scans.execution import Execution, StopScanError
+from app.modules.scans.execution import PATIENCE_SECONDS, Execution, StopScanError
 from app.modules.scans.schemas import ScanAlertCounts
 
 POLL_SECONDS = 2.0
@@ -25,6 +26,21 @@ GRACE_SECONDS = 60
 
 
 # Following
+
+
+async def patiently[T](run: Execution, read: Callable[[], Awaitable[T]]) -> T:
+    """ZAP may be too busy to answer. Only for what reads: an action could run twice."""
+    since: float | None = None
+    while True:
+        try:
+            return await read()
+        except ZapError as error:
+            since = since or monotonic()
+            if not error.may_pass or monotonic() - since > PATIENCE_SECONDS:
+                raise
+            run.asks_again("ZAP", error.message)
+        await run.go_on()
+        await asyncio.sleep(POLL_SECONDS)
 
 
 async def count(run: Execution) -> None:
@@ -47,18 +63,18 @@ async def follow(
 ) -> bool:
     """Until ZAP stops. True: the time limit ended it, not the lack of work."""
     started, turn = monotonic(), 0
-    while (progress := await work.progress(scan)) is not None:
+    while (progress := await patiently(run, lambda: work.progress(scan))) is not None:
         if monotonic() - started > deadline:
             if run.borrowed is None or not await stop_everything(run.zap, run.borrowed):
                 raise StopScanError(ScanError.STOP_NOT_CONFIRMED)
             break
         if turn % _COUNT_EVERY == 0:
-            await tell(run)
+            await patiently(run, lambda: tell(run))
         await run.go_on(progress)
         await signed_in.check(run)
         turn += 1
         await asyncio.sleep(POLL_SECONDS)
-    await tell(run)
+    await patiently(run, lambda: tell(run))
     return monotonic() - started >= limit
 
 
@@ -68,13 +84,15 @@ async def follow(
 async def explore(run: Execution) -> None:
     configuration = run.configuration
     run.explored = True
+    client = configuration.client_spider
+    if client is not None and client.enabled:
+        # First: it only follows what is new to ZAP, and what it finds helps the other one.
+        await run.enter(ScanStep.CLIENT_SPIDER)
+        await _crawl_with_browser(run, client)
+        await signed_in.sign_in_after_browsers(run)
     if configuration.traditional_spider.enabled:
         await run.enter(ScanStep.TRADITIONAL_SPIDER)
         await _crawl_links(run)
-    client = configuration.client_spider
-    if client is not None and client.enabled:
-        await run.enter(ScanStep.CLIENT_SPIDER)
-        await _crawl_with_browser(run, client)
 
 
 def _visitor(run: Execution) -> Visitor:
@@ -108,11 +126,11 @@ async def _crawl_with_browser(run: Execution, settings: ClientSpiderSettings) ->
     # Its limit does not count the pages that the browsers have already opened.
     if await follow(run, spider, scan, limit, 2 * limit + GRACE_SECONDS):
         run.warn(ScanWarning.CLIENT_SPIDER_TIME_LIMIT)
-    if run.session is None and await run.zap.count_exchanges() == before:
-        # ZAP does not say that its browser did not start. A signed-in scan has already
-        # used one, and its own checks count as exchanges.
+    if await patiently(run, run.zap.count_exchanges) == before:
+        # ZAP does not say that its browser did not start.
         raise StopScanError(ScanError.BROWSER_UNAVAILABLE)
-    run.browsed = [str(url) for url in await run.zap.items("core", "urls", baseurl="")]
+    found = await patiently(run, lambda: run.zap.items("core", "urls", baseurl=""))
+    run.browsed = [str(url) for url in found]
 
 
 # Analysis
@@ -123,7 +141,7 @@ async def analyse(run: Execution, settings: PassiveScan) -> None:
     await run.enter(ScanStep.PASSIVE_SCAN)
     started, empty = monotonic(), 0
     while True:
-        await count(run)
+        await patiently(run, lambda: count(run))
         # Twice: a message leaves the queue before its analysis ends.
         empty = empty + 1 if run.summary.pending_analysis == 0 else 0
         if empty == 2:

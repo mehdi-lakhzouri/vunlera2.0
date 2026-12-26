@@ -38,6 +38,13 @@ class ZapError(Exception):
         self.status = status
         self.message = message
 
+    @property
+    def may_pass(self) -> bool:
+        """No answer at all: a busy ZAP is late, or hangs up. The same call may work later.
+        Only to repeat what reads or stops.
+        """
+        return self.status in (ZapCheckStatus.TIMEOUT, ZapCheckStatus.UNREACHABLE)
+
 
 class ZapCallError(ZapError):
     """ZAP understood the call, and refused it."""
@@ -46,6 +53,11 @@ class ZapCallError(ZapError):
         super().__init__(ZapCheckStatus.UNKNOWN_ERROR, "ZAP refused the operation.")
         # Of the API of ZAP, such as `internal_error`.
         self.code = code
+
+    @property
+    def may_pass(self) -> bool:
+        """ZAP fails when it reads a list that its own scan is changing."""
+        return self.code == "internal_error"
 
 
 class _ConnectionClosedError(Exception):

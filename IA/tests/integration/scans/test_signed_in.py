@@ -5,6 +5,7 @@ from uuid import UUID, uuid4
 
 import pytest
 
+from app.integrations.zap.passive import SESSION_RULE
 from app.modules.scans import runner, signed_in
 from tests.integration.scans.conftest import (
     LAB_SCOPE,
@@ -69,6 +70,81 @@ async def test_the_whole_scan_has_the_session(run_scan, data, lab, account, poli
     assert configuration["authentication"]["id"] == profile
     assert PASSWORD not in str(scan)
     assert (await data("GET", f"/{scan['id']}/resources"))["total"] >= 3
+
+
+async def test_the_browsers_explore_as_much_as_without_an_account(run_scan, data, lab, account):
+    """Signing in shows them the first pages: they must stay new for the client spider."""
+    scan = await run_scan(type="DISCOVERY", authProfileId=await account("BROWSER"))
+    assert (scan["status"], scan["error"]) == ("COMPLETED", None)
+    found = await data("GET", f"/{scan['id']}/resources", source="CLIENT_SPIDER")
+    assert set(lab.browser_pages) <= {item["url"] for item in found["items"]}
+    calls = lab.called
+    spiders = [name for name in calls if name in {"clientSpider/scan", "spider/scanAsUser"}]
+    assert spiders == ["clientSpider/scan", "spider/scanAsUser"]
+    # Proven, closed, then opened again for the rest: for the user, one sign-in.
+    first, second = (i for i, name in enumerate(calls) if name == "users/authenticateAsUser")
+    assert first < calls.index("clientSpider/scan") < second < calls.index("spider/scanAsUser")
+    assert told(scan) == (True, None, 1)
+    assert lab.signed_in is False
+
+
+@pytest.mark.parametrize("scan_type", ["DISCOVERY", "BASELINE", "ACTIVE", "FULL"])
+async def test_the_token_of_a_session_is_found(run_scan, data, lab, account, policy, scan_type):
+    """A passive rule of ZAP finds it, whatever the type of the scan analyses."""
+    lab.uses_token = True
+    lab.alerts = [alert(), alert(SESSION_RULE)]
+    during: dict = {}
+    lab.hooks["users/authenticateAsUser"] = lambda: during.update(
+        {rule: state["enabled"] == "true" for rule, state in lab.rules.items()}
+    )
+    attacks = {"policyId": await policy()} if scan_type in {"ACTIVE", "FULL"} else {}
+    scan = await run_scan(type=scan_type, authProfileId=await account("BROWSER"), **attacks)
+    assert (scan["status"], scan["error"]) == ("COMPLETED", None)
+    assert told(scan) == (True, None, 1)
+    analyses = scan_type in {"BASELINE", "FULL"}
+    assert during == {rule: analyses or rule == SESSION_RULE for rule in lab.rules}
+    if scan_type != "DISCOVERY":
+        found = await data("GET", f"/{scan['id']}/alerts")
+        # Nobody asked for the alerts of this rule in an active scan.
+        assert (SESSION_RULE in {item["pluginId"] for item in found["items"]}) == analyses
+    assert untouched(lab)
+
+
+async def test_a_rule_that_is_off_still_finds_the_session(run_scan, data, lab, account):
+    lab.uses_token = True
+    lab.alerts = [alert(), alert(SESSION_RULE)]
+    rules = [{"pluginId": SESSION_RULE, "alertThreshold": "OFF"}]
+    scan = await run_scan(
+        preset="CUSTOM",
+        customization={"passiveScan": {"rules": rules}},
+        authProfileId=await account("BROWSER"),
+    )
+    assert (scan["status"], told(scan)) == ("COMPLETED", (True, None, 1))
+    found = await data("GET", f"/{scan['id']}/alerts")
+    assert {item["pluginId"] for item in found["items"]} == {10038}
+
+
+async def test_the_session_of_an_earlier_use_is_closed_first(run_scan, lab, account):
+    """An application that keeps its session number: nothing else would be proven."""
+    lab.keeps_sessions = True
+    profile = await account("BROWSER", verification={"identityText": None})
+    for _ in range(2):
+        scan = await run_scan(type="DISCOVERY", authProfileId=profile)
+        assert (scan["status"], told(scan)) == ("COMPLETED", (True, None, 1))
+        assert lab.signed_in is False
+    # Its logout address signs nobody out.
+    profile = await account(
+        "BROWSER", verification={"identityText": None, "logoutUrl": f"{APP}/bye"}
+    )
+    scan = await run_scan(type="DISCOVERY", authProfileId=profile)
+    assert told(scan)[:2] == (False, "PREVIOUS_SESSION_ACTIVE")
+
+
+async def test_the_session_is_not_opened_again_after_the_browsers(run_scan, lab, account):
+    lab.accepted = 1
+    scan = await run_scan(type="DISCOVERY", authProfileId=await account("BROWSER"))
+    assert (scan["status"], scan["error"]) == ("FAILED", "SESSION_LOST")
+    assert "spider/scanAsUser" not in lab.called
 
 
 async def test_the_logout_page_is_not_explored(run_scan, data, lab, account):
@@ -160,6 +236,60 @@ async def test_an_application_that_locks_accounts_is_spared(run_scan, lab, accou
     assert lab.called.count("users/authenticateAsUser") == 5
 
 
+@pytest.mark.parametrize("silence", ["refused", "overloaded", "hangs"])
+async def test_an_application_that_stops_answering_is_waited_for(
+    run_scan, lab, account, often, monkeypatch, silence
+):
+    def explored() -> None:
+        lab.hooks.clear()
+        if silence == "refused":
+            lab.failures["users/pollAsUser"] = 5
+        elif silence == "overloaded":
+            lab.overloaded = 5
+        else:
+            monkeypatch.setattr(signed_in, "_LOOK_SECONDS", 0.2)
+            lab.delays["users/pollAsUser"] = 0.5
+            lab.hooks["users/pollAsUser"] = lab.delays.clear
+
+    lab.hooks["spider/status"] = explored
+    scan = await run_scan(type="DISCOVERY", authProfileId=await account())
+    assert (scan["status"], scan["error"]) == ("COMPLETED", None)
+    # It never lost its session: nobody signed in again.
+    assert told(scan) == (True, None, 1)
+    assert scan["summary"]["retries"] >= 1
+    assert scan["summary"]["warnings"] == []
+
+
+async def test_an_application_that_never_answers_again_ends_the_scan(
+    run_scan, lab, account, often, monkeypatch
+):
+    monkeypatch.setattr(signed_in, "PATIENCE_SECONDS", 0.1)
+    lab.hooks["spider/status"] = lambda: setattr(lab, "overloaded", 1_000)
+    scan = await run_scan(type="DISCOVERY", authProfileId=await account())
+    assert (scan["status"], scan["error"]) == ("FAILED", "SESSION_LOST")
+    assert told(scan) == (False, "TARGET_UNREACHABLE", 1)
+
+
+async def test_cancelling_while_the_application_does_not_answer(
+    zap, data, ready, queue, app, lab, account, often
+):
+    silent = asyncio.Event()
+    loop = asyncio.get_running_loop()
+
+    def explored() -> None:
+        lab.overloaded = 1_000_000
+        loop.call_soon_threadsafe(silent.set)
+
+    lab.hooks["spider/status"] = explored
+    scan = await ready(authProfileId=await account(), type="DISCOVERY")
+    await data("POST", f"/{scan}/start", start_body())
+    job = asyncio.create_task(runner.run_scan(app.state.resources, queue.pop()))
+    await asyncio.wait_for(silent.wait(), 20)
+    await data("POST", f"/{scan}/cancel")
+    await asyncio.wait_for(job, 20)
+    assert (await data("GET", f"/{scan}"))["status"] == "CANCELLED"
+
+
 async def test_cancelling_while_zap_signs_in(zap, data, ready, queue, app, lab, account):
     scan = await ready(authProfileId=await account(), type="DISCOVERY")
     await data("POST", f"/{scan}/start", start_body())
@@ -186,9 +316,10 @@ async def test_an_approved_script_signs_in_without_a_model(run_scan, lab, accoun
     lab.hooks["users/authenticateAsUser"] = lambda: names.extend(lab.scripts)
     scan = await run_scan(type="DISCOVERY", authProfileId=profile)
     assert (scan["status"], scan["error"]) == ("COMPLETED", None)
-    assert names == [f"vunlera-{profile}"]
+    # Before the browsers of the client spider, and after them.
+    assert names == [f"vunlera-{profile}"] * 2
     methods = [b["authMethodName"] for n, b in lab.calls if n.endswith("setAuthenticationMethod")]
-    assert methods == ["clientScriptBasedAuthentication"]
+    assert methods == ["clientScriptBasedAuthentication"] * 2
     # The script leaves ZAP, and its file is emptied.
     assert lab.scripts == {}
     assert set(lab.files.values()) == {"{}"}

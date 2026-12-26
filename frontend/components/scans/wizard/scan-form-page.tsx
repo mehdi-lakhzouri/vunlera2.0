@@ -80,7 +80,8 @@ export function NewScanPage() {
   const loading = [options, project, target, former].some(({ isLoading }) => isLoading)
   if (isReader) return <ReadOnly back={LIST} />
   // Without the project or the target, the form asks for them.
-  const error = options.error ?? former.error
+  // Asking again what can run may fail: the form that is being filled stays.
+  const error = (options.data ? null : options.error) ?? former.error
   if (loading || error || !options.data) {
     return (
       <DetailPageFallback
