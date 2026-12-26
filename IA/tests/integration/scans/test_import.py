@@ -76,7 +76,8 @@ async def test_a_report_becomes_a_finished_scan(api, data):
     assert response.status_code == 201, response.text
     scan = response.json()["data"]
     assert (scan["id"], scan["status"], scan["type"]) == (sent["id"], "COMPLETED", "FULL")
-    assert scan["importedAt"] == scan["finishedAt"]
+    # The date of the report. See test_findings.py for those that have none.
+    assert scan["finishedAt"] == "2026-12-25T10:00:00Z"
     assert scan["startedAt"] is None
     assert scan["effectiveConfiguration"] is None
     assert scan["summary"] == {

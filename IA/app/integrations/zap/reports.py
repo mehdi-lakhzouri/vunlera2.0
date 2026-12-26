@@ -4,6 +4,7 @@ Its texts come from an application that somebody else scanned: nothing in it is 
 """
 
 from collections.abc import Iterator
+from datetime import UTC, datetime
 from typing import Annotated
 
 from pydantic import BaseModel, BeforeValidator, ConfigDict, Field
@@ -15,6 +16,16 @@ _CONFIDENCES = ("False Positive", "Low", "Medium", "High", "Confirmed")
 
 _Text = Annotated[str, BeforeValidator(lambda value: value or "")]
 _Number = Annotated[int, Field(ge=0, le=2_147_483_647)]
+
+
+def _date(value: object) -> datetime | None:
+    """A report without a date that can be read is still a report."""
+    try:
+        date = datetime.fromisoformat(str(value))
+        # Without a time zone, nobody knows when it was.
+        return date.astimezone(UTC) if date.tzinfo else None
+    except (ValueError, OverflowError):
+        return None
 
 
 class _Instance(BaseModel):
@@ -53,6 +64,9 @@ class ZapReport(BaseModel):
     model_config = ConfigDict(extra="ignore")
 
     program: str = Field(alias="@programName", pattern="ZAP")
+    created: Annotated[datetime | None, BeforeValidator(_date)] = Field(
+        default=None, description="When ZAP wrote it. Null: unknown."
+    )
     sites: list[_Site] = Field(alias="site")
 
     def alerts(self) -> Iterator[RaisedAlert]:

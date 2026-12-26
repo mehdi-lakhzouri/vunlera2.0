@@ -8,13 +8,14 @@ from typing import Annotated
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Query
-from sqlalchemy import ColumnElement, delete
+from sqlalchemy import ColumnElement, delete, select
 
 from app.core.database import SessionDep, save
 from app.core.exceptions import conflict
 from app.core.resources import ResourcesDep
 from app.core.responses import ApiResponse, CountOut, success
 from app.core.security import CallerDep, ProjectDep
+from app.modules.findings.linking import erase_findings
 from app.modules.scans import lifecycle, service
 from app.modules.scans.imports import ImportIn, import_report
 from app.modules.scans.schemas import (
@@ -69,8 +70,12 @@ async def purge(
 ) -> ApiResponse[CountOut]:
     """A worker that runs one of them notices, then stops and cleans ZAP."""
     which = belonging_to(project_id, target_id)
-    erased = await session.scalars(delete(Scan).where(which).returning(Scan.id))
-    return success(CountOut(count=len(erased.all())))
+    # Locked first: no alert can be attached to a finding in between.
+    scans = (await session.scalars(select(Scan.id).where(which).with_for_update())).all()
+    # The findings refer to the alerts, so they go first.
+    await erase_findings(session, project_id, target_id)
+    await session.execute(delete(Scan).where(Scan.id.in_(scans)))
+    return success(CountOut(count=len(scans)))
 
 
 @router.get("", summary="Search the scans of a target, newest first.")

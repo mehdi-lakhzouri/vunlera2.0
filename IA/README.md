@@ -568,7 +568,66 @@ policy.
 `POST /scans/import` keeps the report *Traditional JSON* of a ZAP that ran elsewhere, as a
 `COMPLETED` scan with `importedAt`. Only the alerts inside the approved scope are kept, with
 the same masks and the same maximum. The type is deduced from the rules. A report may be
-10 MiB (`SCAN_REPORT_MAX_BYTES`), more than any other request.
+10 MiB (`SCAN_REPORT_MAX_BYTES`), more than any other request. The scan ends at the date of the
+report, or at the import when the report has no valid one.
+
+## Findings
+
+A scan and an import store **alerts**, as ZAP raised them. Each alert is then attached to one
+**finding**: one thing to look at, however many alerts and scans are behind it. The attachment
+is an **occurrence**. A finding is not a confirmed vulnerability, the confidence is the one of
+ZAP, and nothing is ever marked as fixed because a scan did not see it.
+
+| Table                 | Holds                                                               |
+| --------------------- | ------------------------------------------------------------------- |
+| `findings`            | Identity, the most serious values ZAP gave, first and last dates     |
+| `finding_occurrences` | Alert → finding. The scan, the address and the date are those of the alert |
+
+Counts, scans, addresses, `NEW` (one scan) and `RECURRING` (several) are read from the
+occurrences, and the documentation of a rule from `zap_rules`: none is stored twice.
+
+### When two alerts are the same finding
+
+In the same target, for the same `alertRef`:
+
+| Alert of                                             | Same                                    |
+| ---------------------------------------------------- | --------------------------------------- |
+| A passive rule that ZAP marks `SYSTEMIC` (headers…)  | Origin and parameter                    |
+| Any other rule                                       | Origin, path, method and parameter      |
+
+`CSP not set` on 40 pages is one finding. The same injection in `q` and in `sort` is two.
+Without a parameter, the names of the query count too. Values, evidence, severity and
+confidence never do. The rule is in `app/modules/findings/fingerprint.py`, with its version: to
+change it, every stored fingerprint has to be computed again.
+
+Limits, all on the side of keeping two findings apart:
+
+- `/users/1` and `/users/2` are two pages. A site served by two names is two origins.
+- A report of an old ZAP has no `alertRef`: its findings do not meet those of a recent one.
+- A part of an address that was masked is the same for everybody: `/reset/***`.
+
+The opposite can happen for a systemic rule: two forms without a CSRF token are one finding of
+the site, with two occurrences.
+
+### Lifecycle
+
+- The results of a scan are committed first. A failure of the findings is logged as
+  `findings.not_linked`, and the command below repairs it.
+- One scan of a target is attached at a time, and the unique constraints have the last word: a
+  scan that is processed twice changes nothing.
+- A scan cannot be erased while a finding refers to its alerts. Only the permanent deletion of
+  the target or of the project erases both.
+
+### Alerts that have no finding yet
+
+```bash
+uv run python -m app.modules.findings.backfill            # counts, and writes nothing
+uv run python -m app.modules.findings.backfill --apply
+```
+
+It reads the alerts and never changes them. Each scan is one transaction, so it can be stopped
+and run again. In Docker:
+`docker exec vunlera_worker sh /worker.sh python -m app.modules.findings.backfill`.
 
 ## Service authentication
 

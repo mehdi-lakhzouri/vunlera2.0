@@ -7,6 +7,7 @@ from app.integrations.zap.router import router as zap_router
 from app.integrations.zap.rules.router import router as zap_rules_router
 from app.modules.ai_settings.router import router as ai_settings_router
 from app.modules.auth_profiles.router import router as auth_profiles_router
+from app.modules.findings.router import router as findings_router
 from app.modules.scans.execution_router import router as scan_execution_router
 from app.modules.scans.router import router as scans_router
 
@@ -20,6 +21,7 @@ protected.include_router(zap_policies_router)
 protected.include_router(auth_profiles_router)
 protected.include_router(scans_router)
 protected.include_router(scan_execution_router)
+protected.include_router(findings_router)
 
 api_router = APIRouter(prefix="/api/v1")
 api_router.include_router(health.router)

@@ -55,6 +55,7 @@ them. The seed never changes an existing ADMIN or policy.
 | `…/targets/:id/scans`          | Scans: prepare, run, stop, results         |
 | `/api/v1/scans`                | Scans of every project one can open        |
 | `/api/v1/scan-options`         | Types, presets and limits of the scans     |
+| `/api/v1/findings/*`           | What the scans observed, to read only      |
 | `/api/v1/notifications`        | Own notifications                          |
 | `/api/v1/security-policies`    | Session and MFA rules, ADMIN only          |
 | `/api/v1/audit-logs`           | Audit trail, ADMIN only                    |
@@ -73,7 +74,7 @@ src/common/        request context, errors, response envelope, pagination
 src/core/          Prisma, Redis, logging, health, mail, auth, client of the AI service
 src/modules/       audit, security policies, users, sessions, account security, invitations,
                    notifications, projects, project access, targets, authentication
-                   profiles, scans, AI settings, ZAP
+                   profiles, scans, findings, AI settings, ZAP
 test/              end-to-end tests
 docs/              guide for the frontend
 ```
@@ -298,9 +299,9 @@ needs a recent sign-in.
 - **Withdrawal.** Changing the scope or the engagement, archiving or deleting the target
   or the project stops the running tests. If the Python service is down the change is
   still made, and the authorisation ends by itself.
-- **Permanent deletion** of a target or a project erases its profiles and its scans first, and
-  is refused while the Python service does not answer. Without `AI_SERVICE_URL` this is
-  skipped: do not remove it from an installation that has some.
+- **Permanent deletion** of a target or a project erases its profiles, its scans and their
+  findings first, and is refused while the Python service does not answer. Without
+  `AI_SERVICE_URL` this is skipped: do not remove it from an installation that has some.
 - **Audit.** Every change and test, without the credentials, the request body or the hint.
 
 ## Scans
@@ -343,6 +344,27 @@ open testing period are the authorisation.
 - **Audit.** `SCAN_CREATED`, `SCAN_UPDATED`, `SCAN_VALIDATED`, `SCAN_ARCHIVED`,
   `SCAN_STARTED`, `SCAN_CANCELLED`, `SCAN_IMPORTED`. A start names the type, the policy, the
   profile and the hash of the configuration; an import, the hash of the report.
+
+## Findings
+
+Under `/api/v1/findings`, to read only: the scans and the imports write them. A finding groups
+the alerts about the same thing, and nobody confirmed it: see
+[its README](../IA/README.md#findings) for what is merged.
+
+| Route                  | Answers                                                         |
+| ---------------------- | --------------------------------------------------------------- |
+| `GET /`                | A page, with the names of the project and of the target         |
+| `GET /stats`           | Counts by severity, confidence, new and recurring; same filters |
+| `GET /:id`             | One, with the documentation of its rule                         |
+| `GET /:id/occurrences` | Every alert behind it, with its scan, newest first              |
+
+- **Who.** Every role, for the projects that one can open, as for the scans. A filter on another
+  project or target gives an empty list and zeros; a finding of another project answers the
+  same 404 as an unknown one.
+- **Filters.** `projectId`, `targetId`, `scanId`, `severity` and `confidence` (repeated: any of
+  them), `cweId`, `source`, `search`, `firstSeenFrom`, `firstSeenTo`, `lastSeenFrom`,
+  `lastSeenTo`. Sorted by `severity`, `title`, `firstSeenAt` or `lastSeenAt`.
+- **Audit.** Reading is not recorded, as for the scans.
 
 ## Uploaded files
 

@@ -15,6 +15,7 @@ from app.integrations.zap.enums import ZapRuleType
 from app.integrations.zap.passive import RaisedAlert
 from app.integrations.zap.reports import ZapReport
 from app.integrations.zap.tables import ZapRule
+from app.modules.findings.linking import link_results
 from app.modules.scans.collection import MAX_ALERTS, Found, alert_row
 from app.modules.scans.configuration import ScanScope
 from app.modules.scans.enums import ScanPreset, ScanStatus, ScanType, ScanWarning
@@ -67,13 +68,15 @@ async def import_report(session: AsyncSession, place: Place, body: ImportIn) -> 
             alerts=found.count_alerts(), partial=False, warnings=warnings
         ).model_dump(mode="json"),
         imported_at=now,
-        finished_at=now,
+        # When ZAP wrote it: its findings were seen then, not today.
+        finished_at=min(body.report.created or now, now),
         created_by=place.actor_id,
         updated_by=place.actor_id,
     )
     session.add(scan)
     await save(session, "This scan already exists.")
     await found.store(session, scan.id)
+    await link_results(session, scan.id)
     return scan
 
 
