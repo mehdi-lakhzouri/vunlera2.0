@@ -30,6 +30,10 @@ const PUBLIC = [
 const SCANS = '/api/v1/projects/{projectId}/targets/{targetId}/scans';
 const EVERYONE = [
   'GET /api/v1/ai/summary',
+  'GET /api/v1/findings',
+  'GET /api/v1/findings/stats',
+  'GET /api/v1/findings/{id}',
+  'GET /api/v1/findings/{id}/occurrences',
   'GET /api/v1/notifications',
   'GET /api/v1/notifications/unread-count',
   'POST /api/v1/notifications/read-all',

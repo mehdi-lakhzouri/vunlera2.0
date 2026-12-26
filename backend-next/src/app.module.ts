@@ -21,6 +21,7 @@ import { AccountSecurityModule } from './modules/account-security/account-securi
 import { AiModule } from './modules/ai/ai.module';
 import { AuditModule } from './modules/audit/audit.module';
 import { AuthProfilesModule } from './modules/auth-profiles/auth-profiles.module';
+import { FindingsModule } from './modules/findings/findings.module';
 import { InvitationsModule } from './modules/invitations/invitations.module';
 import { ProjectsModule } from './modules/projects/projects.module';
 import { ScansModule } from './modules/scans/scans.module';
@@ -65,6 +66,7 @@ import { ZapModule } from './modules/zap/zap.module';
     ZapModule,
     AuthProfilesModule,
     ScansModule,
+    FindingsModule,
   ],
   providers: [
     // Guards run in this order.

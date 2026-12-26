@@ -388,7 +388,29 @@ const secret = process.env.TEST_AI_SERVICE_SECRET ?? '';
       { pluginId: 40012, param: 'q', attack: '<b>' },
     ]);
 
+    const filter = `scanId=${importId}&severity=HIGH&firstSeenFrom=2026-01-01`;
+    const findings = await admin.get(`/api/v1/findings?${filter}`).expect(200);
+    expect(dataOf(findings.body)).toMatchObject([
+      {
+        alertRef: '40012-1',
+        url: 'https://shop.example.com/',
+        targetName: 'Shop',
+        tracking: 'NEW',
+        reviewState: 'UNREVIEWED',
+      },
+    ]);
+    const stats = await admin.get(`/api/v1/findings/stats?${filter}`);
+    expect(dataOf(stats.body)).toMatchObject({ total: 1, new: 1 });
+    const [{ id: findingId }] = dataOf<{ id: string }[]>(findings.body);
+    const finding = `/api/v1/findings/${findingId}`;
+    await admin.get(finding).expect(200);
+    const seen = await admin.get(`${finding}/occurrences`).expect(200);
+    expect(dataOf(seen.body)).toMatchObject([
+      { scan: { id: importId, imported: true }, param: 'q' },
+    ]);
+
     await admin.delete(target).expect(200);
     await admin.delete(`${target}/permanent`).expect(200);
+    await admin.get(finding).expect(404);
   });
 });
