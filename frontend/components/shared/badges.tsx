@@ -11,6 +11,7 @@ import type {
   ProjectStatus,
   ProjectVisibility,
   ScanAlertConfidence,
+  ScanRuleState,
   ScanStatus,
   TargetEnvironment,
   TargetScopeStatus,
@@ -208,6 +209,14 @@ export const ScanStatusBadge = badgeFor<ScanStatus | "PARTIAL">(
     TIMEOUT: "Out of time",
   },
 );
+
+/** Of a rule of the attack. What was not tested must not look like what found nothing. */
+export const ScanRuleStateBadge = badgeFor<ScanRuleState>({
+  COMPLETED: "green",
+  SKIPPED: "yellow",
+  INTERRUPTED: "orange",
+  NOT_STARTED: "muted",
+})
 
 /** How sure ZAP says it is. Nobody has confirmed anything. */
 export const ConfidenceBadge = badgeFor<ScanAlertConfidence>(

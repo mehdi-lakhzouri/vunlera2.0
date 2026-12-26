@@ -16,7 +16,6 @@ import {
   sectionsOf,
   SETTINGS,
   settingValue,
-  usesBrowser,
 } from "@/lib/scan-settings"
 import { formatDate, humanize } from "@/lib/utils"
 
@@ -68,14 +67,10 @@ export const scanSchema = ({ limits }: Pick<ScanOptions, "limits">) =>
     if (preset !== "CUSTOM") return
 
     const { traditionalSpider, clientSpider, activeScan } = settings
-    const explores =
-      traditionalSpider.enabled || (usesBrowser(type) && clientSpider.enabled)
-    if (!explores) {
+    if (!traditionalSpider.enabled && !clientSpider.enabled) {
       refuse(
         "settings.traditionalSpider.enabled",
-        usesBrowser(type)
-          ? "Keep at least one spider: without it, there is nothing to look at."
-          : "Keep this spider: without it, there is nothing to attack.",
+        "Keep at least one spider: without it, there is nothing to look at.",
       )
     }
     if (attacks(type) && activeScan.inputs.length === 0) {

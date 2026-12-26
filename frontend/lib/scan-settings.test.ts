@@ -62,8 +62,8 @@ it("adds up the limits of the steps that run", () => {
   expect(longestMinutes(partsOf(balanced, "BASELINE"))).toBe(20)
   expect(longestMinutes(partsOf(fast, "BASELINE"))).toBe(7)
   expect(longestMinutes(partsOf(balanced, "DISCOVERY"))).toBe(10)
-  // Neither the browser nor the analysis, and not the time of one rule.
-  expect(longestMinutes(partsOf(balanced, "ACTIVE"))).toBe(35)
+  // Without the analysis, and not the time of one rule.
+  expect(longestMinutes(partsOf(balanced, "ACTIVE"))).toBe(40)
   expect(longestMinutes(partsOf(balanced, "FULL"))).toBe(50)
 })
 
@@ -93,7 +93,11 @@ it("customizes an attack, whatever the order of its lists", () => {
 
 it("says what each type of scan does", () => {
   expect(sectionsOf("DISCOVERY")).toEqual(["traditionalSpider", "clientSpider"])
-  expect(sectionsOf("ACTIVE")).toEqual(["traditionalSpider", "activeScan"])
+  expect(sectionsOf("ACTIVE")).toEqual([
+    "traditionalSpider",
+    "clientSpider",
+    "activeScan",
+  ])
   expect(sectionsOf("FULL")).toHaveLength(4)
   const rate = SETTINGS.find(({ key }) => key === "requestsPerSecond")!
   expect(settingText(balanced, rate)).toBe("No limit")

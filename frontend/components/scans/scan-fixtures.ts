@@ -245,6 +245,7 @@ export const scan: Scan = {
   createdBy: "u1",
   createdAt: NOW,
   updatedAt: NOW,
+  attackRules: null,
   customization: null,
   effectiveConfiguration: configuration,
   configurationHash: "a".repeat(64),
@@ -261,6 +262,7 @@ export const summary = {
   pendingAnalysis: 0,
   signIn: null,
   attack: null,
+  retries: 0,
   partial: false,
   warnings: [],
 } satisfies Scan["summary"]

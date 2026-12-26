@@ -44,8 +44,8 @@ it("knows which statuses are over", () => {
 it("lists the steps that a configuration goes through", () => {
   expect(stepsOf(configuration)).toEqual([
     "PREPARING",
-    "TRADITIONAL_SPIDER",
     "CLIENT_SPIDER",
+    "TRADITIONAL_SPIDER",
     "PASSIVE_SCAN",
     "COLLECTING",
     "CLEANING",

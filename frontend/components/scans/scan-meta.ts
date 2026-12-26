@@ -49,7 +49,7 @@ export const TYPES: Record<ScanType, Meaning> = {
   ACTIVE: {
     label: "Active",
     icon: Swords,
-    hint: "Follows the links, then attacks what it found, with the rules of a policy.",
+    hint: "Finds the pages, then attacks them with the rules of a policy. No passive analysis.",
   },
   FULL: {
     label: "Full",
@@ -100,17 +100,17 @@ export const STEPS: Record<ScanStep, StepMeaning> = {
     doing: "Signing in",
     hint: "ZAP signs in with the profile, then the proof page must show the expected account.",
   },
-  TRADITIONAL_SPIDER: {
-    label: "Follow links",
-    icon: Link2,
-    doing: "Following the links",
-    hint: "The traditional spider reads the HTML and follows its links.",
-  },
   CLIENT_SPIDER: {
     label: "Use a browser",
     icon: MonitorPlay,
     doing: "Exploring with a browser",
     hint: "The client spider opens the pages in a real browser, to find what JavaScript adds.",
+  },
+  TRADITIONAL_SPIDER: {
+    label: "Follow links",
+    icon: Link2,
+    doing: "Following the links",
+    hint: "The traditional spider reads the HTML and follows its links.",
   },
   PASSIVE_SCAN: {
     label: "Analyse",

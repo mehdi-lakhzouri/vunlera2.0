@@ -122,7 +122,7 @@ it("follows a scan until it ends, then stops asking", async () => {
   open()
   expect(await screen.findByText("42% of this step, as ZAP estimates it.")).toBeTruthy()
   const track = screen.getByRole("list", { name: "Progress of the scan" })
-  expect(within(track).getAllByRole("listitem")[1].getAttribute("aria-current")).toBe(
+  expect(within(track).getAllByRole("listitem")[2].getAttribute("aria-current")).toBe(
     "step",
   )
 
@@ -228,6 +228,58 @@ it("says that the session was lost, and keeps what was found", async () => {
   expect(screen.getByText(/ZAP tried to sign in 2 times/)).toBeTruthy()
 })
 
+const rule = {
+  pluginId: 40018,
+  name: "SQL Injection",
+  host: "https://shop.example.com",
+  state: "COMPLETED",
+  reason: null,
+  requests: 120,
+  alerts: 2,
+  seconds: 65,
+} as const
+
+it("tells which rules of the attack were not tested", async () => {
+  address.query = "tab=rules"
+  scan = {
+    ...completed,
+    type: "FULL",
+    attackRules: [
+      rule,
+      {
+        ...rule,
+        pluginId: 40012,
+        name: "Cross Site Scripting",
+        state: "SKIPPED",
+        reason: "Skipped, exceeded the maximum time",
+      },
+      { ...rule, pluginId: 6, name: "Path Traversal", state: "NOT_STARTED" },
+    ],
+  }
+  open()
+  const table = await screen.findByRole("table", { name: "Rules of the attack" })
+  const names = () =>
+    within(table)
+      .getAllByRole("rowheader")
+      .map(({ textContent }) => textContent)
+  // Those to know about come first.
+  expect(names()).toEqual([
+    "Cross Site Scripting40012",
+    "Path Traversal6",
+    "SQL Injection40018",
+  ])
+  expect(within(table).getByText("Skipped, exceeded the maximum time")).toBeTruthy()
+  fireEvent.click(screen.getByRole("radio", { name: /^Not fully tested/ }))
+  expect(names()).toHaveLength(2)
+})
+
+it("does not invent the rules of a scan that did not record them", async () => {
+  address.query = "tab=rules"
+  scan = { ...completed, type: "FULL", attackRules: null, summary: { ...summary, attack } }
+  open()
+  expect(await screen.findByText("Not recorded")).toBeTruthy()
+})
+
 it("shows an imported report as such, without what it does not tell", async () => {
   scan = {
     ...completed,
@@ -265,6 +317,7 @@ it("shows no empty figure when a scan failed before anything", async () => {
       pendingAnalysis: null,
       signIn: null,
       attack: null,
+      retries: 0,
       partial: false,
       warnings: [],
     },

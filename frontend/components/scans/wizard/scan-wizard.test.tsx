@@ -127,8 +127,6 @@ it("shows the steps of the type, and no other", async () => {
   fireEvent.click(screen.getByRole("radio", { name: /^Active/ }))
   await waitFor(() => expect(titles()).toContain("Attack"))
   expect(titles()).not.toContain("Passive analysis")
-  // An active scan has no browser to explore with.
-  expect(screen.queryByRole("heading", { name: "Client spider" })).toBeNull()
   fireEvent.click(screen.getByRole("radio", { name: /^Full/ }))
   await waitFor(() => expect(titles()).toHaveLength(6))
 })

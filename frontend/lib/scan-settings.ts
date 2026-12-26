@@ -196,7 +196,7 @@ const SPIDERS = ["traditionalSpider", "clientSpider"] as const
 const SECTIONS: Record<ScanType, readonly SettingSection[]> = {
   DISCOVERY: SPIDERS,
   BASELINE: [...SPIDERS, "passiveScan"],
-  ACTIVE: ["traditionalSpider", "activeScan"],
+  ACTIVE: [...SPIDERS, "activeScan"],
   FULL: [...SPIDERS, "passiveScan", "activeScan"],
 }
 
@@ -207,7 +207,6 @@ const having = (section: SettingSection) => (type: ScanType) =>
 
 export const analyses = having("passiveScan")
 export const attacks = having("activeScan")
-export const usesBrowser = having("clientSpider")
 export const reportsAlerts = (type: ScanType) => analyses(type) || attacks(type)
 
 type Whole = Pick<ScanSettings, SettingSection>
@@ -222,7 +221,7 @@ export function partsOf(settings: Whole, type: ScanType): Part {
   const { traditionalSpider, clientSpider, passiveScan, activeScan } = settings
   return {
     traditionalSpider,
-    clientSpider: usesBrowser(type) ? clientSpider : null,
+    clientSpider,
     passiveScan: analyses(type) ? passiveScan : null,
     activeScan: attacks(type) ? activeScan : null,
   }

@@ -99,6 +99,8 @@ export type ScanStatus = Schemas["ScanStatus"];
 export type ScanStep = Schemas["ScanStep"];
 export type ScanError = Schemas["ScanError"];
 export type ScanWarning = Schemas["ScanWarning"];
+export type ScanAttackRule = Schemas["ScanAttackRuleDto"];
+export type ScanRuleState = Schemas["ScanRuleState"];
 export type ScanSummary = Schemas["ScanSummaryDto"];
 export type ScanItem = Schemas["ScanListItemDto"];
 /** With the names of what it belongs to: across the projects. */

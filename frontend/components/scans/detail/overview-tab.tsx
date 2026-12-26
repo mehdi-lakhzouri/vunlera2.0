@@ -208,6 +208,14 @@ export function OverviewTab({
                   ? null
                   : formatDuration(scan.durationSeconds)}
               </DetailField>
+              {summary?.retries ? (
+                <DetailField label="Unanswered questions">
+                  {summary.retries === 1 ? "1, asked again" : `${summary.retries}, asked again`}
+                  <span className="block text-xs font-normal text-muted-foreground">
+                    ZAP or the application was too busy to answer.
+                  </span>
+                </DetailField>
+              ) : null}
             </>
           ) : null}
         </DetailSection>
