@@ -162,10 +162,11 @@ async def test_a_spider_that_ignores_its_limit_is_stopped(run_scan, lab, monkeyp
 @pytest.fixture
 def slow(monkeypatch):
     """ZAP does not answer this call in time, so many times."""
-    monkeypatch.setattr(runner, "_CALL_SECONDS", 0.3)
+    # Long enough for the other calls, even on a busy machine.
+    monkeypatch.setattr(runner, "_CALL_SECONDS", 2)
 
     def configure(lab, call: str, times: int) -> None:
-        lab.delays[call] = 0.6
+        lab.delays[call] = 3
 
         def answered() -> None:
             if lab.called.count(call) >= times:
