@@ -2083,6 +2083,77 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/findings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Search the findings of every project that the user can open.
+         * @description Another project, target or scan gives an empty list. A finding is what a scanner observed: nobody confirmed it.
+         */
+        get: operations["FindingsController_list_v1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/findings/stats": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Count them, with the same access and the same filters. */
+        get: operations["FindingsController_stats_v1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/findings/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One finding, with the documentation of its rule. */
+        get: operations["FindingsController_get_v1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/findings/{id}/occurrences": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Every alert behind a finding, with its scan. Newest first. */
+        get: operations["FindingsController_occurrences_v1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/get-session": {
         parameters: {
             query?: never;
@@ -6296,6 +6367,166 @@ export interface components {
             remediation: string | null;
             referenceUrls: string[];
             documentationUrl: string | null;
+        };
+        /** @enum {string} */
+        FindingSource: "ZAP";
+        /**
+         * @description What a person decided. No scan changes it.
+         * @enum {string}
+         */
+        FindingReviewState: "UNREVIEWED";
+        /**
+         * @description RECURRING: seen by several scans.
+         * @enum {string}
+         */
+        FindingTracking: "NEW" | "RECURRING";
+        FindingListItemDto: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            projectId: string;
+            /** Format: uuid */
+            targetId: string;
+            source: components["schemas"]["FindingSource"];
+            pluginId: number;
+            /**
+             * @description Of the catalog of rules.
+             * @example 10038-1
+             */
+            alertRef: string;
+            title: string;
+            /** @description The highest that the scanner gave. */
+            severity: components["schemas"]["ZapRisk"];
+            /** @description Of the scanner. It is not a verdict. */
+            confidence: components["schemas"]["ScanAlertConfidence"];
+            /** @description Null: the scanner did not tell. */
+            cweId: number | null;
+            wascId: number | null;
+            /** @description A page without the values of its query, or the origin for a finding of the whole site. */
+            url: string;
+            /** @description A setting of the site, not of one page. */
+            siteWide: boolean;
+            /** @description Null: of the whole site, or unknown. */
+            method: string | null;
+            param: string | null;
+            /** Format: date-time */
+            firstSeenAt: string;
+            /**
+             * Format: date-time
+             * @description Not seen since does not mean fixed.
+             */
+            lastSeenAt: string;
+            /** @description What a person decided. No scan changes it. */
+            reviewState: components["schemas"]["FindingReviewState"];
+            /** @description RECURRING: seen by several scans. */
+            tracking: components["schemas"]["FindingTracking"];
+            /** @description Alerts of the scanner. */
+            occurrenceCount: number;
+            scanCount: number;
+            /** @description Different addresses. */
+            resourceCount: number;
+            projectName: string;
+            targetName: string;
+        };
+        FindingConfidenceCountsDto: {
+            falsePositive: number;
+            low: number;
+            medium: number;
+            high: number;
+            confirmed: number;
+        };
+        FindingStatsDto: {
+            total: number;
+            severities: components["schemas"]["ScanAlertCountsDto"];
+            confidences: components["schemas"]["FindingConfidenceCountsDto"];
+            /** @description Seen by one scan. */
+            new: number;
+            /** @description Seen by several scans. */
+            recurring: number;
+        };
+        FindingDto: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            projectId: string;
+            /** Format: uuid */
+            targetId: string;
+            source: components["schemas"]["FindingSource"];
+            pluginId: number;
+            /**
+             * @description Of the catalog of rules.
+             * @example 10038-1
+             */
+            alertRef: string;
+            title: string;
+            /** @description The highest that the scanner gave. */
+            severity: components["schemas"]["ZapRisk"];
+            /** @description Of the scanner. It is not a verdict. */
+            confidence: components["schemas"]["ScanAlertConfidence"];
+            /** @description Null: the scanner did not tell. */
+            cweId: number | null;
+            wascId: number | null;
+            /** @description A page without the values of its query, or the origin for a finding of the whole site. */
+            url: string;
+            /** @description A setting of the site, not of one page. */
+            siteWide: boolean;
+            /** @description Null: of the whole site, or unknown. */
+            method: string | null;
+            param: string | null;
+            /** Format: date-time */
+            firstSeenAt: string;
+            /**
+             * Format: date-time
+             * @description Not seen since does not mean fixed.
+             */
+            lastSeenAt: string;
+            /** @description What a person decided. No scan changes it. */
+            reviewState: components["schemas"]["FindingReviewState"];
+            /** @description RECURRING: seen by several scans. */
+            tracking: components["schemas"]["FindingTracking"];
+            /** @description Alerts of the scanner. */
+            occurrenceCount: number;
+            scanCount: number;
+            /** @description Different addresses. */
+            resourceCount: number;
+            projectName: string;
+            targetName: string;
+            /** @description Of the rule. Null: the catalog has no documentation. */
+            description: string | null;
+            remediation: string | null;
+            referenceUrls: string[];
+            documentationUrl: string | null;
+        };
+        FindingOccurrenceScanDto: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            type: components["schemas"]["ScanType"];
+            status: components["schemas"]["ScanStatus"];
+            /** @description It did not look at everything. */
+            partial: boolean;
+            /** @description From the report of another ZAP. */
+            imported: boolean;
+        };
+        FindingOccurrenceDto: {
+            /**
+             * Format: uuid
+             * @description The alert, among those of the scan.
+             */
+            alertId: string;
+            scan: components["schemas"]["FindingOccurrenceScanDto"];
+            /**
+             * Format: date-time
+             * @description The end of the scan, or the date of the imported report.
+             */
+            seenAt: string;
+            title: string;
+            severity: components["schemas"]["ZapRisk"];
+            confidence: components["schemas"]["ScanAlertConfidence"];
+            /** @description Its secrets are masked. */
+            url: string;
+            method: string;
+            param: string | null;
         };
     };
     responses: never;
@@ -15647,6 +15878,356 @@ export interface operations {
                 };
             };
             /** @description NOT_FOUND, TARGET_NOT_FOUND, PROJECT_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+            /** @description AI_SERVICE_UNAVAILABLE */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+        };
+    };
+    FindingsController_list_v1: {
+        parameters: {
+            query?: {
+                /** @description Of this project. */
+                projectId?: string;
+                /** @description Of this target. */
+                targetId?: string;
+                /** @description Seen by this scan. */
+                scanId?: string;
+                /** @description Part of the title, of the address or of the parameter. */
+                search?: string;
+                source?: components["schemas"]["FindingSource"];
+                /** @description Any of them. */
+                severity?: components["schemas"]["ZapRisk"][];
+                /** @description Any of them. */
+                confidence?: components["schemas"]["ScanAlertConfidence"][];
+                cweId?: number;
+                /** @description Included. */
+                firstSeenFrom?: string;
+                /** @description Included. */
+                firstSeenTo?: string;
+                /** @description Included. */
+                lastSeenFrom?: string;
+                /** @description Included. */
+                lastSeenTo?: string;
+                page?: number;
+                limit?: number;
+                sortBy?: "severity" | "title" | "firstSeenAt" | "lastSeenAt";
+                /** @description By severity, desc starts with the most serious. */
+                sortOrder?: "asc" | "desc";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["FindingListItemDto"][];
+                        meta: components["schemas"]["ResponseMeta"];
+                        /** @example null */
+                        error: Record<string, never> | null;
+                    };
+                };
+            };
+            /** @description VALIDATION_ERROR */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+            /** @description FORBIDDEN */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+            /** @description AI_SERVICE_UNAVAILABLE */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+        };
+    };
+    FindingsController_stats_v1: {
+        parameters: {
+            query?: {
+                /** @description Of this project. */
+                projectId?: string;
+                /** @description Of this target. */
+                targetId?: string;
+                /** @description Seen by this scan. */
+                scanId?: string;
+                /** @description Part of the title, of the address or of the parameter. */
+                search?: string;
+                source?: components["schemas"]["FindingSource"];
+                /** @description Any of them. */
+                severity?: components["schemas"]["ZapRisk"][];
+                /** @description Any of them. */
+                confidence?: components["schemas"]["ScanAlertConfidence"][];
+                cweId?: number;
+                /** @description Included. */
+                firstSeenFrom?: string;
+                /** @description Included. */
+                firstSeenTo?: string;
+                /** @description Included. */
+                lastSeenFrom?: string;
+                /** @description Included. */
+                lastSeenTo?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["FindingStatsDto"];
+                        meta: components["schemas"]["ResponseMeta"];
+                        /** @example null */
+                        error: Record<string, never> | null;
+                    };
+                };
+            };
+            /** @description VALIDATION_ERROR */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+            /** @description FORBIDDEN */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+            /** @description AI_SERVICE_UNAVAILABLE */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+        };
+    };
+    FindingsController_get_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["FindingDto"];
+                        meta: components["schemas"]["ResponseMeta"];
+                        /** @example null */
+                        error: Record<string, never> | null;
+                    };
+                };
+            };
+            /** @description VALIDATION_ERROR */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+            /** @description FORBIDDEN */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+            /** @description NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+            /** @description AI_SERVICE_UNAVAILABLE */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+        };
+    };
+    FindingsController_occurrences_v1: {
+        parameters: {
+            query?: {
+                page?: number;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["FindingOccurrenceDto"][];
+                        meta: components["schemas"]["ResponseMeta"];
+                        /** @example null */
+                        error: Record<string, never> | null;
+                    };
+                };
+            };
+            /** @description VALIDATION_ERROR */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+            /** @description FORBIDDEN */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+            /** @description NOT_FOUND */
             404: {
                 headers: {
                     [name: string]: unknown;
