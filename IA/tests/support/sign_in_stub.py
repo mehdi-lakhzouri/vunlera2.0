@@ -65,6 +65,8 @@ class SignInStub:
     proof_is_public: bool = False
     # It renews the session on every page, as many do.
     renews_sessions: bool = False
+    # It keeps the number of the session of the browser, whoever signs in.
+    keeps_sessions: bool = False
     login_page: str = _LOGIN
     # Where the browser also goes.
     also_visits: list[str] = field(default_factory=list[str])
@@ -216,13 +218,16 @@ class SignInStub:
         )
         self._send("POST", login, leftover)
         if valid:
-            session = uuid4().hex
+            kept = leftover if self.keeps_sessions else None
+            session = kept.removeprefix("sid=") if kept else uuid4().hex
             self.sessions.add(session)
             context["session"] = f"sid={session}"
             if browser:
                 self.cookie = context["session"]
         elif self.renews_sessions and leftover:
             context["session"] = leftover
+        # ZAP looks at the page to poll by itself, whatever it is.
+        self._send("GET", context["poll"], context["session"])
         return {"Result": "OK", "responseBody": json.dumps(context["password"])}
 
     def _json_users_pollAsUser(self, **_: str) -> Any:

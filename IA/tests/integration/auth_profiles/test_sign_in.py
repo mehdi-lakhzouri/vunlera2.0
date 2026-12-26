@@ -122,6 +122,33 @@ async def test_a_logout_address_closes_the_session(create, data, test_profile, l
     assert result(await test_profile(profile)) == ("SUCCEEDED", "FAILED", "LOGIN_FAILED")
 
 
+async def test_an_application_that_keeps_its_session_number(create, data, test_profile, lab):
+    """The cookies of the first test open the session of the second one."""
+    lab.keeps_sessions = True
+    profile = await create(verification=verification(logoutUrl=f"{APP}/logout"))
+    for _ in range(3):
+        test = await test_profile(profile)
+        assert result(test) == ("SUCCEEDED", "VERIFIED", None)
+        assert test["observations"]["sessionClosed"] is True
+    assert lab.sessions == set()
+    # They were closed first, so they do not make a wrong password look right.
+    lab.renews_sessions = True
+    await data("PUT", f"/{profile}/credentials", WRONG)
+    assert result(await test_profile(profile)) == ("SUCCEEDED", "FAILED", "LOGIN_FAILED")
+
+
+async def test_a_session_that_cannot_be_closed_proves_nothing(create, data, test_profile, lab):
+    lab.keeps_sessions = lab.renews_sessions = True
+    # This address signs nobody out.
+    profile = await create(verification=verification(logoutUrl=f"{APP}/bye"))
+    assert result(await test_profile(profile))[1] == "VERIFIED"
+    await data("PUT", f"/{profile}/credentials", WRONG)
+    expected = ("SUCCEEDED", "INCONCLUSIVE", "PREVIOUS_SESSION_ACTIVE")
+    assert result(await test_profile(profile)) == expected
+    # Not one more sign-in than needed: an application may lock the account.
+    assert lab.calls.count("users/authenticateAsUser") == 2
+
+
 async def test_leaving_the_scope_fails_the_test(create, test_profile, lab):
     lab.also_visits = ["http://elsewhere.test/pixel?token=abc"]
     test = await test_profile(await create())

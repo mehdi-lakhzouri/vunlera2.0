@@ -303,7 +303,7 @@ async def _attempt(resources: Resources, job: _Job, zap: ZapAuthentication) -> _
 
     await _enter(resources, job, AuthTestStep.VERIFYING)
     try:
-        return await _verify(job, zap, before)
+        return await _verify(resources, job, zap, before)
     finally:
         if script:
             with suppress(ZapError):
@@ -327,9 +327,15 @@ async def _generated_script(job: _Job, zap: ZapAuthentication) -> str | None:
     return name
 
 
-async def _verify(job: _Job, zap: ZapAuthentication, before: int) -> _Verdict:
-    proof = await signing.prove(zap, job.account, before)
+async def _verify(resources: Resources, job: _Job, zap: ZapAuthentication, before: int) -> _Verdict:
+    account = job.account
+    proof = await signing.prove(zap, account, before)
+    # Without a script, signing in again would ask the AI again.
+    replayable = account.method is not AuthMethod.AI_ASSISTED or job.script or account.script
+    if proof.leftover and replayable:
+        await _enter(resources, job, AuthTestStep.VERIFYING)
+        proof = await signing.settle(zap, account, proof)
     job.saw(authenticated=proof.page, out_of_scope_origins=list(proof.outside))
     if proof.signed_in and proof.problem is not Reason.OUT_OF_SCOPE:
-        job.saw(session_closed=await signing.sign_out(zap, job.account))
+        job.saw(session_closed=await signing.sign_out(zap, account))
     return _judge(proof.problem)
