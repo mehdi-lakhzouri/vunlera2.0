@@ -322,8 +322,9 @@ async def test_a_cleaning_that_fails_is_not_hidden(run_scan, lab, db):
     assert await borrowed(db)
 
 
-async def test_zap_that_fails_during_the_exploration(run_scan, lab):
-    lab.failures["spider/status"] = 1
+async def test_zap_that_fails_during_the_exploration(run_scan, lab, monkeypatch):
+    monkeypatch.setattr(stages, "PATIENCE_SECONDS", 0.1)
+    lab.failures["spider/status"] = 1_000
     scan = await run_scan()
     assert (scan["status"], scan["error"]) == ("FAILED", "ZAP_ERROR")
     assert untouched(lab)

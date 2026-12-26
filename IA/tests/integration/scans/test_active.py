@@ -222,6 +222,15 @@ async def test_a_cancelled_attack_stops_and_keeps_its_results(
     assert untouched(lab)
 
 
+async def test_a_question_that_zap_fails_to_answer_does_not_end_the_attack(run_scan, lab, policy):
+    # ZAP is still building the attack when it is asked about it.
+    lab.hooks["ascan/scan"] = lambda: lab.failures.update({"ascan/scans": 2})
+    scan = await run_scan(**attacking(await policy()))
+    assert (scan["status"], scan["error"]) == ("COMPLETED", None)
+    assert lab.failures["ascan/scans"] == 0
+    assert lab.called.count("ascan/scan") == 1
+
+
 async def test_an_attack_that_does_not_stop_is_never_a_success(
     zap, data, ready, queue, app, lab, policy, db, monkeypatch
 ):
