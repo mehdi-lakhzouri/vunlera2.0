@@ -1,6 +1,4 @@
-/** What the reports, and the figures of the dashboard, show. No API gives them yet. */
-
-export type FindingRisk = "INFO" | "LOW" | "MEDIUM" | "HIGH" | "CRITICAL";
+/** What the reports show. No API gives them yet. */
 
 export type ReportScope = "FINDING" | "SCAN" | "PROJECT";
 

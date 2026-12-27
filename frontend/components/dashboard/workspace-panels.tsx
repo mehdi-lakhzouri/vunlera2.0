@@ -3,18 +3,16 @@
 import Link from "next/link"
 import { Activity, AlertTriangle, Bell, FolderOpen } from "lucide-react"
 
+import { ProjectRisk } from "@/components/dashboard/finding-panels"
 import { EmptyRow, RowSkeletons } from "@/components/dashboard/parts"
-import type { FindingStats } from "@/components/dashboard/finding-stats"
 import { Panel } from "@/components/shared/panel"
 import { LoadError } from "@/components/shared/load-error"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
-import { Badge } from "@/components/ui/badge"
 import { Skeleton } from "@/components/ui/skeleton"
 import { describeStatus, ZapStatusBadge } from "@/components/zap/zap-meta"
 import { useNotifications } from "@/lib/api/notifications"
 import { useProjects } from "@/lib/api/projects"
 import { useZapStatus, useZapSummary } from "@/lib/api/zap"
-import type { FindingRisk } from "@/lib/scanning/types"
 import { cn, formatRelativeTime } from "@/lib/utils"
 
 /** The parts of the dashboard that the API already fills. */
@@ -27,17 +25,7 @@ export const useActiveProjects = () =>
     sortOrder: "desc",
   })
 
-const RISK_BADGES: Record<FindingRisk, string> = {
-  CRITICAL:
-    "border-red-300 bg-red-50 text-red-600 dark:border-red-500/35 dark:bg-red-500/10 dark:text-red-400",
-  HIGH: "border-orange-300 bg-orange-50 text-orange-600 dark:border-orange-500/35 dark:bg-orange-500/10 dark:text-orange-400",
-  MEDIUM:
-    "border-amber-300 bg-amber-50 text-amber-600 dark:border-amber-500/35 dark:bg-amber-500/10 dark:text-amber-400",
-  LOW: "border-blue-300 bg-blue-50 text-blue-600 dark:border-blue-500/35 dark:bg-blue-500/10 dark:text-blue-400",
-  INFO: "bg-muted text-muted-foreground",
-}
-
-export function ActiveProjects({ findings }: { findings: FindingStats | null }) {
+export function ActiveProjects() {
   const { data, error, refetch } = useActiveProjects()
   const projects = data?.data
   return (
@@ -57,43 +45,27 @@ export function ActiveProjects({ findings }: { findings: FindingStats | null }) 
         <EmptyRow icon={FolderOpen} text="No active project." compact />
       ) : (
         <ul className="space-y-3">
-          {projects.map(({ id, name, updatedAt }) => {
-            const risk = findings?.projectRisks[id]
-            return (
-              <li key={id} className="flex items-center gap-3">
-                <div className="min-w-0 flex-1">
-                  <Link
-                    href={`/projects/${id}`}
-                    className="block truncate text-sm font-medium hover:underline"
-                  >
-                    {name}
-                  </Link>
-                  <p className="text-xs text-muted-foreground">
-                    Updated {formatRelativeTime(updatedAt)}
-                  </p>
-                </div>
-                {/* Without findings, nobody can say that a project is clear. */}
-                {findings ? (
-                  <Badge
-                    variant="outline"
-                    className={cn(
-                      "text-[10px]",
-                      risk ? RISK_BADGES[risk] : "text-muted-foreground",
-                    )}
-                  >
-                    {risk ?? "CLEAR"}
-                  </Badge>
-                ) : null}
-              </li>
-            )
-          })}
+          {projects.map(({ id, name, updatedAt }) => (
+            <li key={id} className="flex items-center gap-3">
+              <div className="min-w-0 flex-1">
+                <Link
+                  href={`/projects/${id}`}
+                  className="block truncate text-sm font-medium hover:underline"
+                >
+                  {name}
+                </Link>
+                <p className="text-xs text-muted-foreground">
+                  Updated {formatRelativeTime(updatedAt)}
+                </p>
+              </div>
+              <ProjectRisk projectId={id} />
+            </li>
+          ))}
         </ul>
       )}
     </Panel>
   )
 }
-
-
 
 export function RecentActivity() {
   const { data, error, refetch } = useNotifications({ limit: 5 })

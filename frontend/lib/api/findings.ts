@@ -1,7 +1,7 @@
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { keepPreviousData, queryOptions, useQueries, useQuery } from "@tanstack/react-query";
 
 import { call, callData, http } from "./http";
-import type { QueryOf } from "./models";
+import type { FindingStats, QueryOf } from "./models";
 import { keys } from "./query";
 
 export type FindingQuery = QueryOf<"FindingsController_list_v1">;
@@ -19,15 +19,49 @@ export const useFindings = (query: FindingQuery) =>
     placeholderData: keepPreviousData,
   });
 
-export const useFindingStats = (query: FindingFilters) =>
-  useQuery({
+const statsQuery = (query: FindingFilters) =>
+  queryOptions({
     queryKey: [...keys.findings, "stats", query],
     queryFn: ({ signal }) =>
       callData(() =>
         http.GET("/api/v1/findings/stats", { params: { query }, signal }),
       ),
-    placeholderData: keepPreviousData,
   });
+
+export const useFindingStats = (query: FindingFilters) =>
+  useQuery({ ...statsQuery(query), placeholderData: keepPreviousData });
+
+export type MonthOfFindings = FindingStats & { start: Date };
+
+/** What was seen for the first time in each of the last months, this one included. */
+export function useFindingTrend(count: number) {
+  const now = new Date();
+  const startOf = (ago: number) =>
+    new Date(now.getFullYear(), now.getMonth() - ago);
+  const starts = Array.from({ length: count }, (_, index) =>
+    startOf(count - 1 - index),
+  );
+  const queries = useQueries({
+    queries: starts.map((start, index) =>
+      statsQuery({
+        firstSeenFrom: start.toISOString(),
+        // Both ends are included.
+        firstSeenTo: new Date(
+          startOf(count - 2 - index).getTime() - 1,
+        ).toISOString(),
+      }),
+    ),
+  });
+  const months = queries.flatMap(({ data }, index) =>
+    data ? [{ ...data, start: starts[index] }] : [],
+  );
+  return {
+    /** Undefined until all of them are there: a part would look like a drop. */
+    months: months.length === count ? months : undefined,
+    error: queries.find(({ error, data }) => error && !data)?.error,
+    refetch: () => queries.forEach(({ refetch }) => void refetch()),
+  };
+}
 
 const at = (id: string) => ({ path: { id } });
 

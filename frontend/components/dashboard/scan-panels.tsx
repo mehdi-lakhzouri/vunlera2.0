@@ -7,16 +7,13 @@ import {
   EmptyRow,
   Outcome,
   RowSkeletons,
-  StatPill,
 } from "@/components/dashboard/parts"
-import type { FindingStats } from "@/components/dashboard/finding-stats"
 import { ResultsCell, RunCell, StatusCell } from "@/components/scans/list/scan-cells"
 import { statusesOf } from "@/components/scans/list/scan-groups"
 import { scanHref, TYPES } from "@/components/scans/scan-meta"
 import { NOT_KNOWN } from "@/components/shared/kpi"
 import { LoadError } from "@/components/shared/load-error"
 import { Panel } from "@/components/shared/panel"
-import { Progress } from "@/components/ui/progress"
 import { useScanCount, useScans } from "@/lib/api/scans"
 
 /** The latest that ran, and how many ended in each way. */
@@ -113,44 +110,13 @@ export function RecentScans() {
   )
 }
 
-/* What only the findings will fill. */
-
-interface Props {
-  findings: FindingStats | null
-}
-
-export function TargetCoverage({ findings }: Props) {
-  const coverage = findings?.coverage
-  return (
-    <Panel
-      title="Target Coverage"
-      icon={Gauge}
-      description="Targets with a completed scan in the last 30 days"
-    >
-      <div className="space-y-4">
-        <div className="flex items-end justify-between gap-3">
-          <div>
-            <p className="text-3xl font-semibold tabular-nums">
-              {coverage ? `${coverage.percentage}%` : NOT_KNOWN}
-            </p>
-            <p className="text-xs text-muted-foreground">
-              {coverage
-                ? `${coverage.scannedTargets30d} of ${coverage.activeTargets} active targets`
-                : "Vunlera does not measure it yet"}
-            </p>
-          </div>
-          <Target aria-hidden className="size-8 text-muted-foreground/50" />
-        </div>
-        <Progress
-          value={coverage?.percentage ?? 0}
-          aria-label="Target coverage"
-          className="h-2"
-        />
-        <div className="grid grid-cols-2 gap-2 text-xs">
-          <StatPill label="All targets" value={coverage?.totalTargets} />
-          <StatPill label="Healthy" value={coverage?.healthyTargets} />
-        </div>
-      </div>
-    </Panel>
-  )
-}
+/** No API counts the targets that were scanned lately: it says so, not zero. */
+export const TargetCoverage = () => (
+  <Panel
+    title="Target Coverage"
+    icon={Gauge}
+    description="Targets with a completed scan in the last 30 days"
+  >
+    <EmptyRow icon={Target} text="Vunlera does not measure it yet." />
+  </Panel>
+)
