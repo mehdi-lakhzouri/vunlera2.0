@@ -142,6 +142,52 @@ async def test_an_incomplete_answer_is_an_error(stub, service, fast, finish, cod
     assert len(stub.requests) == 1
 
 
+LOCAL = {"structuredOutputs": True, "reasoning": True}
+
+
+@pytest.mark.parametrize(
+    ("mode", "effort"), [("DEFAULT", None), ("ENABLED", "medium"), ("DISABLED", "none")]
+)
+async def test_the_thinking_mode_reaches_the_provider(
+    stub, service, fast, models, add_model, mode, effort
+):
+    local = await add_model(models["main"], "qwen3.5:4b", capabilities=LOCAL)
+    await fast(primaryModelId=local["id"], fallbackModelId=None, thinkingMode=mode)
+    await service.complete(FAST, HELLO, ORIGIN)
+    assert stub.requests[0].get("reasoning_effort") == effort
+
+
+async def test_a_model_that_thinks_anyway_is_an_error(
+    db, stub, service, fast, models, add_model, caplog
+):
+    caplog.set_level("DEBUG")
+    local = await add_model(models["main"], "qwen3.5:4b", capabilities=LOCAL)
+    await fast(primaryModelId=local["id"], fallbackModelId=None, thinkingMode="DISABLED")
+    stub.script({"reasoning": "a private thought"})
+    assert await failure(service.complete(FAST, HELLO, ORIGIN)) == "THINKING_NOT_DISABLED"
+    # Asked once, and paid.
+    (row,) = await rows(db)
+    assert (row["status"], row["total_tokens"]) == ("FAILED", 1500)
+    assert float(row["estimated_cost_usd"]) == 0.002
+
+    # Left to the provider, the same answer is fine. The thought is nowhere.
+    await fast(primaryModelId=local["id"], fallbackModelId=None)
+    result = await service.complete(FAST, HELLO, ORIGIN)
+    assert result.output == "OK"
+    assert "private thought" not in f"{result} {[dict(r) for r in await rows(db)]} {caplog.text}"
+
+
+async def test_a_model_changed_after_its_profile_is_refused(
+    call, stub, service, fast, models, add_model
+):
+    local = await add_model(models["main"], "qwen3.5:4b", capabilities=LOCAL)
+    await fast(primaryModelId=local["id"], fallbackModelId=None, thinkingMode="DISABLED")
+    change = {"capabilities": {"structuredOutputs": True}}
+    await created(call("PATCH", f"models/{local['id']}", change))
+    code = await failure(service.complete(FAST, HELLO, ORIGIN))
+    assert (code, stub.requests) == ("NOT_CONFIGURED", [])
+
+
 async def test_the_policy_can_forbid_the_fallback(call, stub, service, fast):
     await created(call("PATCH", "policy", {"fallbackEnabled": False}))
     stub.script({"status": 401})

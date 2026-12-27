@@ -16,10 +16,11 @@ from pydantic import BaseModel, ValidationError
 from sqlalchemy import select
 from sqlalchemy.orm import joinedload
 
-from app.ai.enums import ModelType, ProfileName, UsageStatus
+from app.ai.enums import ModelType, ProfileName, ThinkingMode, UsageStatus
 from app.ai.errors import FALLBACK, RETRYABLE, LlmError, LlmErrorCode
 from app.ai.guardrails.limits import read_policy, reserve, settle
 from app.ai.providers import client
+from app.ai.providers.thinking import thinking_problem
 from app.ai.schemas.llm import (
     Capabilities,
     LlmResult,
@@ -213,6 +214,7 @@ class LlmService:
             timeout_seconds=profile.timeout_seconds if profile else TEST_TIMEOUT_SECONDS,
             max_output_tokens=limit,
             temperature=None if temperature is None else float(temperature),
+            thinking_mode=profile.thinking_mode if profile else ThinkingMode.DEFAULT,
         )
 
     async def _run[R, T](
@@ -227,6 +229,7 @@ class LlmService:
                 attempt = _attempt_fields(origin, number, fallback, plan.profile.id)
                 try:
                     target = self._target(model, plan.profile, plan.run)
+                    await _check_thinking(model, target)
                     output, usage, cost = await self._attempt(
                         target, model, exchange, attempt, plan.run
                     )
@@ -279,6 +282,16 @@ class LlmService:
         try:
             reply = await exchange.send(target)
             usage = reply.usage
+            if reply.thought and target.thinking_mode is ThinkingMode.DISABLED:
+                raise LlmError(
+                    LlmErrorCode.THINKING_NOT_DISABLED,
+                    "The model thought although its profile turns thinking off.",
+                )
+            if not reply.thought and target.thinking_mode is ThinkingMode.ENABLED:
+                # Not a failure: a model may find that a question needs no thinking.
+                logger.warning(
+                    "The model did not report any thinking", event_type="llm.no_thinking"
+                )
             output = exchange.read(reply)
             failure = None
         except LlmError as error:
@@ -312,6 +325,18 @@ class LlmService:
                 estimated_cost_usd=cost,
                 latency_ms=latency_ms,
             )
+
+
+async def _check_thinking(model: AiModel, target: ModelTarget) -> None:
+    """Again at each call: the model may have changed since the profile was saved."""
+    problem = await thinking_problem(
+        model,
+        target.thinking_mode,
+        max_output_tokens=target.max_output_tokens,
+        temperature=target.temperature,
+    )
+    if problem:
+        raise LlmError(LlmErrorCode.NOT_CONFIGURED, f"{model.display_name}: {problem}.")
 
 
 def _is_approved(model: AiModel, *, structured: bool) -> bool:

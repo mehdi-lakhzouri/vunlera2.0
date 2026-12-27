@@ -38,6 +38,14 @@ class ProfileName(StrEnum):
         return ModelType.EMBEDDING if self is ProfileName.EMBEDDING else ModelType.CHAT
 
 
+class ThinkingMode(StrEnum):
+    """DEFAULT sends nothing: the provider decides, as before the setting existed."""
+
+    DEFAULT = "DEFAULT"
+    ENABLED = "ENABLED"
+    DISABLED = "DISABLED"
+
+
 class UsageStatus(StrEnum):
     """PENDING: the attempt is running, or its process died."""
 

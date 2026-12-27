@@ -7,7 +7,7 @@ from uuid import UUID
 
 from pydantic import Field, SecretStr
 
-from app.ai.enums import ProviderType
+from app.ai.enums import ProviderType, ThinkingMode
 from app.core.responses import ApiModel
 
 
@@ -34,6 +34,7 @@ class ModelTarget:
     timeout_seconds: float
     max_output_tokens: int | None = None
     temperature: float | None = None
+    thinking_mode: ThinkingMode = ThinkingMode.DEFAULT
 
 
 @dataclass(frozen=True, slots=True)
@@ -54,11 +55,13 @@ class RunLimits:
 
 @dataclass(frozen=True, slots=True)
 class ProviderReply[T]:
-    """`usage` is None when the provider does not report it."""
+    """`usage` is None when the provider does not report it. `thought` tells that the model
+    thought before it answered; what it thought is never kept."""
 
     output: T
     usage: TokenUsage | None
     truncated: bool = False
+    thought: bool = False
 
 
 @dataclass(frozen=True, slots=True)

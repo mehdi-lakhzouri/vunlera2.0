@@ -8,8 +8,9 @@ from fastapi import APIRouter
 from pydantic import Field
 from sqlalchemy import select
 
-from app.ai.enums import ModelType, ProfileName
+from app.ai.enums import ModelType, ProfileName, ThinkingMode
 from app.ai.providers import client
+from app.ai.providers.thinking import thinking_problem
 from app.ai.tables import AiModel, AiModelProfile
 from app.core.database import SessionDep, save
 from app.core.exceptions import conflict, invalid
@@ -29,6 +30,7 @@ class ProfileOut(Record):
     fallback_model_id: UUID | None
     temperature: float | None
     max_output_tokens: int | None
+    thinking_mode: ThinkingMode
     timeout_seconds: int
     max_retries: int
     enabled: bool
@@ -43,6 +45,11 @@ class ProfileSettings(ApiModel):
     fallback_model_id: UUID | None = None
     temperature: Annotated[float, Field(ge=0, le=2)] | None = None
     max_output_tokens: Annotated[int, Field(ge=1)] | None = None
+    thinking_mode: ThinkingMode = Field(
+        default=ThinkingMode.DEFAULT,
+        description="DEFAULT leaves it to the provider. ENABLED asks for a medium effort."
+        " Refused when a model of the profile cannot follow it.",
+    )
     timeout_seconds: int = Field(default=60, ge=1, le=300)
     max_retries: int = Field(default=2, ge=0, le=5)
     enabled: bool = True
@@ -59,8 +66,18 @@ async def _check_model(
         raise invalid(field, f"the {name} profile needs a model of type {name.model_type}")
     if settings.max_output_tokens and settings.max_output_tokens > (model.max_output_tokens or 0):
         raise invalid("maxOutputTokens", f"{model.display_name} allows {model.max_output_tokens}")
+    if problem := await thinking_problem(
+        model,
+        settings.thinking_mode,
+        max_output_tokens=settings.max_output_tokens,
+        temperature=settings.temperature,
+    ):
+        raise invalid("thinkingMode", f"{model.display_name}: {problem}")
     if settings.temperature is not None and not await client.supports_temperature(
-        model.provider.provider_type, model.model_identifier, settings.temperature
+        model.provider.provider_type,
+        model.model_identifier,
+        settings.temperature,
+        settings.thinking_mode,
     ):
         raise invalid("temperature", f"{model.display_name} does not accept this value")
 
@@ -74,6 +91,11 @@ async def _check_settings(
         settings.max_output_tokens is not None or settings.temperature is not None
     ):
         raise invalid("maxOutputTokens", "and temperature do not apply to embeddings")
+    if (
+        name.model_type is ModelType.EMBEDDING
+        and settings.thinking_mode is not ThinkingMode.DEFAULT
+    ):
+        raise invalid("thinkingMode", "does not apply to embeddings")
     if settings.fallback_model_id == settings.primary_model_id:
         raise invalid("fallbackModelId", "must be another model")
     primary = await find_model(session, settings.primary_model_id)

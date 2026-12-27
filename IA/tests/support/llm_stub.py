@@ -66,6 +66,8 @@ def _body(path: str, reply: dict[str, Any], request: dict[str, Any]) -> dict[str
             },
         }
     message = {"role": "assistant", "content": reply.get("content", "OK")}
+    if "reasoning" in reply:  # The field of Ollama.
+        message["reasoning"] = reply["reasoning"]
     choice = {"index": 0, "message": message, "finish_reason": reply.get("finish", "stop")}
     return {
         "id": "stub",
