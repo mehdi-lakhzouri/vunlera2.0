@@ -7,6 +7,7 @@ from pydantic import AwareDatetime, Field
 from app.core.responses import ApiModel, Record
 from app.integrations.zap.enums import ZapRisk
 from app.modules.findings.enums import (
+    EvidenceAvailability,
     EvidenceCompleteness,
     ExchangeKind,
     FindingReviewState,
@@ -35,6 +36,10 @@ class FindingFilters(ApiModel):
         default_factory=list[ScanAlertConfidence], description="One of them. Empty: any."
     )
     cwe_id: int | None = Field(default=None, ge=1, le=2_147_483_647)
+    tracking: FindingTracking | None = None
+    evidence: EvidenceAvailability | None = Field(
+        default=None, description="The best of its alerts, whatever the scan."
+    )
     first_seen_from: AwareDatetime | None = None
     first_seen_to: AwareDatetime | None = None
     last_seen_from: AwareDatetime | None = None

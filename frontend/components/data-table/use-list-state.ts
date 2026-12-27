@@ -18,13 +18,16 @@ export function useListState<F extends Filters, Field extends string = string>({
   sort: initialSort,
   limit: initialLimit = 10,
   search: initialSearch = "",
+  page: initialPage = 1,
 }: {
   filters: F;
   sort?: Sort<Field>;
   limit?: number;
   search?: string;
+  /** Where the list was left. */
+  page?: number;
 }) {
-  const [page, setPage] = React.useState(1);
+  const [page, setPage] = React.useState(initialPage);
   const [limit, setLimit] = React.useState(initialLimit);
   const [search, setSearch] = React.useState(initialSearch);
   const [filters, setFilters] = React.useState(initialFilters);

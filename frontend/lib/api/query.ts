@@ -30,6 +30,7 @@ export const keys = {
   ai: ["ai"],
   zap: ["zap"],
   scans: ["scans"],
+  findings: ["findings"],
 } as const satisfies Record<string, QueryKey>;
 
 /** What depends on ZAP and its catalogs: which scans can run, and why not. */

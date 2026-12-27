@@ -128,6 +128,17 @@ export type ScanAttackInput = Schemas["ScanAttackInput"];
 export type ScanBodyFormat = Schemas["ScanBodyFormat"];
 export type ScanParameterLocation = Schemas["ScanParameterLocation"];
 
+export type FindingItem = Schemas["FindingListItemDto"];
+/** With the documentation of its rule. */
+export type Finding = Schemas["FindingDto"];
+export type FindingStats = Schemas["FindingStatsDto"];
+export type FindingTracking = Schemas["FindingTracking"];
+export type FindingReviewState = Schemas["FindingReviewState"];
+export type FindingOccurrence = Schemas["FindingOccurrenceDto"];
+export type FindingEvidence = Schemas["FindingEvidenceDto"];
+export type FindingExchange = Schemas["FindingExchangeDto"];
+export type EvidenceAvailability = Schemas["EvidenceAvailability"];
+
 /** Query string of an operation, by its Swagger id. */
 export type QueryOf<Id extends keyof operations> = NonNullable<
   operations[Id]["parameters"]["query"]

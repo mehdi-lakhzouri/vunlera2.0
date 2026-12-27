@@ -18,7 +18,7 @@ from time import monotonic
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy import exists, func, insert, or_, select
+from sqlalchemy import func, insert, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.exceptions import not_found
@@ -30,7 +30,7 @@ from app.integrations.zap.instance import ZapLostError
 from app.integrations.zap.passive import RaisedAlert
 from app.modules.findings.enums import EvidenceCompleteness, ExchangeKind
 from app.modules.findings.fingerprint import identify
-from app.modules.findings.queries import occurrence_of
+from app.modules.findings.queries import HAS_EXCHANGE, SAYS_SOMETHING, occurrence_of
 from app.modules.findings.schemas import EvidenceOut, EvidencePageOut, ExchangeOut
 from app.modules.findings.tables import Finding, FindingEvidence, FindingOccurrence
 from app.modules.scans.collection import Found
@@ -218,6 +218,7 @@ async def search(
     page: int,
     limit: int,
     scan_id: UUID | None = None,
+    alert_id: UUID | None = None,
 ) -> EvidencePageOut:
     """The alerts that prove something: those with their exchange first, then the newest."""
     found = await session.scalar(
@@ -225,20 +226,22 @@ async def search(
     )
     if found is None:
         raise not_found("Finding")
-    complete = exists().where(FindingEvidence.scan_alert_id == ScanAlert.id)
-    told = or_(*(c.is_not(None) for c in (ScanAlert.evidence, ScanAlert.attack, ScanAlert.details)))
     alerts = (
         select(ScanAlert, Scan)
         .join(FindingOccurrence, FindingOccurrence.scan_alert_id == ScanAlert.id)
         .join(Scan, Scan.id == ScanAlert.scan_id)
-        .where(FindingOccurrence.finding_id == finding_id, or_(complete, told))
+        .where(FindingOccurrence.finding_id == finding_id, or_(HAS_EXCHANGE, SAYS_SOMETHING))
     )
     if scan_id is not None:
         alerts = alerts.where(Scan.id == scan_id)
+    if alert_id is not None:
+        alerts = alerts.where(ScanAlert.id == alert_id)
     total = await session.scalar(select(func.count()).select_from(alerts.subquery("alerts")))
     rows = list(
         await session.execute(
-            alerts.order_by(complete.desc(), Scan.finished_at.desc(), ScanAlert.url, ScanAlert.id)
+            alerts.order_by(
+                HAS_EXCHANGE.desc(), Scan.finished_at.desc(), ScanAlert.url, ScanAlert.id
+            )
             .offset((page - 1) * limit)
             .limit(limit)
         )

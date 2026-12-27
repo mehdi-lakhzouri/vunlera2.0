@@ -34,3 +34,12 @@ class EvidenceCompleteness(StrEnum):
     COMPLETE = "COMPLETE"
     # Only what the scanner wrote in the alert.
     PARTIAL = "PARTIAL"
+
+
+class EvidenceAvailability(StrEnum):
+    """Of a finding: the best that one of its alerts has."""
+
+    COMPLETE = "COMPLETE"
+    PARTIAL = "PARTIAL"
+    # The scanner left nothing. It does not make the finding a false positive.
+    NONE = "NONE"

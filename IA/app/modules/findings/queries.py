@@ -4,12 +4,12 @@ from collections import Counter
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy import ColumnElement, Row, Subquery, func, or_, select
+from sqlalchemy import ColumnElement, Row, Subquery, exists, func, not_, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.exceptions import not_found
 from app.integrations.zap.tables import ZapRule
-from app.modules.findings.enums import FindingTracking
+from app.modules.findings.enums import EvidenceAvailability, FindingTracking
 from app.modules.findings.schemas import (
     FindingConfidenceCounts,
     FindingDetailOut,
@@ -22,7 +22,7 @@ from app.modules.findings.schemas import (
     OccurrencePageOut,
     OccurrenceScanOut,
 )
-from app.modules.findings.tables import Finding, FindingOccurrence
+from app.modules.findings.tables import Finding, FindingEvidence, FindingOccurrence
 from app.modules.scans.schemas import ScanAlertCounts
 from app.modules.scans.tables import Scan, ScanAlert
 
@@ -33,16 +33,47 @@ _SORTS: dict[str, Any] = {
     "lastSeenAt": Finding.last_seen_at,
 }
 
+# Of an alert: its exchange is kept, or at least the scanner wrote something in it.
+HAS_EXCHANGE = exists().where(FindingEvidence.scan_alert_id == ScanAlert.id)
+SAYS_SOMETHING = or_(
+    *(column.is_not(None) for column in (ScanAlert.evidence, ScanAlert.attack, ScanAlert.details))
+)
+
+
+def _with_alert(condition: ColumnElement[bool]) -> ColumnElement[bool]:
+    """The findings that have such an alert."""
+    return Finding.id.in_(
+        select(FindingOccurrence.finding_id)
+        .join(ScanAlert, ScanAlert.id == FindingOccurrence.scan_alert_id)
+        .where(condition)
+    )
+
+
+def _available(evidence: EvidenceAvailability) -> ColumnElement[bool]:
+    complete, partial = _with_alert(HAS_EXCHANGE), _with_alert(SAYS_SOMETHING)
+    match evidence:
+        case EvidenceAvailability.COMPLETE:
+            return complete
+        case EvidenceAvailability.PARTIAL:
+            return not_(complete) & partial
+        case EvidenceAvailability.NONE:
+            return not_(complete) & not_(partial)
+
+
+def _tracked(tracking: FindingTracking) -> ColumnElement[bool]:
+    recurring = Finding.id.in_(
+        select(FindingOccurrence.finding_id)
+        .join(ScanAlert, ScanAlert.id == FindingOccurrence.scan_alert_id)
+        .group_by(FindingOccurrence.finding_id)
+        .having(func.count(ScanAlert.scan_id.distinct()) > 1)
+    )
+    return recurring if tracking is FindingTracking.RECURRING else not_(recurring)
+
 
 def _matching(filters: FindingFilters) -> list[ColumnElement[bool]]:
     where: list[ColumnElement[bool]] = [Finding.target_id.in_(filters.target_ids)]
     if filters.scan_id is not None:
-        seen = (
-            select(FindingOccurrence.finding_id)
-            .join(ScanAlert, ScanAlert.id == FindingOccurrence.scan_alert_id)
-            .where(ScanAlert.scan_id == filters.scan_id)
-        )
-        where.append(Finding.id.in_(seen))
+        where.append(_with_alert(ScanAlert.scan_id == filters.scan_id))
     if filters.search and (words := filters.search.strip()):
         columns = (Finding.title, Finding.url, Finding.param)
         where.append(or_(*(column.icontains(words, autoescape=True) for column in columns)))
@@ -54,6 +85,10 @@ def _matching(filters: FindingFilters) -> list[ColumnElement[bool]]:
         where.append(Finding.confidence.in_(filters.confidences))
     if filters.cwe_id is not None:
         where.append(Finding.cwe_id == filters.cwe_id)
+    if filters.tracking is not None:
+        where.append(_tracked(filters.tracking))
+    if filters.evidence is not None:
+        where.append(_available(filters.evidence))
     if filters.first_seen_from is not None:
         where.append(Finding.first_seen_at >= filters.first_seen_from)
     if filters.first_seen_to is not None:

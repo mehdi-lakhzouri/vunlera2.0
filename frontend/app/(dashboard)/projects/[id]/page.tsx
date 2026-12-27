@@ -7,6 +7,7 @@ import {
   Activity,
   Archive,
   ArrowLeft,
+  Bug,
   CalendarClock,
   Clock,
   Crosshair,
@@ -19,6 +20,7 @@ import {
 } from "lucide-react"
 
 import { AuditLogTable } from "@/components/audit/audit-log-table"
+import { findingsHref } from "@/components/findings/finding-meta"
 import { placeIn, Tags } from "@/components/projects/project-cards"
 import { ProjectMembers } from "@/components/projects/project-members"
 import { useProjectActions } from "@/components/projects/use-project-actions"
@@ -153,14 +155,21 @@ function Workspace({ project }: { project: Project }) {
             <ArrowLeft data-icon="inline-start" /> Projects
           </Link>
         </Button>
-        <ActionsMenu
-          label={`Actions for ${project.name}`}
-          actions={actionsFor(project)}
-        >
-          <Button variant="outline" size="sm">
-            <MoreHorizontal data-icon="inline-start" /> Manage
+        <div className="flex flex-wrap justify-end gap-2">
+          <Button variant="outline" size="sm" asChild>
+            <Link href={findingsHref({ project: project.id })}>
+              <Bug data-icon="inline-start" /> Findings
+            </Link>
           </Button>
-        </ActionsMenu>
+          <ActionsMenu
+            label={`Actions for ${project.name}`}
+            actions={actionsFor(project)}
+          >
+            <Button variant="outline" size="sm">
+              <MoreHorizontal data-icon="inline-start" /> Manage
+            </Button>
+          </ActionsMenu>
+        </div>
       </div>
       <Card>
         <CardHeader>

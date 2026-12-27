@@ -3,6 +3,7 @@
 import Link from "next/link"
 import { ArrowUpRight, FileText, ShieldAlert, Wrench } from "lucide-react"
 
+import { ScannerNotes } from "@/components/scans/detail/scanner-notes"
 import { ConfidenceBadge, ZapRiskBadge } from "@/components/shared/badges"
 import {
   DetailField,
@@ -115,26 +116,7 @@ function Found({ alert }: { alert: ScanAlert }) {
         <DetailField label="Address" wide mono>
           {alert.method} {alert.url}
         </DetailField>
-        {alert.param ? (
-          <DetailField label="Parameter" wide mono>
-            {alert.param}
-          </DetailField>
-        ) : null}
-        {alert.attack ? (
-          <DetailField label="What ZAP sent" wide mono>
-            {alert.attack}
-          </DetailField>
-        ) : null}
-        {alert.evidence ? (
-          <DetailField label="Evidence, an extract without its secrets" wide mono>
-            {alert.evidence}
-          </DetailField>
-        ) : null}
-        {alert.details ? (
-          <DetailField label="More from ZAP" wide>
-            <span className="font-normal whitespace-pre-line">{alert.details}</span>
-          </DetailField>
-        ) : null}
+        <ScannerNotes alert={alert} />
       </DetailSection>
       <Panel title="What it means" description="The weakness, as ZAP describes it.">
         <Prose none="ZAP publishes no description of this alert.">

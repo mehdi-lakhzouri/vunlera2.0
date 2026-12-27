@@ -432,6 +432,53 @@ async def test_the_evidence_of_one_scan(data, proofs):
     assert await proofs(scanId=str(uuid4())) == {"items": [], "total": 0}
 
 
+async def test_the_evidence_of_one_occurrence(data, findings, proofs):
+    await data("POST", "/import", body(reported(PASSIVE_RULE, with_messages(), instance())))
+    [finding] = (await findings())["items"]
+    seen = (await findings(f"/{finding['id']}/occurrences"))["items"]
+    [shown] = (await proofs())["items"]
+    # The other one has nothing to show, which is not a mistake.
+    counts = {o["alertId"]: (await proofs(alertId=o["alertId"]))["total"] for o in seen}
+    assert len(counts) == 2
+    assert counts.pop(shown["alertId"]) == 1
+    assert list(counts.values()) == [0]
+
+
+async def test_the_findings_by_their_evidence(client, data, findings, place):
+    listed = {
+        # The best of the alerts counts.
+        "/complete": [with_messages(f"{APP}/complete"), instance(f"{APP}/complete")],
+        "/partial": [instance(f"{APP}/partial", evidence="x")],
+        "/none": [instance(f"{APP}/none")],
+    }
+    everything = [alert for alerts in listed.values() for alert in alerts]
+    await data("POST", "/import", body(reported(ACTIVE_RULE, *everything)))
+    assert (await findings())["total"] == 3
+    for path in listed:
+        wanted = path[1:].upper()
+        found = await findings(evidence=wanted)
+        assert [item["url"] for item in found["items"]] == [APP + path]
+        assert found["total"] == 1
+        stats = await client.post(
+            "/api/v1/findings/stats",
+            json={"targetIds": [place["targetId"]], "evidence": wanted},
+            headers=bearer(service_token(projectId=place["projectId"])),
+        )
+        assert stats.json()["data"]["total"] == 1
+    await findings(evidence="FALSE_POSITIVE", status=400)
+
+
+async def test_the_new_findings_and_those_seen_again(data, findings):
+    again, once = instance(f"{APP}/again"), instance(f"{APP}/once")
+    # Twice in one scan is not seen again.
+    await data("POST", "/import", body(reported(ACTIVE_RULE, again, once, once)))
+    await data("POST", "/import", body(reported(ACTIVE_RULE, again)))
+    for tracking, path in (("NEW", "/once"), ("RECURRING", "/again")):
+        [found] = (await findings(tracking=tracking))["items"]
+        assert (found["url"], found["tracking"]) == (APP + path, tracking)
+    await findings(tracking="FIXED", status=400)
+
+
 async def test_the_other_routes_did_not_change(data, findings):
     scan = await data("POST", "/import", body(reported(PASSIVE_RULE, with_messages())))
     [raw] = (await data("GET", f"/{scan['id']}/alerts"))["items"]

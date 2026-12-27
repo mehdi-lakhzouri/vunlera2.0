@@ -22,3 +22,10 @@ export const EvidenceCompleteness = {
   PARTIAL: 'PARTIAL',
 } as const;
 export type EvidenceCompleteness = keyof typeof EvidenceCompleteness;
+
+/** Of a finding: the best that one of its alerts has. */
+export const EvidenceAvailability = {
+  ...EvidenceCompleteness,
+  NONE: 'NONE',
+} as const;
+export type EvidenceAvailability = keyof typeof EvidenceAvailability;

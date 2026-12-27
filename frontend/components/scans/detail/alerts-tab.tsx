@@ -6,7 +6,7 @@ import { Info, ShieldCheck } from "lucide-react"
 import { DataTable, type Column } from "@/components/data-table/data-table"
 import { FilterSelect } from "@/components/data-table/filter-select"
 import { useListState } from "@/components/data-table/use-list-state"
-import { RISKS } from "@/components/scans/list/scan-cells"
+import { CONFIDENCES, SEVERITIES } from "@/components/findings/finding-meta"
 import { AlertSheet } from "@/components/scans/detail/alert-sheet"
 import { Frame, NoResults } from "@/components/scans/detail/no-results"
 import { ConfidenceBadge, ZapRiskBadge } from "@/components/shared/badges"
@@ -25,15 +25,6 @@ type Filters = {
   risk: ZapRisk | undefined
   confidence: ScanAlertConfidence | undefined
 }
-
-const RISK_VALUES = RISKS.map(([risk]) => risk)
-const CONFIDENCES: ScanAlertConfidence[] = [
-  "CONFIRMED",
-  "HIGH",
-  "MEDIUM",
-  "LOW",
-  "FALSE_POSITIVE",
-]
 
 /** The alerts as ZAP gave them. Vunlera says nothing yet about their truth. */
 export function AlertsTab({ scan, page }: { scan: Scan; page: NavItem }) {
@@ -63,7 +54,7 @@ function Alerts({ scan, page }: { scan: Scan; page: NavItem }) {
     limit: 25,
     search: asked.text("search"),
     filters: {
-      risk: asked.oneOf("risk", RISK_VALUES),
+      risk: asked.oneOf("risk", SEVERITIES),
       confidence: asked.oneOf("confidence", CONFIDENCES),
     },
   })
@@ -115,7 +106,7 @@ function Alerts({ scan, page }: { scan: Scan; page: NavItem }) {
             <FilterSelect
               label="Risk"
               all="All risks"
-              options={RISK_VALUES}
+              options={SEVERITIES}
               value={list.filters.risk}
               onChange={(value) => list.setFilter("risk", value)}
             />

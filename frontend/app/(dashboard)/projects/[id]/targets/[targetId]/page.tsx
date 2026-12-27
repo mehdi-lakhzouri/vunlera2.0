@@ -6,6 +6,7 @@ import { useParams, useRouter, useSearchParams } from "next/navigation"
 import {
   Archive,
   ArrowLeft,
+  Bug,
   Copy,
   Crosshair,
   KeyRound,
@@ -16,6 +17,7 @@ import {
 import { toast } from "sonner"
 
 import { AuthProfiles } from "@/components/auth-profiles/auth-profiles"
+import { findingsHref } from "@/components/findings/finding-meta"
 import { TargetScans } from "@/components/scans/list/target-scans"
 import { ActionsMenu } from "@/components/shared/actions-menu"
 import {
@@ -155,14 +157,21 @@ function Workspace({ project, target }: { project: Project; target: Target }) {
             <span className="truncate">Targets of {project.name}</span>
           </Link>
         </Button>
-        <ActionsMenu
-          label={`Actions for ${target.name}`}
-          actions={actionsFor(target)}
-        >
-          <Button variant="outline" size="sm">
-            <MoreHorizontal data-icon="inline-start" /> Manage
+        <div className="flex flex-wrap justify-end gap-2">
+          <Button variant="outline" size="sm" asChild>
+            <Link href={findingsHref({ project: project.id, target: target.id })}>
+              <Bug data-icon="inline-start" /> Findings
+            </Link>
           </Button>
-        </ActionsMenu>
+          <ActionsMenu
+            label={`Actions for ${target.name}`}
+            actions={actionsFor(target)}
+          >
+            <Button variant="outline" size="sm">
+              <MoreHorizontal data-icon="inline-start" /> Manage
+            </Button>
+          </ActionsMenu>
+        </div>
       </div>
 
       <Card>
