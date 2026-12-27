@@ -56,13 +56,17 @@ def _body(path: str, reply: dict[str, Any], request: dict[str, Any]) -> dict[str
             "usage": {"input_tokens": 1000, "output_tokens": 500},
         }
     if path.endswith(":generateContent"):
-        content = {"role": "model", "parts": [{"text": "OK"}]}
+        thought = reply.get("reasoning", "")
+        parts = [{"text": thought, "thought": True}] if thought else []
+        content = {"role": "model", "parts": [*parts, {"text": "OK"}]}
+        thinking = {"thoughtsTokenCount": 300} if thought else {}
         return {
             "candidates": [{"content": content, "finishReason": "STOP", "index": 0}],
             "usageMetadata": {
                 "promptTokenCount": 1000,
                 "candidatesTokenCount": 500,
-                "totalTokenCount": 1500,
+                "totalTokenCount": 1500 + sum(thinking.values()),
+                **thinking,
             },
         }
     message = {"role": "assistant", "content": reply.get("content", "OK")}

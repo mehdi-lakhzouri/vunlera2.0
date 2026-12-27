@@ -9,7 +9,7 @@ from pydantic import BaseModel
 from app.ai import service as service_module
 from app.ai.enums import ProfileName
 from app.ai.errors import LlmError
-from app.ai.schemas.llm import Message
+from app.ai.schemas.llm import Message, TokenUsage
 from app.ai.service import Origin
 from tests.integration.ai.conftest import created
 
@@ -155,6 +155,48 @@ async def test_the_thinking_mode_reaches_the_provider(
     await fast(primaryModelId=local["id"], fallbackModelId=None, thinkingMode=mode)
     await service.complete(FAST, HELLO, ORIGIN)
     assert stub.requests[0].get("reasoning_effort") == effort
+
+
+async def test_what_a_model_thinks_is_paid_but_not_kept(
+    db, stub, service, fast, add_provider, add_model
+):
+    gemini = await add_provider("Gemini", providerType="GEMINI")
+    model = await add_model(gemini, "gemini-2.5-flash", capabilities=LOCAL)
+    await fast(primaryModelId=model["id"], fallbackModelId=None, thinkingMode="ENABLED")
+    stub.script({"reasoning": "a private thought"})
+    result = await service.complete(FAST, HELLO, ORIGIN)
+    assert stub.requests[0]["generationConfig"]["thinkingConfig"]["thinkingBudget"] > 0
+    assert (result.output, result.usage) == ("OK", TokenUsage(1000, 800))
+    (row,) = await rows(db)
+    assert row["output_tokens"] == 800
+
+    await fast(primaryModelId=model["id"], fallbackModelId=None, thinkingMode="DISABLED")
+    stub.script({})
+    await service.complete(FAST, HELLO, ORIGIN)
+    assert stub.requests[1]["generationConfig"]["thinkingConfig"]["thinkingBudget"] == 0
+
+
+@pytest.mark.parametrize("status", [429, 503])
+@pytest.mark.parametrize(
+    ("provider", "identifier"),
+    [
+        ("OPENAI", "gpt-4.1"),
+        ("ANTHROPIC", "claude-haiku-4-5"),
+        ("GEMINI", "gemini-2.5-flash"),
+        ("XAI", "grok-4.3"),
+    ],
+)
+async def test_only_the_service_retries(
+    db, stub, service, fast, add_provider, add_model, provider, identifier, status
+):
+    """No client below adds its own retries: they would be neither budgeted nor logged."""
+    other = await add_provider("Other", providerType=provider)
+    model = await add_model(other, identifier)
+    await fast(primaryModelId=model["id"], fallbackModelId=None, maxRetries=2)
+    stub.script({"status": status})
+    code = await failure(service.complete(FAST, HELLO, ORIGIN))
+    assert code == ("RATE_LIMITED" if status == 429 else "UNAVAILABLE")
+    assert len(stub.requests) == len(await rows(db)) == 3
 
 
 async def test_a_model_that_thinks_anyway_is_an_error(
