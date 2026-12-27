@@ -75,7 +75,10 @@ async def test_a_real_model_reviews_a_document(call, db, data, start, work, docu
     assert not [subject for subject in others if subject in summary.lower()]
     # What is missing or contradictory never goes through without a person.
     assert asked or document == "COMPLETE"
-    rows = await db.fetch("SELECT status, input_tokens, output_tokens FROM ai_usage_logs")
+    rows = await db.fetch(
+        "SELECT status, input_tokens, output_tokens, latency_ms FROM ai_usage_logs"
+        " ORDER BY created_at"
+    )
     assert {row["status"] for row in rows} == {"SUCCEEDED"}
-    tokens = [(row["input_tokens"], row["output_tokens"]) for row in rows]
-    print(f"\n{document}: asked {asked}, tokens {tokens}\n  {summary}")
+    calls = [(row["input_tokens"], row["output_tokens"], row["latency_ms"]) for row in rows]
+    print(f"\n{document}: asked {asked}, calls (in, out, ms) {calls}\n  {summary}")
