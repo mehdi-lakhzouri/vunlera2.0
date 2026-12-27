@@ -5,8 +5,9 @@ FastAPI, SQLAlchemy 2, Celery, PostgreSQL, Redis. Python 3.13, managed by
 
 It holds the foundation (configuration, logs, service authentication, database,
 worker, probes), the administration of the LLM providers and the service that calls
-them, the connection to OWASP ZAP and the scans it runs. Agents, RAG and MCP are not here
-yet: create their package with their first code.
+them, the connection to OWASP ZAP and the scans it runs, and the harness that runs agent
+workflows. Security agents, RAG and MCP are not here yet: create their package with their first
+code.
 
 ## Setup
 
@@ -50,6 +51,7 @@ docker compose logs -f worker
 | `/api/v1/zap/rules/*`      | Catalog of the scan rules of ZAP            |
 | `/api/v1/zap/policies/*`   | Catalog of the active scan policies of ZAP  |
 | `/api/v1/scans/*`          | Scans: configuration, execution, results, imports |
+| `/api/v1/agent-runs/*`     | Agent runs: start, follow, answer, cancel   |
 | `/api/docs`                | Swagger UI (off in production)              |
 
 On Windows the worker runs one task at a time and ignores the time limits, because
@@ -180,7 +182,7 @@ For every attempt the service:
 | `ai_models`         | Approved models: limits, capabilities, prices                 |
 | `ai_model_profiles` | `FAST`, `REASONING`, `REPORTING`, `EMBEDDING`; versioned      |
 | `ai_policies`       | One row, `global`: budgets, rates, redaction, emergency stop  |
-| `ai_usage_logs`     | One row per attempt                                           |
+| `ai_usage_logs`     | One row per attempt, with its agent run when there is one     |
 
 **API keys** are encrypted with `CREDENTIAL_ENCRYPTION_KEY`, which is not in the
 database. No response or log contains one. If that key is lost or replaced, every
@@ -667,6 +669,69 @@ uv run python -m app.modules.findings.backfill --apply
 It reads the alerts and never changes them. Each scan is one transaction, so it can be stopped
 and run again. In Docker:
 `docker exec vunlera_worker sh /worker.sh python -m app.modules.findings.backfill`.
+
+## Agent runs
+
+`app/modules/agent_harness/` runs a [LangGraph](https://docs.langchain.com/oss/python/langgraph/overview)
+workflow in the worker: bounded, resumable after a crash, and able to wait for a person. The one
+workflow, `DOCUMENT_REVIEW`, summarises invented sample documents. It proves the harness, and is
+refused when `APP_ENV=production`.
+
+```text
+QUEUED ──> RUNNING ──> COMPLETED | FAILED | TIMEOUT
+  ^           │
+  │           v
+  └─ answer ─ WAITING_FOR_REVIEW ──> TIMEOUT      Any of these three ──> CANCELLED
+```
+
+| Route                             | Effect                                                    |
+| --------------------------------- | --------------------------------------------------------- |
+| `POST /agent-runs`                | `{id, workflow, parameters}`; 202, and 409 when it exists |
+| `GET /agent-runs/{id}`            | Status, question to a person, result                      |
+| `POST /agent-runs/{id}/resume`    | `{reviewId, answer}`; the first answer wins               |
+| `POST /agent-runs/{id}/cancel`    | At once; 409 when the run has ended                       |
+
+They are internal: backend-next has no route to them. A run is only found with a token for its
+own project.
+
+### Limits
+
+`AGENT_MAX_STEPS`, `AGENT_MAX_LLM_CALLS`, `AGENT_TIMEOUT_SECONDS` and `AGENT_MAX_OUTPUT_TOKENS`
+hold for one run, on top of its profile and of the AI policy: the lowest limit wins. The steps and
+the calls are counted from the start of the run, whatever the crashes and the answers. The time is
+counted each time it runs. A call is a request sent to a provider, so the retries and the fallback
+count. Only `LlmService` retries a call: neither LangGraph nor Celery does.
+
+### State and recovery
+
+| Table                                                  | Content                                |
+| ------------------------------------------------------ | -------------------------------------- |
+| `agent_runs`                                           | Status, question, result, error code   |
+| `checkpoints`, `checkpoint_blobs`, `checkpoint_writes` | LangGraph: the state after each step   |
+| `checkpoint_migrations`                                | LangGraph: the version of these tables |
+
+- A worker holds a PostgreSQL lock on its run, on the connection that writes the checkpoints. A
+  second delivery finds the lock taken and does nothing. A dead worker loses the lock, and the next
+  one goes on after the last step that was written, three times at most.
+- Runs are recovered when a worker starts, and when it loses one of its processes.
+- The checkpoints hold the document and the answers of the model. They are deleted with the end of
+  the run. A question that nobody answers in seven days ends as `TIMEOUT`, at the next start of a
+  worker.
+- A worker that dies during a call cannot know whether the provider answered. The call is made
+  again and may be paid twice. Both count in the limit and in the budget.
+- Cancelling does not interrupt a call already sent. Its answer is dropped.
+
+### Adding a workflow
+
+1. Write its graph in `workflows/`, following the rules in `workflow.py`, with its parameters, its
+   result and the answers that it accepts from a person.
+2. Add its name to `WorkflowName`, and the workflow to `workflows/__init__.py`.
+3. Raise `version` with every later change of the graph or of its state. The runs that wait for a
+   person then fail with `WORKFLOW_CHANGED`: let them end first.
+
+**Upgrading LangGraph** may change its tables. `setup()` is never called, because the application
+cannot create a table: `test_our_migration_creates_what_langgraph_expects` then fails, and a new
+migration has to follow the `MIGRATIONS` list of `langgraph-checkpoint-postgres`.
 
 ## Service authentication
 
