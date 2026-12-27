@@ -690,9 +690,10 @@ QUEUED ──> RUNNING ──> COMPLETED | FAILED | TIMEOUT
 | `GET /agent-runs/{id}`            | Status, question to a person, result                      |
 | `POST /agent-runs/{id}/resume`    | `{reviewId, answer}`; the first answer wins               |
 | `POST /agent-runs/{id}/cancel`    | At once; 409 when the run has ended                       |
+| `DELETE /agent-runs`              | Erases the runs of the project of the token               |
 
-They are internal: backend-next has no route to them. A run is only found with a token for its
-own project.
+They are internal. backend-next only calls the last one, before it deletes a project for good. A
+run is only found with a token for its own project.
 
 ### Limits
 
@@ -720,14 +721,29 @@ count. Only `LlmService` retries a call: neither LangGraph nor Celery does.
 - A worker that dies during a call cannot know whether the provider answered. The call is made
   again and may be paid twice. Both count in the limit and in the budget.
 - Cancelling does not interrupt a call already sent. Its answer is dropped.
+- The permanent deletion of a project erases its runs, whatever their status, and their
+  checkpoints. A worker that is busy with one stops before the next step. `ai_usage_logs` keeps
+  what they spent, and backend-next keeps its audit trail.
 
 ### Adding a workflow
 
 1. Write its graph in `workflows/`, following the rules in `workflow.py`, with its parameters, its
    result and the answers that it accepts from a person.
 2. Add its name to `WorkflowName`, and the workflow to `workflows/__init__.py`.
-3. Raise `version` with every later change of the graph or of its state. The runs that wait for a
-   person then fail with `WORKFLOW_CHANGED`: let them end first.
+3. Raise `version` with every later change of the graph, of its state or of its answers.
+
+**Versions.** One version of each workflow exists at a time, the one in the code, and a run only goes
+on with the version it started with. After a new version:
+
+| Run                    | What happens                                                                 |
+| ---------------------- | ---------------------------------------------------------------------------- |
+| Ended                  | Nothing: its result stays readable                                           |
+| Waiting for a person   | Its question can be read, an answer gets 409: cancel it and start another one |
+| Queued, or interrupted | `FAILED` with `WORKFLOW_CHANGED`, without a call to a model                  |
+
+Nothing converts a run to the new version. So let the runs end before a deployment, and deploy the
+API and the worker together: a run created by one and taken by the other, at another version, fails
+the same way. Nothing detects a change whose `version` was not raised.
 
 **Upgrading LangGraph** may change its tables. `setup()` is never called, because the application
 cannot create a table: `test_our_migration_creates_what_langgraph_expects` then fails, and a new
