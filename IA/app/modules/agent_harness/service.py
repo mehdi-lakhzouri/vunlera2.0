@@ -60,7 +60,8 @@ async def answer(
     if run.review["id"] != body.review_id:
         raise conflict("This agent run now asks something else.")
     workflow = find_workflow(run.workflow, settings)
-    if workflow is None or run.review["kind"] not in workflow.answers:
+    if workflow is None or workflow.version != run.workflow_version:
+        # Refused here, so that the question stays: the worker would end the run.
         raise conflict("The workflow of this agent run has changed: cancel it.")
     runs = await move(
         session,

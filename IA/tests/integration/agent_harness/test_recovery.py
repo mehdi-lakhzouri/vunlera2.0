@@ -144,10 +144,18 @@ async def test_a_run_does_not_start_for_ever(db, data, start, work, model, stub)
     assert stub.requests == []
 
 
-async def test_a_new_version_does_not_continue_an_old_run(db, data, start, work, model, stub):
+async def test_a_new_version_does_not_continue_an_old_run(api, db, data, start, work, model):
     run = await start("INCOMPLETE")
     await work(run)
-    await db.execute("UPDATE agent_runs SET status = 'QUEUED', workflow_version = 99")
+    await db.execute("UPDATE agent_runs SET workflow_version = 99")
+    review = (await data("GET", f"/{run}"))["review"]
+    answer = {"reviewId": review["id"], "answer": {"text": "Hi"}}
+    # Refused before the worker: the run can still be read, and cancelled.
+    assert (await api("POST", f"/{run}/resume", answer)).status_code == 409
+    assert (await data("GET", f"/{run}"))["review"] == review
+
+    # The worker checks too: the API may already be newer than it, or older.
+    await db.execute("UPDATE agent_runs SET status = 'QUEUED'")
     await work(run)
     found = await data("GET", f"/{run}")
     assert (found["status"], found["errorCode"]) == ("FAILED", "WORKFLOW_CHANGED")
