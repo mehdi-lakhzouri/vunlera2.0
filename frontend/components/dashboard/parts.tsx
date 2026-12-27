@@ -59,18 +59,3 @@ export function Outcome({
     </div>
   )
 }
-
-export function StatPill({
-  label,
-  value,
-}: {
-  label: string
-  value: number | undefined
-}) {
-  return (
-    <div className="flex items-center justify-between rounded-lg bg-muted/50 px-2.5 py-2">
-      <span className="text-muted-foreground">{label}</span>
-      <span className="font-medium tabular-nums">{value ?? NOT_KNOWN}</span>
-    </div>
-  )
-}

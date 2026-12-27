@@ -14,12 +14,12 @@ import type { FindingStats } from "@/lib/api/models"
 import { cn } from "@/lib/utils"
 
 /** The colours of the badges. */
-const CONFIG = {
+export const SEVERITY_CHART = {
   count: { label: "Findings" },
-  HIGH: { color: "var(--color-red-500)" },
-  MEDIUM: { color: "var(--color-orange-500)" },
-  LOW: { color: "var(--color-yellow-500)" },
-  INFORMATIONAL: { color: "var(--color-sky-500)" },
+  HIGH: { label: "High", color: "var(--color-red-500)" },
+  MEDIUM: { label: "Medium", color: "var(--color-orange-500)" },
+  LOW: { label: "Low", color: "var(--color-yellow-500)" },
+  INFORMATIONAL: { label: "Informational", color: "var(--color-sky-500)" },
 } satisfies ChartConfig
 
 export function SeverityChart({
@@ -37,7 +37,7 @@ export function SeverityChart({
   return (
     <>
       <ChartContainer
-        config={CONFIG}
+        config={SEVERITY_CHART}
         className={cn("aspect-auto w-full", className)}
         aria-hidden="true"
       >

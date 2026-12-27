@@ -4,7 +4,6 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { afterEach, beforeEach, expect, it, vi } from "vitest"
 
 import { Dashboard } from "@/components/dashboard/dashboard"
-import type { FindingStats } from "@/components/dashboard/finding-stats"
 import { meQuery } from "@/lib/api/account"
 import { http } from "@/lib/api/http"
 import type { CurrentUser, GlobalRole } from "@/lib/api/models"
@@ -52,37 +51,44 @@ const ANSWERS: Record<string, unknown> = {
   "/api/v1/zap/summary": { available: true, version: "2.17.1", capabilities: [] },
 }
 
-const findings: FindingStats = {
-  criticalFindings: 7,
-  findingsToReview: 11,
-  riskTrend: [
-    { month: "Dec", CRITICAL: 7, HIGH: 0, MEDIUM: 0, LOW: 0, INFO: 0 },
-  ],
-  findingsBySeverity: { CRITICAL: 7, HIGH: 0, MEDIUM: 0, LOW: 0, INFO: 0 },
-  coverage: {
-    percentage: 50,
-    scannedTargets30d: 1,
-    activeTargets: 2,
-    totalTargets: 3,
-    healthyTargets: 2,
-  },
-  projectRisks: { p1: "CRITICAL" },
-}
+const counted = (high: number, total: number) => ({
+  total,
+  severities: { high, medium: 0, low: total - high, informational: 0 },
+  confidences: { falsePositive: 0, low: 0, medium: total, high: 0, confirmed: 0 },
+  new: total,
+  recurring: 0,
+})
+
+const statsAsked = () =>
+  (get.mock.calls as unknown as [string, { params: { query: Record<string, string> } }][])
+    .filter(([path]) => path === "/api/v1/findings/stats")
+    .map(([, init]) => init.params.query)
+
+let unreadable: string | undefined
+const REFUSED = () => ({
+  error: { data: null, meta: {}, error: { code: "FORBIDDEN", message: "No" } },
+  response: new Response(null, { status: 403 }),
+})
 
 beforeEach(() => {
   get.mockClear()
-  get.mockImplementation((async (path: string) => ({
-    data: {
-      data: ANSWERS[path],
-      meta: { pagination: { page: 1, limit: 5, total: 4, totalPages: 1 } },
-      error: null,
-    },
-    response: new Response(),
-  })) as never)
+  ANSWERS["/api/v1/findings/stats"] = counted(7, 11)
+  unreadable = undefined
+  get.mockImplementation((async (path: string) =>
+    path === unreadable
+      ? REFUSED()
+      : {
+          data: {
+            data: ANSWERS[path],
+            meta: { pagination: { page: 1, limit: 5, total: 4, totalPages: 1 } },
+            error: null,
+          },
+          response: new Response(),
+        }) as never)
 })
 afterEach(cleanup)
 
-function open(role: GlobalRole, stats: FindingStats | null) {
+function open(role: GlobalRole) {
   const client = createQueryClient()
   client.setQueryData(meQuery.queryKey, {
     userId: "u1",
@@ -91,21 +97,21 @@ function open(role: GlobalRole, stats: FindingStats | null) {
   } as CurrentUser)
   render(
     <QueryClientProvider client={client}>
-      <Dashboard findings={stats} />
+      <Dashboard />
     </QueryClientProvider>,
   )
 }
 
-it("shows what is known, and invents nothing about the findings", async () => {
-  open("ADMIN", null)
+it("shows no risk when there is no finding, and does not call it safe", async () => {
+  ANSWERS["/api/v1/findings/stats"] = counted(0, 0)
+  open("ADMIN")
   expect(await screen.findByText("Audit")).toBeTruthy()
   // 4 completed, 4 failed and 4 stopped.
   expect(await screen.findByText("33% completed")).toBeTruthy()
-  expect(screen.queryByText("0")).toBeNull()
-  expect(screen.queryByText("CLEAR")).toBeNull()
-
-  // The screens of the findings only hold sample data: nothing leads there.
-  expect(screen.queryByRole("link", { name: "Critical Findings" })).toBeNull()
+  expect(await screen.findByText("No finding")).toBeTruthy()
+  expect(await screen.findByText("No finding yet.")).toBeTruthy()
+  expect(await screen.findByText("No new finding in six months.")).toBeTruthy()
+  expect(screen.queryByText(/clear|safe/i)).toBeNull()
   expect(
     screen.getByRole("link", { name: "Start Scan" }).getAttribute("href"),
   ).toBe("/scans/new")
@@ -113,23 +119,48 @@ it("shows what is known, and invents nothing about the findings", async () => {
 })
 
 it("hides the errors of ZAP from the other roles", async () => {
-  open("PENTESTER", null)
+  open("PENTESTER")
   expect(await screen.findByText("Ready to use")).toBeTruthy()
   expect(get.mock.calls.map((call: unknown[]) => call[0])).not.toContain("/api/v1/zap/status")
 })
 
 it("offers no scan to those who only read", async () => {
-  open("VIEWER", null)
+  open("VIEWER")
   expect(await screen.findByText("Audit")).toBeTruthy()
   expect(screen.queryByRole("link", { name: "Start Scan" })).toBeNull()
 })
 
-it("fills every part once there are findings", async () => {
-  open("ADMIN", findings)
-  expect(await screen.findByText("CRITICAL")).toBeTruthy()
-  expect(screen.getByRole("link", { name: "Critical Findings" })).toBeTruthy()
-  expect(screen.getByText("1 of 2 active targets")).toBeTruthy()
+it("shows the findings of the API, as ZAP rated them", async () => {
+  open("ADMIN")
+  const high = screen.getByRole("link", { name: "High Severity" })
+  expect(high.getAttribute("href")).toBe("/findings?severity=HIGH")
+  // In the figure. The badge of the project says the worst.
+  expect(await screen.findByText("11")).toBeTruthy()
+  expect(await screen.findByText("Audit")).toBeTruthy()
+  expect((await screen.findAllByText("High")).length).toBeGreaterThan(0)
+  expect(screen.queryByText(/critical/i)).toBeNull()
 
+  expect(statsAsked()).toContainEqual({ projectId: "p1" })
+  // Six months that follow each other, without a gap nor an overlap.
+  const months = statsAsked().filter(({ firstSeenFrom }) => firstSeenFrom)
+  expect(months).toHaveLength(6)
+  months.slice(1).forEach(({ firstSeenFrom }, index) =>
+    expect(Date.parse(firstSeenFrom) - Date.parse(months[index].firstSeenTo)).toBe(1),
+  )
+})
+
+it("says it when the findings cannot be read, and shows no zero", async () => {
+  unreadable = "/api/v1/findings/stats"
+  open("VIEWER")
+  expect(await screen.findByText("Audit")).toBeTruthy()
+  expect((await screen.findAllByRole("button", { name: "Retry" })).length).toBe(2)
+  // The high ones, and those to review.
+  expect(screen.getAllByText("—")).toHaveLength(2)
+  expect(screen.queryByText("No finding")).toBeNull()
+})
+
+it("lists the latest scans and the activity", async () => {
+  open("ADMIN")
   const tab = (name: string) =>
     fireEvent.mouseDown(screen.getByRole("tab", { name }))
   tab("Recent Scans")

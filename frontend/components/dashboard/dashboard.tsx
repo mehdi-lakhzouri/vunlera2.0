@@ -1,6 +1,5 @@
 "use client"
 
-import dynamic from "next/dynamic"
 import Link from "next/link"
 import { useIsFetching, useQueryClient } from "@tanstack/react-query"
 import {
@@ -15,13 +14,13 @@ import {
   TriangleAlert,
 } from "lucide-react"
 
+import { FindingsBySeverity, FindingTrend } from "@/components/dashboard/finding-panels"
 import {
   RecentScans,
   ScanOutcomes,
   TargetCoverage,
   useScanFigures,
 } from "@/components/dashboard/scan-panels"
-import type { FindingStats } from "@/components/dashboard/finding-stats"
 import {
   ActiveProjects,
   RecentActivity,
@@ -31,31 +30,23 @@ import {
 } from "@/components/dashboard/workspace-panels"
 import { newScanHref } from "@/components/scans/scan-meta"
 import { Kpi, KpiRow } from "@/components/shared/kpi"
-import { Panel } from "@/components/shared/panel"
-import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { Skeleton } from "@/components/ui/skeleton"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { useFindingStats } from "@/lib/api/findings"
 import { keys } from "@/lib/api/query"
 import { useSession } from "@/lib/auth/session"
+import { FINDINGS_PAGE } from "@/lib/navigation"
 import { formatRelativeTime } from "@/lib/utils"
 
-/** Loaded apart: the chart library is large. */
-const RiskTrend = dynamic(
-  () => import("@/components/dashboard/risk-charts").then((file) => file.RiskTrend),
-  { ssr: false, loading: () => <Skeleton className="h-60 rounded-2xl" /> },
-)
-const FindingsBySeverity = dynamic(
-  () =>
-    import("@/components/dashboard/risk-charts").then(
-      (file) => file.FindingsBySeverity,
-    ),
-  { ssr: false, loading: () => <Skeleton className="h-80 rounded-2xl" /> },
-)
+const SHOWN_KEYS = [
+  keys.projects,
+  keys.notifications,
+  keys.zap,
+  keys.scans,
+  keys.findings,
+]
 
-const SHOWN_KEYS = [keys.projects, keys.notifications, keys.zap, keys.scans]
-
-export function Dashboard({ findings }: { findings: FindingStats | null }) {
+export function Dashboard() {
   const { can, user } = useSession()
   const queryClient = useQueryClient()
   // A scan that runs is read every two seconds: that is not a refresh.
@@ -63,20 +54,14 @@ export function Dashboard({ findings }: { findings: FindingStats | null }) {
     useIsFetching({ predicate: ({ queryKey }) => queryKey[0] !== keys.scans[0] }) > 0
   const projects = useActiveProjects()
   const figures = useScanFigures()
+  const findings = useFindingStats({})
   const seesZap = can("zap:manage")
 
   return (
     <div className="dashboard-enter space-y-6">
       <div className="enter-up flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <div className="flex items-center gap-2">
-            <h1 className="text-2xl font-semibold tracking-tight">
-              Security Overview
-            </h1>
-            <Badge variant="outline" className="text-[10px]">
-              {findings ? "Live data" : "No finding yet"}
-            </Badge>
-          </div>
+          <h1 className="text-2xl font-semibold tracking-tight">Security Overview</h1>
           <p className="mt-0.5 text-sm text-muted-foreground">
             Operational risk, scan coverage, and work requiring attention
           </p>
@@ -134,20 +119,23 @@ export function Dashboard({ findings }: { findings: FindingStats | null }) {
           href="/scans?status=running"
         />
         <Kpi
-          title="Critical Findings"
-          value={findings?.criticalFindings}
-          description="Current exposure"
+          title="High Severity"
+          value={findings.data?.severities.high}
+          loading={findings.isPending}
+          description="Findings rated by ZAP"
           icon={Bug}
           tone="critical"
-          href={findings ? "/findings" : undefined}
+          href={`${FINDINGS_PAGE.href}?severity=HIGH`}
         />
         <Kpi
-          title="Needs Review"
-          value={findings?.findingsToReview}
-          description="Triage queue"
+          title="To Review"
+          // Nobody can review them yet: that is all of them.
+          value={findings.data?.total}
+          loading={findings.isPending}
+          description="Findings not reviewed"
           icon={CheckSquare}
           tone="warning"
-          href={findings ? "/findings" : undefined}
+          href={FINDINGS_PAGE.href}
         />
         <Kpi
           title="Failed Scans"
@@ -175,20 +163,8 @@ export function Dashboard({ findings }: { findings: FindingStats | null }) {
 
         <TabsContent value="overview" className="space-y-4">
           <div className="grid gap-4 lg:grid-cols-5">
-            <Panel
-              title="Risk Trend"
-              description="New findings detected by severity over six months"
-              className="lg:col-span-3"
-            >
-              <RiskTrend data={findings?.riskTrend} />
-            </Panel>
-            <Panel
-              title="Findings by Severity"
-              description="Current non-false-positive exposure"
-              className="lg:col-span-2"
-            >
-              <FindingsBySeverity counts={findings?.findingsBySeverity} />
-            </Panel>
+            <FindingTrend className="lg:col-span-3" />
+            <FindingsBySeverity className="lg:col-span-2" />
           </div>
           <ScanOutcomes {...figures} />
         </TabsContent>
@@ -201,9 +177,9 @@ export function Dashboard({ findings }: { findings: FindingStats | null }) {
       </Tabs>
 
       <div className="enter-right grid gap-4 lg:grid-cols-3">
-        <TargetCoverage findings={findings} />
+        <TargetCoverage />
         <ScannerIntegration detailed={seesZap} />
-        <ActiveProjects findings={findings} />
+        <ActiveProjects />
       </div>
     </div>
   )
