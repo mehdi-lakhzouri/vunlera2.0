@@ -37,7 +37,8 @@ async def test_a_token_works_once(client):
         {"iss": "someone-else"},
         {"aud": "vunlera-backend"},
         {"exp": int(time.time()) - 60},
-        {"iat": int(time.time()) + 600, "exp": int(time.time()) + 630},
+        # Written when the suite starts, which may be long before this test.
+        {"iat": int(time.time()) + 86_400, "exp": int(time.time()) + 86_430},
         {"exp": int(time.time()) + 3600},
         {"exp": None},
         {"iat": None},
