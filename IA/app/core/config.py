@@ -94,6 +94,14 @@ class Settings(_EnvironmentSettings):
     worker_retry_backoff_max_seconds: int = Field(default=120, ge=1)
     worker_result_ttl_seconds: int = Field(default=3_600, ge=60)
 
+    # One agent run. The limits of its profile and of the AI policy hold too.
+    agent_max_steps: int = Field(default=8, ge=1, le=100)
+    # Requests sent to a provider, with the retries and the fallback.
+    agent_max_llm_calls: int = Field(default=3, ge=1, le=50)
+    # Each time that it runs: the wait for a person does not count.
+    agent_timeout_seconds: int = Field(default=120, ge=5, le=3_600)
+    agent_max_output_tokens: int = Field(default=1_024, ge=16)
+
     # Logging and documentation. The defaults depend on APP_ENV.
     log_level: LogLevel = "INFO"
     log_format: LogFormat = "json"

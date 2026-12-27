@@ -9,11 +9,17 @@ from celery import signals
 from app.core.config import get_settings
 from app.core.context import get_context
 from app.core.resources import Resources
+from app.modules.agent_harness import lifecycle as agent_lifecycle
+from app.modules.agent_harness import runtime as agent_runtime
 from app.modules.auth_profiles.runner import LOST_AFTER_SECONDS, RUN_SECONDS, run_test
 from app.modules.scans import recovery
 from app.modules.scans import runner as scans_runner
-from app.workers.celery_app import celery_app
+from app.workers.celery_app import TransientTaskError, celery_app
 from app.workers.config import LONGEST_TASK_SECONDS
+
+_AGENT_SECONDS = get_settings().agent_timeout_seconds
+# PostgreSQL has freed the lock of a dead worker by then.
+_AGENT_RECOVERY_SECONDS = 15
 
 
 @celery_app.task(name="system.ping")
@@ -58,9 +64,44 @@ def recover_zap() -> None:
     _run(recovery.recover_zap)
 
 
+@celery_app.task(
+    name="agents.run",
+    ignore_result=True,
+    # The run stops by itself long before.
+    soft_time_limit=_AGENT_SECONDS + 60,
+    time_limit=_AGENT_SECONDS + 90,
+)
+def run_agent(run_id: str) -> None:
+    """A run knows where it was, and how often it was tried."""
+    _run_agents(lambda resources: agent_runtime.run_agent(resources, UUID(run_id)))
+
+
+@celery_app.task(name="agents.recover", ignore_result=True)
+def recover_agents() -> None:
+    """Delivers again what a dead worker left. A run that is alive ignores it."""
+    unfinished: list[UUID] = []
+
+    async def read(resources: Resources) -> None:
+        async with resources.database.sessions.begin() as session:
+            unfinished.extend(await agent_lifecycle.recover(session))
+
+    _run_agents(read)
+    for run_id in unfinished:
+        run_agent.apply_async(
+            args=(str(run_id),), countdown=_AGENT_RECOVERY_SECONDS, ignore_result=True
+        )
+
+
 @signals.worker_ready.connect
 def _after_a_restart(**_: Any) -> None:
     recover_zap.apply_async(ignore_result=True, retry=False)
+    recover_agents.apply_async(ignore_result=True, retry=False)
+
+
+@signals.task_failure.connect(sender=run_agent)
+def _after_an_agent_crash(exception: BaseException, **_: Any) -> None:
+    if isinstance(exception, WorkerLostError):
+        recover_agents.apply_async(ignore_result=True, retry=False)
 
 
 @signals.task_failure.connect(sender=run_scan)
@@ -68,6 +109,14 @@ def _after_a_crash(exception: BaseException, **_: Any) -> None:
     """The process of the scan was killed, and its worker goes on."""
     if isinstance(exception, WorkerLostError):
         recover_zap.apply_async(ignore_result=True, retry=False)
+
+
+def _run_agents(job: Callable[[Resources], Awaitable[None]]) -> None:
+    """Retried when the database is lost, and then only."""
+    try:
+        _run(job)
+    except agent_runtime.DATABASE_ERRORS as error:
+        raise TransientTaskError(type(error).__name__) from None
 
 
 def _run(job: Callable[[Resources], Awaitable[None]]) -> None:
@@ -79,4 +128,6 @@ def _run(job: Callable[[Resources], Awaitable[None]]) -> None:
         finally:
             await resources.close()
 
-    asyncio.run(run())
+    # The driver of the checkpoints refuses the default loop of Windows. This one is already
+    # the default everywhere else.
+    asyncio.run(run(), loop_factory=asyncio.SelectorEventLoop)
