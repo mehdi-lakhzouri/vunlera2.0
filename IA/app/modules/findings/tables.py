@@ -1,12 +1,23 @@
 from datetime import datetime
 from uuid import UUID
 
-from sqlalchemy import CheckConstraint, DateTime, Enum, ForeignKey, String, UniqueConstraint, func
+from sqlalchemy import (
+    BigInteger,
+    CheckConstraint,
+    DateTime,
+    Enum,
+    ForeignKey,
+    SmallInteger,
+    String,
+    Text,
+    UniqueConstraint,
+    func,
+)
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.database import Base
 from app.integrations.zap.enums import ZapRisk
-from app.modules.findings.enums import FindingReviewState, FindingSource
+from app.modules.findings.enums import ExchangeKind, FindingReviewState, FindingSource
 from app.modules.scans.enums import ScanAlertConfidence
 
 _TIMESTAMP = DateTime(timezone=True)
@@ -79,3 +90,34 @@ class FindingOccurrence(Base):
     finding_id: Mapped[UUID] = mapped_column(
         ForeignKey("findings.id", ondelete="CASCADE"), index=True
     )
+
+
+class FindingEvidence(Base):
+    """A request and its answer behind an alert, short and without their secrets.
+
+    What the scanner wrote itself (evidence, attack, details) stays in the alert. Only some
+    alerts of each finding have it: see evidence.py. It goes away with its alert.
+    """
+
+    __tablename__ = "finding_evidence"
+
+    scan_alert_id: Mapped[UUID] = mapped_column(
+        ForeignKey("scan_alerts.id", ondelete="CASCADE"), primary_key=True
+    )
+    kind: Mapped[ExchangeKind] = mapped_column(
+        Enum(ExchangeKind, name="finding_exchange_kind"), primary_key=True
+    )
+    request_head: Mapped[str] = mapped_column(Text)
+    request_body: Mapped[str | None] = mapped_column(Text)
+    # NULL: nothing answered.
+    status_code: Mapped[int | None] = mapped_column(SmallInteger)
+    response_head: Mapped[str | None] = mapped_column(Text)
+    # Around what the alert is about. NULL: empty, or not a text.
+    response_body: Mapped[str | None] = mapped_column(Text)
+    response_length: Mapped[int]
+    truncated: Mapped[bool]
+    # NULL: a report does not tell them.
+    sent_at: Mapped[datetime | None] = mapped_column(_TIMESTAMP)
+    duration_ms: Mapped[int | None] = mapped_column(BigInteger)
+    # Of all the above: see evidence.py.
+    sha256: Mapped[str] = mapped_column(String(64))

@@ -7,6 +7,7 @@ cannot be, the scan says so, and ZAP is not used again until that is done.
 import asyncio
 from dataclasses import dataclass, field
 from time import monotonic
+from typing import Any
 from uuid import UUID
 
 from app.core.credentials import CredentialCipher
@@ -27,6 +28,7 @@ from app.integrations.zap.session import ZapSession
 from app.integrations.zap.tables import ZapSettings
 from app.modules.auth_profiles.signing import SigningError, open_account
 from app.modules.auth_profiles.tables import AuthProfile
+from app.modules.findings import evidence
 from app.modules.findings.linking import link_results
 from app.modules.scans import signed_in
 from app.modules.scans.attack import attack
@@ -56,6 +58,7 @@ class _Outcome:
     stopped: bool = True
     summary: ScanSummary = field(default_factory=ScanSummary)
     found: Found = field(default_factory=Found)
+    exchanges: list[dict[str, Any]] = field(default_factory=list[dict[str, Any]])
     attack_rules: list[ScanAttackRule] | None = None
 
     def fail(self, error: ScanError, status: ScanStatus = ScanStatus.FAILED) -> None:
@@ -197,6 +200,8 @@ async def _close(run: Execution, outcome: _Outcome) -> None:
         outcome.stopped = await stop_everything(run.zap, run.borrowed)
         if outcome.stopped and run.explored:
             await _collect(run, outcome)
+            # The last moment: ZAP forgets everything right after.
+            outcome.exchanges = await evidence.from_zap(run, outcome.found)
         run.step = ScanStep.CLEANING
         await run.show()
         if outcome.stopped:
@@ -250,6 +255,7 @@ async def _finish(resources: Resources, scan_id: UUID, outcome: _Outcome) -> Non
             done = await move(session, status, Scan.id == scan_id, **results, error=outcome.error)
         if done:
             await outcome.found.store(session, scan_id)
+            await evidence.store(session, outcome.exchanges)
     logger.info(
         "Scan finished",
         event_type="scan.finished",

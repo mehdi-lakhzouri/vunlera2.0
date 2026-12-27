@@ -4,7 +4,7 @@ from collections import Counter
 from collections.abc import Collection
 from dataclasses import dataclass, field
 from typing import Any
-from uuid import UUID
+from uuid import UUID, uuid4
 
 from sqlalchemy import insert
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -22,7 +22,7 @@ from app.modules.scans.enums import (
     ScanWarning,
 )
 from app.modules.scans.execution import Execution, StopScanError
-from app.modules.scans.masking import hide, mask_text, mask_url
+from app.modules.scans.masking import hide, mask_text, mask_url, secrets_in
 from app.modules.scans.schemas import ScanAlertCounts
 from app.modules.scans.tables import ScanAlert, ScanResource
 
@@ -36,6 +36,12 @@ type _Row = dict[str, Any]
 class Found:
     resources: list[_Row] = field(default_factory=list[_Row])
     alerts: list[_Row] = field(default_factory=list[_Row])
+    # The same alerts, as ZAP gave them. Never stored: they are not masked.
+    raised: list[RaisedAlert] = field(default_factory=list[RaisedAlert])
+
+    def keep(self, alert: RaisedAlert, secrets: Collection[str] = ()) -> None:
+        self.alerts.append(alert_row(alert, secrets))
+        self.raised.append(alert)
 
     def count_alerts(self) -> ScanAlertCounts:
         counts = Counter(alert["risk"].value.lower() for alert in self.alerts)
@@ -128,7 +134,7 @@ async def _collect_alerts(run: Execution, found: Found) -> None:
             if len(found.alerts) >= MAX_ALERTS:
                 run.warn(ScanWarning.RESULTS_TRUNCATED)
                 return
-            found.alerts.append(alert_row(alert, secrets))
+            found.keep(alert, secrets)
 
 
 def alert_row(alert: RaisedAlert, secrets: Collection[str] = ()) -> _Row:
@@ -138,7 +144,11 @@ def alert_row(alert: RaisedAlert, secrets: Collection[str] = ()) -> _Row:
         confidence = ScanAlertConfidence(alert.confidence.upper().replace(" ", "_"))
     except ValueError:
         raise unreadable() from None
+    # A passive rule may only quote the value: a session ID, without the name of its parameter.
+    # An attack is written in the address too, and must stay readable.
+    quoted = [] if alert.attack else secrets_in(alert.url)
     return {
+        "id": uuid4(),
         "plugin_id": alert.plugin_id,
         "alert_ref": alert.alert_ref,
         "name": alert.name[:300],
@@ -150,6 +160,6 @@ def alert_row(alert: RaisedAlert, secrets: Collection[str] = ()) -> _Row:
         "method": alert.method[:20],
         "param": mask_text(hide(alert.param, secrets), 300),
         "attack": mask_text(hide(alert.attack, secrets), 600),
-        "evidence": mask_text(hide(alert.evidence, secrets), 600),
-        "details": mask_text(hide(alert.other, secrets), 2_000),
+        "evidence": mask_text(hide(alert.evidence, [*secrets, *quoted]), 600),
+        "details": mask_text(hide(alert.other, [*secrets, *quoted]), 2_000),
     }

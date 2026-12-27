@@ -1,5 +1,6 @@
 """Keeps the report of a scan that another ZAP ran. Nothing runs here."""
 
+import asyncio
 from typing import Annotated, Any
 from uuid import UUID
 
@@ -15,8 +16,9 @@ from app.integrations.zap.enums import ZapRuleType
 from app.integrations.zap.passive import RaisedAlert
 from app.integrations.zap.reports import ZapReport
 from app.integrations.zap.tables import ZapRule
+from app.modules.findings import evidence
 from app.modules.findings.linking import link_results
-from app.modules.scans.collection import MAX_ALERTS, Found, alert_row
+from app.modules.scans.collection import MAX_ALERTS, Found
 from app.modules.scans.configuration import ScanScope
 from app.modules.scans.enums import ScanPreset, ScanStatus, ScanType, ScanWarning
 from app.modules.scans.lifecycle import utc_now
@@ -54,7 +56,9 @@ async def import_report(session: AsyncSession, place: Place, body: ImportIn) -> 
     if len(kept) > MAX_ALERTS:
         warnings.append(ScanWarning.RESULTS_TRUNCATED)
 
-    found = Found(alerts=[alert_row(alert) for alert in kept[:MAX_ALERTS]])
+    found = Found()
+    for alert in kept[:MAX_ALERTS]:
+        found.keep(alert)
     now = utc_now()
     scan = Scan(
         id=body.id,
@@ -76,6 +80,9 @@ async def import_report(session: AsyncSession, place: Place, body: ImportIn) -> 
     session.add(scan)
     await save(session, "This scan already exists.")
     await found.store(session, scan.id)
+    # Seconds of work for a large report: the other requests go on.
+    exchanges = await asyncio.to_thread(evidence.from_report, found, perimeter)
+    await evidence.store(session, exchanges)
     await link_results(session, scan.id)
     return scan
 

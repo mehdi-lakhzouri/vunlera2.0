@@ -33,6 +33,7 @@ const EVERYONE = [
   'GET /api/v1/findings',
   'GET /api/v1/findings/stats',
   'GET /api/v1/findings/{id}',
+  'GET /api/v1/findings/{id}/evidence',
   'GET /api/v1/findings/{id}/occurrences',
   'GET /api/v1/notifications',
   'GET /api/v1/notifications/unread-count',

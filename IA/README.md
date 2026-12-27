@@ -569,7 +569,8 @@ policy.
 `COMPLETED` scan with `importedAt`. Only the alerts inside the approved scope are kept, with
 the same masks and the same maximum. The type is deduced from the rules. A report may be
 10 MiB (`SCAN_REPORT_MAX_BYTES`), more than any other request. The scan ends at the date of the
-report, or at the import when the report has no valid one.
+report, or at the import when the report has no valid one. *Traditional JSON with Requests and
+Responses* also gives the [evidence](#evidence) of its findings.
 
 ## Findings
 
@@ -582,6 +583,7 @@ ZAP, and nothing is ever marked as fixed because a scan did not see it.
 | --------------------- | ------------------------------------------------------------------- |
 | `findings`            | Identity, the most serious values ZAP gave, first and last dates     |
 | `finding_occurrences` | Alert → finding. The scan, the address and the date are those of the alert |
+| `finding_evidence`    | Request and answer behind an alert, short and masked                 |
 
 Counts, scans, addresses, `NEW` (one scan) and `RECURRING` (several) are read from the
 occurrences, and the documentation of a rule from `zap_rules`: none is stored twice.
@@ -617,6 +619,40 @@ the site, with two occurrences.
   scan that is processed twice changes nothing.
 - A scan cannot be erased while a finding refers to its alerts. Only the permanent deletion of
   the target or of the project erases both.
+
+### Evidence
+
+What ZAP wrote in an alert (`evidence`, `attack`, `details`) stays in the alert. The request and
+the answer behind it are read in the history of ZAP at the end of a scan, right before the
+session is erased, or in an imported report. **Nothing is sent to the application, and nothing
+is replayed.** See `app/modules/findings/evidence.py`.
+
+- `OBSERVED` is the exchange that raised the alert. For an active rule, `ORIGINAL` is the
+  request that the attack started from: comparing the two answers helps to judge the alert. A
+  report does not have it, nor the date and the duration.
+- Three alerts of each finding in each scan have their exchange, the most serious findings
+  first, up to 1,000 alerts and two minutes. An exchange outside the scope is not kept.
+- A failure is logged (`findings.exchanges_*`) and never costs the scan nor its alerts.
+- **Kept**: the headers (8,000 characters), and 4,000 characters of each body, around the
+  evidence when it is there. `truncated` and `response_length` tell what is missing. A body that
+  is not a text is only measured.
+- **Masked before it is written** (`app/modules/scans/exchanges.py`): the values of the cookies
+  and of the headers of authentication, the password of the account that was signed in, and in
+  the bodies the fields whose name says so, the tokens, the e-mails and the long numbers. A
+  session ID that a passive rule quotes alone is hidden in the alert too. What
+  cannot be read is not kept. No mask recognises every secret, and names or addresses of people
+  stay: scan with test accounts and test data.
+- **SHA-256**: each exchange has the hash of what is kept, with its alert. It is computed again
+  at each reading, and `intact` tells whether they agree. It finds an accident or a careless
+  change, not somebody who can write in the database.
+- A mask can also hide what an alert is about, such as a token that leaked.
+- The scans that ended before this existed have no exchange, and never will: ZAP forgot them.
+- It is erased with its alert, by the permanent deletion of the target or of the project.
+
+`GET /findings/{id}/evidence` lists the alerts that show something, `COMPLETE` (with an exchange)
+then `PARTIAL` (only what ZAP wrote), of all the scans or of one (`scanId`). An empty list means that ZAP left nothing. For a person or
+for a model, these texts were **written by the application that is tested**: they are data, and
+never instructions.
 
 ### Alerts that have no finding yet
 

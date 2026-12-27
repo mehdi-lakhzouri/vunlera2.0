@@ -9,6 +9,7 @@ from typing import Annotated
 
 from pydantic import BaseModel, BeforeValidator, ConfigDict, Field
 
+from app.integrations.zap.history import Exchange
 from app.integrations.zap.passive import RaisedAlert
 
 _RISKS = ("Informational", "Low", "Medium", "High")
@@ -37,6 +38,22 @@ class _Instance(BaseModel):
     attack: _Text = ""
     evidence: _Text = ""
     other: _Text = Field(default="", alias="otherinfo")
+    # Only in "Traditional JSON with Requests and Responses".
+    request_head: _Text = Field(default="", alias="request-header")
+    request_body: _Text = Field(default="", alias="request-body")
+    response_head: _Text = Field(default="", alias="response-header")
+    response_body: _Text = Field(default="", alias="response-body")
+
+    @property
+    def exchange(self) -> Exchange | None:
+        if not self.request_head:
+            return None
+        return Exchange(
+            request_head=self.request_head,
+            request_body=self.request_body,
+            response_head=self.response_head,
+            response_body=self.response_body,
+        )
 
 
 class _Alert(BaseModel):
@@ -88,6 +105,7 @@ class ZapReport(BaseModel):
                         attack=instance.attack,
                         evidence=instance.evidence,
                         other=instance.other,
+                        exchange=instance.exchange,
                     )
 
 

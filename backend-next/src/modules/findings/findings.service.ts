@@ -16,6 +16,7 @@ import type {
 } from './dto/finding.query';
 import type {
   FindingDto,
+  FindingEvidenceDto,
   FindingListItemDto,
   FindingOccurrenceDto,
   FindingRecordDto,
@@ -102,14 +103,31 @@ export class FindingsService {
     return { ...finding, ...target.names };
   }
 
-  async occurrences(
+  occurrences(
     principal: Principal,
     id: string,
     query: PaginationQueryDto,
   ): Promise<Paginated<FindingOccurrenceDto>> {
+    return this.behind(principal, id, 'occurrences', query);
+  }
+
+  evidence(
+    principal: Principal,
+    id: string,
+    query: PaginationQueryDto,
+  ): Promise<Paginated<FindingEvidenceDto>> {
+    return this.behind(principal, id, 'evidence', query);
+  }
+
+  /** Nothing is asked about a finding before its project is known to be open. */
+  private async behind<T>(
+    principal: Principal,
+    id: string,
+    what: 'occurrences' | 'evidence',
+    query: PaginationQueryDto,
+  ): Promise<Paginated<T>> {
     const { projectId } = await this.get(principal, id);
-    const path = `${FINDINGS}/${id}/occurrences`;
-    return this.ai.search(path, query, { projectId });
+    return this.ai.search(`${FINDINGS}/${id}/${what}`, query, { projectId });
   }
 
   /** Those of `projectId` and `targetId`, or all, that the user can open. */

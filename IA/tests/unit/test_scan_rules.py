@@ -6,7 +6,7 @@ from app.integrations.zap.session import inside
 from app.modules.scans.configuration import ScanScope
 from app.modules.scans.enums import ScanStatus
 from app.modules.scans.lifecycle import ACTIVE, FINISHED, sources
-from app.modules.scans.masking import mask_text, mask_url
+from app.modules.scans.masking import mask_text, mask_url, secrets_in
 from app.modules.scans.perimeter import Perimeter
 from app.modules.scans.results import tree_level
 
@@ -105,6 +105,22 @@ def test_evidence_stays_useful_short_and_storable():
     assert mask_text("  ", 600) is None
     assert mask_text("a\x00b\ud800", 600) == "ab?"
     assert len(mask_text("word " * 5_000, 600) or "") == 600
+
+
+@pytest.mark.parametrize(
+    ("url", "values"),
+    [
+        (f"{APP}/io?EIO=4&transport=polling&t=PjX&sid=Made0Up1Test", ["Made0Up1Test"]),
+        (f"{APP}/cart;jsessionid=ab12cd34?page=1000000", ["ab12cd34"]),
+        (f"{APP}/#access_token=a%20b%20c%20d", ["a%20b%20c%20d", "a b c d"]),
+        # Too short to be hidden everywhere.
+        (f"{APP}/?code=12", []),
+        (f"{APP}/?q=something", []),
+        ("http://[", []),
+    ],
+)
+def test_the_secrets_that_an_address_names(url, values):
+    assert secrets_in(url) == values
 
 
 def test_a_scan_runs_once():
