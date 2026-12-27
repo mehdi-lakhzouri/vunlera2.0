@@ -21,10 +21,11 @@ import { useDebounced } from "@/hooks/use-debounced"
 import { errorMessage } from "@/lib/api/errors"
 import type { GlobalRole, ProjectStatus } from "@/lib/api/models"
 import { useProjects } from "@/lib/api/projects"
+import { useScans } from "@/lib/api/scans"
 import { useTargets } from "@/lib/api/targets"
 import { useUsers } from "@/lib/api/users"
 import { useSession } from "@/lib/auth/session"
-import { cn } from "@/lib/utils"
+import { cn, formatDateTime } from "@/lib/utils"
 
 /** The label travels with the id: a chosen option may leave the results. */
 export interface Option {
@@ -201,6 +202,38 @@ export const TargetPicker = ({
     useOptions={useTargetOptions}
     within={projectId}
   />
+)
+
+/** Those of a target that have ended: the others hold no result. */
+function useScanOptions(
+  search: string | undefined,
+  enabled: boolean,
+  targetId: string,
+) {
+  const { data, error } = useScans(
+    {
+      search,
+      targetId,
+      status: ["COMPLETED", "FAILED", "CANCELLED", "TIMEOUT"],
+      limit: 20,
+      sortBy: "createdAt",
+      sortOrder: "desc",
+    },
+    enabled && !!targetId,
+  )
+  const options = data?.data.map(({ id, name, createdAt }) => ({
+    id,
+    label: name,
+    hint: formatDateTime(createdAt),
+  }))
+  return { options, error }
+}
+
+export const ScanPicker = ({
+  targetId,
+  ...props
+}: PickerProps & { targetId: string }) => (
+  <SearchSelect {...props} useOptions={useScanOptions} within={targetId} />
 )
 
 const OWNERS: GlobalRole[] = ["ADMIN", "PENTESTER"]

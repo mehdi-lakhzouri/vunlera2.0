@@ -4,6 +4,8 @@ import type {
   AuthProfileStatus,
   AuthScriptStatus,
   EngagementStatus,
+  EvidenceAvailability,
+  FindingReviewState,
   GlobalRole,
   InvitationStatus,
   NotificationSeverity,
@@ -228,6 +230,22 @@ export const ConfidenceBadge = badgeFor<ScanAlertConfidence>(
     CONFIRMED: "purple",
   },
   { CONFIRMED: "Confirmed by ZAP", FALSE_POSITIVE: "False positive in ZAP" },
+)
+
+/** What a person decided about a finding. ZAP and the scans never change it. */
+export const ReviewStateBadge = badgeFor<FindingReviewState>(
+  { UNREVIEWED: "muted" },
+  { UNREVIEWED: "Not reviewed" },
+)
+
+/** What was kept, which is not whether the finding is true: never green nor red. */
+export const EvidenceBadge = badgeFor<EvidenceAvailability>(
+  { COMPLETE: "sky", PARTIAL: "yellow", NONE: "muted" },
+  {
+    COMPLETE: "Complete evidence",
+    PARTIAL: "Partial evidence",
+    NONE: "No evidence",
+  },
 )
 
 export const AuditOutcomeBadge = badgeFor<AuditOutcome>({

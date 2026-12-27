@@ -2154,6 +2154,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/findings/{id}/evidence": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What shows a finding: extracts, requests and answers.
+         * @description The most complete first, then the newest. An empty list: ZAP left nothing. The texts come from the application that was tested, and are masked.
+         */
+        get: operations["FindingsController_evidence_v1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/get-session": {
         parameters: {
             query?: never;
@@ -6428,6 +6448,8 @@ export interface components {
             projectName: string;
             targetName: string;
         };
+        /** @enum {string} */
+        EvidenceAvailability: "COMPLETE" | "PARTIAL" | "NONE";
         FindingConfidenceCountsDto: {
             falsePositive: number;
             low: number;
@@ -6527,6 +6549,70 @@ export interface components {
             url: string;
             method: string;
             param: string | null;
+        };
+        /**
+         * @description COMPLETE: with an exchange. PARTIAL: only what ZAP wrote.
+         * @enum {string}
+         */
+        EvidenceCompleteness: "COMPLETE" | "PARTIAL";
+        /**
+         * @description ORIGINAL: the request that an active rule started from, before its attack.
+         * @enum {string}
+         */
+        FindingExchangeKind: "OBSERVED" | "ORIGINAL";
+        FindingExchangeDto: {
+            /** @description ORIGINAL: the request that an active rule started from, before its attack. */
+            kind: components["schemas"]["FindingExchangeKind"];
+            /** @description The first line and the headers. Their secrets are masked. */
+            requestHead: string;
+            requestBody: string | null;
+            /** @description Null: nothing answered. */
+            statusCode: number | null;
+            responseHead: string | null;
+            /** @description An extract around the evidence. Null: empty, or not a text. */
+            responseBody: string | null;
+            /** @description Of the whole body, in characters. */
+            responseLength: number;
+            /** @description A part was too long, or is not a text. */
+            truncated: boolean;
+            /**
+             * Format: date-time
+             * @description Null: an imported report does not tell.
+             */
+            sentAt: string | null;
+            durationMs: number | null;
+            /** @description Of what is kept, computed when it was collected. */
+            sha256: string;
+            /** @description False: what is stored is not what was collected. */
+            intact: boolean;
+        };
+        FindingEvidenceDto: {
+            /**
+             * Format: uuid
+             * @description The alert, among those of the scan.
+             */
+            alertId: string;
+            scan: components["schemas"]["FindingOccurrenceScanDto"];
+            /**
+             * Format: date-time
+             * @description The end of the scan, or the date of the imported report.
+             */
+            seenAt: string;
+            title: string;
+            severity: components["schemas"]["ZapRisk"];
+            confidence: components["schemas"]["ScanAlertConfidence"];
+            /** @description Its secrets are masked. */
+            url: string;
+            method: string;
+            param: string | null;
+            /** @description COMPLETE: with an exchange. PARTIAL: only what ZAP wrote. */
+            completeness: components["schemas"]["EvidenceCompleteness"];
+            /** @description What an active rule sent. Null for a passive one. */
+            attack: string | null;
+            evidence: string | null;
+            details: string | null;
+            /** @description Kept for some alerts of each scan. */
+            exchanges: components["schemas"]["FindingExchangeDto"][];
         };
     };
     responses: never;
@@ -15924,6 +16010,9 @@ export interface operations {
                 /** @description Any of them. */
                 confidence?: components["schemas"]["ScanAlertConfidence"][];
                 cweId?: number;
+                tracking?: components["schemas"]["FindingTracking"];
+                /** @description The best of its alerts, whatever the scan. NONE does not mean a false positive. */
+                evidence?: components["schemas"]["EvidenceAvailability"];
                 /** @description Included. */
                 firstSeenFrom?: string;
                 /** @description Included. */
@@ -16018,6 +16107,9 @@ export interface operations {
                 /** @description Any of them. */
                 confidence?: components["schemas"]["ScanAlertConfidence"][];
                 cweId?: number;
+                tracking?: components["schemas"]["FindingTracking"];
+                /** @description The best of its alerts, whatever the scan. NONE does not mean a false positive. */
+                evidence?: components["schemas"]["EvidenceAvailability"];
                 /** @description Included. */
                 firstSeenFrom?: string;
                 /** @description Included. */
@@ -16193,6 +16285,96 @@ export interface operations {
                 content: {
                     "application/json": {
                         data: components["schemas"]["FindingOccurrenceDto"][];
+                        meta: components["schemas"]["ResponseMeta"];
+                        /** @example null */
+                        error: Record<string, never> | null;
+                    };
+                };
+            };
+            /** @description VALIDATION_ERROR */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+            /** @description FORBIDDEN */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+            /** @description NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+            /** @description AI_SERVICE_UNAVAILABLE */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+        };
+    };
+    FindingsController_evidence_v1: {
+        parameters: {
+            query?: {
+                page?: number;
+                /** @description Each may hold two requests and their answers. */
+                limit?: number;
+                /** @description Collected by this scan. */
+                scanId?: string;
+                /** @description Of this occurrence. */
+                alertId?: string;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["FindingEvidenceDto"][];
                         meta: components["schemas"]["ResponseMeta"];
                         /** @example null */
                         error: Record<string, never> | null;

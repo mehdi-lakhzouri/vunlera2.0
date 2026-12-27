@@ -190,7 +190,7 @@ export const useImportScan = () =>
           },
         }),
       ),
-    quietly,
+    { ...quietly, invalidates: [keys.scans, keys.findings] },
   );
 
 export const useUpdateScan = () =>

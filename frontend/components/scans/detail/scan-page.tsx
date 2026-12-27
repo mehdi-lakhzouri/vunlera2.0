@@ -3,6 +3,7 @@
 import * as React from "react"
 import Link from "next/link"
 import {
+  Bug,
   FilePen,
   FileSearch,
   Gauge,
@@ -15,6 +16,7 @@ import {
   Swords,
 } from "lucide-react"
 
+import { findingsHref } from "@/components/findings/finding-meta"
 import { ActivityTab } from "@/components/scans/detail/activity-tab"
 import { AlertsTab } from "@/components/scans/detail/alerts-tab"
 import { AttackRulesTab } from "@/components/scans/detail/attack-rules-tab"
@@ -24,7 +26,7 @@ import { NotRefreshed, Outcome } from "@/components/scans/detail/outcome"
 import { OverviewTab } from "@/components/scans/detail/overview-tab"
 import { ResourcesTab } from "@/components/scans/detail/resources-tab"
 import { alertsIn } from "@/components/scans/list/scan-cells"
-import { originOf, scanHref, statusOf, TYPES } from "@/components/scans/scan-meta"
+import { hasEnded, originOf, scanHref, statusOf, TYPES } from "@/components/scans/scan-meta"
 import { useScanActions } from "@/components/scans/use-scan-actions"
 import { ActionsMenu } from "@/components/shared/actions-menu"
 import { ScanStatusBadge } from "@/components/shared/badges"
@@ -39,7 +41,7 @@ import { useProject } from "@/lib/api/projects"
 import { isActive, useScan, useScanOptions, type ScanPath } from "@/lib/api/scans"
 import { useProjectTarget } from "@/lib/api/targets"
 import { replaceAddress, SCANS_PAGE, type NavItem } from "@/lib/navigation"
-import { attacks } from "@/lib/scan-settings"
+import { attacks, reportsAlerts } from "@/lib/scan-settings"
 import { chosenSettings, startingSettings } from "@/lib/scan-values"
 
 const BACK = { href: SCANS_PAGE.href, label: "Scans" }
@@ -111,6 +113,7 @@ function Details({
   )
   // Nothing can be listed before the end.
   const results = isActive(scan) ? null : scan.summary
+  const hasFindings = hasEnded(scan) && reportsAlerts(scan.type)
 
   return (
     <>
@@ -127,29 +130,44 @@ function Details({
           </>
         }
         actions={
-          canEdit ? (
-            <>
-              <ActionsMenu
-                label={`Actions for ${scan.name}`}
-                actions={actionsFor(scan, canEdit)}
-              >
-                <Button variant="outline" size="sm">
-                  <MoreHorizontal data-icon="inline-start" /> Manage
-                </Button>
-              </ActionsMenu>
-              {scan.archivedAt ? null : scan.status === "DRAFT" ? (
-                <Button size="sm" asChild>
-                  <Link href={`${scanHref(scan)}/edit`}>
-                    <FilePen data-icon="inline-start" /> Finish the draft
-                  </Link>
-                </Button>
-              ) : scan.status === "READY" ? (
-                <Button size="sm" disabled={isStarting} onClick={() => askStart(scan)}>
-                  <Play data-icon="inline-start" /> Start scan
-                </Button>
-              ) : null}
-            </>
-          ) : undefined
+          <>
+            {hasFindings ? (
+              <Button variant="outline" size="sm" asChild>
+                <Link
+                  href={findingsHref({
+                    project: project.id,
+                    target: target.id,
+                    scan: scan.id,
+                  })}
+                >
+                  <Bug data-icon="inline-start" /> Findings
+                </Link>
+              </Button>
+            ) : null}
+            {canEdit ? (
+              <>
+                <ActionsMenu
+                  label={`Actions for ${scan.name}`}
+                  actions={actionsFor(scan, canEdit)}
+                >
+                  <Button variant="outline" size="sm">
+                    <MoreHorizontal data-icon="inline-start" /> Manage
+                  </Button>
+                </ActionsMenu>
+                {scan.archivedAt ? null : scan.status === "DRAFT" ? (
+                  <Button size="sm" asChild>
+                    <Link href={`${scanHref(scan)}/edit`}>
+                      <FilePen data-icon="inline-start" /> Finish the draft
+                    </Link>
+                  </Button>
+                ) : scan.status === "READY" ? (
+                  <Button size="sm" disabled={isStarting} onClick={() => askStart(scan)}>
+                    <Play data-icon="inline-start" /> Start scan
+                  </Button>
+                ) : null}
+              </>
+            ) : null}
+          </>
         }
       >
         {refreshError ? <NotRefreshed error={refreshError} readAt={readAt} /> : null}

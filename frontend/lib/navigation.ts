@@ -70,6 +70,13 @@ export const SCANS_PAGE: NavItem = {
   tour: "Every scan of your projects: what runs now, and what the others found.",
 };
 
+export const FINDINGS_PAGE: NavItem = {
+  href: "/findings",
+  label: "Findings",
+  icon: Bug,
+  tour: "What the scans observed, grouped: one line for each thing to check.",
+};
+
 export const ZAP_PAGE: NavItem = {
   href: "/zap",
   label: "OWASP ZAP",
@@ -176,6 +183,7 @@ export const MAIN_NAV: readonly NavGroup[] = [
         tour: "The applications to test, and how far each test may go.",
       },
       SCANS_PAGE,
+      FINDINGS_PAGE,
     ],
   },
   { label: "Engines", items: [ZAP_PAGE, AI_PAGE] },
@@ -191,9 +199,8 @@ const ACCOUNT_NAV: NavGroup = {
   ],
 };
 
-/** Screens on sample data: their API does not exist yet. Left out of the menus. */
+/** A screen on sample data: its API does not exist yet. Left out of the menus. */
 export const SCANNING_NAV: readonly NavItem[] = [
-  { href: "/findings", label: "Findings", icon: Bug },
   { href: "/reports", label: "Reports", icon: FileText },
 ];
 
