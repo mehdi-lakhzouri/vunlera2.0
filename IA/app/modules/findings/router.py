@@ -63,5 +63,8 @@ async def list_evidence(
     # Each may hold two messages.
     limit: Annotated[int, Query(ge=1, le=20)] = 5,
     scan_id: Annotated[UUID | None, Query(alias="scanId")] = None,
+    alert_id: Annotated[UUID | None, Query(alias="alertId")] = None,
 ) -> ApiResponse[EvidencePageOut]:
-    return success(await evidence.search(session, project_id, finding_id, page, limit, scan_id))
+    return success(
+        await evidence.search(session, project_id, finding_id, page, limit, scan_id, alert_id)
+    )

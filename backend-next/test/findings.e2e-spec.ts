@@ -156,6 +156,8 @@ describe('Findings (e2e)', () => {
       scanId,
       severity: 'HIGH',
       cweId: '79',
+      tracking: 'RECURRING',
+      evidence: 'NONE',
       source: 'ZAP',
       search: 'csp',
       firstSeenFrom: '2026-12-01',
@@ -177,6 +179,8 @@ describe('Findings (e2e)', () => {
       severities: ['HIGH'],
       confidences: ['LOW', 'MEDIUM'],
       cweId: 79,
+      tracking: 'RECURRING',
+      evidence: 'NONE',
       source: 'ZAP',
       search: 'csp',
       firstSeenFrom: '2026-12-01T00:00:00.000Z',
@@ -200,6 +204,8 @@ describe('Findings (e2e)', () => {
       'source=BURP',
       'sortBy=fingerprint',
       'cweId=0',
+      'tracking=FIXED',
+      'evidence=FALSE_POSITIVE',
       'targetId=1',
       'scanId=1',
       'firstSeenFrom=yesterday',
@@ -245,6 +251,7 @@ describe('Findings (e2e)', () => {
     stub.calls.length = 0;
     await viewer.browser.get(`${url}/evidence?limit=21`).expect(400);
     await viewer.browser.get(`${url}/evidence?scanId=1`).expect(400);
+    await viewer.browser.get(`${url}/evidence?alertId=1`).expect(400);
     await viewer.browser.get(`${FINDINGS}/1/evidence`).expect(400);
     expect(stub.calls).toEqual([]);
   });

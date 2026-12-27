@@ -16,7 +16,11 @@ import {
 import { PaginationQueryDto } from '../../../common/http/pagination';
 import { ScanAlertConfidence } from '../../scans/dto/scan.enums';
 import { ZapRisk } from '../../zap/dto/zap.enums';
-import { FindingSource } from './finding.enums';
+import {
+  EvidenceAvailability,
+  FindingSource,
+  FindingTracking,
+} from './finding.enums';
 
 const Id = (description: string) =>
   applyDecorators(
@@ -89,6 +93,21 @@ export class FindingFiltersDto {
   @Max(2_147_483_647)
   cweId?: number;
 
+  @ApiPropertyOptional({ enum: FindingTracking, enumName: 'FindingTracking' })
+  @IsOptional()
+  @IsEnum(FindingTracking)
+  tracking?: FindingTracking;
+
+  @ApiPropertyOptional({
+    enum: EvidenceAvailability,
+    enumName: 'EvidenceAvailability',
+    description:
+      'The best of its alerts, whatever the scan. NONE does not mean a false positive.',
+  })
+  @IsOptional()
+  @IsEnum(EvidenceAvailability)
+  evidence?: EvidenceAvailability;
+
   @Moment() firstSeenFrom?: Date;
   @Moment() firstSeenTo?: Date;
   @Moment() lastSeenFrom?: Date;
@@ -126,4 +145,7 @@ export class ListEvidenceQueryDto extends PaginationQueryDto {
 
   @Id('Collected by this scan.')
   scanId?: string;
+
+  @Id('Of this occurrence.')
+  alertId?: string;
 }
