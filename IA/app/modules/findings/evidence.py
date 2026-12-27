@@ -8,9 +8,12 @@ a model, reads data: never instructions.
 """
 
 import asyncio
+import hashlib
+import json
 from collections import Counter, defaultdict
 from collections.abc import Collection, Iterator
 from dataclasses import asdict
+from datetime import UTC
 from time import monotonic
 from typing import Any
 from uuid import UUID
@@ -45,6 +48,21 @@ _MAX_ALERTS = 1_000
 # The application of the user waits for the end of the scan.
 _MAX_SECONDS = 120
 _SIGN_OF_LIFE_SECONDS = 5
+# What the hash of an exchange covers, in this order: with its alert, so that it cannot pass
+# for the evidence of another one. A new column needs a new hash of what is stored.
+_SEALED = (
+    "scan_alert_id",
+    "kind",
+    "request_head",
+    "request_body",
+    "status_code",
+    "response_head",
+    "response_body",
+    "response_length",
+    "truncated",
+    "sent_at",
+    "duration_ms",
+)
 
 type _Row = dict[str, Any]
 type _Example = tuple[UUID, RaisedAlert]
@@ -61,6 +79,20 @@ def _examples(found: Found) -> list[_Example]:
         if seen[fingerprint] <= _EXAMPLES:
             chosen[row["risk"]].append((row["id"], raised))
     return [example for risk in ZapRisk for example in chosen[risk]][:_MAX_ALERTS]
+
+
+def _seal(row: _Row) -> str:
+    """Of what is kept, never of the original: a hash of it would help to guess its secrets.
+
+    It tells an accident or a careless change. Whoever can write in the table can also
+    write another hash.
+    """
+    sent_at = row["sent_at"]
+    told = row | {
+        "scan_alert_id": str(row["scan_alert_id"]),
+        "sent_at": sent_at and sent_at.astimezone(UTC).isoformat(),
+    }
+    return hashlib.sha256(json.dumps([told[name] for name in _SEALED]).encode()).hexdigest()
 
 
 def _row(
@@ -86,12 +118,13 @@ def _row(
             error_type=type(error).__name__,
         )
         return
-    yield asdict(kept) | {
+    row = asdict(kept) | {
         "scan_alert_id": alert_id,
         "kind": kind,
         "sent_at": read.sent_at,
         "duration_ms": read.duration_ms,
     }
+    yield row | {"sha256": _seal(row)}
 
 
 def from_report(found: Found, perimeter: Perimeter) -> list[_Row]:
@@ -179,7 +212,12 @@ async def store(session: AsyncSession, rows: list[_Row]) -> None:
 
 
 async def search(
-    session: AsyncSession, project_id: UUID, finding_id: UUID, page: int, limit: int
+    session: AsyncSession,
+    project_id: UUID,
+    finding_id: UUID,
+    page: int,
+    limit: int,
+    scan_id: UUID | None = None,
 ) -> EvidencePageOut:
     """The alerts that prove something: those with their exchange first, then the newest."""
     found = await session.scalar(
@@ -195,6 +233,8 @@ async def search(
         .join(Scan, Scan.id == ScanAlert.scan_id)
         .where(FindingOccurrence.finding_id == finding_id, or_(complete, told))
     )
+    if scan_id is not None:
+        alerts = alerts.where(Scan.id == scan_id)
     total = await session.scalar(select(func.count()).select_from(alerts.subquery("alerts")))
     rows = list(
         await session.execute(
@@ -204,12 +244,14 @@ async def search(
         )
     )
     exchanges = defaultdict[UUID, list[ExchangeOut]](list)
-    for kept in await session.scalars(
-        select(FindingEvidence)
+    stored = await session.execute(
+        select(*FindingEvidence.__table__.columns)
         .where(FindingEvidence.scan_alert_id.in_([alert.id for alert, _ in rows]))
         .order_by(FindingEvidence.kind)
-    ):
-        exchanges[kept.scan_alert_id].append(ExchangeOut.model_validate(kept))
+    )
+    for kept in stored.mappings():
+        row = dict(kept) | {"intact": _seal(dict(kept)) == kept["sha256"]}
+        exchanges[row.pop("scan_alert_id")].append(ExchangeOut.model_validate(row))
     return EvidencePageOut(
         items=[
             EvidenceOut(

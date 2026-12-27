@@ -119,3 +119,5 @@ class FindingEvidence(Base):
     # NULL: a report does not tell them.
     sent_at: Mapped[datetime | None] = mapped_column(_TIMESTAMP)
     duration_ms: Mapped[int | None] = mapped_column(BigInteger)
+    # Of all the above: see evidence.py.
+    sha256: Mapped[str] = mapped_column(String(64))

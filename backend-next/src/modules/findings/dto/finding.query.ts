@@ -123,4 +123,7 @@ export class ListEvidenceQueryDto extends PaginationQueryDto {
   })
   @Max(20)
   override limit: number = 5;
+
+  @Id('Collected by this scan.')
+  scanId?: string;
 }

@@ -357,7 +357,7 @@ the alerts about the same thing, and nobody confirmed it: see
 | `GET /stats`           | Counts by severity, confidence, new and recurring; same filters |
 | `GET /:id`             | One, with the documentation of its rule                         |
 | `GET /:id/occurrences` | Every alert behind it, with its scan, newest first              |
-| `GET /:id/evidence`    | What shows it: extracts, requests and answers; 20 at most       |
+| `GET /:id/evidence`    | What shows it: extracts, requests and answers; of one scan or all |
 
 - **Who.** Every role, for the projects that one can open, as for the scans. A filter on another
   project or target gives an empty list and zeros; a finding of another project answers the

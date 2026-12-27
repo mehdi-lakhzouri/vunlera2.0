@@ -432,9 +432,15 @@ const secret = process.env.TEST_AI_SERVICE_SECRET ?? '';
           statusCode: 200,
           responseBody: 'You searched <b>',
           sentAt: null,
+          sha256: expect.stringMatching(/^[0-9a-f]{64}$/) as string,
+          intact: true,
         },
       ],
     });
+    const ofScan = (id: string) =>
+      admin.get(`${finding}/evidence?scanId=${id}`).expect(200);
+    expect(dataOf((await ofScan(importId)).body)).toHaveLength(1);
+    expect(dataOf((await ofScan(randomUUID())).body)).toEqual([]);
 
     await admin.delete(target).expect(200);
     await admin.delete(`${target}/permanent`).expect(200);

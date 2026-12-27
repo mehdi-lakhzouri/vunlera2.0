@@ -191,6 +191,14 @@ export class FindingExchangeDto {
   })
   sentAt!: string | null;
   @ApiProperty(NULLABLE_INTEGER) durationMs!: number | null;
+  @ApiProperty({
+    description: 'Of what is kept, computed when it was collected.',
+  })
+  sha256!: string;
+  @ApiProperty({
+    description: 'False: what is stored is not what was collected.',
+  })
+  intact!: boolean;
 }
 
 /** An alert that shows something. It proves what ZAP saw, not a vulnerability. */

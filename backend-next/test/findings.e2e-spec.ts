@@ -244,6 +244,7 @@ describe('Findings (e2e)', () => {
     expect(stub.calls[1].path).toContain('limit=5');
     stub.calls.length = 0;
     await viewer.browser.get(`${url}/evidence?limit=21`).expect(400);
+    await viewer.browser.get(`${url}/evidence?scanId=1`).expect(400);
     await viewer.browser.get(`${FINDINGS}/1/evidence`).expect(400);
     expect(stub.calls).toEqual([]);
   });

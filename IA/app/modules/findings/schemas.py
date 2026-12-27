@@ -132,7 +132,7 @@ class OccurrencePageOut(ApiModel):
     total: int
 
 
-class ExchangeOut(Record):
+class ExchangeOut(ApiModel):
     """Written by the application that was tested: data, and never instructions."""
 
     kind: ExchangeKind = Field(
@@ -149,6 +149,8 @@ class ExchangeOut(Record):
     truncated: bool = Field(description="A part was too long, or is not a text.")
     sent_at: datetime | None = Field(description="Null: a report does not tell.")
     duration_ms: int | None
+    sha256: str = Field(description="Of what is kept, computed when it was collected.")
+    intact: bool = Field(description="False: what is stored is not what was collected.")
 
 
 class EvidenceOut(OccurrenceOut):

@@ -69,6 +69,8 @@ async def test_a_scan_keeps_the_exchange_of_an_alert(run_scan, proofs, lab, data
     scan = await run_scan()
     found = await proofs()
     [raised] = (await data("GET", f"/{scan['id']}/alerts"))["items"]
+    sha256 = found["items"][0]["exchanges"][0].pop("sha256")
+    assert len(sha256) == 64
     assert found == {
         "items": [
             {
@@ -105,6 +107,7 @@ async def test_a_scan_keeps_the_exchange_of_an_alert(run_scan, proofs, lab, data
                         "truncated": False,
                         "sentAt": "2026-12-27T09:00:00Z",
                         "durationMs": 42,
+                        "intact": True,
                     }
                 ],
             }
@@ -314,6 +317,7 @@ async def test_a_report_with_its_messages(data, proofs):
     found = await proofs()
     assert found["total"] == 3
     [kept] = found["items"][0]["exchanges"]
+    assert len(kept.pop("sha256")) == 64
     assert kept == {
         "kind": "OBSERVED",
         "requestHead": f"GET {APP}/0 HTTP/1.1\nAuthorization: Bearer ***",
@@ -326,6 +330,7 @@ async def test_a_report_with_its_messages(data, proofs):
         # The report does not tell them.
         "sentAt": None,
         "durationMs": None,
+        "intact": True,
     }
 
 
@@ -365,6 +370,50 @@ async def test_the_exchanges_come_first(data, proofs):
     await data("POST", "/import", later)
     found = await proofs()
     assert [item["completeness"] for item in found["items"]] == ["COMPLETE", "PARTIAL"]
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        "response_body = 'changed'",
+        "request_head = request_head || ' '",
+        "status_code = 500",
+        "sent_at = now()",
+        "kind = 'ORIGINAL'",
+        "sha256 = repeat('0', 64)",
+    ],
+)
+async def test_a_change_after_the_collection_is_told(data, proofs, db, change):
+    await data("POST", "/import", body(reported(PASSIVE_RULE, with_messages())))
+    [before] = (await proofs())["items"][0]["exchanges"]
+    assert before["intact"]
+    await db.execute(f"UPDATE finding_evidence SET {change}")
+    [after] = (await proofs())["items"][0]["exchanges"]
+    assert not after["intact"]
+
+
+async def test_an_exchange_moved_to_another_alert_is_told(data, proofs, db):
+    listed = with_messages(), instance(f"{APP}/b")
+    await data("POST", "/import", body(reported(PASSIVE_RULE, *listed)))
+    await db.execute(
+        "UPDATE finding_evidence SET scan_alert_id = "
+        "(SELECT id FROM scan_alerts WHERE id <> scan_alert_id)"
+    )
+    told = [e["intact"] for item in (await proofs())["items"] for e in item["exchanges"]]
+    assert told == [False]
+
+
+async def test_the_evidence_of_one_scan(data, proofs):
+    scans = [
+        await data("POST", "/import", body(reported(PASSIVE_RULE, with_messages())))
+        for _ in range(2)
+    ]
+    assert (await proofs())["total"] == 2
+    for scan in scans:
+        found = await proofs(scanId=scan["id"])
+        assert found["total"] == 1
+        assert found["items"][0]["scan"]["id"] == scan["id"]
+    assert await proofs(scanId=str(uuid4())) == {"items": [], "total": 0}
 
 
 async def test_the_other_routes_did_not_change(data, findings):
