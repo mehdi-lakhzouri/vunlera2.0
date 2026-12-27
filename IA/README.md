@@ -175,6 +175,9 @@ For every attempt the service:
 | `RATE_LIMITED`, `TIMEOUT`, `UNAVAILABLE`, `INVALID_OUTPUT`      | Yes     | Yes      |
 | `AUTHENTICATION`, `MODEL_NOT_FOUND`                             | No      | Yes      |
 | Invalid, filtered, truncated or too long; refused by the policy | No      | No       |
+| `THINKING_NOT_DISABLED`                                         | No      | No       |
+
+Only this service retries: LiteLLM and its HTTP clients never repeat a call.
 
 | Table               | Content                                                       |
 | ------------------- | ------------------------------------------------------------- |
@@ -193,7 +196,7 @@ are ignored, and a call that timed out counts at its highest cost. Set a limit a
 the provider too.
 
 **LiteLLM** speaks to the providers and knows the limits and prices of common
-models. Only `app/ai/providers/client.py` uses it. To add a provider that it
+models. Only `app/ai/providers/client.py` imports it. To add a provider that it
 supports, add a value to `ProviderType` and a migration. Importing it takes several
 seconds, so the service loads it while it starts: otherwise the first call after a
 start would outlast backend-next's 15-second timeout. If it cannot load, the service
@@ -203,20 +206,84 @@ still starts and logs `llm.preload_failed`.
 enough. Add `REASONING`, `REPORTING`, `EMBEDDING` or a fallback when a feature uses
 them.
 
-### Live test
+### Thinking
 
-Every other test simulates the providers. This one makes three small calls to a real
-one, with made-up data, on the disposable database, under a budget of 5 cents. Put
-the key in `.env.live`, which git ignores:
+Some models reason before they answer. `thinkingMode` of a profile sets it:
+
+| Mode       | What is sent                                                           |
+| ---------- | ---------------------------------------------------------------------- |
+| `DEFAULT`  | Nothing: the provider decides, as for the profiles made before it      |
+| `ENABLED`  | A medium effort. Allow a larger `maxOutputTokens`: thinking counts in it |
+| `DISABLED` | No thinking at all                                                     |
+
+A mode that a model cannot follow is refused, for the primary and for the fallback, when
+the profile is saved and again at each call. LiteLLM alone would not do: it turns "none"
+into "minimal" or "low" for Gemini 3, without a word. `app/ai/providers/thinking.py` reads
+what LiteLLM would send, and its catalog:
+
+| Models                                       | `ENABLED` | `DISABLED`                 |
+| -------------------------------------------- | --------- | -------------------------- |
+| Gemini 2.5 Flash and Flash-Lite              | Yes       | Yes                        |
+| Gemini 2.5 Pro, Gemini 3 and later           | Yes       | No: they always think      |
+| GPT-5.1 and later, when the catalog says so  | Yes       | Yes                        |
+| GPT-5, o-series, recent Grok                 | Yes       | No                         |
+| Claude up to 4.8, Sonnet 5, Opus 5, Haiku 5.5 | Yes      | Yes                        |
+| Other Claude 5                               | Yes       | No                         |
+| Unknown to the catalog, on a server of ours  | Declared  | Declared, then checked     |
+| Unknown to the catalog, at the provider      | No        | No                         |
+
+"Declared" is the `reasoning` capability of the model, which an administrator sets. If a
+model thinks although it was told not to, the call fails with `THINKING_NOT_DISABLED`.
+Thinking tokens are output tokens: they are paid and logged. What the model thought is
+dropped as soon as the answer is read: it is in no log, checkpoint or result.
+
+### Ollama
+
+A local server that speaks the OpenAI protocol is a provider of type `OPENAI`, with the
+address `http://127.0.0.1:11434/v1` and any text as the key, which Ollama ignores. Its
+models are not in LiteLLM's catalog: enter their limits, their capabilities and a price of
+0. Checked with Ollama 0.40.6 and `qwen3.5:4b`:
+
+- **Turn thinking off** for short structured answers: this model spends thousands of tokens
+  on it, which truncates the answer.
+- The context is 4,096 tokens unless `OLLAMA_CONTEXT_LENGTH` says otherwise. Give the model
+  the same `contextWindow`: Ollama cuts a longer request without an error.
+- The first call loads the model, which can outlast the 15 seconds of a connection test:
+  test again.
+
+HTTP is accepted for `localhost` and `127.0.0.1` only, and never in production. In a
+container that address is the container itself, so `--profile ollama` starts the worker with
+a relay, which listens there inside the worker and hands over to the Ollama of the machine.
+From `docker/`:
+
+```bash
+docker compose --profile ollama up -d --build worker ollama-relay
+```
+
+Leave `OLLAMA_HOST` alone: Ollama keeps listening on the machine only, and the relay
+publishes no port. It needs Docker Desktop. In production, put Ollama behind an HTTPS
+address with a certificate that the service trusts.
+
+### Live tests
+
+Every other test simulates the providers. These call a real one, with made-up data, on the
+disposable database, under a budget of 5 cents a test: three small calls, then the
+[document review](#agent-runs), where each question of the model gets the answer that fits
+it. Put the key in `.env.live`, which git ignores:
 
 ```text
 LIVE_LLM_PROVIDER=ANTHROPIC
 LIVE_LLM_MODEL=claude-haiku-4-5
 LIVE_LLM_API_KEY=
+# For a local model:
+# LIVE_LLM_PROVIDER=OPENAI
+# LIVE_LLM_BASE_URL=http://127.0.0.1:11434/v1
+# LIVE_LLM_THINKING=DISABLED
 ```
 
 ```bash
-uv run --env-file .env.live pytest -s tests/integration/ai/test_live_provider.py
+uv run --env-file .env.live pytest -s tests/integration/ai/test_live_provider.py \
+  tests/integration/agent_harness/test_live_review.py
 ```
 
 ## OWASP ZAP

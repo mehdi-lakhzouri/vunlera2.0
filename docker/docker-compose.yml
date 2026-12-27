@@ -65,7 +65,7 @@ services:
 
   # The Celery worker of IA/. Started with `--profile worker` only: it needs IA/.env.
   worker:
-    profiles: [worker]
+    profiles: [worker, ollama]
     build: ../IA
     image: vunlera-ai
     container_name: vunlera_worker
@@ -94,6 +94,26 @@ services:
       timeout: 20s
       start_period: 30s
       retries: 3
+
+  # `--profile ollama`: lets the worker use the Ollama of this machine at the address that
+  # the API uses, http://127.0.0.1:11434/v1. The relay listens inside the worker only, and
+  # Ollama keeps listening on the machine only. Needs Docker Desktop.
+  ollama-relay:
+    profiles: [ollama]
+    image: alpine:3.22
+    container_name: vunlera_ollama_relay
+    restart: unless-stopped
+    init: true
+    network_mode: "service:worker"
+    command: ["nc", "-lk", "-s", "127.0.0.1", "-p", "11434", "-e", "nc", "host.docker.internal", "11434"]
+    user: nobody
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    depends_on:
+      worker:
+        condition: service_started
+        restart: true
 
 volumes:
   postgres_data:
