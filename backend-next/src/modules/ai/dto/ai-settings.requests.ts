@@ -4,7 +4,11 @@ import {
   OmitType,
   PartialType,
 } from '@nestjs/swagger';
-import { AiModelType, AiProviderType } from './ai-settings.enums';
+import {
+  AiModelType,
+  AiProviderType,
+  AiThinkingMode,
+} from './ai-settings.enums';
 import { AiCapabilitiesDto } from './ai-settings.responses';
 
 /**
@@ -122,6 +126,15 @@ export class PutAiProfileDto {
     description: 'Required, except for EMBEDDING.',
   })
   maxOutputTokens?: number | null;
+  @ApiPropertyOptional({
+    enum: AiThinkingMode,
+    enumName: 'AiThinkingMode',
+    default: AiThinkingMode.DEFAULT,
+    description:
+      'DEFAULT leaves it to the provider. ENABLED asks for a medium effort.' +
+      ' Refused for EMBEDDING, and when a model of the profile cannot follow it.',
+  })
+  thinkingMode?: AiThinkingMode;
   @ApiPropertyOptional({
     type: 'integer',
     minimum: 1,

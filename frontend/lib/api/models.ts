@@ -66,6 +66,7 @@ export type AiModelType = Schemas["AiModelType"];
 export type AiCapabilities = Schemas["AiCapabilitiesDto"];
 export type AiModel = Schemas["AiModelDto"];
 export type AiProfileName = Schemas["AiProfileName"];
+export type AiThinkingMode = Schemas["AiThinkingMode"];
 export type AiProfile = Schemas["AiProfileDto"];
 export type AiPolicy = Schemas["AiPolicyDto"];
 export type AiUsage = Schemas["AiUsageDto"];

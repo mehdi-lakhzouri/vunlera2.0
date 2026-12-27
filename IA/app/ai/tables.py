@@ -23,7 +23,14 @@ from sqlalchemy import (
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
-from app.ai.enums import ModelType, ProfileName, ProviderStatus, ProviderType, UsageStatus
+from app.ai.enums import (
+    ModelType,
+    ProfileName,
+    ProviderStatus,
+    ProviderType,
+    ThinkingMode,
+    UsageStatus,
+)
 from app.core.database import Base
 
 _TIMESTAMP = DateTime(timezone=True)
@@ -108,6 +115,9 @@ class AiModelProfile(_MutableEntity, Base):
     temperature: Mapped[Decimal | None] = mapped_column(Numeric(3, 2))
     # NULL for the EMBEDDING profile.
     max_output_tokens: Mapped[int | None]
+    thinking_mode: Mapped[ThinkingMode] = mapped_column(
+        _enum(ThinkingMode, "ai_thinking_mode"), server_default=ThinkingMode.DEFAULT
+    )
     timeout_seconds: Mapped[int]
     max_retries: Mapped[int]
     enabled: Mapped[bool] = mapped_column(server_default=text("true"))

@@ -1,45 +1,27 @@
-"""The only test that calls a real provider. See "Live test" in the README.
+"""Three calls to a real model. See "Live tests" in the README.
 
 Runs on the disposable database, with made-up data and a budget of 5 cents. The
 policy under test enforces that budget before each call.
 """
 
-import os
 from decimal import Decimal
 from typing import Literal
 
-import pytest
 from pydantic import BaseModel
 
 from app.ai.enums import ProfileName
 from app.ai.schemas.llm import Message
 from app.ai.service import Origin
 from tests.integration.ai.conftest import created
+from tests.support import live_llm
 
-BUDGET_USD = 0.05
 PROMPT = (
     "Made-up scan result for https://shop.example: the parameter `id` of /item answers"
     " with a database syntax error when it holds a single quote."
     " Contact: jane.doe@shop.example, password=synthetic-hunter2."
 )
 
-
-class _Key(str):
-    """Pytest prints the arguments of a failing function: not this one."""
-
-    __slots__ = ()
-
-    def __repr__(self) -> str:
-        return "<API key>"
-
-
-TYPE = os.environ.get("LIVE_LLM_PROVIDER", "")
-MODEL = os.environ.get("LIVE_LLM_MODEL", "")
-KEY = _Key(os.environ.get("LIVE_LLM_API_KEY", ""))
-
-pytestmark = pytest.mark.skipif(
-    not (TYPE and MODEL and KEY), reason="needs LIVE_LLM_PROVIDER, _MODEL and _API_KEY"
-)
+pytestmark = live_llm.needs_a_model
 
 
 class Finding(BaseModel):
@@ -49,35 +31,9 @@ class Finding(BaseModel):
 
 async def test_a_real_provider(call, db, service, caplog):
     caplog.set_level("DEBUG")
-    limits = {
-        "dailyBudgetUsd": BUDGET_USD,
-        "monthlyBudgetUsd": BUDGET_USD,
-        "maxTokensPerRequest": 4_000,
-        "maxRequestsPerMinute": 5,
-        "maxConcurrentRequests": 1,
-        "fallbackEnabled": False,
-    }
-    await created(call("PATCH", "policy", limits))
-
-    # One provider, one model, one profile: nothing more is needed to start.
-    provider = {"id": "00000000-0000-4000-8000-000000000001", "name": "Live", "providerType": TYPE}
-    await created(call("POST", "providers", provider | {"apiKey": KEY}))
-    model = await created(
-        call(
-            "POST",
-            "models",
-            {
-                "id": "00000000-0000-4000-8000-000000000002",
-                "providerId": provider["id"],
-                "modelIdentifier": MODEL,
-                "displayName": MODEL,
-            },
-        )
-    )
-    profile = {"version": 0, "primaryModelId": model["id"], "maxOutputTokens": 1_000}
-    await created(call("PUT", "profiles/FAST", profile | {"maxRetries": 0}))
-
-    test = await created(call("POST", f"providers/{provider['id']}/test", {"modelId": model["id"]}))
+    model = await live_llm.configure(call)
+    path = f"providers/{model['providerId']}/test"
+    test = await created(call("POST", path, {"modelId": model["id"]}))
     assert test["connected"] is True, test
 
     messages = [
@@ -95,7 +51,8 @@ async def test_a_real_provider(call, db, service, caplog):
     rows = await db.fetch("SELECT status, estimated_cost_usd FROM ai_usage_logs")
     spent = sum((row["estimated_cost_usd"] for row in rows), Decimal(0))
     assert [row["status"] for row in rows] == ["SUCCEEDED"] * 3
-    assert 0 < spent <= BUDGET_USD
-    for secret in (KEY, "shop.example", "synthetic-hunter2", finding.output.summary):
+    assert spent <= live_llm.BUDGET_USD
+    assert spent > 0 or live_llm.BASE_URL
+    for secret in (live_llm.KEY, "shop.example", "synthetic-hunter2", finding.output.summary):
         assert secret not in caplog.text
-    print(f"\n{TYPE} {MODEL}: 3 calls, {spent} USD")
+    print(f"\n{live_llm.TYPE} {live_llm.MODEL}: 3 calls, {spent} USD")

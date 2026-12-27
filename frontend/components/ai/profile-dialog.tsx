@@ -5,6 +5,7 @@ import { useForm, useWatch } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
 import {
   AlignLeft,
+  Brain,
   LifeBuoy,
   Maximize2,
   RefreshCw,
@@ -15,7 +16,13 @@ import {
 } from "lucide-react"
 import { z } from "zod"
 
-import { PROFILES, ProviderMark, formatPrice } from "@/components/ai/ai-meta"
+import {
+  PROFILES,
+  ProviderMark,
+  THINKING,
+  THINKING_MODES,
+  formatPrice,
+} from "@/components/ai/ai-meta"
 import {
   FormAlert,
   FormField,
@@ -64,6 +71,7 @@ const schema = z.object({
   /** Null: the model's own default. */
   temperature: z.number().min(0).max(2).nullable(),
   maxOutputTokens: z.string().trim(),
+  thinkingMode: z.enum(THINKING_MODES),
   timeoutSeconds: z
     .string()
     .trim()
@@ -82,6 +90,7 @@ const FIELDS = [
   "fallbackModelId",
   "temperature",
   "maxOutputTokens",
+  "thinkingMode",
   "timeoutSeconds",
   "maxRetries",
   "description",
@@ -141,6 +150,7 @@ export function ProfileDialog({
         : embedding
           ? ""
           : "2048",
+      thinkingMode: profile?.thinkingMode ?? "DEFAULT",
       timeoutSeconds: String(profile?.timeoutSeconds ?? 60),
       maxRetries: profile?.maxRetries ?? 2,
       description: profile?.description ?? "",
@@ -150,6 +160,7 @@ export function ProfileDialog({
   const { control, formState } = form
   const primaryId = useWatch({ control, name: "primaryModelId" })
   const primary = candidates.find(({ id }) => id === primaryId)
+  const thinkingMode = useWatch({ control, name: "thinkingMode" })
 
   const submit = form.handleSubmit(async (values) => {
     setConflict(false)
@@ -165,6 +176,7 @@ export function ProfileDialog({
               : values.fallbackModelId,
           temperature: embedding ? null : values.temperature,
           maxOutputTokens: embedding ? null : Number(values.maxOutputTokens),
+          thinkingMode: embedding ? "DEFAULT" : values.thinkingMode,
           timeoutSeconds: Number(values.timeoutSeconds),
           maxRetries: values.maxRetries,
           description: values.description || null,
@@ -323,6 +335,42 @@ export function ProfileDialog({
             }
             inputMode="numeric"
           />
+          <FormField
+            control={control}
+            name="thinkingMode"
+            icon={Brain}
+            label="Thinking"
+            className="sm:col-span-2"
+            description={THINKING[thinkingMode].help}
+            info={
+              <InfoTip label="About thinking">
+                Some models reason before they answer. It helps with hard
+                questions, but takes time, and its tokens count in the maximum
+                output and in the cost. What the model thinks is never kept.
+              </InfoTip>
+            }
+          >
+            {({ value, onChange, ref, ...field }) => (
+              <ToggleGroup
+                ref={ref}
+                id={field.id}
+                type="single"
+                variant="outline"
+                aria-label="Thinking"
+                value={value as string}
+                onValueChange={(next) => next && onChange(next)}
+                aria-describedby={field["aria-describedby"]}
+                aria-invalid={field["aria-invalid"]}
+                className="w-full *:h-10 *:flex-1"
+              >
+                {THINKING_MODES.map((mode) => (
+                  <ToggleGroupItem key={mode} value={mode}>
+                    {THINKING[mode].label}
+                  </ToggleGroupItem>
+                ))}
+              </ToggleGroup>
+            )}
+          </FormField>
         </div>
       )}
 

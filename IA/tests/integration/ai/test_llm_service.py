@@ -9,7 +9,7 @@ from pydantic import BaseModel
 from app.ai import service as service_module
 from app.ai.enums import ProfileName
 from app.ai.errors import LlmError
-from app.ai.schemas.llm import Message
+from app.ai.schemas.llm import Message, TokenUsage
 from app.ai.service import Origin
 from tests.integration.ai.conftest import created
 
@@ -140,6 +140,94 @@ async def test_an_incomplete_answer_is_an_error(stub, service, fast, finish, cod
     stub.script({"finish": finish})
     assert await failure(service.complete(FAST, HELLO, ORIGIN)) == code
     assert len(stub.requests) == 1
+
+
+LOCAL = {"structuredOutputs": True, "reasoning": True}
+
+
+@pytest.mark.parametrize(
+    ("mode", "effort"), [("DEFAULT", None), ("ENABLED", "medium"), ("DISABLED", "none")]
+)
+async def test_the_thinking_mode_reaches_the_provider(
+    stub, service, fast, models, add_model, mode, effort
+):
+    local = await add_model(models["main"], "qwen3.5:4b", capabilities=LOCAL)
+    await fast(primaryModelId=local["id"], fallbackModelId=None, thinkingMode=mode)
+    await service.complete(FAST, HELLO, ORIGIN)
+    assert stub.requests[0].get("reasoning_effort") == effort
+
+
+async def test_what_a_model_thinks_is_paid_but_not_kept(
+    db, stub, service, fast, add_provider, add_model
+):
+    gemini = await add_provider("Gemini", providerType="GEMINI")
+    model = await add_model(gemini, "gemini-2.5-flash", capabilities=LOCAL)
+    await fast(primaryModelId=model["id"], fallbackModelId=None, thinkingMode="ENABLED")
+    stub.script({"reasoning": "a private thought"})
+    result = await service.complete(FAST, HELLO, ORIGIN)
+    assert stub.requests[0]["generationConfig"]["thinkingConfig"]["thinkingBudget"] > 0
+    assert (result.output, result.usage) == ("OK", TokenUsage(1000, 800))
+    (row,) = await rows(db)
+    assert row["output_tokens"] == 800
+
+    await fast(primaryModelId=model["id"], fallbackModelId=None, thinkingMode="DISABLED")
+    stub.script({})
+    await service.complete(FAST, HELLO, ORIGIN)
+    assert stub.requests[1]["generationConfig"]["thinkingConfig"]["thinkingBudget"] == 0
+
+
+@pytest.mark.parametrize("status", [429, 503])
+@pytest.mark.parametrize(
+    ("provider", "identifier"),
+    [
+        ("OPENAI", "gpt-4.1"),
+        ("ANTHROPIC", "claude-haiku-4-5"),
+        ("GEMINI", "gemini-2.5-flash"),
+        ("XAI", "grok-4.3"),
+    ],
+)
+async def test_only_the_service_retries(
+    db, stub, service, fast, add_provider, add_model, provider, identifier, status
+):
+    """No client below adds its own retries: they would be neither budgeted nor logged."""
+    other = await add_provider("Other", providerType=provider)
+    model = await add_model(other, identifier)
+    await fast(primaryModelId=model["id"], fallbackModelId=None, maxRetries=2)
+    stub.script({"status": status})
+    code = await failure(service.complete(FAST, HELLO, ORIGIN))
+    assert code == ("RATE_LIMITED" if status == 429 else "UNAVAILABLE")
+    assert len(stub.requests) == len(await rows(db)) == 3
+
+
+async def test_a_model_that_thinks_anyway_is_an_error(
+    db, stub, service, fast, models, add_model, caplog
+):
+    caplog.set_level("DEBUG")
+    local = await add_model(models["main"], "qwen3.5:4b", capabilities=LOCAL)
+    await fast(primaryModelId=local["id"], fallbackModelId=None, thinkingMode="DISABLED")
+    stub.script({"reasoning": "a private thought"})
+    assert await failure(service.complete(FAST, HELLO, ORIGIN)) == "THINKING_NOT_DISABLED"
+    # Asked once, and paid.
+    (row,) = await rows(db)
+    assert (row["status"], row["total_tokens"]) == ("FAILED", 1500)
+    assert float(row["estimated_cost_usd"]) == 0.002
+
+    # Left to the provider, the same answer is fine. The thought is nowhere.
+    await fast(primaryModelId=local["id"], fallbackModelId=None)
+    result = await service.complete(FAST, HELLO, ORIGIN)
+    assert result.output == "OK"
+    assert "private thought" not in f"{result} {[dict(r) for r in await rows(db)]} {caplog.text}"
+
+
+async def test_a_model_changed_after_its_profile_is_refused(
+    call, stub, service, fast, models, add_model
+):
+    local = await add_model(models["main"], "qwen3.5:4b", capabilities=LOCAL)
+    await fast(primaryModelId=local["id"], fallbackModelId=None, thinkingMode="DISABLED")
+    change = {"capabilities": {"structuredOutputs": True}}
+    await created(call("PATCH", f"models/{local['id']}", change))
+    code = await failure(service.complete(FAST, HELLO, ORIGIN))
+    assert (code, stub.requests) == ("NOT_CONFIGURED", [])
 
 
 async def test_the_policy_can_forbid_the_fallback(call, stub, service, fast):

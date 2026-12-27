@@ -1,8 +1,10 @@
 from uuid import uuid4
 
+import httpx
 import pytest
 
 from tests.integration.ai.conftest import ACTOR, API_KEY
+from tests.support.processes import ROOT, run
 
 
 def fields(response) -> list[str]:
@@ -110,6 +112,57 @@ async def test_a_profile_only_accepts_compatible_settings(call, add_provider, ad
     embedding = {"version": 0, "primaryModelId": vectors["id"]}
     assert (await call("PUT", "profiles/EMBEDDING", embedding)).status_code == 200
     assert (await call("PUT", "profiles/FAST", good | {"temperature": 0.2})).status_code == 200
+
+
+async def test_a_profile_only_accepts_a_thinking_its_models_follow(call, add_provider, add_model):
+    provider = await add_provider()
+    reasoning = {"structuredOutputs": True, "reasoning": True}
+    plain = await add_model(provider, "gpt-4.1")
+    local = await add_model(provider, "qwen3.5:4b", capabilities=reasoning)
+    always = await add_model(provider, "gpt-5-mini", capabilities=reasoning)
+    picky = await add_model(provider, "gpt-5.1", capabilities=reasoning)
+    vectors = await add_model(provider, "text-embedding-3-small", modelType="EMBEDDING")
+    good = {"version": 0, "primaryModelId": local["id"], "maxOutputTokens": 100}
+
+    async def put(name: str, **changes) -> httpx.Response:
+        return await call("PUT", f"profiles/{name}", good | changes)
+
+    refused = [
+        await put("FAST", primaryModelId=plain["id"], thinkingMode="ENABLED"),
+        await put("FAST", primaryModelId=always["id"], thinkingMode="DISABLED"),
+        # The fallback would answer with another setting.
+        await put("FAST", fallbackModelId=always["id"], thinkingMode="DISABLED"),
+        await put("FAST", thinkingMode="SOMETIMES"),
+        await put(
+            "EMBEDDING",
+            primaryModelId=vectors["id"],
+            maxOutputTokens=None,
+            thinkingMode="DISABLED",
+        ),
+    ]
+    assert [fields(response) for response in refused] == [["thinkingMode"]] * 5
+
+    # This one takes a temperature only while it does not think.
+    warm = {"primaryModelId": picky["id"], "temperature": 0.2}
+    assert fields(await put("REASONING", **warm, thinkingMode="ENABLED")) == ["temperature"]
+    assert (await put("REASONING", **warm, thinkingMode="DISABLED")).status_code == 200
+
+    assert (await put("FAST")).json()["data"]["thinkingMode"] == "DEFAULT"
+    changed = (await put("FAST", version=1, thinkingMode="DISABLED")).json()["data"]
+    assert (changed["thinkingMode"], changed["version"]) == ("DISABLED", 2)
+
+
+async def test_the_migration_keeps_the_profiles(call, db, add_provider, add_model):
+    model = await add_model(await add_provider(), "gpt-4.1")
+    body = {"version": 0, "primaryModelId": model["id"], "maxOutputTokens": 100}
+    before = (await call("PUT", "profiles/FAST", body)).json()["data"]
+    for command in (("downgrade", "0016_agent_checkpoints"), ("upgrade", "head")):
+        result = run("alembic", "-c", str(ROOT / "alembic.ini"), *command)
+        assert result.returncode == 0, result.stderr
+    row = await db.fetchrow(
+        "SELECT version, max_output_tokens, thinking_mode FROM ai_model_profiles"
+    )
+    assert tuple(row) == (before["version"], 100, "DEFAULT")
 
 
 async def test_a_profile_change_needs_the_version_that_was_read(call, add_provider, add_model):
