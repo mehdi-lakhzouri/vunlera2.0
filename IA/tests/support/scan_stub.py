@@ -84,6 +84,8 @@ class ScanStub(AttackStub, UserStub):
     extra_sites: list[str] = field(default_factory=list[str])
     alerts: list[dict[str, str]] = field(default_factory=lambda: [alert()])
     raised: list[dict[str, str]] = field(default_factory=list[dict[str, str]])
+    # Of the history, by number: what `message` tells of the alerts.
+    history: dict[str, dict[str, str]] = field(default_factory=dict[str, dict[str, str]])
     queue: int = 0
     domains_always_in_scope: list[dict[str, str]] = field(default_factory=list[dict[str, str]])
 
@@ -207,6 +209,12 @@ class ScanStub(AttackStub, UserStub):
             raise ApiError("internal_error", 500)
         self._request(url)
         return {"accessUrl": [self._exchange(url)]}
+
+    def _core_message(self, id: str) -> Any:  # noqa: A002
+        # A new session forgets the alerts and their messages.
+        if id not in self.history or not self.raised:
+            raise ApiError("does_not_exist")
+        return {"message": {"id": id, "type": "1", "note": ""} | self.history[id]}
 
     def _core_sites(self) -> Any:
         origins = {"://".join(urlsplit(url)[:2]) for url in self.messages}
@@ -357,7 +365,8 @@ class ScanStub(AttackStub, UserStub):
     def _alert_alertsSummary(self, baseurl: str) -> Any:
         counts: dict[str, int] = dict.fromkeys(("High", "Medium", "Low", "Informational"), 0)
         for raised in self.raised:
-            counts[raised["risk"]] += 1
+            if raised["risk"] in counts:
+                counts[raised["risk"]] += 1
         return {"alertsSummary": counts}
 
     def _alert_alerts(self, baseurl: str, start: str, count: str, falsePositive: str) -> Any:

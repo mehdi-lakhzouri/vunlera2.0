@@ -8,6 +8,7 @@ from typing import Annotated, Any, cast
 
 from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, ValidationError
 
+from app.integrations.zap.history import Exchange
 from app.integrations.zap.session import ZapSession, unreadable
 
 _PAGE = 500
@@ -19,6 +20,12 @@ SESSION_RULE = 10112
 def _identifier(value: object) -> object:
     """ZAP writes 0 or -1 for "none"."""
     return None if str(value) in {"", "0", "-1"} else value
+
+
+def _message(value: object) -> int | None:
+    """An alert is worth keeping without its message."""
+    text = str(value)
+    return int(text) or None if text.isdecimal() and len(text) < 10 else None
 
 
 class RaisedAlert(BaseModel):
@@ -40,6 +47,16 @@ class RaisedAlert(BaseModel):
     attack: str = ""
     evidence: str = ""
     other: str = ""
+
+    # In the history of ZAP: what raised the alert, and what an active rule started from.
+    message_id: Annotated[int | None, BeforeValidator(_message)] = Field(
+        default=None, alias="messageId"
+    )
+    source_message_id: Annotated[int | None, BeforeValidator(_message)] = Field(
+        default=None, alias="sourceMessageId"
+    )
+    # Of a report, which holds the message itself.
+    exchange: Exchange | None = None
 
 
 async def switch(zap: ZapSession, *, enabled: bool) -> None:

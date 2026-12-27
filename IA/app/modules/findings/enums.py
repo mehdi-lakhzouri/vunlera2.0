@@ -18,3 +18,19 @@ class FindingTracking(StrEnum):
 
     NEW = "NEW"
     RECURRING = "RECURRING"
+
+
+class ExchangeKind(StrEnum):
+    # What raised the alert. For an active rule, the attack and its answer.
+    OBSERVED = "OBSERVED"
+    # What the active rule started from: the same request, before the attack.
+    ORIGINAL = "ORIGINAL"
+
+
+class EvidenceCompleteness(StrEnum):
+    """Of the evidence, not of the proof: a complete one may be a false positive."""
+
+    # With the request and the answer, even shortened.
+    COMPLETE = "COMPLETE"
+    # Only what the scanner wrote in the alert.
+    PARTIAL = "PARTIAL"

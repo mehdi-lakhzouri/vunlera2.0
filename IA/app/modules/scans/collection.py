@@ -4,7 +4,7 @@ from collections import Counter
 from collections.abc import Collection
 from dataclasses import dataclass, field
 from typing import Any
-from uuid import UUID
+from uuid import UUID, uuid4
 
 from sqlalchemy import insert
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -36,6 +36,12 @@ type _Row = dict[str, Any]
 class Found:
     resources: list[_Row] = field(default_factory=list[_Row])
     alerts: list[_Row] = field(default_factory=list[_Row])
+    # The same alerts, as ZAP gave them. Never stored: they are not masked.
+    raised: list[RaisedAlert] = field(default_factory=list[RaisedAlert])
+
+    def keep(self, alert: RaisedAlert, secrets: Collection[str] = ()) -> None:
+        self.alerts.append(alert_row(alert, secrets))
+        self.raised.append(alert)
 
     def count_alerts(self) -> ScanAlertCounts:
         counts = Counter(alert["risk"].value.lower() for alert in self.alerts)
@@ -128,7 +134,7 @@ async def _collect_alerts(run: Execution, found: Found) -> None:
             if len(found.alerts) >= MAX_ALERTS:
                 run.warn(ScanWarning.RESULTS_TRUNCATED)
                 return
-            found.alerts.append(alert_row(alert, secrets))
+            found.keep(alert, secrets)
 
 
 def alert_row(alert: RaisedAlert, secrets: Collection[str] = ()) -> _Row:
@@ -139,6 +145,7 @@ def alert_row(alert: RaisedAlert, secrets: Collection[str] = ()) -> _Row:
     except ValueError:
         raise unreadable() from None
     return {
+        "id": uuid4(),
         "plugin_id": alert.plugin_id,
         "alert_ref": alert.alert_ref,
         "name": alert.name[:300],

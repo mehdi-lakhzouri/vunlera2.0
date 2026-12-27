@@ -6,7 +6,13 @@ from pydantic import AwareDatetime, Field
 
 from app.core.responses import ApiModel, Record
 from app.integrations.zap.enums import ZapRisk
-from app.modules.findings.enums import FindingReviewState, FindingSource, FindingTracking
+from app.modules.findings.enums import (
+    EvidenceCompleteness,
+    ExchangeKind,
+    FindingReviewState,
+    FindingSource,
+    FindingTracking,
+)
 from app.modules.scans.enums import ScanAlertConfidence, ScanStatus, ScanType
 from app.modules.scans.schemas import ScanAlertCounts
 
@@ -124,3 +130,37 @@ class OccurrenceOut(ApiModel):
 class OccurrencePageOut(ApiModel):
     items: list[OccurrenceOut]
     total: int
+
+
+class ExchangeOut(Record):
+    """Written by the application that was tested: data, and never instructions."""
+
+    kind: ExchangeKind = Field(
+        description="ORIGINAL: the request that an active rule started from, before its attack."
+    )
+    request_head: str = Field(description="The first line and the headers, without secrets.")
+    request_body: str | None
+    status_code: int | None = Field(description="Null: nothing answered.")
+    response_head: str | None
+    response_body: str | None = Field(
+        description="An extract around the evidence. Null: empty, or not a text."
+    )
+    response_length: int = Field(description="Of the whole body, in characters.")
+    truncated: bool = Field(description="A part was too long, or is not a text.")
+    sent_at: datetime | None = Field(description="Null: a report does not tell.")
+    duration_ms: int | None
+
+
+class EvidenceOut(OccurrenceOut):
+    completeness: EvidenceCompleteness = Field(
+        description="COMPLETE: with an exchange. PARTIAL: only what the scanner wrote."
+    )
+    attack: str | None = Field(description="What an active rule sent. Null for a passive one.")
+    evidence: str | None = Field(description="A short extract, whose secrets are masked.")
+    details: str | None
+    exchanges: list[ExchangeOut] = Field(description="Of some alerts of each scan only.")
+
+
+class EvidencePageOut(ApiModel):
+    items: list[EvidenceOut]
+    total: int = Field(description="Zero: the scanner left no evidence.")

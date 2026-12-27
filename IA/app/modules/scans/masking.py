@@ -1,6 +1,6 @@
 """Hides the secrets in what a scan keeps of an application: addresses and evidence.
 
-It cannot recognise everything: the texts are also short, and no message is kept.
+It cannot recognise everything: the texts are also short. See exchanges.py for the messages.
 """
 
 import re
@@ -17,12 +17,16 @@ _SENSITIVE_NAME = re.compile(
     r"|jwt|mail|phone|card|iban|ssn",
     re.IGNORECASE,
 )
+# The rules start where a word starts, not at each of its letters: a long page would take
+# seconds.
+#
 # Letters and digits together, too long for a word or an identifier.
-_LONG = re.compile(r"(?=[\w+/=-]*\d)(?=[\w+/=-]*[A-Za-z])[\w+/=-]{24,}")
+_LONG = re.compile(r"(?<![\w+/=-])(?=[\w+/=-]*\d)(?=[\w+/=-]*[A-Za-z])[\w+/=-]{24,}")
 _UUID = re.compile(r"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}", re.IGNORECASE)
 _MATRIX = re.compile(r"(;[\w-]+=)[^;/?#]*")
 _NAMED_VALUE = re.compile(
-    r"\b([\w-]*(?:sess|sid|csrf|xsrf|token|auth|jwt)[\w-]*\s*=\s*)[^\s;&\"'<>]+", re.IGNORECASE
+    r"(?<![\w-])([\w-]*(?:sess|sid|csrf|xsrf|token|auth|jwt)[\w-]*\s*=\s*)[^\s;&\"'<>]+",
+    re.IGNORECASE,
 )
 # Payment cards and other long numbers. A date in seconds has ten digits.
 _NUMBER = re.compile(r"\b\d(?:[ -]?\d){12,}\b")

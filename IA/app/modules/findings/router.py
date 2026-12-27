@@ -11,8 +11,9 @@ from fastapi import APIRouter, Query
 from app.core.database import SessionDep
 from app.core.responses import ApiResponse, success
 from app.core.security import ProjectDep
-from app.modules.findings import queries
+from app.modules.findings import evidence, queries
 from app.modules.findings.schemas import (
+    EvidencePageOut,
     FindingDetailOut,
     FindingFilters,
     FindingPageOut,
@@ -51,3 +52,15 @@ async def list_occurrences(
     limit: Annotated[int, Query(ge=1, le=100)] = 20,
 ) -> ApiResponse[OccurrencePageOut]:
     return success(await queries.occurrences(session, project_id, finding_id, page, limit))
+
+
+@router.get("/{finding_id}/evidence", summary="What proves a finding, the most complete first.")
+async def list_evidence(
+    finding_id: UUID,
+    session: SessionDep,
+    project_id: ProjectDep,
+    page: Annotated[int, Query(ge=1, le=1_000)] = 1,
+    # Each may hold two messages.
+    limit: Annotated[int, Query(ge=1, le=20)] = 5,
+) -> ApiResponse[EvidencePageOut]:
+    return success(await evidence.search(session, project_id, finding_id, page, limit))

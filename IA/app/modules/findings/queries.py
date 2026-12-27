@@ -173,7 +173,7 @@ async def occurrences(
         .limit(limit)
     )
     return OccurrencePageOut(
-        items=[_occurrence(alert, scan) for alert, scan in rows], total=total or 0
+        items=[occurrence_of(alert, scan) for alert, scan in rows], total=total or 0
     )
 
 
@@ -188,7 +188,7 @@ def _out(finding: Finding, counts: Row[Any]) -> FindingOut:
     return FindingOut.model_validate(own | counted)
 
 
-def _occurrence(alert: ScanAlert, scan: Scan) -> OccurrenceOut:
+def occurrence_of(alert: ScanAlert, scan: Scan) -> OccurrenceOut:
     assert scan.finished_at is not None  # noqa: S101
     return OccurrenceOut(
         alert_id=alert.id,
