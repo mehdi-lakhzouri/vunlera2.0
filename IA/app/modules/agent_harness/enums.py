@@ -20,7 +20,10 @@ class RunStatus(StrEnum):
 
 
 class RunError(StrEnum):
-    """Why a run is FAILED. A failure of the model is `LLM_` and its LlmErrorCode."""
+    """Why a run is FAILED.
+
+    A failure of the model is `LLM_` and its LlmErrorCode, that of a skill its SkillErrorCode.
+    """
 
     NOT_QUEUED = "NOT_QUEUED"
     # Its workers disappeared, each time that it started.

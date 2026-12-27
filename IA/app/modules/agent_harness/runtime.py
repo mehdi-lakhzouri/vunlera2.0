@@ -32,6 +32,7 @@ from app.modules.agent_harness.model_gateway import ModelGateway
 from app.modules.agent_harness.tables import AgentRun
 from app.modules.agent_harness.workflow import Workflow
 from app.modules.agent_harness.workflows import find_workflow
+from app.modules.skills.errors import SkillError
 
 logger = get_logger(__name__)
 
@@ -201,6 +202,9 @@ def _question(snapshot: StateSnapshot) -> dict[str, Any] | None:
 def _error_code(error: Exception) -> str:
     if isinstance(error, LlmError):
         return f"LLM_{error.code}"
+    if isinstance(error, SkillError):
+        logger.error("Skill refused", event_type="agent.skill_refused", reason=error.message)
+        return error.code
     if isinstance(error, GraphRecursionError):
         return RunError.STEP_LIMIT
     if isinstance(error, ValidationError):

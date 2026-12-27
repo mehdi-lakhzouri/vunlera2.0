@@ -6,6 +6,7 @@ from uuid import UUID, uuid4
 import pytest
 
 from app.modules.agent_harness import router
+from app.modules.skills.registry import get_registry
 from tests.integration.agent_harness.conftest import ACTOR, checkpoints, run_body, step_of
 
 
@@ -19,6 +20,7 @@ async def test_a_complete_document_is_summarised(db, data, start, work, model, s
         "missingInformation": [],
         "requiresReview": False,
         "approved": None,
+        "skill": get_registry().get("document-review").ref.model_dump(),
     }
     assert (ended["errorCode"], ended["review"], ended["requestedBy"]) == (None, None, ACTOR)
     assert ended["startedAt"] <= ended["finishedAt"]
