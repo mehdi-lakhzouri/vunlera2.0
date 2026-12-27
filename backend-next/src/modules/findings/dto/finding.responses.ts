@@ -7,6 +7,8 @@ import {
 import { ScanAlertCountsDto } from '../../scans/dto/scan.results';
 import { ZapRisk } from '../../zap/dto/zap.enums';
 import {
+  EvidenceCompleteness,
+  FindingExchangeKind,
   FindingReviewState,
   FindingSource,
   FindingTracking,
@@ -151,4 +153,64 @@ export class FindingOccurrenceDto {
   @ApiProperty({ description: 'Its secrets are masked.' }) url!: string;
   @ApiProperty() method!: string;
   @ApiProperty(NULLABLE_TEXT) param!: string | null;
+}
+
+/** Written by the application that was tested: to show as text, never to run. */
+export class FindingExchangeDto {
+  @ApiProperty({
+    enum: FindingExchangeKind,
+    enumName: 'FindingExchangeKind',
+    description:
+      'ORIGINAL: the request that an active rule started from, before its attack.',
+  })
+  kind!: FindingExchangeKind;
+  @ApiProperty({
+    description: 'The first line and the headers. Their secrets are masked.',
+  })
+  requestHead!: string;
+  @ApiProperty(NULLABLE_TEXT) requestBody!: string | null;
+  @ApiProperty({ ...NULLABLE_INTEGER, description: 'Null: nothing answered.' })
+  statusCode!: number | null;
+  @ApiProperty(NULLABLE_TEXT) responseHead!: string | null;
+  @ApiProperty({
+    ...NULLABLE_TEXT,
+    description: 'An extract around the evidence. Null: empty, or not a text.',
+  })
+  responseBody!: string | null;
+  @ApiProperty({
+    ...INTEGER,
+    description: 'Of the whole body, in characters.',
+  })
+  responseLength!: number;
+  @ApiProperty({ description: 'A part was too long, or is not a text.' })
+  truncated!: boolean;
+  @ApiProperty({
+    type: Date,
+    nullable: true,
+    description: 'Null: an imported report does not tell.',
+  })
+  sentAt!: string | null;
+  @ApiProperty(NULLABLE_INTEGER) durationMs!: number | null;
+}
+
+/** An alert that shows something. It proves what ZAP saw, not a vulnerability. */
+export class FindingEvidenceDto extends FindingOccurrenceDto {
+  @ApiProperty({
+    enum: EvidenceCompleteness,
+    enumName: 'EvidenceCompleteness',
+    description: 'COMPLETE: with an exchange. PARTIAL: only what ZAP wrote.',
+  })
+  completeness!: EvidenceCompleteness;
+  @ApiProperty({
+    ...NULLABLE_TEXT,
+    description: 'What an active rule sent. Null for a passive one.',
+  })
+  attack!: string | null;
+  @ApiProperty(NULLABLE_TEXT) evidence!: string | null;
+  @ApiProperty(NULLABLE_TEXT) details!: string | null;
+  @ApiProperty({
+    type: [FindingExchangeDto],
+    description: 'Kept for some alerts of each scan.',
+  })
+  exchanges!: FindingExchangeDto[];
 }

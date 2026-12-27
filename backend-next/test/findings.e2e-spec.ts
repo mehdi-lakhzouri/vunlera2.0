@@ -72,7 +72,7 @@ describe('Findings (e2e)', () => {
   const holds = (held: ReturnType<typeof finding>) => {
     stub.reply = ({ path }) => ({
       status: 200,
-      data: path.includes('/occurrences')
+      data: /\/(occurrences|evidence)/.test(path)
         ? { items: [{ alertId: 'a' }], total: 1 }
         : held,
     });
@@ -224,25 +224,38 @@ describe('Findings (e2e)', () => {
         projectName: mine.projectName,
         targetName: 'Shop',
       });
-      stub.calls.length = 0;
-      const seen = await browser.get(`${url}/occurrences?page=2`).expect(200);
-      expect(dataOf(seen.body)).toEqual([{ alertId: 'a' }]);
-      // The project is only named once the access is checked.
-      expect(stub.calls.map(({ claims }) => claims.projectId)).toEqual([
-        undefined,
-        mine.projectId,
-      ]);
-      expect(stub.calls[1].path).toContain('page=2');
+      for (const behind of ['occurrences', 'evidence']) {
+        stub.calls.length = 0;
+        const seen = await browser.get(`${url}/${behind}?page=2`).expect(200);
+        expect(dataOf(seen.body)).toEqual([{ alertId: 'a' }]);
+        // The project is only named once the access is checked.
+        expect(stub.calls.map(({ claims }) => claims.projectId)).toEqual([
+          undefined,
+          mine.projectId,
+        ]);
+        expect(stub.calls[1].path).toContain(`${behind}?page=2`);
+      }
     }
+  });
+
+  it('gives few exchanges at a time', async () => {
+    const url = holds(finding(mine));
+    await viewer.browser.get(`${url}/evidence`).expect(200);
+    expect(stub.calls[1].path).toContain('limit=5');
+    stub.calls.length = 0;
+    await viewer.browser.get(`${url}/evidence?limit=21`).expect(400);
+    await viewer.browser.get(`${FINDINGS}/1/evidence`).expect(400);
+    expect(stub.calls).toEqual([]);
   });
 
   it('answers the same for a hidden finding and for none', async () => {
     const url = holds(finding(hidden));
     const refused = await pentester.browser.get(url).expect(404);
-    await pentester.browser.get(`${url}/occurrences`).expect(404);
-    expect(stub.calls.some(({ path }) => path.includes('occurrences'))).toBe(
-      false,
-    );
+    for (const behind of ['occurrences', 'evidence']) {
+      await pentester.browser.get(`${url}/${behind}`).expect(404);
+      expect(stub.calls.some(({ path }) => path.includes(behind))).toBe(false);
+      await app.browser().get(`${url}/${behind}`).expect(401);
+    }
     await app.browser().get(url).expect(401);
 
     const error = { code: 'NOT_FOUND', message: 'Finding not found.' };

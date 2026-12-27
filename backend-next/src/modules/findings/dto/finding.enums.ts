@@ -9,3 +9,16 @@ export const FindingTracking = {
   RECURRING: 'RECURRING',
 } as const;
 export type FindingTracking = keyof typeof FindingTracking;
+
+/** OBSERVED raised the alert. ORIGINAL is the same request, before the attack. */
+export const FindingExchangeKind = {
+  OBSERVED: 'OBSERVED',
+  ORIGINAL: 'ORIGINAL',
+} as const;
+export type FindingExchangeKind = keyof typeof FindingExchangeKind;
+
+export const EvidenceCompleteness = {
+  COMPLETE: 'COMPLETE',
+  PARTIAL: 'PARTIAL',
+} as const;
+export type EvidenceCompleteness = keyof typeof EvidenceCompleteness;

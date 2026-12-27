@@ -113,3 +113,14 @@ export class ListFindingsQueryDto extends IntersectionType(
   @IsIn(['asc', 'desc'])
   sortOrder: 'asc' | 'desc' = 'desc';
 }
+
+export class ListEvidenceQueryDto extends PaginationQueryDto {
+  @ApiPropertyOptional({
+    minimum: 1,
+    maximum: 20,
+    default: 5,
+    description: 'Each may hold two requests and their answers.',
+  })
+  @Max(20)
+  override limit: number = 5;
+}

@@ -105,6 +105,10 @@ const secret = process.env.TEST_AI_SERVICE_SECRET ?? '';
     ['response', 'ScanResourceDto', 'ScanResourceOut'],
     ['response', 'ScanSiteNodeDto', 'SiteNodeOut'],
     ['response', 'ScanAlertDto', 'ScanAlertOut'],
+    ['response', 'FindingStatsDto', 'FindingStatsOut'],
+    ['response', 'FindingOccurrenceDto', 'OccurrenceOut'],
+    ['response', 'FindingEvidenceDto', 'EvidenceOut'],
+    ['response', 'FindingExchangeDto', 'ExchangeOut'],
     ['request', 'CreateScanDto', 'ScanIn'],
     ['request', 'UpdateScanDto', 'ScanPatch'],
     ['request', 'PutZapSettingsDto', 'ZapSettingsIn'],
@@ -365,6 +369,12 @@ const secret = process.env.TEST_AI_SERVICE_SECRET ?? '';
                   method: 'GET',
                   param: 'q',
                   attack: '<b>',
+                  'request-header':
+                    'GET https://shop.example.com/?q=%3Cb%3E HTTP/1.1\r\nCookie: sid=abc\r\n\r\n',
+                  'request-body': '',
+                  'response-header':
+                    'HTTP/1.1 200 OK\r\nContent-Type: text/html\r\n\r\n',
+                  'response-body': 'You searched <b>',
                 },
               ],
             },
@@ -408,9 +418,27 @@ const secret = process.env.TEST_AI_SERVICE_SECRET ?? '';
     expect(dataOf(seen.body)).toMatchObject([
       { scan: { id: importId, imported: true }, param: 'q' },
     ]);
+    const proofs = await admin.get(`${finding}/evidence`).expect(200);
+    const [proof] = dataOf<{ exchanges: object[] }[]>(proofs.body);
+    expect(proof).toMatchObject({
+      scan: { id: importId },
+      completeness: 'COMPLETE',
+      attack: '<b>',
+      exchanges: [
+        {
+          kind: 'OBSERVED',
+          requestHead:
+            'GET https://shop.example.com/?q=%3Cb%3E HTTP/1.1\nCookie: sid=***',
+          statusCode: 200,
+          responseBody: 'You searched <b>',
+          sentAt: null,
+        },
+      ],
+    });
 
     await admin.delete(target).expect(200);
     await admin.delete(`${target}/permanent`).expect(200);
     await admin.get(finding).expect(404);
+    await admin.get(`${finding}/evidence`).expect(404);
   });
 });

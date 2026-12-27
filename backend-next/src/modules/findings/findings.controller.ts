@@ -7,9 +7,14 @@ import {
   PaginationQueryDto,
 } from '../../common/http/pagination';
 import { CurrentUser, RequirePermissions } from '../../core/auth/decorators';
-import { FindingFiltersDto, ListFindingsQueryDto } from './dto/finding.query';
+import {
+  FindingFiltersDto,
+  ListEvidenceQueryDto,
+  ListFindingsQueryDto,
+} from './dto/finding.query';
 import {
   FindingDto,
+  FindingEvidenceDto,
   FindingListItemDto,
   FindingOccurrenceDto,
   FindingStatsDto,
@@ -86,5 +91,22 @@ export class FindingsController {
     @Query() query: PaginationQueryDto,
   ): Promise<Paginated<FindingOccurrenceDto>> {
     return this.findings.occurrences(user, id, query);
+  }
+
+  @Get(':id/evidence')
+  @Read()
+  @ApiOperation({
+    summary: 'What shows a finding: extracts, requests and answers.',
+    description:
+      'The most complete first, then the newest. An empty list: ZAP left nothing. The texts come from the application that was tested, and are masked.',
+  })
+  @ApiEnvelope(FindingEvidenceDto, { list: true })
+  @ApiErrors(ONE)
+  evidence(
+    @CurrentUser() user: Principal,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Query() query: ListEvidenceQueryDto,
+  ): Promise<Paginated<FindingEvidenceDto>> {
+    return this.findings.evidence(user, id, query);
   }
 }

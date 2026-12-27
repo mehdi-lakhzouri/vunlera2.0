@@ -357,6 +357,7 @@ the alerts about the same thing, and nobody confirmed it: see
 | `GET /stats`           | Counts by severity, confidence, new and recurring; same filters |
 | `GET /:id`             | One, with the documentation of its rule                         |
 | `GET /:id/occurrences` | Every alert behind it, with its scan, newest first              |
+| `GET /:id/evidence`    | What shows it: extracts, requests and answers; 20 at most       |
 
 - **Who.** Every role, for the projects that one can open, as for the scans. A filter on another
   project or target gives an empty list and zeros; a finding of another project answers the
@@ -364,6 +365,8 @@ the alerts about the same thing, and nobody confirmed it: see
 - **Filters.** `projectId`, `targetId`, `scanId`, `severity` and `confidence` (repeated: any of
   them), `cweId`, `source`, `search`, `firstSeenFrom`, `firstSeenTo`, `lastSeenFrom`,
   `lastSeenTo`. Sorted by `severity`, `title`, `firstSeenAt` or `lastSeenAt`.
+- **Evidence.** Same access as the finding. The texts are short and masked by the Python service,
+  and come from the application that was tested: show them as text, never as HTML.
 - **Audit.** Reading is not recorded, as for the scans.
 
 ## Uploaded files
