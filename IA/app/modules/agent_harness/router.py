@@ -1,4 +1,4 @@
-"""Agent runs. Internal: backend-next has no route to them yet."""
+"""Agent runs. Internal: backend-next only calls the purge, when it deletes a project."""
 
 import asyncio
 from http import HTTPStatus
@@ -11,8 +11,8 @@ from app.core.database import SessionDep
 from app.core.exceptions import AppError, ErrorCode
 from app.core.logging import get_logger
 from app.core.resources import Resources, ResourcesDep
-from app.core.responses import ApiResponse, success
-from app.core.security import CallerDep
+from app.core.responses import ApiResponse, CountOut, success
+from app.core.security import CallerDep, ProjectDep
 from app.modules.agent_harness import lifecycle, service
 from app.modules.agent_harness.enums import RunError, RunStatus
 from app.modules.agent_harness.schemas import ResumeIn, RunIn, RunOut
@@ -67,6 +67,11 @@ async def create_run(
         run = await service.create(session, caller, body, resources.settings)
     await _dispatch(resources, run, RunStatus.FAILED, error_code=RunError.NOT_QUEUED)
     return _out(run)
+
+
+@router.delete("", summary="Erase the runs of a project, before its permanent deletion.")
+async def purge(session: SessionDep, project_id: ProjectDep) -> ApiResponse[CountOut]:
+    return success(CountOut(count=await lifecycle.erase(session, project_id)))
 
 
 @router.get("/{run_id}", summary="Its status, its question or its result.")

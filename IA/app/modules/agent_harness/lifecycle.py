@@ -75,6 +75,20 @@ async def forget_orphans(session: AsyncSession) -> None:
         await session.execute(delete(table).where(table.c.thread_id.not_in(alive)))
 
 
+async def erase(session: AsyncSession, project_id: UUID) -> int:
+    """The runs of a project, whatever their status, and their checkpoints.
+
+    A worker that is busy with one stops before the next step, as after a cancellation. What the
+    runs spent stays in `ai_usage_logs`.
+    """
+    erased = await session.scalars(
+        delete(AgentRun).where(AgentRun.project_id == project_id).returning(AgentRun.id)
+    )
+    count = len(erased.all())
+    await forget_orphans(session)
+    return count
+
+
 async def move(
     session: AsyncSession, status: RunStatus, *where: ColumnElement[bool], **values: Any
 ) -> list[AgentRun]:

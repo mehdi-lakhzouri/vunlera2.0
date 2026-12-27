@@ -166,8 +166,7 @@ async def test_cancelling_before_and_between_the_steps(api, db, data, start, wor
     assert (await data("GET", f"/{waiting}"))["status"] == "CANCELLED"
 
 
-async def test_cancelling_a_run_that_calls_the_model(db, data, start, work, model, stub):
-    run = await start()
+async def _work_until_the_first_call(work, stub, run) -> asyncio.Task[None]:
     asked = asyncio.Event()
     loop = asyncio.get_running_loop()
     answer = stub.model
@@ -179,6 +178,12 @@ async def test_cancelling_a_run_that_calls_the_model(db, data, start, work, mode
     stub.model = slow
     working = asyncio.create_task(work(run))
     await asyncio.wait_for(asked.wait(), 20)
+    return working
+
+
+async def test_cancelling_a_run_that_calls_the_model(db, data, start, work, model, stub):
+    run = await start()
+    working = await _work_until_the_first_call(work, stub, run)
     assert (await data("GET", f"/{run}"))["status"] == "RUNNING"
     assert (await data("POST", f"/{run}/cancel"))["status"] == "CANCELLED"
     await working
@@ -187,3 +192,46 @@ async def test_cancelling_a_run_that_calls_the_model(db, data, start, work, mode
     ended = await data("GET", f"/{run}")
     assert (ended["status"], ended["result"]) == ("CANCELLED", None)
     assert await checkpoints(db) == 0
+
+
+async def test_the_runs_go_with_their_project(api, db, data, start, work, model, stub):
+    project, other = {"projectId": str(uuid4())}, {"projectId": str(uuid4())}
+    ended, waiting = await start(**project), await start("INCOMPLETE", **project)
+    kept, of_nobody = await start("INCOMPLETE", **other), await start("INCOMPLETE")
+    for run in (ended, waiting, kept, of_nobody):
+        await work(run)
+    queued = await start(**project)
+    usage = "SELECT * FROM ai_usage_logs ORDER BY id"
+    spent = await db.fetch(usage)
+
+    # The token names the project: without one, nothing is erased.
+    assert (await api("DELETE")).status_code == 400
+    assert await data("DELETE", **project) == {"count": 3}
+    assert await data("DELETE", **project) == {"count": 0}
+
+    left = await db.fetch("SELECT id, thread_id::text FROM agent_runs")
+    assert {str(row["id"]) for row in left} == {kept, of_nobody}
+    threads = await db.fetch("SELECT DISTINCT thread_id FROM checkpoints")
+    assert {row["thread_id"] for row in threads} == {row["thread_id"] for row in left}
+    # What the project spent stays, with the run that spent it.
+    assert await db.fetch(usage) == spent
+    assert {UUID(ended), UUID(waiting)} <= {row["agent_run_id"] for row in spent}
+
+    # Its message was already in the queue.
+    calls = len(stub.requests)
+    await work(queued)
+    assert len(stub.requests) == calls
+
+
+async def test_erasing_a_run_that_calls_the_model(db, data, start, work, model, stub):
+    project = {"projectId": str(uuid4())}
+    run = await start(**project)
+    working = await _work_until_the_first_call(work, stub, run)
+    assert await data("DELETE", **project) == {"count": 1}
+    await working
+    assert [step_of(request) for request in stub.requests] == ["assess"]
+    assert await db.fetchval("SELECT count(*) FROM agent_runs") == 0
+    assert await checkpoints(db) == 0
+    # The call was made: it is still accounted for.
+    row = await db.fetchrow("SELECT status::text, agent_run_id FROM ai_usage_logs")
+    assert tuple(row) == ("SUCCEEDED", UUID(run))

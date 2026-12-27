@@ -446,5 +446,10 @@ const secret = process.env.TEST_AI_SERVICE_SECRET ?? '';
     await admin.delete(`${target}/permanent`).expect(200);
     await admin.get(finding).expect(404);
     await admin.get(`${finding}/evidence`).expect(404);
+
+    // With all that the service keeps for the project, its agent runs included.
+    await admin.delete(at).expect(200);
+    await admin.delete(`${at}/permanent`).expect(200);
+    await admin.get(at).expect(404);
   });
 });
