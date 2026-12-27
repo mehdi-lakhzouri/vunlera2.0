@@ -4484,7 +4484,7 @@ export interface components {
             enabled?: boolean;
         };
         /** @enum {string} */
-        AiCallError: "AUTHENTICATION" | "MODEL_NOT_FOUND" | "RATE_LIMITED" | "TIMEOUT" | "UNAVAILABLE" | "INVALID_REQUEST" | "CONTEXT_TOO_LONG" | "CONTENT_FILTERED" | "OUTPUT_TRUNCATED" | "INVALID_OUTPUT" | "CANCELLED" | "UNKNOWN" | "NOT_CONFIGURED" | "AI_DISABLED" | "TOO_MANY_TOKENS" | "BUDGET_EXCEEDED" | "TOO_MANY_REQUESTS" | "TOO_MANY_CONCURRENT_REQUESTS" | "CALL_LIMIT_REACHED";
+        AiCallError: "AUTHENTICATION" | "MODEL_NOT_FOUND" | "RATE_LIMITED" | "TIMEOUT" | "UNAVAILABLE" | "INVALID_REQUEST" | "CONTEXT_TOO_LONG" | "CONTENT_FILTERED" | "OUTPUT_TRUNCATED" | "INVALID_OUTPUT" | "THINKING_NOT_DISABLED" | "CANCELLED" | "UNKNOWN" | "NOT_CONFIGURED" | "AI_DISABLED" | "TOO_MANY_TOKENS" | "BUDGET_EXCEEDED" | "TOO_MANY_REQUESTS" | "TOO_MANY_CONCURRENT_REQUESTS" | "CALL_LIMIT_REACHED";
         AiProviderTestDto: {
             connected: boolean;
             latencyMs: number | null;
@@ -4569,6 +4569,8 @@ export interface components {
             displayName?: string;
             enabled?: boolean;
         };
+        /** @enum {string} */
+        AiThinkingMode: "DEFAULT" | "ENABLED" | "DISABLED";
         AiProfileDto: {
             /** Format: uuid */
             id: string;
@@ -4581,6 +4583,7 @@ export interface components {
             temperature: number | null;
             /** @description Null for EMBEDDING. */
             maxOutputTokens: number | null;
+            thinkingMode: components["schemas"]["AiThinkingMode"];
             timeoutSeconds: number;
             maxRetries: number;
             enabled: boolean;
@@ -4602,6 +4605,11 @@ export interface components {
             temperature?: number | null;
             /** @description Required, except for EMBEDDING. */
             maxOutputTokens?: number | null;
+            /**
+             * @description DEFAULT leaves it to the provider. ENABLED asks for a medium effort. Refused for EMBEDDING, and when a model of the profile cannot follow it.
+             * @default DEFAULT
+             */
+            thinkingMode: components["schemas"]["AiThinkingMode"];
             /** @default 60 */
             timeoutSeconds: number;
             /** @default 2 */

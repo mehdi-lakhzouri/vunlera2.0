@@ -5,6 +5,7 @@ import {
   AiProfileName,
   AiProviderStatus,
   AiProviderType,
+  AiThinkingMode,
 } from './ai-settings.enums';
 
 /**
@@ -100,6 +101,8 @@ export class AiProfileDto {
     description: 'Null for EMBEDDING.',
   })
   maxOutputTokens!: number | null;
+  @ApiProperty({ enum: AiThinkingMode, enumName: 'AiThinkingMode' })
+  thinkingMode!: AiThinkingMode;
   @ApiProperty(INTEGER) timeoutSeconds!: number;
   @ApiProperty(INTEGER) maxRetries!: number;
   @ApiProperty() enabled!: boolean;

@@ -18,6 +18,7 @@ import type {
   AiProvider,
   AiProviderStatus,
   AiProviderType,
+  AiThinkingMode,
 } from "@/lib/api/models"
 import { cn } from "@/lib/utils"
 
@@ -228,6 +229,25 @@ export const PROFILES: Record<
     description: "Vectors for the knowledge base. Never changes model silently.",
   },
 }
+
+export const THINKING_MODES = [
+  "DEFAULT",
+  "ENABLED",
+  "DISABLED",
+] as const satisfies readonly AiThinkingMode[]
+
+export const THINKING: Record<AiThinkingMode, { label: string; help: string }> =
+  {
+    DEFAULT: { label: "Default", help: "The provider decides for its model." },
+    ENABLED: {
+      label: "On",
+      help: "Slower and costlier: allow a larger maximum output.",
+    },
+    DISABLED: {
+      label: "Off",
+      help: "Fast, direct answers. Models that always think refuse it.",
+    },
+  }
 
 const usd = new Intl.NumberFormat("en-US", {
   style: "currency",

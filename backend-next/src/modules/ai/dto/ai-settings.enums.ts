@@ -25,6 +25,14 @@ export const AiProfileName = {
 } as const;
 export type AiProfileName = keyof typeof AiProfileName;
 
+/** Whether a model thinks before it answers. DEFAULT: the provider decides. */
+export const AiThinkingMode = {
+  DEFAULT: 'DEFAULT',
+  ENABLED: 'ENABLED',
+  DISABLED: 'DISABLED',
+} as const;
+export type AiThinkingMode = keyof typeof AiThinkingMode;
+
 /** Why an LLM call failed. The last seven: refused before calling the provider. */
 export const AiCallError = {
   AUTHENTICATION: 'AUTHENTICATION',
@@ -37,6 +45,7 @@ export const AiCallError = {
   CONTENT_FILTERED: 'CONTENT_FILTERED',
   OUTPUT_TRUNCATED: 'OUTPUT_TRUNCATED',
   INVALID_OUTPUT: 'INVALID_OUTPUT',
+  THINKING_NOT_DISABLED: 'THINKING_NOT_DISABLED',
   CANCELLED: 'CANCELLED',
   UNKNOWN: 'UNKNOWN',
   NOT_CONFIGURED: 'NOT_CONFIGURED',

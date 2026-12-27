@@ -4,7 +4,12 @@ import * as React from "react"
 import { LifeBuoy, Settings2, Star } from "lucide-react"
 
 import { AiLoadError } from "@/components/ai/ai-load-error"
-import { PROFILE_NAMES, PROFILES, ProviderMark } from "@/components/ai/ai-meta"
+import {
+  PROFILE_NAMES,
+  PROFILES,
+  ProviderMark,
+  THINKING,
+} from "@/components/ai/ai-meta"
 import { TypeBadge } from "@/components/ai/model-dialog"
 import { ProfileDialog } from "@/components/ai/profile-dialog"
 import { Badge } from "@/components/ui/badge"
@@ -165,6 +170,9 @@ function ProfileCard({
                   </Badge>
                   <Badge variant="secondary" className="font-normal">
                     {profile.maxOutputTokens?.toLocaleString("en-US")} tokens max
+                  </Badge>
+                  <Badge variant="secondary" className="font-normal">
+                    Thinking {THINKING[profile.thinkingMode].label.toLowerCase()}
                   </Badge>
                 </>
               ) : null}
