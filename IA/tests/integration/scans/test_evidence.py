@@ -203,6 +203,22 @@ async def test_no_secret_is_kept(run_scan, account, lab, db):
         assert secret not in row["content"]
 
 
+async def test_a_session_id_that_a_rule_quotes_alone(run_scan, proofs, lab, db):
+    # As the passive rule "Session ID in URL Rewrite" does.
+    session = "Made0Up1ForThisTest2"
+    url = f"{LAB}/socket.io/?EIO=4&sid={session}"
+    lab.alerts = [
+        alert(987, url, evidence=session, other=f"Seen: {session}", messageId="31", param="sid")
+    ]
+    lab.history = {"31": message(url, answer="ok")}
+    await run_scan()
+    [proof] = (await proofs())["items"]
+    assert (proof["evidence"], proof["details"], proof["param"]) == ("***", "Seen: ***", "sid")
+    assert proof["completeness"] == "COMPLETE"
+    for table in ("scan_alerts", "finding_evidence", "findings", "scan_resources"):
+        assert session not in str([dict(row) for row in await db.fetch(f"SELECT * FROM {table}")])
+
+
 async def test_what_is_out_of_the_scope_is_not_kept(run_scan, proofs, lab, db):
     lab.alerts = [alert(messageId="31", sourceMessageId="32", evidence="x")]
     lab.history = {

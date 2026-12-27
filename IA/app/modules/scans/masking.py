@@ -5,13 +5,14 @@ It cannot recognise everything: the texts are also short. See exchanges.py for t
 
 import re
 from collections.abc import Collection
-from urllib.parse import quote, quote_plus, urlsplit, urlunsplit
+from urllib.parse import quote, quote_plus, unquote_plus, urlsplit, urlunsplit
 
 from app.core.redaction import REDACTED, redact_content
 
 # Regular expressions run on what an application chose to answer.
 _MAX_INPUT = 10_000
 _MASK = "***"
+_SHORTEST_SECRET = 6
 _SENSITIVE_NAME = re.compile(
     r"pass|pwd|token|secret|key|sess|sid|auth|sig|csrf|xsrf|nonce|code|otp|cookie|credential"
     r"|jwt|mail|phone|card|iban|ssn",
@@ -57,6 +58,24 @@ def hide(text: str, secrets: Collection[str]) -> str:
         for form in (secret, quote(secret, safe=""), quote_plus(secret)):
             text = text.replace(form, _MASK)
     return text
+
+
+def secrets_in(url: str) -> list[str]:
+    """What the names of an address tell to be secret. A text may repeat it without its name.
+
+    The short ones are left out: they would hide parts of any word.
+    """
+    # The name and the value of `;jsessionid=…` and of `?sid=…`
+    pairs = re.findall(r"[;?&#]([^=;?&#/]+)=([^;?&#]+)", _storable(url))
+    values = {
+        form
+        for name, value in pairs
+        if _SENSITIVE_NAME.search(name)
+        for form in (value, unquote_plus(value))
+        if len(form) >= _SHORTEST_SECRET
+    }
+    # The longest first: one may hold another.
+    return sorted(values, key=len, reverse=True)
 
 
 def mask_url(url: str, limit: int = 600) -> str:

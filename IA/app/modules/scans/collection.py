@@ -22,7 +22,7 @@ from app.modules.scans.enums import (
     ScanWarning,
 )
 from app.modules.scans.execution import Execution, StopScanError
-from app.modules.scans.masking import hide, mask_text, mask_url
+from app.modules.scans.masking import hide, mask_text, mask_url, secrets_in
 from app.modules.scans.schemas import ScanAlertCounts
 from app.modules.scans.tables import ScanAlert, ScanResource
 
@@ -144,6 +144,9 @@ def alert_row(alert: RaisedAlert, secrets: Collection[str] = ()) -> _Row:
         confidence = ScanAlertConfidence(alert.confidence.upper().replace(" ", "_"))
     except ValueError:
         raise unreadable() from None
+    # A passive rule may only quote the value: a session ID, without the name of its parameter.
+    # An attack is written in the address too, and must stay readable.
+    quoted = [] if alert.attack else secrets_in(alert.url)
     return {
         "id": uuid4(),
         "plugin_id": alert.plugin_id,
@@ -157,6 +160,6 @@ def alert_row(alert: RaisedAlert, secrets: Collection[str] = ()) -> _Row:
         "method": alert.method[:20],
         "param": mask_text(hide(alert.param, secrets), 300),
         "attack": mask_text(hide(alert.attack, secrets), 600),
-        "evidence": mask_text(hide(alert.evidence, secrets), 600),
-        "details": mask_text(hide(alert.other, secrets), 2_000),
+        "evidence": mask_text(hide(alert.evidence, [*secrets, *quoted]), 600),
+        "details": mask_text(hide(alert.other, [*secrets, *quoted]), 2_000),
     }

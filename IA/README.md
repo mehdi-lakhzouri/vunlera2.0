@@ -638,7 +638,8 @@ is replayed.** See `app/modules/findings/evidence.py`.
   is not a text is only measured.
 - **Masked before it is written** (`app/modules/scans/exchanges.py`): the values of the cookies
   and of the headers of authentication, the password of the account that was signed in, and in
-  the bodies the fields whose name says so, the tokens, the e-mails and the long numbers. What
+  the bodies the fields whose name says so, the tokens, the e-mails and the long numbers. A
+  session ID that a passive rule quotes alone is hidden in the alert too. What
   cannot be read is not kept. No mask recognises every secret, and names or addresses of people
   stay: scan with test accounts and test data.
 - **SHA-256**: each exchange has the hash of what is kept, with its alert. It is computed again
