@@ -49,7 +49,7 @@ def _import_litellm() -> Any:
 
 
 def _name(provider_type: ProviderType, identifier: str) -> str:
-    return f"{provider_type.protocol}/{identifier}"
+    return f"{provider_type.lower()}/{identifier}"
 
 
 async def _litellm() -> Any:
@@ -171,7 +171,7 @@ async def translate(
     litellm = await _litellm()
     try:
         return litellm.utils.get_optional_params(
-            model=identifier, custom_llm_provider=provider_type.protocol, **parameters
+            model=identifier, custom_llm_provider=provider_type.lower(), **parameters
         )
     except (litellm.exceptions.UnsupportedParamsError, litellm.exceptions.BadRequestError):
         return None
@@ -189,8 +189,6 @@ async def supports_temperature(
 
 async def known_model(provider_type: ProviderType, identifier: str) -> dict[str, Any] | None:
     """Limits, prices and capabilities from LiteLLM's catalog, if the model is in it."""
-    if provider_type is ProviderType.OLLAMA:
-        return None
     litellm = await _litellm()
     try:
         return dict(litellm.get_model_info(_name(provider_type, identifier)))
