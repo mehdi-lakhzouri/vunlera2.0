@@ -25,7 +25,7 @@ export const AiProfileName = {
 } as const;
 export type AiProfileName = keyof typeof AiProfileName;
 
-/** Why an LLM call failed. The last six: refused before calling the provider. */
+/** Why an LLM call failed. The last seven: refused before calling the provider. */
 export const AiCallError = {
   AUTHENTICATION: 'AUTHENTICATION',
   MODEL_NOT_FOUND: 'MODEL_NOT_FOUND',
@@ -45,5 +45,6 @@ export const AiCallError = {
   BUDGET_EXCEEDED: 'BUDGET_EXCEEDED',
   TOO_MANY_REQUESTS: 'TOO_MANY_REQUESTS',
   TOO_MANY_CONCURRENT_REQUESTS: 'TOO_MANY_CONCURRENT_REQUESTS',
+  CALL_LIMIT_REACHED: 'CALL_LIMIT_REACHED',
 } as const;
 export type AiCallError = keyof typeof AiCallError;

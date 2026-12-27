@@ -43,6 +43,16 @@ class TokenUsage:
 
 
 @dataclass(frozen=True, slots=True)
+class RunLimits:
+    """Of one agent run, on top of the profile and the policy: the lowest limit wins."""
+
+    run_id: UUID
+    # Requests sent to a provider, with the retries and the fallback.
+    max_calls: int
+    max_output_tokens: int
+
+
+@dataclass(frozen=True, slots=True)
 class ProviderReply[T]:
     """`usage` is None when the provider does not report it."""
 
