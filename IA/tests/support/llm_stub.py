@@ -5,7 +5,7 @@ No test calls a real provider.
 
 import json
 import time
-from collections.abc import Generator
+from collections.abc import Callable, Generator
 from contextlib import contextmanager
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from threading import Thread
@@ -17,17 +17,20 @@ _KEY_HEADERS = ("Authorization", "x-api-key", "x-goog-api-key")
 
 
 class LlmStub:
-    """`replies` are consumed in order; the last one repeats."""
+    """`replies` are consumed in order; the last one repeats. `model` replaces them."""
 
     def __init__(self) -> None:
         self.requests: list[dict[str, Any]] = []
         self.replies: list[dict[str, Any]] = [{}]
         self.url = ""
+        self.model: Callable[[dict[str, Any]], dict[str, Any]] | None = None
 
     def script(self, *replies: dict[str, Any]) -> None:
         self.replies = list(replies)
 
-    def next_reply(self) -> dict[str, Any]:
+    def next_reply(self, request: dict[str, Any]) -> dict[str, Any]:
+        if self.model:
+            return self.model(request)
         return self.replies.pop(0) if len(self.replies) > 1 else self.replies[0]
 
 
@@ -86,7 +89,7 @@ def llm_stub() -> Generator[LlmStub]:
             request = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
             headers = (self.headers[name] for name in _KEY_HEADERS)
             stub.requests.append({"key": next(filter(None, headers), None), **request})
-            reply = stub.next_reply()
+            reply = stub.next_reply(request)
             time.sleep(reply.get("delay", 0))
             payload = json.dumps(_body(self.path, reply, request)).encode()
             try:

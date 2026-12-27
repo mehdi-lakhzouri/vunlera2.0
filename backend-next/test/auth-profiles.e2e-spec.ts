@@ -538,7 +538,7 @@ describe('Authentication profiles (e2e)', () => {
       expect(log?.metadata).toMatchObject({ authProfiles: 2, scans: 2 });
     });
 
-    it('erases the profiles and the scans with their project, or keeps both', async () => {
+    it('erases what the project has in the service, or keeps everything', async () => {
       const { projectId } = await place();
       const project = `${PROJECTS}/${projectId}`;
       await admin.delete(project).expect(200);
@@ -548,12 +548,23 @@ describe('Authentication profiles (e2e)', () => {
       stub.reply = () => ({ status: 200, data: { count: 3 } });
       await admin.delete(`${project}/permanent`).expect(200);
       expect(stub.calls.map(pathOf).sort()).toEqual([
+        'DELETE /api/v1/agent-runs',
         'DELETE /api/v1/auth-profiles',
         'DELETE /api/v1/scans',
       ]);
       for (const { claims } of stub.calls) {
         expect(claims).toMatchObject({ projectId });
       }
+      // The trail of a project outlives it.
+      const logs = await app.prisma.unscoped.auditLog.findMany({
+        where: { resourceId: projectId },
+        orderBy: { createdAt: 'desc' },
+      });
+      expect(logs.length).toBeGreaterThan(1);
+      expect(logs[0]).toMatchObject({
+        action: 'PROJECT_PERMANENTLY_DELETED',
+        metadata: { agentRuns: 3, authProfiles: 3, scans: 3 },
+      });
     });
   });
 });

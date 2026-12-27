@@ -26,6 +26,7 @@ from app.ai.schemas.llm import (
     Message,
     ModelTarget,
     ProviderReply,
+    RunLimits,
     TokenUsage,
 )
 from app.ai.tables import AiModel, AiModelProfile, AiPolicy
@@ -75,6 +76,7 @@ class _Plan:
     profile: AiModelProfile
     policy: AiPolicy
     models: list[AiModel]
+    run: RunLimits | None
 
     def clean(self, text: str) -> str:
         return redact_content(text) if self.policy.sensitive_data_redaction else text
@@ -108,7 +110,12 @@ class LlmService:
         return await self._run(plan, _text_exchange(plan, messages, None, _read_text), origin)
 
     async def complete_structured[T: BaseModel](
-        self, profile: ProfileName, messages: Sequence[Message], schema: type[T], origin: Origin
+        self,
+        profile: ProfileName,
+        messages: Sequence[Message],
+        schema: type[T],
+        origin: Origin,
+        run: RunLimits | None = None,
     ) -> LlmResult[T]:
         def read(reply: ProviderReply[str]) -> T:
             try:
@@ -118,7 +125,7 @@ class LlmService:
                     LlmErrorCode.INVALID_OUTPUT, "The answer does not match the expected format."
                 ) from None
 
-        plan = await self._plan(profile, ModelType.CHAT, structured=True)
+        plan = await self._plan(profile, ModelType.CHAT, structured=True, run=run)
         return await self._run(plan, _text_exchange(plan, messages, schema, read), origin)
 
     async def embed(self, texts: Sequence[str], origin: Origin) -> LlmResult[list[list[float]]]:
@@ -146,7 +153,12 @@ class LlmService:
         return _elapsed_ms(started)
 
     async def _plan(
-        self, name: ProfileName, model_type: ModelType, *, structured: bool = False
+        self,
+        name: ProfileName,
+        model_type: ModelType,
+        *,
+        structured: bool = False,
+        run: RunLimits | None = None,
     ) -> _Plan:
         """Checks the configuration before anything is sent."""
         if name.model_type is not model_type:
@@ -173,14 +185,18 @@ class LlmService:
             raise LlmError(
                 LlmErrorCode.NOT_CONFIGURED, f"No approved model can serve the {name} profile."
             )
-        return _Plan(profile, policy, models)
+        return _Plan(profile, policy, models, run)
 
-    def _target(self, model: AiModel, profile: AiModelProfile | None) -> ModelTarget:
+    def _target(
+        self, model: AiModel, profile: AiModelProfile | None, run: RunLimits | None = None
+    ) -> ModelTarget:
         limit = profile.max_output_tokens if profile else TEST_OUTPUT_TOKENS
         if model.model_type is ModelType.EMBEDDING:
             limit = None
         elif limit and model.max_output_tokens:
             limit = min(limit, model.max_output_tokens)
+        if limit and run:
+            limit = min(limit, run.max_output_tokens)
         temperature = profile.temperature if profile else None
         try:
             api_key = self._cipher.decrypt(model.provider.credential_ciphertext)
@@ -210,8 +226,10 @@ class LlmService:
                 number += 1
                 attempt = _attempt_fields(origin, number, fallback, plan.profile.id)
                 try:
-                    target = self._target(model, plan.profile)
-                    output, usage, cost = await self._attempt(target, model, exchange, attempt)
+                    target = self._target(model, plan.profile, plan.run)
+                    output, usage, cost = await self._attempt(
+                        target, model, exchange, attempt, plan.run
+                    )
                 except LlmError as error:
                     if error.code in RETRYABLE and retry < plan.profile.max_retries:
                         await asyncio.sleep(min(2**retry, MAX_BACKOFF_SECONDS))
@@ -234,6 +252,7 @@ class LlmService:
         model: AiModel,
         exchange: _Exchange[R, T],
         attempt: dict[str, Any],
+        run: RunLimits | None = None,
     ) -> tuple[T, TokenUsage | None, Decimal]:
         """One HTTP request: reserved before, settled after, whatever happens."""
         highest = TokenUsage(
@@ -248,6 +267,7 @@ class LlmService:
                 session,
                 tokens,
                 cost,
+                run,
                 model_id=model.id,
                 provider_id=model.provider_id,
                 **attempt,

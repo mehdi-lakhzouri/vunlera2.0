@@ -16,6 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.ai.enums import UsageStatus
 from app.ai.errors import LlmError, LlmErrorCode
+from app.ai.schemas.llm import RunLimits
 from app.ai.tables import AiPolicy, AiUsageLog
 
 _LOCK_ID = 7_310_442_002
@@ -70,12 +71,28 @@ async def _check(session: AsyncSession, policy: AiPolicy, tokens: int, cost: Dec
         raise LlmError(LlmErrorCode.BUDGET_EXCEEDED, "The AI budget would be exceeded.")
 
 
+async def _check_run(session: AsyncSession, run: RunLimits) -> None:
+    """Counts the attempts of dead processes too: a run that starts again pays no more."""
+    calls = await session.scalar(
+        select(func.count()).select_from(AiUsageLog).where(AiUsageLog.agent_run_id == run.run_id)
+    )
+    if (calls or 0) >= run.max_calls:
+        raise LlmError(LlmErrorCode.CALL_LIMIT_REACHED, "The agent run made all its model calls.")
+
+
 async def reserve(
-    session: AsyncSession, tokens: int, highest_cost: Decimal, **attempt: Any
+    session: AsyncSession,
+    tokens: int,
+    highest_cost: Decimal,
+    run: RunLimits | None = None,
+    **attempt: Any,
 ) -> UUID:
     """Must run in its own short transaction: the lock is held until the commit."""
     await session.execute(select(func.pg_advisory_xact_lock(_LOCK_ID)))
     await _check(session, await read_policy(session), tokens, highest_cost)
+    if run is not None:
+        await _check_run(session, run)
+        attempt["agent_run_id"] = run.run_id
     statement = insert(AiUsageLog).values(
         status=UsageStatus.PENDING, estimated_cost_usd=highest_cost, **attempt
     )

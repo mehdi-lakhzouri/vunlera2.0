@@ -12,6 +12,7 @@ from sqlalchemy.pool import NullPool
 # Every module that defines tables is imported here, to register them on Base.
 import app.ai.tables  # pyright: ignore[reportUnusedImport]
 import app.integrations.zap.tables  # pyright: ignore[reportUnusedImport]
+import app.modules.agent_harness.tables  # pyright: ignore[reportUnusedImport]
 import app.modules.auth_profiles.tables  # pyright: ignore[reportUnusedImport]
 import app.modules.findings.tables  # pyright: ignore[reportUnusedImport]
 import app.modules.scans.tables  # noqa: F401  # pyright: ignore[reportUnusedImport]

@@ -300,8 +300,9 @@ needs a recent sign-in.
   or the project stops the running tests. If the Python service is down the change is
   still made, and the authorisation ends by itself.
 - **Permanent deletion** of a target or a project erases its profiles, its scans and their
-  findings first, and is refused while the Python service does not answer. Without
-  `AI_SERVICE_URL` this is skipped: do not remove it from an installation that has some.
+  findings first, with the agent runs for a project, and is refused while the Python service
+  does not answer. What the AI calls cost and the audit trail stay. Without `AI_SERVICE_URL`
+  this is skipped: do not remove it from an installation that has some.
 - **Audit.** Every change and test, without the credentials, the request body or the hint.
 
 ## Scans

@@ -7,9 +7,10 @@ import { reportFolder } from '../scans/report-file';
 const TIMEOUT_MS = 3_000;
 
 /**
- * What a project or a target asks when it changes. Its authentication profiles and its
- * scans are in the Python service, and the imported reports in the file storage, so no
- * foreign key takes care of them. Without `targetId`: the whole project.
+ * What a project or a target asks when it changes. Its authentication profiles, its scans
+ * and its agent runs are in the Python service, and the imported reports in the file
+ * storage, so no foreign key takes care of them. Without `targetId`: the whole project,
+ * and only then its agent runs, which belong to no target.
  */
 @Injectable()
 export class AiCleanupService {
@@ -33,19 +34,23 @@ export class AiCleanupService {
     );
   }
 
-  /** Before a permanent deletion, which must not go on when this fails. */
+  /**
+   * Before a permanent deletion, which must not go on when this fails. What the AI calls
+   * cost stays, as the audit trail does.
+   */
   async purge(
     projectId: string,
     targetId?: string,
-  ): Promise<{ authProfiles: number; scans: number }> {
+  ): Promise<{ authProfiles: number; scans: number; agentRuns?: number }> {
     const count = (path: string) =>
       this.ai.configured ? this.call('DELETE', path, projectId, targetId) : 0;
-    const [scans, authProfiles] = await Promise.all([
+    const [scans, authProfiles, agentRuns] = await Promise.all([
       count('/scans'),
       count('/auth-profiles'),
+      targetId ? undefined : count('/agent-runs'),
     ]);
     await this.files.removeFolder(reportFolder(projectId, targetId));
-    return { authProfiles, scans };
+    return { authProfiles, scans, agentRuns };
   }
 
   private async call(

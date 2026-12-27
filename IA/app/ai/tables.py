@@ -123,13 +123,22 @@ class AiUsageLog(_Entity, Base):
     """One row per attempt, without the prompt or the answer."""
 
     __tablename__ = "ai_usage_logs"
-    __table_args__ = (Index("ix_ai_usage_logs_created_at", "created_at"),)
+    __table_args__ = (
+        Index("ix_ai_usage_logs_created_at", "created_at"),
+        Index(
+            "ix_ai_usage_logs_agent_run_id",
+            "agent_run_id",
+            postgresql_where=text("agent_run_id IS NOT NULL"),
+        ),
+    )
 
     request_id: Mapped[UUID]
     correlation_id: Mapped[str] = mapped_column(String(64))
     attempt_number: Mapped[int]
     project_id: Mapped[UUID | None]
     user_id: Mapped[UUID | None]
+    # No foreign key: what was spent outlives the run.
+    agent_run_id: Mapped[UUID | None]
     provider_id: Mapped[UUID] = mapped_column(ForeignKey("ai_providers.id"))
     model_id: Mapped[UUID] = mapped_column(ForeignKey("ai_models.id"))
     # NULL for a connection test.
