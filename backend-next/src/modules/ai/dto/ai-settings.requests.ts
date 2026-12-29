@@ -29,6 +29,29 @@ const PRICE = {
 } as const;
 const BUDGET = { minimum: 0, maximum: 1_000_000 } as const;
 
+export class OllamaAddressDto {
+  @ApiPropertyOptional({
+    minLength: 1,
+    maxLength: 480,
+    example: 'http://127.0.0.1',
+  })
+  address?: string;
+
+  @ApiProperty({ type: 'integer', minimum: 1, maximum: 65535, example: 11434 })
+  port!: number;
+}
+
+export class CreateOllamaDto extends OllamaAddressDto {
+  @ApiProperty({ minLength: 1, maxLength: 80 }) name!: string;
+  @ApiProperty({
+    pattern: String.raw`^[\w][\w.:/@-]{0,159}$`,
+    example: 'qwen3.5:4b',
+  })
+  modelIdentifier!: string;
+  @ApiProperty(TOKENS) contextWindow!: number;
+  @ApiProperty(TOKENS) maxOutputTokens!: number;
+}
+
 export class CreateAiProviderDto {
   @ApiProperty({ minLength: 1, maxLength: 80 }) name!: string;
   @ApiProperty({ enum: AiProviderType, enumName: 'AiProviderType' })
@@ -45,7 +68,8 @@ export class CreateAiProviderDto {
     type: String,
     nullable: true,
     maxLength: 500,
-    description: "https only. Null: the provider's own address.",
+    description:
+      "HTTPS or local HTTP in development. Null: the provider's own address.",
   })
   baseUrl?: string | null;
   @ApiPropertyOptional({ default: true }) enabled?: boolean;

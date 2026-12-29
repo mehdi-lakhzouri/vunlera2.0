@@ -31,6 +31,8 @@ import { AiProfileName } from './dto/ai-settings.enums';
 import {
   CreateAiModelDto,
   CreateAiProviderDto,
+  CreateOllamaDto,
+  OllamaAddressDto,
   PutAiProfileDto,
   TestAiProviderDto,
   UpdateAiModelDto,
@@ -44,6 +46,8 @@ import {
   AiProviderDto,
   AiProviderTestDto,
   AiUsageDto,
+  OllamaConnectionDto,
+  OllamaDiscoveryDto,
 } from './dto/ai-settings.responses';
 
 const UNAVAILABLE = { 503: 'AI_SERVICE_UNAVAILABLE' };
@@ -58,6 +62,41 @@ const FRESH = { 403: 'FORBIDDEN, SESSION_NOT_FRESH' };
 @RequirePermissions({ aiSettings: ['manage'] })
 export class AiSettingsController {
   constructor(private readonly settings: AiSettingsService) {}
+
+  @Post('ollama/discover')
+  @RequireFreshSession()
+  @HttpCode(200)
+  @ApiOperation({
+    summary: 'Check local Ollama and list its installed models.',
+  })
+  @ApiBody({ type: OllamaAddressDto })
+  @ApiEnvelope(OllamaDiscoveryDto)
+  @ApiErrors({ ...INVALID, ...FRESH, 409: 'CONFLICT' })
+  discoverOllama(@Body() body: ForwardedBody): Promise<OllamaDiscoveryDto> {
+    return this.settings.discoverOllama(body);
+  }
+
+  @Post('ollama')
+  @RequireFreshSession()
+  @ApiOperation({
+    summary: 'Register Ollama and its first chat model together.',
+  })
+  @ApiBody({ type: CreateOllamaDto })
+  @ApiEnvelope(OllamaConnectionDto, { status: 201 })
+  @ApiErrors({ ...INVALID, ...FRESH, 409: 'CONFLICT' })
+  createOllama(@Body() body: ForwardedBody): Promise<OllamaConnectionDto> {
+    const id = randomUUID();
+    return this.settings.change(
+      'POST',
+      '/ollama',
+      { ...body, id, modelId: randomUUID() },
+      {
+        action: 'AI_PROVIDER_CREATED',
+        resourceType: 'ai_provider',
+        resourceId: id,
+      },
+    );
+  }
 
   @Get('providers')
   @ApiOperation({ summary: 'Every LLM provider, without its API key.' })
@@ -95,7 +134,8 @@ export class AiSettingsController {
   @RequireFreshSession()
   @ApiOperation({
     summary: 'Rename, enable, disable, or replace the API key.',
-    description: 'A new baseUrl needs the API key again.',
+    description:
+      'A new baseUrl needs the API key again, except for local Ollama.',
   })
   @ApiBody({ type: UpdateAiProviderDto })
   @ApiEnvelope(AiProviderDto)

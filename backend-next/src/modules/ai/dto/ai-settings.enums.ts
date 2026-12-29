@@ -3,6 +3,7 @@ export const AiProviderType = {
   ANTHROPIC: 'ANTHROPIC',
   GEMINI: 'GEMINI',
   XAI: 'XAI',
+  OLLAMA: 'OLLAMA',
 } as const;
 export type AiProviderType = keyof typeof AiProviderType;
 

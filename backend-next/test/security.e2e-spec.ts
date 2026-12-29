@@ -113,6 +113,8 @@ const ADMIN_ONLY = [
   'POST /api/v1/ai/providers',
   'PATCH /api/v1/ai/providers/{id}',
   'POST /api/v1/ai/providers/{id}/test',
+  'POST /api/v1/ai/ollama',
+  'POST /api/v1/ai/ollama/discover',
   'GET /api/v1/ai/models',
   'POST /api/v1/ai/models',
   'PATCH /api/v1/ai/models/{id}',
@@ -179,6 +181,8 @@ const ADMIN_ONLY = [
 const RECENT_SIGN_IN = [
   'POST /api/v1/ai/providers',
   'PATCH /api/v1/ai/providers/{id}',
+  'POST /api/v1/ai/ollama',
+  'POST /api/v1/ai/ollama/discover',
   'PATCH /api/v1/ai/policy',
   'DELETE /api/v1/projects/{id}/permanent',
   'DELETE /api/v1/projects/{projectId}/targets/{id}/permanent',
