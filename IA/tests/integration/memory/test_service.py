@@ -114,13 +114,15 @@ async def test_the_database_refuses_it_too(remembered, db, change):
         await db.execute(f"UPDATE agent_memories SET {change}")
 
 
-async def test_a_memory_whose_run_is_of_another_project_is_not_read(gateway, remembered, db):
+@pytest.mark.parametrize("table", ["agent_memories", "agent_runs"])
+async def test_a_memory_and_its_run_are_of_the_project(gateway, remembered, db, table):
+    """Either one is enough to refuse it."""
     await remembered("Known.")
     tools = await gateway()
     assert (await tools.call(MEMORY_SEARCH)).data.total == 1
-    await db.execute(
-        "UPDATE agent_runs SET project_id = gen_random_uuid() WHERE status = 'COMPLETED'"
-    )
+    of_the_memory = "SELECT run_id FROM agent_memories"
+    which = f"WHERE id IN ({of_the_memory})" if table == "agent_runs" else ""
+    await db.execute(f"UPDATE {table} SET project_id = gen_random_uuid() {which}")
     assert (await tools.call(MEMORY_SEARCH)).data.total == 0
 
 
