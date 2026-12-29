@@ -16,7 +16,6 @@ from langgraph.graph.state import CompiledStateGraph
 from langgraph.types import Command, StateSnapshot
 from langsmith import tracing_context  # pyright: ignore[reportUnknownVariableType]
 from pydantic import ValidationError
-from sqlalchemy import select
 from sqlalchemy.exc import DBAPIError
 from structlog.contextvars import bound_contextvars
 
@@ -28,11 +27,14 @@ from app.core.resources import Resources
 from app.modules.agent_harness import lifecycle
 from app.modules.agent_harness.checkpoints import open_saver
 from app.modules.agent_harness.enums import RunError, RunStatus
+from app.modules.agent_harness.lifecycle import RunStoppedError
 from app.modules.agent_harness.model_gateway import ModelGateway
 from app.modules.agent_harness.tables import AgentRun
-from app.modules.agent_harness.workflow import Workflow
+from app.modules.agent_harness.workflow import AgentContext, Workflow
 from app.modules.agent_harness.workflows import find_workflow
 from app.modules.skills.errors import SkillError
+from app.modules.tools.errors import ToolError
+from app.modules.tools.gateway import ToolGateway
 
 logger = get_logger(__name__)
 
@@ -40,10 +42,6 @@ logger = get_logger(__name__)
 DATABASE_ERRORS = (psycopg.OperationalError, DBAPIError, ConnectionError)
 
 type _End = tuple[RunStatus, dict[str, Any]]
-
-
-class _StoppedError(Exception):
-    """Somebody cancelled the run."""
 
 
 async def run_agent(resources: Resources, run_id: UUID) -> None:
@@ -70,7 +68,7 @@ async def _run(resources: Resources, saver: AsyncPostgresSaver, run: AgentRun) -
     started = time.monotonic()
     try:
         status, values = await _outcome(resources, saver, run)
-    except _StoppedError:
+    except RunStoppedError:
         status, values = RunStatus.CANCELLED, {}
     async with resources.database.sessions.begin() as session:
         mine = AgentRun.attempts == run.attempts
@@ -99,7 +97,7 @@ async def _outcome(resources: Resources, saver: AsyncPostgresSaver, run: AgentRu
             async with deadline:
                 return await _advance(resources, saver, run, workflow)
     except Exception as error:
-        if isinstance(error, _StoppedError):
+        if isinstance(error, RunStoppedError):
             raise
         if deadline.expired():
             return RunStatus.TIMEOUT, {}
@@ -121,7 +119,7 @@ async def _advance(
             return RunStatus.WAITING_FOR_REVIEW, {"review": question, "answer": None}
         entry = Command[Any](resume={question["id"]: run.answer})
     if before.created_at is None or before.next:
-        await _follow(resources, graph, run, entry)
+        await _follow(resources, graph, run, workflow, entry)
 
     after = await _read(graph, run)
     if question := _question(after):
@@ -133,8 +131,9 @@ async def _advance(
 
 async def _follow(
     resources: Resources,
-    graph: CompiledStateGraph[Any, ModelGateway, Any, Any],
+    graph: CompiledStateGraph[Any, AgentContext, Any, Any],
     run: AgentRun,
+    workflow: Workflow,
     entry: Any,
 ) -> None:
     """Runs the nodes until the end, a question or a limit."""
@@ -146,7 +145,16 @@ async def _follow(
     updates = graph.astream(
         entry,
         config,
-        context=ModelGateway.of(llm, run, settings),
+        context=AgentContext(
+            model=ModelGateway.of(llm, run, settings),
+            tools=ToolGateway.of(
+                resources.database,
+                run,
+                workflow.tools,
+                workflow.permissions,
+                settings.agent_max_tool_calls,
+            ),
+        ),
         # A checkpoint is announced before the nodes that follow it start.
         stream_mode=["checkpoints", "updates"],
         # Each step is written before the next one starts: a crash repeats one step at most.
@@ -175,9 +183,7 @@ async def _check(resources: Resources, run: AgentRun, checkpoint: dict[str, Any]
     if checkpoint["metadata"]["step"] >= resources.settings.agent_max_steps:
         raise GraphRecursionError
     async with resources.database.sessions() as session:
-        status = await session.scalar(select(AgentRun.status).where(AgentRun.id == run.id))
-    if status is not RunStatus.RUNNING:
-        raise _StoppedError
+        await lifecycle.require_running(session, run)
 
 
 def _config(run: AgentRun) -> RunnableConfig:
@@ -185,7 +191,7 @@ def _config(run: AgentRun) -> RunnableConfig:
 
 
 async def _read(
-    graph: CompiledStateGraph[Any, ModelGateway, Any, Any], run: AgentRun
+    graph: CompiledStateGraph[Any, AgentContext, Any, Any], run: AgentRun
 ) -> StateSnapshot:
     return await graph.aget_state(_config(run))
 
@@ -204,6 +210,9 @@ def _error_code(error: Exception) -> str:
         return f"LLM_{error.code}"
     if isinstance(error, SkillError):
         logger.error("Skill refused", event_type="agent.skill_refused", reason=error.message)
+        return error.code
+    if isinstance(error, ToolError):
+        logger.warning("Tool refused", event_type="agent.tool_refused", reason=error.message)
         return error.code
     if isinstance(error, GraphRecursionError):
         return RunError.STEP_LIMIT

@@ -8,6 +8,7 @@ from sqlalchemy import ColumnElement, Row, Subquery, exists, func, not_, or_, se
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.exceptions import not_found
+from app.integrations.zap.enums import ZapRisk
 from app.integrations.zap.tables import ZapRule
 from app.modules.findings.enums import EvidenceAvailability, FindingTracking
 from app.modules.findings.schemas import (
@@ -118,23 +119,43 @@ def _counts(*where: ColumnElement[bool]) -> Subquery:
 
 
 async def search(session: AsyncSession, query: FindingsSearchIn) -> FindingPageOut:
-    where = _matching(query)
-    total = await session.scalar(select(func.count()).select_from(Finding).where(*where))
     column = _SORTS[query.sort_by]
     # The type lists the most serious first.
     downwards = (query.sort_order == "desc") is not (query.sort_by == "severity")
+    order = column.desc() if downwards else column.asc()
+    return await _page(session, _matching(query), order, query.page, query.limit)
+
+
+async def project_findings(
+    session: AsyncSession, project_id: UUID, severities: list[ZapRisk], limit: int
+) -> FindingPageOut:
+    """The most serious first."""
+    where = [Finding.project_id == project_id]
+    if severities:
+        where.append(Finding.severity.in_(severities))
+    return await _page(session, where, Finding.severity.asc(), 1, limit)
+
+
+async def _page(
+    session: AsyncSession,
+    where: list[ColumnElement[bool]],
+    order: ColumnElement[Any],
+    number: int,
+    limit: int,
+) -> FindingPageOut:
+    total = await session.scalar(select(func.count()).select_from(Finding).where(*where))
     page = list(
         await session.scalars(
             select(Finding)
             .where(*where)
             .order_by(
-                column.desc() if downwards else column.asc(),
+                order,
                 Finding.last_seen_at.desc(),
                 Finding.title,
                 Finding.id,
             )
-            .offset((query.page - 1) * query.limit)
-            .limit(query.limit)
+            .offset((number - 1) * limit)
+            .limit(limit)
         )
     )
     counts = _counts(Finding.id.in_([finding.id for finding in page]))
@@ -144,7 +165,14 @@ async def search(session: AsyncSession, query: FindingsSearchIn) -> FindingPageO
 
 
 async def stats(session: AsyncSession, filters: FindingFilters) -> FindingStatsOut:
-    where = _matching(filters)
+    return await _stats(session, _matching(filters))
+
+
+async def project_stats(session: AsyncSession, project_id: UUID) -> FindingStatsOut:
+    return await _stats(session, [Finding.project_id == project_id])
+
+
+async def _stats(session: AsyncSession, where: list[ColumnElement[bool]]) -> FindingStatsOut:
     counts = _counts(*where)
     recurring = counts.c.scans > 1
     rows = await session.execute(
@@ -167,7 +195,19 @@ async def stats(session: AsyncSession, filters: FindingFilters) -> FindingStatsO
 
 
 async def detail(session: AsyncSession, finding_id: UUID) -> FindingDetailOut:
-    counts = _counts(Finding.id == finding_id)
+    """Of any project: the caller has to check it."""
+    return await _detail(session, Finding.id == finding_id)
+
+
+async def project_finding(
+    session: AsyncSession, project_id: UUID, finding_id: UUID
+) -> FindingDetailOut:
+    """The finding of another project is not found."""
+    return await _detail(session, Finding.id == finding_id, Finding.project_id == project_id)
+
+
+async def _detail(session: AsyncSession, *where: ColumnElement[bool]) -> FindingDetailOut:
+    counts = _counts(*where)
     row = (
         await session.execute(
             select(Finding, ZapRule, counts)

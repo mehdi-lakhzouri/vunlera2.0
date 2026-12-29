@@ -22,7 +22,8 @@ class RunStatus(StrEnum):
 class RunError(StrEnum):
     """Why a run is FAILED.
 
-    A failure of the model is `LLM_` and its LlmErrorCode, that of a skill its SkillErrorCode.
+    A failure of the model is `LLM_` and its LlmErrorCode, that of a skill its SkillErrorCode,
+    that of a tool its ToolErrorCode.
     """
 
     NOT_QUEUED = "NOT_QUEUED"

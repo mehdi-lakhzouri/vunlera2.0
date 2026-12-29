@@ -16,8 +16,7 @@ from pydantic import BaseModel, ConfigDict, StringConstraints, field_validator
 from app.ai.enums import ProfileName
 from app.core.responses import ApiModel
 from app.modules.agent_harness.enums import WorkflowName
-from app.modules.agent_harness.model_gateway import ModelGateway
-from app.modules.agent_harness.workflow import Workflow
+from app.modules.agent_harness.workflow import AgentContext, Workflow
 from app.modules.skills.schemas import SkillRef
 
 
@@ -117,17 +116,17 @@ class DocumentReviewState(_Strict):
 
 
 async def load_document(
-    state: DocumentReviewState, runtime: Runtime[ModelGateway]
+    state: DocumentReviewState, runtime: Runtime[AgentContext]
 ) -> dict[str, object]:
     # Kept in the state: a run that waited goes on with what it started with, or fails.
     return {
         "text": _DOCUMENTS[SampleDocument(state.document)],
-        "skill": runtime.context.select_skill(_SKILL).model_dump(),
+        "skill": runtime.context.model.select_skill(_SKILL).model_dump(),
     }
 
 
-async def assess(state: DocumentReviewState, runtime: Runtime[ModelGateway]) -> dict[str, object]:
-    answer = await runtime.context.ask(
+async def assess(state: DocumentReviewState, runtime: Runtime[AgentContext]) -> dict[str, object]:
+    answer = await runtime.context.model.ask(
         ProfileName.FAST, _ASSESS, _as_data(state.text), Assessment, state.skill
     )
     return answer.model_dump()
@@ -143,12 +142,14 @@ async def ask_clarification(state: DocumentReviewState) -> dict[str, object]:
 
 
 async def summarize(
-    state: DocumentReviewState, runtime: Runtime[ModelGateway]
+    state: DocumentReviewState, runtime: Runtime[AgentContext]
 ) -> dict[str, object]:
     content = _as_data(state.text)
     if state.clarification:
         content += f"\n<clarification>\n{state.clarification}\n</clarification>"
-    answer = await runtime.context.ask(ProfileName.FAST, _SUMMARIZE, content, Summary, state.skill)
+    answer = await runtime.context.model.ask(
+        ProfileName.FAST, _SUMMARIZE, content, Summary, state.skill
+    )
     return answer.model_dump()
 
 
@@ -166,9 +167,9 @@ def _as_data(text: str) -> str:
 
 
 def build() -> StateGraph[
-    DocumentReviewState, ModelGateway, DocumentReviewState, DocumentReviewState
+    DocumentReviewState, AgentContext, DocumentReviewState, DocumentReviewState
 ]:
-    graph = StateGraph(DocumentReviewState, context_schema=ModelGateway)
+    graph = StateGraph(DocumentReviewState, context_schema=AgentContext)
     graph.add_node("load_document", load_document)
     graph.add_node("assess", assess)
     graph.add_node("ask_clarification", ask_clarification)

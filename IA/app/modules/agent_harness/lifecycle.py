@@ -53,6 +53,10 @@ REVIEW_FOR = timedelta(days=7)
 MAX_ATTEMPTS = 3
 
 
+class RunStoppedError(Exception):
+    """Somebody cancelled the run, or erased it."""
+
+
 def utc_now() -> datetime:
     return datetime.now(UTC)
 
@@ -122,6 +126,13 @@ async def claim(session: AsyncSession, run_id: UUID) -> AgentRun | None:
         started_at=func.coalesce(AgentRun.started_at, func.now()),
     )
     return runs[0] if runs else None
+
+
+async def require_running(session: AsyncSession, run: AgentRun) -> None:
+    """For a worker, before it goes on."""
+    status = await session.scalar(select(AgentRun.status).where(AgentRun.id == run.id))
+    if status is not RunStatus.RUNNING:
+        raise RunStoppedError
 
 
 async def recover(session: AsyncSession) -> list[UUID]:

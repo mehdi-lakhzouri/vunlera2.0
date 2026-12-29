@@ -7,6 +7,7 @@ _WORKFLOWS = {workflow.name.value: workflow for workflow in (DOCUMENT_REVIEW,)}
 
 def find_workflow(name: str, settings: Settings) -> Workflow | None:
     workflow = _WORKFLOWS.get(name)
-    if workflow is not None and workflow.demo and settings.is_production:
+    if workflow is not None and settings.is_production and (workflow.demo or workflow.tools):
+        # Tools may return the findings of a deleted target: see "Tools" in the README.
         return None
     return workflow

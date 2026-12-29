@@ -31,7 +31,6 @@ def output():
 @pytest.fixture
 async def http(output):
     settings = load_settings(
-        trusted_origins="https://app.vunlera.io",
         request_max_body_bytes=1024,
         request_timeout_seconds=0.3,
         log_format="json",
@@ -157,8 +156,7 @@ async def test_a_malformed_correlation_id_is_replaced(http, value):
     assert response.headers["x-correlation-id"] == response.headers["x-request-id"]
 
 
-async def test_only_trusted_origins_pass_cors(http):
-    trusted = await http.get("/nowhere", headers={"origin": "https://app.vunlera.io"})
-    assert trusted.headers["access-control-allow-origin"] == "https://app.vunlera.io"
-    other = await http.get("/nowhere", headers={"origin": "https://evil.test"})
-    assert "access-control-allow-origin" not in other.headers
+async def test_no_browser_may_read_an_answer(http):
+    """Only backend-next calls this API."""
+    response = await http.get("/nowhere", headers={"origin": "https://app.vunlera.io"})
+    assert "access-control-allow-origin" not in response.headers
