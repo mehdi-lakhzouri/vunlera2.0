@@ -794,7 +794,8 @@ count. Only `LlmService` retries a call: neither LangGraph nor Celery does.
 
 | Table                                                  | Content                                |
 | ------------------------------------------------------ | -------------------------------------- |
-| `agent_runs`                                           | Status, question, result, error code   |
+| `agent_runs`                                           | Status, question, result, error code, who answered last |
+| `agent_memories`                                       | What a run leaves to the next ones: see [Memory](#memory) |
 | `checkpoints`, `checkpoint_blobs`, `checkpoint_writes` | LangGraph: the state after each step   |
 | `checkpoint_migrations`                                | LangGraph: the version of these tables |
 
@@ -809,7 +810,7 @@ count. Only `LlmService` retries a call: neither LangGraph nor Celery does.
   again and may be paid twice. Both count in the limit and in the budget.
 - Cancelling does not interrupt a call already sent. Its answer is dropped.
 - The permanent deletion of a project erases its runs, whatever their status, and their
-  checkpoints. A worker that is busy with one stops before the next step. `ai_usage_logs` keeps
+  checkpoints and their memory. A worker that is busy with one stops before the next step. `ai_usage_logs` keeps
   what they spent, and backend-next keeps its audit trail.
 
 ### Adding a workflow
@@ -820,7 +821,8 @@ count. Only `LlmService` retries a call: neither LangGraph nor Celery does.
 3. Name the [tools](#tools) that it uses in `tools`, and their permissions in `permissions`. It has
    none by default.
 4. Ask the model with a [`Context`](#context). Never write data in its `task`.
-5. Raise `version` with every later change of the graph, of its state, of its answers or of a tool.
+5. Return in `memories` what the next runs should know, if anything: see [Memory](#memory).
+6. Raise `version` with every later change of the graph, of its state, of its answers or of a tool.
 
 **Versions.** One version of each workflow exists at a time, the one in the code, and a run only goes
 on with the version it started with. After a new version:
@@ -906,6 +908,7 @@ A tool lets a workflow read what this service stores about the project of its ru
 | `finding.list`     | `severities`, `limit`  | The 20 most serious at most: title, severity, confidence, CWE, page     | `FINDINGS_READ`          |
 | `finding.get`      | `findingId`            | The same with the parameter, the dates, the review and the remediation  | `FINDINGS_READ`          |
 | `finding.evidence` | `findingId`            | For 5 alerts at most: status, length, SHA-256, intact or not            | `EVIDENCE_METADATA_READ` |
+| `memory.search`    | `findingId`, or null   | What earlier runs left: see [Memory](#memory)                           | `MEMORY_READ`            |
 
 The severity and the confidence are those of ZAP: no tool returns a verdict. None returns a request,
 an answer, or what ZAP quoted from them (`attack`, `evidence`, `details`). To check the SHA-256,
@@ -1076,6 +1079,8 @@ Context(
 | Format of the answer                | The code            | None: `response_format` | Never |
 | Blocks                              | Anyone: not trusted | `user`   | Only when `required=False` |
 
+With a [memory](#memory), one more rule tells the model how far to believe it.
+
 A block has a kind, a content, a classification and a name chosen by the code. Its version and its
 SHA-256 say where it comes from: they go to the logs, not to the model. A document that a person
 reviewed is a block like another one. A new source of data needs a new `BlockKind`, and nothing else.
@@ -1111,6 +1116,90 @@ with `LLM_DATA_NOT_ALLOWED`. `AGENT_CLOUD_CONFIDENTIAL_DATA=true` lifts this for
   model](#a-result-is-not-trusted).
 - `agent.context_composed` logs the size, the kinds, the names, the provenance, what was left out, and
   a SHA-256 of the whole. The same context gives the same one. The content is never logged.
+
+## Memory
+
+| Kind       | Where it is                                                              | Until                |
+| ---------- | ------------------------------------------------------------------------ | -------------------- |
+| Working    | The state of the graph: references, not contents                         | The end of the run   |
+| Short term | The [checkpoints](#state-and-recovery) of LangGraph, one thread for a run | The end of the run   |
+| Episodic   | `agent_memories`: what a run leaves to the next ones                     | 90 or 365 days       |
+| Procedural | The [skills](#skills), in the repository                                 | Their next version   |
+| Semantic   | Nothing yet. A search over documents would be a tool, and its results blocks | -                |
+
+Only the episodic memory has code of its own, in `app/modules/memory/`. No workflow of the product
+uses it yet: the tests have one that does.
+
+### What is kept
+
+One statement of 500 characters at most, about a finding or about the project as a whole, with the
+run that left it and the alerts whose evidence it relies on. The workflow, its version, its skill and
+its models are read through the run, and are not copied.
+
+| Status        | Who stands behind it                                    | Kept     |
+| ------------- | ------------------------------------------------------- | -------- |
+| `OBSERVATION` | The code read it in the records. Nobody verified it     | 90 days  |
+| `PROPOSAL`    | A model wrote it                                        | 90 days  |
+| `VALIDATED`   | A person accepted it                                    | 365 days |
+| `CORRECTED`   | A person wrote it, instead of what was proposed         | 365 days |
+
+What a person refuses without a correction is not kept.
+
+### Writing
+
+```python
+def memories(values: Mapping[str, Any]) -> Sequence[NewMemory]:  # `memories=` of the Workflow
+    state = State.model_validate(values)
+    status = MemoryStatus.VALIDATED if state.approved else MemoryStatus.PROPOSAL
+    return [NewMemory(status=status, summary=state.summary, finding_id=UUID(state.finding_id))]
+```
+
+- **The code writes, never the model.** No tool writes, and no model knows that a memory exists. What
+  a model wrote is a `PROPOSAL`: it becomes a decision only when a person answers the run about it.
+  Nothing detects a workflow that gives the wrong status: review it.
+- **With the end of the run.** The memories and `COMPLETED` are one transaction. A run that fails or
+  is cancelled leaves nothing, and a crash neither loses nor doubles one.
+- **Traced.** The project is that of the run, and the person is the one of the service token that
+  answered last. A finding of another project, an alert of another finding, or a decision without a
+  person is left out and logged. The run is a success all the same.
+- **Once.** The same statement, whatever its case and spaces, is one row. Only a person replaces it:
+  a model that repeats what it read makes it neither truer nor more recent. The same idea in other
+  words is another row.
+- **Without secrets.** They are masked before the row is written, by patterns: a secret that looks like
+  a sentence passes.
+
+### Reading
+
+```python
+found = await runtime.context.tools.call(MEMORY_SEARCH, {"findingId": state.finding_id})
+Context(TASK, (finding.as_block(), *as_blocks(found)))
+```
+
+It is a [tool](#tools), with its limits and its rules. Eight memories at most: the decisions of people
+first, then the most recent. No memory gives no block, and the run goes on. A search that fails is not
+an empty one: the run ends, unless the workflow handles it.
+
+- Each memory is an optional block. When the room is short, the proposals go first, then the
+  observations, then the decisions. What the workflow requires always stays.
+- They are all `CONFIDENTIAL`: [only a local model](#who-may-read-confidential-data) reads them by
+  default, also as a fallback.
+- `outdated` tells that the finding was seen again since then. The model is told to follow the other
+  data when they disagree, and to say so. It may not: the code should compare what it can compare.
+- A memory may lie, as [the result of a tool](#a-result-is-not-trusted). `agent.context_composed` logs
+  which ones the model read, by their identifier, and never their text.
+
+### Erasing
+
+An expired memory is not read any more. It is erased when a run writes one, or when a worker starts.
+The deletion of a project erases all of its memory, and that of a target erases what is about its
+findings. **What is about the project as a whole stays**, even if it names a deleted target: attach a
+memory to its finding whenever there is one.
+
+`service.erase` removes one memory, such as a wrong one. No route calls it yet, because no screen shows
+the memory.
+
+`find_workflow` refuses the workflows that have tools in production, so none reads the memory there:
+see [the reason](#before-a-workflow-uses-them-in-production).
 
 ## Service authentication
 
