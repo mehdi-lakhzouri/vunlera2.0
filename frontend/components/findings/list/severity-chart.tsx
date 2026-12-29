@@ -1,6 +1,6 @@
 "use client"
 
-import { Bar, BarChart, LabelList, XAxis, YAxis } from "recharts"
+import { Bar, BarChart, LabelList, Pie, PieChart, XAxis, YAxis } from "recharts"
 
 import { RISKS } from "@/components/scans/list/scan-cells"
 import {
@@ -22,6 +22,76 @@ export const SEVERITY_CHART = {
   INFORMATIONAL: { label: "Informational", color: "var(--color-sky-500)" },
 } satisfies ChartConfig
 
+function severityData(counts: FindingStats["severities"]) {
+  return RISKS.map(([risk, key]) => ({
+    severity: riskLevel(risk).label,
+    count: counts[key],
+    fill: SEVERITY_CHART[risk].color,
+  }))
+}
+
+export function SeverityPie({
+  counts,
+  total,
+}: Pick<FindingStats, "total"> & { counts: FindingStats["severities"] }) {
+  const data = severityData(counts)
+  return (
+    <div className="@container">
+      <div className="flex min-h-60 flex-col items-center justify-center gap-5 @min-[21rem]:flex-row @min-[21rem]:gap-4 @md:gap-6">
+        <div className="relative aspect-square w-48 max-w-56 shrink-0 @min-[21rem]:w-2/5 @md:w-[44%]">
+          <ChartContainer
+            config={SEVERITY_CHART}
+            className="size-full"
+            aria-hidden="true"
+          >
+            <PieChart
+              accessibilityLayer={false}
+              margin={{ top: 0, right: 0, bottom: 0, left: 0 }}
+            >
+              <Pie
+                data={data}
+                dataKey="count"
+                nameKey="severity"
+                startAngle={90}
+                endAngle={-270}
+                innerRadius="64%"
+                outerRadius="100%"
+                paddingAngle={2.5}
+                cornerRadius={4}
+                stroke="none"
+                isAnimationActive={false}
+              />
+            </PieChart>
+          </ChartContainer>
+          <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
+            <span className="text-3xl font-semibold tracking-tight tabular-nums">
+              {total.toLocaleString()}
+            </span>
+            <span className="text-xs text-muted-foreground">Findings</span>
+          </div>
+        </div>
+        <dl className="w-full max-w-72 divide-y divide-border/60 text-sm tabular-nums">
+          {data.map(({ severity, count, fill }) => (
+            <div key={severity} className="flex items-center gap-2 py-2.5">
+              <dt className="flex flex-1 items-center gap-2">
+                <span
+                  className="size-2.5 shrink-0 rounded-full"
+                  style={{ backgroundColor: fill }}
+                />
+                {severity}
+              </dt>
+              <dd className="font-medium">{count.toLocaleString()}</dd>
+              <dd className="w-12 text-right text-xs text-muted-foreground">
+                {((count / total) * 100).toFixed(1)}%
+              </dd>
+            </div>
+          ))}
+        </dl>
+      </div>
+    </div>
+  )
+}
+
 export function SeverityChart({
   counts,
   className,
@@ -29,11 +99,7 @@ export function SeverityChart({
   counts: FindingStats["severities"]
   className?: string
 }) {
-  const data = RISKS.map(([risk, key]) => ({
-    severity: riskLevel(risk).label,
-    count: counts[key],
-    fill: `var(--color-${risk})`,
-  }))
+  const data = severityData(counts)
   return (
     <>
       <ChartContainer
