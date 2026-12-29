@@ -146,6 +146,17 @@ export type KnowledgePassage = Schemas["KnowledgePassageDto"];
 export type KnowledgeMatch = Schemas["KnowledgeMatch"];
 export type Guidance = Schemas["GuidanceDto"];
 
+export type AgentRunStatus = Schemas["AgentRunStatus"];
+export type AgentTraceStatus = Schemas["AgentTraceStatus"];
+export type AgentSpanKind = Schemas["AgentSpanKind"];
+export type AgentActivity = Schemas["AgentActivityDto"];
+export type AgentActivityDetail = Schemas["AgentActivityDetailDto"];
+export type AgentExecution = Schemas["AgentExecutionDto"];
+export type AgentSpan = Schemas["AgentSpanDto"];
+export type AgentCall = Schemas["AgentCallDto"];
+export type AgentTracing = Schemas["AgentTracingDto"];
+export type TraceExportError = Schemas["TraceExportError"];
+
 /** Query string of an operation, by its Swagger id. */
 export type QueryOf<Id extends keyof operations> = NonNullable<
   operations[Id]["parameters"]["query"]

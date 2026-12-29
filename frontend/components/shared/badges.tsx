@@ -1,5 +1,7 @@
 import { Badge } from "@/components/ui/badge"
 import type {
+  AgentRunStatus,
+  AgentTraceStatus,
   AuditOutcome,
   AuthProfileStatus,
   AuthScriptStatus,
@@ -246,6 +248,31 @@ export const EvidenceBadge = badgeFor<EvidenceAvailability>(
     PARTIAL: "Partial evidence",
     NONE: "No evidence",
   },
+)
+
+export const AgentRunStatusBadge = badgeFor<AgentRunStatus>(
+  {
+    QUEUED: "blue",
+    RUNNING: "blue",
+    WAITING_FOR_REVIEW: "yellow",
+    COMPLETED: "green",
+    FAILED: "red",
+    CANCELLED: "muted",
+    TIMEOUT: "orange",
+  },
+  { WAITING_FOR_REVIEW: "Waits for a person", TIMEOUT: "Out of time" },
+)
+
+/** Of an execution of a run, and of what it did. */
+export const AgentTraceStatusBadge = badgeFor<AgentTraceStatus>(
+  {
+    RUNNING: "blue",
+    SUCCEEDED: "green",
+    INTERRUPTED: "yellow",
+    FAILED: "red",
+    CANCELLED: "muted",
+  },
+  { INTERRUPTED: "Stopped to ask" },
 )
 
 export const AuditOutcomeBadge = badgeFor<AuditOutcome>({

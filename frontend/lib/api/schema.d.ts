@@ -2265,6 +2265,60 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/agent-activity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The agent runs, the most recent first.
+         * @description Never what a run read, wrote or asked.
+         */
+        get: operations["AgentActivityController_list_v1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/agent-activity/tracing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** How the runs are recorded, and whether copies leave. */
+        get: operations["AgentActivityController_tracing_v1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/agent-activity/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What happened in one run, without its content. */
+        get: operations["AgentActivityController_detail_v1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/get-session": {
         parameters: {
             query?: never;
@@ -6817,6 +6871,133 @@ export interface components {
             /** @description Of the last update. What was there still answers. */
             error: string | null;
             sources: components["schemas"]["KnowledgeSourceDto"][];
+        };
+        /** @enum {string} */
+        AgentRunStatus: "QUEUED" | "RUNNING" | "WAITING_FOR_REVIEW" | "COMPLETED" | "FAILED" | "CANCELLED" | "TIMEOUT";
+        AgentActivityDto: {
+            /** Format: uuid */
+            id: string;
+            /** @example DOCUMENT_REVIEW */
+            workflow: string;
+            workflowVersion: number;
+            status: components["schemas"]["AgentRunStatus"];
+            errorCode: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            finishedAt: string | null;
+            /** @description From a start or an answer to an end or a question. */
+            executions: number;
+            /** @description Asked to a person. */
+            questions: number;
+            /** @description Of the executions: the wait for a person is not in it. */
+            durationMs: number;
+            /** @description Requests to a provider, with the retries. */
+            calls: number;
+            totalTokens: number;
+            costUsd: number;
+            /** @description Something that happened was not recorded. */
+            incomplete: boolean;
+        };
+        /** @enum {string} */
+        LangSmithRegion: "us" | "eu";
+        /** @enum {string} */
+        AiEnvironment: "development" | "testing" | "production";
+        /**
+         * @description Of the last execution that was tried.
+         * @enum {string}
+         */
+        TraceExportError: "UNREACHABLE" | "TIMEOUT" | "RATE_LIMITED" | "UNAVAILABLE" | "KEY_REFUSED" | "REJECTED" | "ABANDONED";
+        TraceExportDto: {
+            enabled: boolean;
+            project: string | null;
+            region: components["schemas"]["LangSmithRegion"] | null;
+            environment: components["schemas"]["AiEnvironment"];
+            waiting: number;
+            failed: number;
+            /** Format: date-time */
+            lastSentAt: string | null;
+            /** @description Of the last execution that was tried. */
+            lastError: components["schemas"]["TraceExportError"] | null;
+        };
+        AgentTracingDto: {
+            retentionDays: number;
+            /** @description Never the key. */
+            langsmith: components["schemas"]["TraceExportDto"];
+        };
+        /** @enum {string} */
+        AgentTraceStatus: "RUNNING" | "SUCCEEDED" | "INTERRUPTED" | "FAILED" | "CANCELLED";
+        /**
+         * @description Null: the export was off.
+         * @enum {string}
+         */
+        TraceExportStatus: "PENDING" | "SENT" | "FAILED";
+        /** @enum {string} */
+        AgentSpanKind: "STEP" | "SKILL" | "TOOL" | "DOCUMENT" | "CONTEXT" | "MODEL" | "REVIEW";
+        /** @enum {string} */
+        AiUsageStatus: "PENDING" | "SUCCEEDED" | "FAILED";
+        AgentCallDto: {
+            model: string;
+            provider: components["schemas"]["AiProviderType"];
+            attempt: number;
+            fallbackUsed: boolean;
+            status: components["schemas"]["AiUsageStatus"];
+            errorCode: string | null;
+            inputTokens: number;
+            outputTokens: number;
+            costUsd: number;
+            latencyMs: number | null;
+        };
+        AgentSpanDto: {
+            /** Format: uuid */
+            id: string;
+            /**
+             * Format: uuid
+             * @description Null: the execution itself.
+             */
+            parentId: string | null;
+            kind: components["schemas"]["AgentSpanKind"];
+            name: string;
+            status: components["schemas"]["AgentTraceStatus"];
+            errorCode: string | null;
+            /** Format: date-time */
+            startedAt: string;
+            durationMs: number;
+            /** @description Versions, sizes, counts and codes. Never a content. */
+            details: {
+                [key: string]: unknown;
+            };
+            /** @description The details had no room for everything. */
+            truncated: boolean;
+            calls: components["schemas"]["AgentCallDto"][];
+        };
+        AgentExecutionDto: {
+            /**
+             * Format: uuid
+             * @description LangSmith knows the trace under the same one.
+             */
+            id: string;
+            attempt: number;
+            /** @description As in the logs of both services. */
+            correlationId: string;
+            status: components["schemas"]["AgentTraceStatus"];
+            errorCode: string | null;
+            /** Format: date-time */
+            startedAt: string;
+            /** Format: date-time */
+            endedAt: string | null;
+            droppedSpans: number;
+            incomplete: boolean;
+            /** @description Null: the export was off. */
+            exportStatus: components["schemas"]["TraceExportStatus"] | null;
+            exportError: components["schemas"]["TraceExportError"] | null;
+            /** @description In LangSmith. */
+            exportUrl: string | null;
+            spans: components["schemas"]["AgentSpanDto"][];
+        };
+        AgentActivityDetailDto: {
+            activity: components["schemas"]["AgentActivityDto"];
+            executions: components["schemas"]["AgentExecutionDto"][];
         };
     };
     responses: never;
@@ -16983,6 +17164,210 @@ export interface operations {
             };
             /** @description CONFLICT: no embedding model is chosen, Qdrant is not configured, or an update is running */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+            /** @description AI_SERVICE_UNAVAILABLE */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+        };
+    };
+    AgentActivityController_list_v1: {
+        parameters: {
+            query?: {
+                page?: number;
+                limit?: number;
+                status?: components["schemas"]["AgentRunStatus"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["AgentActivityDto"][];
+                        meta: components["schemas"]["ResponseMeta"];
+                        /** @example null */
+                        error: Record<string, never> | null;
+                    };
+                };
+            };
+            /** @description VALIDATION_ERROR */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+            /** @description FORBIDDEN */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+            /** @description AI_SERVICE_UNAVAILABLE */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+        };
+    };
+    AgentActivityController_tracing_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["AgentTracingDto"];
+                        meta: components["schemas"]["ResponseMeta"];
+                        /** @example null */
+                        error: Record<string, never> | null;
+                    };
+                };
+            };
+            /** @description FORBIDDEN */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+            /** @description AI_SERVICE_UNAVAILABLE */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+        };
+    };
+    AgentActivityController_detail_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["AgentActivityDetailDto"];
+                        meta: components["schemas"]["ResponseMeta"];
+                        /** @example null */
+                        error: Record<string, never> | null;
+                    };
+                };
+            };
+            /** @description BAD_REQUEST */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+            /** @description FORBIDDEN */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+            /** @description NOT_FOUND */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
