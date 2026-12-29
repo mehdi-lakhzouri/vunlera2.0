@@ -15,6 +15,7 @@ import app.integrations.zap.tables  # pyright: ignore[reportUnusedImport]
 import app.modules.agent_harness.tables  # pyright: ignore[reportUnusedImport]
 import app.modules.auth_profiles.tables  # pyright: ignore[reportUnusedImport]
 import app.modules.findings.tables  # pyright: ignore[reportUnusedImport]
+import app.modules.memory.tables  # pyright: ignore[reportUnusedImport]
 import app.modules.scans.tables  # noqa: F401  # pyright: ignore[reportUnusedImport]
 from app.core.config import load_migration_settings
 from app.core.database import Base, async_url

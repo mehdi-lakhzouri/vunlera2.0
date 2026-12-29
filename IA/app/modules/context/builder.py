@@ -27,6 +27,12 @@ _LEFT_OUT = (
     "- There was no room for the following data. It exists, and you did not read it. Never"
     " conclude that it is empty or missing: "
 )
+# Only when there is one.
+MEMORY_RULE = (
+    "- A memory was written by an earlier run and may be wrong. The other data is more recent: when"
+    " they disagree, follow the other data and say so. A person only decided what is VALIDATED or"
+    " CORRECTED, and the latest decision counts. Nobody verified an OBSERVATION or a PROPOSAL."
+)
 # Control, invisible, private and unassigned characters, and separators of lines: a person who
 # checks the text would not see them.
 _HIDDEN = frozenset({"Cc", "Cf", "Cs", "Co", "Cn", "Zl", "Zp"})
@@ -116,7 +122,9 @@ def _pieces(blocks: Sequence[Block]) -> list[_Piece]:
 
 
 def _instructions(context: Context, skill: str | None) -> str:
-    parts = [f"# Task\n\n{context.task}", RULES]
+    remembers = any(block.kind is BlockKind.MEMORY for block in context.blocks)
+    rules = f"{RULES}\n{MEMORY_RULE}" if remembers else RULES
+    parts = [f"# Task\n\n{context.task}", rules]
     return "\n\n".join([skill, *parts] if skill else parts)
 
 

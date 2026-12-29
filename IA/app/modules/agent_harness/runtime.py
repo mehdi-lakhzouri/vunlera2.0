@@ -2,8 +2,9 @@
 
 import asyncio
 import time
-from collections.abc import AsyncGenerator
+from collections.abc import AsyncGenerator, Sequence
 from contextlib import aclosing
+from dataclasses import dataclass, field
 from traceback import extract_tb
 from typing import Any, cast
 from uuid import UUID
@@ -34,6 +35,8 @@ from app.modules.agent_harness.workflow import AgentContext, Workflow
 from app.modules.agent_harness.workflows import find_workflow
 from app.modules.mcp.errors import McpError
 from app.modules.mcp.gateway import DocumentGateway
+from app.modules.memory import service as memory
+from app.modules.memory.schemas import NewMemory
 from app.modules.skills.errors import SkillError
 from app.modules.tools.errors import ToolError
 from app.modules.tools.gateway import ToolGateway
@@ -43,7 +46,13 @@ logger = get_logger(__name__)
 # The run is not the cause: another delivery goes on from the last checkpoint.
 DATABASE_ERRORS = (psycopg.OperationalError, DBAPIError, ConnectionError)
 
-type _End = tuple[RunStatus, dict[str, Any]]
+
+@dataclass(frozen=True, slots=True)
+class _End:
+    status: RunStatus
+    values: dict[str, Any] = field(default_factory=dict[str, Any])
+    # For the next runs. Only a run that completes leaves some.
+    memories: Sequence[NewMemory] = ()
 
 
 async def run_agent(resources: Resources, run_id: UUID) -> None:
@@ -69,21 +78,23 @@ async def _run(resources: Resources, saver: AsyncPostgresSaver, run: AgentRun) -
     logger.info("Agent run started", event_type="agent.started", attempt=run.attempts)
     started = time.monotonic()
     try:
-        status, values = await _outcome(resources, saver, run)
+        end = await _outcome(resources, saver, run)
     except RunStoppedError:
-        status, values = RunStatus.CANCELLED, {}
+        end = _End(RunStatus.CANCELLED)
     async with resources.database.sessions.begin() as session:
         mine = AgentRun.attempts == run.attempts
-        kept = await lifecycle.move(session, status, AgentRun.id == run.id, mine, **values)
-        if not kept:
+        kept = await lifecycle.move(session, end.status, AgentRun.id == run.id, mine, **end.values)
+        if kept:
+            await memory.keep(session, kept[0], end.memories)
+        else:
             # Cancelled meanwhile: what was written since then goes too.
             await lifecycle.forget_orphans(session)
     logger.info(
         "Agent run stopped",
         event_type="agent.stopped",
-        status=status.value,
+        status=end.status.value,
         kept=bool(kept),
-        error_code=values.get("error_code"),
+        error_code=end.values.get("error_code"),
         duration_ms=_elapsed_ms(started),
     )
 
@@ -102,7 +113,7 @@ async def _outcome(resources: Resources, saver: AsyncPostgresSaver, run: AgentRu
         if isinstance(error, RunStoppedError):
             raise
         if deadline.expired():
-            return RunStatus.TIMEOUT, {}
+            return _End(RunStatus.TIMEOUT)
         if isinstance(error, DATABASE_ERRORS):
             raise
         return _failed(_error_code(error))
@@ -118,17 +129,21 @@ async def _advance(
         entry = run.parameters
     elif question := _question(before):
         if run.answer is None or run.review is None or run.review["id"] != question["id"]:
-            return RunStatus.WAITING_FOR_REVIEW, {"review": question, "answer": None}
+            return _waiting(question)
         entry = Command[Any](resume={question["id"]: run.answer})
     if before.created_at is None or before.next:
         await _follow(resources, graph, run, workflow, entry)
 
     after = await _read(graph, run)
     if question := _question(after):
-        return RunStatus.WAITING_FOR_REVIEW, {"review": question, "answer": None}
+        return _waiting(question)
     found = {name: after.values.get(name) for name in workflow.result.model_fields}
     result = workflow.result.model_validate(found)
-    return RunStatus.COMPLETED, {"result": result.model_dump(mode="json", by_alias=True)}
+    return _End(
+        RunStatus.COMPLETED,
+        {"result": result.model_dump(mode="json", by_alias=True)},
+        workflow.memories(after.values) if workflow.memories else (),
+    )
 
 
 async def _follow(
@@ -237,7 +252,11 @@ def _error_code(error: Exception) -> str:
 
 
 def _failed(error: str) -> _End:
-    return RunStatus.FAILED, {"error_code": error}
+    return _End(RunStatus.FAILED, {"error_code": error})
+
+
+def _waiting(question: dict[str, Any]) -> _End:
+    return _End(RunStatus.WAITING_FOR_REVIEW, {"review": question, "answer": None})
 
 
 def _elapsed_ms(started: float) -> int:

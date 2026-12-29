@@ -95,6 +95,6 @@ async def resume_run(
 ) -> ApiResponse[RunOut]:
     async with resources.database.sessions.begin() as session:
         run = await service.find(session, caller, run_id)
-        run = await service.answer(session, run, body, resources.settings)
-    await _dispatch(resources, run, RunStatus.WAITING_FOR_REVIEW, answer=None)
+        run = await service.answer(session, caller, run, body, resources.settings)
+    await _dispatch(resources, run, RunStatus.WAITING_FOR_REVIEW, answer=None, answered_by=None)
     return _out(run)

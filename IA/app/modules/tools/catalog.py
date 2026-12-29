@@ -19,6 +19,8 @@ from app.modules.findings.enums import (
     FindingReviewState,
     FindingTracking,
 )
+from app.modules.memory import retrieval
+from app.modules.memory.schemas import MemoryList, MemoryQuery
 from app.modules.scans.enums import ScanAlertConfidence
 from app.modules.scans.tables import Scan
 from app.modules.tools.contracts import DataClassification, Tool, ToolModel, ToolPermission
@@ -185,5 +187,18 @@ FINDING_EVIDENCE = Tool(
     classification=DataClassification.CONFIDENTIAL,
     max_output_bytes=8_192,
 )
+MEMORY_SEARCH = Tool(
+    name="memory.search",
+    version=1,
+    description="Reads what earlier runs left about one finding, or about the project as a whole.",
+    input=MemoryQuery,
+    output=MemoryList,
+    run=retrieval.search,
+    permission=ToolPermission.MEMORY_READ,
+    classification=DataClassification.CONFIDENTIAL,
+    max_output_bytes=65_536,
+)
 
-REGISTRY = ToolsRegistry((PROJECT_OVERVIEW, FINDING_LIST, FINDING_GET, FINDING_EVIDENCE))
+REGISTRY = ToolsRegistry(
+    (PROJECT_OVERVIEW, FINDING_LIST, FINDING_GET, FINDING_EVIDENCE, MEMORY_SEARCH)
+)

@@ -52,7 +52,7 @@ async def cancel(session: AsyncSession, run: AgentRun) -> AgentRun:
 
 
 async def answer(
-    session: AsyncSession, run: AgentRun, body: ResumeIn, settings: Settings
+    session: AsyncSession, caller: ServiceCaller, run: AgentRun, body: ResumeIn, settings: Settings
 ) -> AgentRun:
     if run.status is not RunStatus.WAITING_FOR_REVIEW or run.review is None:
         ended = run.status in FINISHED
@@ -70,6 +70,8 @@ async def answer(
         # Two answers at once: the first one wins.
         AgentRun.review["id"].astext == body.review_id,
         answer=_checked(workflow.answers[run.review["kind"]], body.answer, "answer"),
+        # From the token, never from the answer itself.
+        answered_by=caller.actor_id,
         attempts=0,
     )
     if not runs:

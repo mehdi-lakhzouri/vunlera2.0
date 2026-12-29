@@ -31,6 +31,7 @@ CONTRACTS = {
     "finding.list": (1, "e914b57e0fc0"),
     "finding.get": (1, "7a48f0407b02"),
     "finding.evidence": (1, "f19be93facc3"),
+    "memory.search": (1, "ced5bc38f57c"),
 }
 
 
