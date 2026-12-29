@@ -15,6 +15,8 @@ from app.modules.tools.contracts import DataClassification, Tool, ToolModel, Too
 from app.modules.tools.errors import ToolError
 from app.modules.tools.gateway import ToolGateway
 from app.modules.tools.registry import ToolsRegistry
+from app.modules.tracing.contracts import stored as trace_details
+from app.modules.tracing.recorder import Recorder, recording
 from tests.integration.scans.test_findings import FEBRUARY
 
 SECRET = "hunter2"
@@ -449,3 +451,30 @@ def test_every_query_gets_the_project() -> None:
     """The handlers have no other way to know what to read."""
     for tool in catalog.REGISTRY.list_tools():
         assert tool.run.__annotations__["project_id"] is UUID
+
+
+# What is recorded
+
+
+async def test_each_use_is_traced_without_what_it_read(gateway, seen):
+    finding = await seen()
+    tools = await gateway(allowed=frozenset({"finding.list", "finding.get"}))
+    recorder = Recorder(uuid4(), 100)
+    with recording(recorder):
+        await tools.call(FINDING_LIST)
+        assert await refused(tools, PROJECT_OVERVIEW) == "TOOL_NOT_ALLOWED"
+        assert await refused(tools, FINDING_GET, {"findingId": SECRET}) == "TOOL_INVALID_INPUT"
+        await tools.call(FINDING_GET, {"findingId": finding})
+    listed, denied, wrong, read = recorder.take()
+    assert [use.name for use in (listed, denied, wrong, read)] == [
+        "finding.list",
+        "project.overview",
+        "finding.get",
+        "finding.get",
+    ]
+    assert (denied.status, denied.error_code) == ("FAILED", "TOOL_NOT_ALLOWED")
+    assert (wrong.status, wrong.error_code) == ("FAILED", "TOOL_INVALID_INPUT")
+    details, truncated = trace_details(listed.kind, listed.details)
+    assert (details.pop("output_bytes") > 0, truncated) == (True, False)
+    assert details == {"version": 1, "classification": "CONFIDENTIAL", "results": 1, "sources": []}
+    assert finding not in repr([use.details for use in (listed, denied, wrong, read)])

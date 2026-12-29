@@ -1,6 +1,6 @@
 """The only way for a workflow to reach a language model."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Self
 
 from pydantic import BaseModel
@@ -15,6 +15,8 @@ from app.modules.context.builder import ContextBuilder
 from app.modules.context.contracts import Context
 from app.modules.skills.registry import SkillsRegistry, get_registry
 from app.modules.skills.schemas import SkillRef
+from app.modules.tracing.enums import SpanKind
+from app.modules.tracing.recorder import span
 
 logger = get_logger(__name__)
 
@@ -51,15 +53,23 @@ class ModelGateway:
 
     async def ask[T: BaseModel](self, profile: ProfileName, context: Context, schema: type[T]) -> T:
         """The skill is read again for each call, and refused if it is not the one of `context`."""
-        skill = self._activate(context.skill) if context.skill else None
-        result = await self.llm.complete_structured(
-            profile,
-            ContextBuilder(context, skill),
-            schema,
-            self.origin,
-            self.limits,
-            local_only=context.is_confidential and not self.cloud_confidential_data,
-        )
+        local_only = context.is_confidential and not self.cloud_confidential_data
+        with span(
+            SpanKind.MODEL,
+            profile.value,
+            profile=profile,
+            answer_format=schema.__name__,
+            local_only=local_only,
+        ) as call:
+            skill = self._activate(context.skill) if context.skill else None
+            result = await self.llm.complete_structured(
+                profile,
+                ContextBuilder(context, skill),
+                schema,
+                replace(self.origin, span_id=call.reference),
+                self.limits,
+                local_only=local_only,
+            )
         logger.info(
             "The model answered",
             event_type="agent.model_answered",
@@ -72,7 +82,8 @@ class ModelGateway:
         return result.output
 
     def _activate(self, ref: SkillRef) -> str:
-        skill = self.skills.activate(ref)
+        with span(SpanKind.SKILL, ref.name, version=ref.version, sha256=ref.sha256):
+            skill = self.skills.activate(ref)
         logger.info(
             "Skill activated",
             event_type="agent.skill_activated",

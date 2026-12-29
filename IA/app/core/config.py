@@ -6,6 +6,7 @@ from enum import StrEnum
 from functools import lru_cache
 from typing import Annotated, Any, Literal, Self
 from urllib.parse import unquote, urlsplit
+from uuid import UUID
 
 from pydantic import (
     Field,
@@ -105,6 +106,16 @@ class Settings(_EnvironmentSettings):
     agent_max_output_tokens: int = Field(default=1_024, ge=16)
     # Otherwise, only a local model reads the findings of a project.
     agent_cloud_confidential_data: bool = False
+    agent_trace_retention_days: int = Field(default=30, ge=1, le=365)
+
+    # LangSmith. Nothing leaves for it unless the export is on. The names LANGSMITH_TRACING and
+    # LANGSMITH_ENDPOINT belong to its SDK, which would send the states: they are not used.
+    langsmith_export: bool = False
+    langsmith_api_key: SecretStr | None = None
+    langsmith_region: Literal["us", "eu"] = "us"
+    # Only for a key that belongs to an organization.
+    langsmith_workspace_id: UUID | None = None
+    langsmith_project: str = Field(default="agent-runs", pattern=r"^[\w][\w .-]{0,79}$")
 
     # Logging and documentation. The defaults depend on APP_ENV.
     log_level: LogLevel = "INFO"
@@ -184,6 +195,7 @@ class Settings(_EnvironmentSettings):
             problems.append(
                 "WORKER_SOFT_TIME_LIMIT_SECONDS must be lower than WORKER_TIME_LIMIT_SECONDS"
             )
+        problems.extend(_langsmith_problems(self))
         if self.is_production:
             problems.extend(_production_problems(self))
         if problems:
@@ -207,6 +219,16 @@ class Settings(_EnvironmentSettings):
 
 def _is_weak(password: str | None) -> bool:
     return not password or bool(_PLACEHOLDER.search(unquote(password)))
+
+
+def _langsmith_problems(settings: Settings) -> list[str]:
+    if not settings.langsmith_export:
+        return []
+    if settings.langsmith_api_key is None:
+        return ["LANGSMITH_EXPORT needs LANGSMITH_API_KEY"]
+    if settings.langsmith_api_key.get_secret_value().startswith("lsv2_pt_"):
+        return ["LANGSMITH_API_KEY is a personal token: use a service key or a tracing key"]
+    return []
 
 
 def _production_problems(settings: Settings) -> list[str]:

@@ -4,9 +4,9 @@ import asyncio
 import json
 import time
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from traceback import extract_tb
-from typing import Any, Self
+from typing import Any, Self, cast
 from uuid import UUID
 
 from pydantic import ValidationError
@@ -31,6 +31,8 @@ from app.modules.tools.contracts import (
 )
 from app.modules.tools.errors import ToolError, ToolErrorCode
 from app.modules.tools.registry import ToolsRegistry
+from app.modules.tracing.enums import SpanKind
+from app.modules.tracing.recorder import span
 
 logger = get_logger(__name__)
 
@@ -86,7 +88,14 @@ class ToolGateway:
         started = time.monotonic()
         size, problem = None, None
         try:
-            data, size = await self._call(tool, arguments or {})
+            with span(
+                SpanKind.TOOL,
+                tool.name,
+                version=tool.version,
+                classification=tool.classification,
+            ) as use:
+                data, size = await self._call(tool, arguments or {}, use.reference)
+                use.details |= _told(tool, data, size)
         except BaseException as error:
             # Also a cancellation, which is not a failure of the tool.
             problem = error.code if isinstance(error, ToolError) else type(error).__name__
@@ -105,7 +114,7 @@ class ToolGateway:
         return ToolResult(tool.name, data, tool.classification, str(tool.version))
 
     async def _call[I: ToolModel, O: ToolModel](
-        self, tool: Tool[I, O], arguments: Mapping[str, object]
+        self, tool: Tool[I, O], arguments: Mapping[str, object], span_id: UUID | None
     ) -> tuple[O, int]:
         project_id = self.run.project_id
         if self.registry.get(tool.name) is not tool:
@@ -128,7 +137,8 @@ class ToolGateway:
                     # Not for a run that is cancelled: a model may have to be paid.
                     async with self.engine.connect() as connection, AsyncSession(connection) as s:
                         await require_running(s, self.run)
-                    work = await tool.prepare(self.services, checked)
+                    origin = replace(self.services.origin, span_id=span_id)
+                    work = await tool.prepare(replace(self.services, origin=origin), checked)
                 answer = await self._read(work, project_id, checked)
         except Exception as error:
             if deadline.expired():
@@ -147,6 +157,16 @@ class ToolGateway:
         ):
             await require_running(session, self.run)
             return await work(session, project_id, arguments)
+
+
+def _told[I: ToolModel, O: ToolModel](tool: Tool[I, O], data: O, size: int) -> dict[str, object]:
+    """For the trace: how much it returned, and which public documents. Never a value."""
+    items = getattr(data, "items", None)
+    return {
+        "output_bytes": size,
+        "results": len(cast("list[object]", items)) if isinstance(items, list) else None,
+        "sources": list(tool.sources(data)) if tool.sources else [],
+    }
 
 
 def _failure(tool: Tool[Any, Any], error: Exception) -> Exception:

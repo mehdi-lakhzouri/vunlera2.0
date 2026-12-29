@@ -64,6 +64,8 @@ class Origin:
 
     project_id: UUID | None = None
     user_id: UUID | None = None
+    # The operation of an agent run that makes it.
+    span_id: UUID | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -447,6 +449,7 @@ def _attempt_fields(
         "profile_id": profile_id,
         "project_id": origin.project_id,
         "user_id": origin.user_id,
+        "agent_span_id": origin.span_id,
     }
 
 

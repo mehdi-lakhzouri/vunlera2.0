@@ -1,6 +1,6 @@
 """What a tool declares. Whatever it declares, `gateway.py` enforces it."""
 
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass, field
 from enum import StrEnum
 from typing import Annotated, Self
@@ -64,6 +64,8 @@ class Tool[I: ToolModel, O: ToolModel](BaseModel):
     permission: ToolPermission
     classification: DataClassification
     timeout_seconds: Annotated[float, Field(gt=0, le=15)] = 5
+    # The addresses of the public documents that a result quotes, for the trace.
+    sources: Callable[[O], Sequence[str]] | None = None
     # Of the result, in JSON.
     max_output_bytes: Annotated[int, Field(ge=2, le=65_536)]
 
