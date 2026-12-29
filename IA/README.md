@@ -780,8 +780,8 @@ run is only found with a token for its own project.
 
 `AGENT_MAX_STEPS`, `AGENT_MAX_LLM_CALLS`, `AGENT_TIMEOUT_SECONDS` and `AGENT_MAX_OUTPUT_TOKENS`
 hold for one run, on top of its profile and of the AI policy: the lowest limit wins. The steps and
-the calls are counted from the start of the run, whatever the crashes and the answers. The time is
-counted each time it runs. A call is a request sent to a provider, so the retries and the fallback
+the calls are counted from the start of the run, whatever the crashes and the answers. The time, and
+the uses of a [tool](#tools) in `AGENT_MAX_TOOL_CALLS`, are counted each time it runs. A call is a request sent to a provider, so the retries and the fallback
 count. Only `LlmService` retries a call: neither LangGraph nor Celery does.
 
 ### State and recovery
@@ -811,7 +811,9 @@ count. Only `LlmService` retries a call: neither LangGraph nor Celery does.
 1. Write its graph in `workflows/`, following the rules in `workflow.py`, with its parameters, its
    result and the answers that it accepts from a person.
 2. Add its name to `WorkflowName`, and the workflow to `workflows/__init__.py`.
-3. Raise `version` with every later change of the graph, of its state or of its answers.
+3. Name the [tools](#tools) that it uses in `tools`, and their permissions in `permissions`. It has
+   none by default.
+4. Raise `version` with every later change of the graph, of its state, of its answers or of a tool.
 
 **Versions.** One version of each workflow exists at a time, the one in the code, and a run only goes
 on with the version it started with. After a new version:
@@ -887,6 +889,80 @@ so are `scripts/`, `references/` and `assets/`: nothing here could use them yet.
 
 To change a skill, edit it, raise its `version`, then run `validate` and the live tests: the
 answers of a small model change with a few words.
+
+## Tools
+
+A tool lets a workflow read what this service stores about the project of its run.
+`app/modules/tools/` is the only way to it.
+
+| Tool               | Input                  | Returns                                                                 | Permission               |
+| ------------------ | ---------------------- | ----------------------------------------------------------------------- | ------------------------ |
+| `project.overview` | Nothing                | Counts of targets scanned, scans, findings by severity                  | `PROJECT_READ`           |
+| `finding.list`     | `severities`, `limit`  | The 20 most serious at most: title, severity, confidence, CWE, page     | `FINDINGS_READ`          |
+| `finding.get`      | `findingId`            | The same with the parameter, the dates, the review and the remediation  | `FINDINGS_READ`          |
+| `finding.evidence` | `findingId`            | For 5 alerts at most: status, length, SHA-256, intact or not            | `EVIDENCE_METADATA_READ` |
+
+The severity and the confidence are those of ZAP: no tool returns a verdict. None returns a request,
+an answer, or what ZAP quoted from them (`attack`, `evidence`, `details`). To check the SHA-256,
+`finding.evidence` reads the messages in the memory of the worker, and drops them.
+
+```python
+found = await runtime.context.tools.call(FINDING_GET, {"findingId": state.finding_id})
+found.data.severity   # typed, to decide in the code
+found.as_content()    # for the content of a request to a model
+```
+
+### What the gateway enforces
+
+- **Nothing by default.** The tool has to be registered, in the `tools` of the workflow, and its
+  permission in `permissions`. Both are code. A skill, a model or a request cannot add one, and no
+  model is told that tools exist.
+- **One project.** It comes from the run, never from an argument, and every query filters on it. The
+  finding of another project gets the same answer as one that does not exist.
+- **Read only.** PostgreSQL refuses any write in the transaction of a tool. The tables of
+  backend-next are out of reach, as everywhere in this service.
+- **Strict.** No unknown field and no converted value, in the input and in the output. A result that
+  is too large is refused, never cut.
+- **Bounded.** Each tool has a time limit, and PostgreSQL stops with it. Before it reads, the run has
+  to be `RUNNING` still. A cancelled worker stops at once.
+- **Quiet.** The logs hold the name, the version, the duration, the size and the error code. They
+  never hold an argument or a result.
+
+A failure ends the run with its `TOOL_` code, unless the workflow handles it. A lost database is not
+a failure of the tool: the run is delivered again.
+
+### A result is not trusted
+
+The tested application chose a part of it, such as a page or a parameter. `as_content()` writes it in
+ASCII JSON without `<` or `>`, so that it cannot leave its element. That does not stop a model from
+believing it, so the rest does not depend on the model:
+
+- the code chooses the tools and their arguments, never an answer of the model;
+- a result only has short typed fields, whose secrets are masked again here;
+- the answer of the model has a strict schema, without a field for an order;
+- no tool can write, call an address or run a command.
+
+An answer may still repeat a lie: a person has to read it before anything relies on it.
+
+### Before a workflow uses them in production
+
+`find_workflow` refuses, when `APP_ENV=production`, every workflow that has tools. **Deleted targets
+are the reason.** backend-next hides the findings of a target or of a project in its trash, and this
+service does not know that they were deleted: a tool would still return them. To remove this limit:
+
+1. backend-next checks the user and gives the run the list of targets that this user can read.
+2. The run records it, and the queries of the tools filter on it besides the project.
+3. A target that is deleted or taken away during the run has to stop it, or to leave its list.
+
+Until then no route of backend-next starts a run.
+
+### Adding a tool
+
+1. Write its input, its output and its function in `catalog.py`, and add it to `REGISTRY`. Filter
+   every query on the project.
+2. Return as little as possible, and no long text of the application or of an attacker.
+3. Raise its `version` with any change of its input or output, and that of the workflows that use it.
+   `test_a_changed_contract_has_a_new_version` fails otherwise.
 
 ## Service authentication
 
