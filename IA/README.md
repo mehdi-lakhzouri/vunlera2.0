@@ -6,8 +6,8 @@ FastAPI, SQLAlchemy 2, Celery, PostgreSQL, Redis. Python 3.13, managed by
 It holds the foundation (configuration, logs, service authentication, database,
 worker, probes), the administration of the LLM providers and the service that calls
 them, the connection to OWASP ZAP and the scans it runs, and the harness that runs agent
-workflows with [skills](#skills). Security agents, RAG and MCP are not here yet: create their
-package with their first code.
+workflows with [skills](#skills), [tools](#tools) and [MCP documents](#mcp-documents).
+Security agents and RAG are not here yet: create their package with their first code.
 
 ## Setup
 
@@ -297,7 +297,8 @@ LIVE_LLM_API_KEY=
 
 ```bash
 uv run --env-file .env.live pytest -s tests/integration/ai/test_live_provider.py \
-  tests/integration/agent_harness/test_live_review.py tests/integration/tools/test_workflow.py
+  tests/integration/agent_harness/test_live_review.py tests/integration/tools/test_workflow.py \
+  tests/integration/mcp/test_workflow.py
 ```
 
 ## OWASP ZAP
@@ -963,6 +964,73 @@ Until then no route of backend-next starts a run.
 2. Return as little as possible, and no long text of the application or of an attacker.
 3. Raise its `version` with any change of its input or output, and that of the workflows that use it.
    `test_a_changed_contract_has_a_new_version` fails otherwise.
+
+## MCP documents
+
+A workflow can read documents from a server of the
+[Model Context Protocol](https://modelcontextprotocol.io/specification/2026-07-28), such as an
+internal guide. `app/modules/mcp/` is the only way to it. **No server is approved yet**: the catalog
+is empty, and no workflow of the product reads a document.
+
+```python
+read = await runtime.context.documents.read(GUIDE)  # a `Document` of the catalog
+read.data.sha256  # to keep in the state, instead of the text
+read.as_content()  # for the content of a request to a model
+```
+
+### What is approved, and where
+
+- **The code approves.** `catalog.py` lists each document: its name, its server, its exact URI, its
+  type and its largest size. A change of this list is a review.
+- **The environment gives the address.** `MCP_SERVER_URLS=name=https://host/mcp`. The API and the
+  worker do not start with a name that the code does not know, or with an address that is refused:
+  HTTPS is required, except on this machine or its network outside production. A server without an
+  address is off.
+- **The workflow declares.** `documents` holds the names that it reads, and is empty by default.
+
+Nobody registers a server through the API, a skill or a model.
+
+### What is enforced
+
+- **Only the URI leaves.** Nothing about the run, its project or its findings is sent.
+- **Only the approved document comes back.** One text, with the same URI and the same type. Tools,
+  prompts, templates, subscriptions and the questions of a server are never used. Its titles,
+  descriptions and instructions are dropped.
+- **Bounded.** 10 seconds from the connection to the end, 512 KB for an answer, and the size of the
+  document. A document that is too large is refused, never cut. A read counts in
+  `AGENT_MAX_TOOL_CALLS`, and a stopped run asks nothing.
+- **One address.** Every redirect is refused, and the proxies of the machine are ignored.
+- **Quiet.** The logs hold the name, the size, the SHA-256, the duration and the error code. They
+  never hold the text, the URI or the address. The logs of the SDK are off, since they would.
+
+The text is not trusted, as [the result of a tool](#a-result-is-not-trusted): it is written the same
+way, its secrets are masked, and it may still lie. The SHA-256 is that of the text before the
+masking, to compare with the reviewed one. A document that changed is not refused.
+
+A failure ends the run with its `MCP_` code, unless the workflow handles it.
+
+### Checking the servers
+
+```bash
+uv run python -m app.modules.mcp
+```
+
+It asks each server for its list, and tells which approved documents are missing and how many others
+there are. It approves nothing. `/health` ignores the MCP servers: the service works without them.
+
+### Which servers
+
+Only Streamable HTTP, and version `2026-07-28` of the protocol, which has no session. `stdio` would
+start a program on this machine. A server that needs an account or a key is not supported yet.
+
+**The MCP server of ZAP is not one of them.** Its add-on starts scans, gives the alerts and the
+traffic of the whole instance to whoever has its single key, and knows nothing about our projects and
+scopes. It also speaks `2024-11-05`. The [tools](#tools) read the findings instead.
+
+### Before a workflow uses them in production
+
+`find_workflow` refuses, when `APP_ENV=production`, every workflow that has documents. To remove this
+limit, review a real server: who writes its documents, who can change them, and how it is protected.
 
 ## Service authentication
 
