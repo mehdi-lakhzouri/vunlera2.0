@@ -1,6 +1,5 @@
 """The only way for a workflow to read a document of an MCP server."""
 
-import hashlib
 import time
 from collections.abc import Mapping
 from dataclasses import dataclass
@@ -9,7 +8,6 @@ from typing import Self
 from app.core.config import Settings
 from app.core.database import Database
 from app.core.logging import get_logger
-from app.core.redaction import redact_content
 from app.modules.agent_harness.lifecycle import require_running
 from app.modules.agent_harness.tables import AgentRun
 from app.modules.mcp import catalog, client
@@ -30,6 +28,7 @@ _REASONS = {
     McpErrorCode.MCP_NOT_FOUND: "does not exist on its server",
     McpErrorCode.MCP_INVALID_RESPONSE: "came with an answer that is not the expected one",
     McpErrorCode.MCP_TOO_LARGE: "is too large",
+    McpErrorCode.MCP_CHANGED: "is not the one that was reviewed",
 }
 
 
@@ -61,12 +60,9 @@ class DocumentGateway:
 
     async def read(self, document: Document) -> ToolResult[DocumentText]:
         started = time.monotonic()
-        read, size, problem = None, None, None
+        read, problem = None, None
         try:
-            text = await self._read(document)
-            size = len(text.encode())
-            digest = hashlib.sha256(text.encode()).hexdigest()
-            read = DocumentText(sha256=digest, text=redact_content(text))
+            read = await self._read(document)
             return ToolResult(document.name, read)
         except BaseException as error:
             # Also a cancellation, which is not a failure of the server.
@@ -78,13 +74,14 @@ class DocumentGateway:
                 "Document read",
                 event_type="agent.document_read",
                 document=document.name,
+                fixed=document.sha256 is not None,
                 sha256=read.sha256 if read else None,
-                document_bytes=size,
+                document_bytes=len(read.text.encode()) if read else None,
                 problem=problem,
                 duration_ms=round((time.monotonic() - started) * 1000),
             )
 
-    async def _read(self, document: Document) -> str:
+    async def _read(self, document: Document) -> DocumentText:
         # The approved one itself, not another one with its name.
         approved = any(known is document for known in catalog.APPROVED.documents)
         if not approved or document.name not in self.allowed:

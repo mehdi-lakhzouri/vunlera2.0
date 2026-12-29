@@ -13,6 +13,8 @@ class McpErrorCode(StrEnum):
     # Another protocol, a redirect, a question, or not the approved document.
     MCP_INVALID_RESPONSE = "MCP_INVALID_RESPONSE"
     MCP_TOO_LARGE = "MCP_TOO_LARGE"
+    # Not the text that was reviewed.
+    MCP_CHANGED = "MCP_CHANGED"
 
 
 class McpError(Exception):

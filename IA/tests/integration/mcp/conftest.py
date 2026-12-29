@@ -25,7 +25,7 @@ from tests.integration.tools.conftest import (
     stub,
     work,
 )
-from tests.support.mcp_server import GUIDE, NOTES, documentary, hostile
+from tests.support.mcp_server import FIXED, GUIDE, NOTES, documentary, hostile
 
 __all__ = [
     "_empty",
@@ -51,7 +51,7 @@ type Documents = Callable[..., Awaitable[DocumentGateway]]
 
 @pytest.fixture(autouse=True)
 def _approved(monkeypatch):
-    monkeypatch.setattr(catalog, "APPROVED", Catalog([GUIDE, NOTES]))
+    monkeypatch.setattr(catalog, "APPROVED", Catalog([GUIDE, NOTES, FIXED]))
 
 
 @pytest.fixture(scope="session")
@@ -71,7 +71,7 @@ def documents(app: FastAPI, settings: Settings, gateway, server: str) -> Documen
     """Those of a run which a worker holds."""
 
     async def of(
-        allowed: frozenset[str] = frozenset({GUIDE.name, NOTES.name}),
+        allowed: frozenset[str] = frozenset({GUIDE.name, NOTES.name, FIXED.name}),
         urls: dict[str, str] | None = None,
         **run,
     ) -> DocumentGateway:

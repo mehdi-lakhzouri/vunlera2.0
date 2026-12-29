@@ -975,13 +975,14 @@ is empty, and no workflow of the product reads a document.
 ```python
 read = await runtime.context.documents.read(GUIDE)  # a `Document` of the catalog
 read.data.sha256  # to keep in the state, instead of the text
+read.data.reviewed  # whether it is the very text that a person reviewed
 read.as_content()  # for the content of a request to a model
 ```
 
 ### What is approved, and where
 
 - **The code approves.** `catalog.py` lists each document: its name, its server, its exact URI, its
-  type and its largest size. A change of this list is a review.
+  type, its largest size, and whether it may change. A change of this list is a review.
 - **The environment gives the address.** `MCP_SERVER_URLS=name=https://host/mcp`. The API and the
   worker do not start with a name that the code does not know, or with an address that is refused:
   HTTPS is required, except on this machine or its network outside production. A server without an
@@ -1004,8 +1005,22 @@ Nobody registers a server through the API, a skill or a model.
   never hold the text, the URI or the address. The logs of the SDK are off, since they would.
 
 The text is not trusted, as [the result of a tool](#a-result-is-not-trusted): it is written the same
-way, its secrets are masked, and it may still lie. The SHA-256 is that of the text before the
-masking, to compare with the reviewed one. A document that changed is not refused.
+way, its secrets are masked, and it may still lie.
+
+### Fixed and dynamic documents
+
+Whoever approves a document says which one it is: `sha256` has no default.
+
+|                    | Fixed                                    | Dynamic                              |
+| ------------------ | ---------------------------------------- | ------------------------------------ |
+| `sha256`           | That of the reviewed text                | `None`                               |
+| What was reviewed  | The text                                 | Its source: who writes it            |
+| When it changes    | `MCP_CHANGED`, until a new review        | It is read, and the logs show its SHA-256 |
+| `reviewed`         | `True`                                   | `False`, whatever its server says    |
+
+The SHA-256 is that of the UTF-8 text as the server sends it, before the masking. Prefer a fixed
+document. Neither kind gives a right or an order: `reviewed` says who read the text, not that it is
+safe to obey.
 
 A failure ends the run with its `MCP_` code, unless the workflow handles it.
 
@@ -1015,8 +1030,8 @@ A failure ends the run with its `MCP_` code, unless the workflow handles it.
 uv run python -m app.modules.mcp
 ```
 
-It asks each server for its list, and tells which approved documents are missing and how many others
-there are. It approves nothing. `/health` ignores the MCP servers: the service works without them.
+It reads each approved document, tells which ones are missing or changed, and counts what else the
+server offers. It approves nothing. `/health` ignores the MCP servers: the service works without them.
 
 ### Which servers
 
@@ -1031,6 +1046,7 @@ scopes. It also speaks `2024-11-05`. The [tools](#tools) read the findings inste
 
 `find_workflow` refuses, when `APP_ENV=production`, every workflow that has documents. To remove this
 limit, review a real server: who writes its documents, who can change them, and how it is protected.
+Begin with fixed documents.
 
 ## Service authentication
 

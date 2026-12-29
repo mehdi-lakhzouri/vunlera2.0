@@ -1,4 +1,4 @@
-"""Compares what the MCP servers offer with what the code approves. Changes nothing.
+"""Reads what the code approves on the MCP servers, and counts the rest. Changes nothing.
 
     uv run python -m app.modules.mcp
 
@@ -27,13 +27,17 @@ async def check(urls: dict[str, str]) -> bool:
             healthy = False
             continue
         documents = [known for known in catalog.APPROVED.documents if known.server == name]
-        missing = [known.name for known in documents if known.uri not in offered]
         # Counted only: their names come from the server, and approve nothing.
         others = len(offered - {known.uri for known in documents})
-        print(f"{name}: up, {len(documents) - len(missing)} approved, {others} not approved")
-        for document in missing:
-            print(f"  missing: {document}")
-        healthy = healthy and not missing
+        print(f"{name}: up, {len(documents)} approved, {others} not approved")
+        for document in documents:
+            try:
+                await client.read(urls[name], document)
+                state = "OK"
+            except client.McpCallError as error:
+                state, healthy = error.code.value, False
+            kind = "dynamic" if document.sha256 is None else "fixed"
+            print(f"  {document.name} ({kind}): {state}")
     return healthy
 
 

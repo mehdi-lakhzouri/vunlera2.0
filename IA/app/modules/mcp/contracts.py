@@ -20,10 +20,16 @@ class Document(BaseModel):
     mime_type: Literal["text/plain", "text/markdown"]
     # Of its text, in UTF-8.
     max_bytes: Annotated[int, Field(ge=1, le=65_536)]
+    # Fixed: that of the text that a person reviewed. Another text is refused.
+    # None: dynamic, its server may change it at any time, and only the source was reviewed.
+    # It has no default, so that whoever approves a document says which one it is.
+    sha256: Annotated[str, Field(pattern=r"^[0-9a-f]{64}$")] | None
 
 
 class DocumentText(ToolModel):
-    # Of the text as the server sent it, to see that a document changed since its review.
+    # Of the text as the server sent it.
     sha256: str
+    # It is the very text that a person reviewed. Never true for a dynamic document.
+    reviewed: bool
     # Without its secrets.
     text: str

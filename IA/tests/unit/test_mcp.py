@@ -41,6 +41,9 @@ def approved(monkeypatch):
         {"max_bytes": 0},
         {"max_bytes": 10_000_000},
         {"tools": ["read"]},
+        {"sha256": ""},
+        {"sha256": "0" * 63},
+        {"sha256": "A" * 64},
     ],
     ids=str,
 )
@@ -48,6 +51,12 @@ def test_a_wrong_definition_is_refused(changed: dict[str, Any]):
     assert Document(**GUIDE.model_dump()) == GUIDE
     with pytest.raises(ValidationError):
         Document(**(GUIDE.model_dump() | changed))
+
+
+def test_whoever_approves_a_document_says_if_it_may_change():
+    unsaid = GUIDE.model_dump(exclude={"sha256"})
+    with pytest.raises(ValidationError):
+        Document(**unsaid)
 
 
 def test_a_name_is_given_once():

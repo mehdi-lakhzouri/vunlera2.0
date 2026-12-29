@@ -5,6 +5,7 @@ answers no question of a server.
 """
 
 import asyncio
+import hashlib
 from collections.abc import AsyncGenerator, Awaitable, Callable
 from typing import cast
 
@@ -15,7 +16,8 @@ from mcp.client.streamable_http import streamable_http_client
 from mcp.shared.exceptions import ConnectionClosedError, MCPError, RequestTimeoutError
 from mcp_types import INTERNAL_ERROR, INVALID_PARAMS, PaginatedRequestParams, TextResourceContents
 
-from app.modules.mcp.contracts import Document
+from app.core.redaction import redact_content
+from app.modules.mcp.contracts import Document, DocumentText
 from app.modules.mcp.errors import McpErrorCode
 
 # The only version that is accepted: it has no session, and no request from the server.
@@ -35,7 +37,7 @@ class McpCallError(Exception):
         self.code = code
 
 
-async def read(url: str, document: Document) -> str:
+async def read(url: str, document: Document) -> DocumentText:
     result = await _ask(url, lambda session: session.read_resource(document.uri))
     match result.contents:
         case [TextResourceContents() as found] if (
@@ -45,13 +47,18 @@ async def read(url: str, document: Document) -> str:
         case _:
             raise McpCallError(McpErrorCode.MCP_INVALID_RESPONSE)
     try:
-        size = len(found.text.encode())
+        text = found.text.encode()
     except UnicodeEncodeError:
         raise McpCallError(McpErrorCode.MCP_INVALID_RESPONSE) from None
-    if size > document.max_bytes:
+    if len(text) > document.max_bytes:
         # Never cut: half of a document would pass for a whole one.
         raise McpCallError(McpErrorCode.MCP_TOO_LARGE)
-    return found.text
+    sha256 = hashlib.sha256(text).hexdigest()
+    if document.sha256 not in {None, sha256}:
+        raise McpCallError(McpErrorCode.MCP_CHANGED)
+    return DocumentText(
+        sha256=sha256, reviewed=document.sha256 is not None, text=redact_content(found.text)
+    )
 
 
 async def list_uris(url: str) -> frozenset[str]:
