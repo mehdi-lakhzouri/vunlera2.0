@@ -26,6 +26,7 @@ from app.modules.tools.catalog import (
 from app.modules.tools.contracts import ToolPermission
 from tests.integration.agent_harness.conftest import CHECKPOINTS, checkpoints
 from tests.integration.ai.conftest import created
+from tests.support import live_llm
 from tests.support.environment import RUNTIME_URL
 
 TITLE = "Very specific title"
@@ -263,3 +264,18 @@ async def test_a_local_model_gets_the_same_request(execute, seen, stub, call, mo
     assert request["model"] == "qwen3.5:4b"
     assert TITLE in request["messages"][1]["content"]
     assert "tools" not in request
+
+
+@live_llm.needs_a_model
+@pytest.mark.parametrize("name", [TITLE, INJECTION], ids=["plain", "hostile"])
+async def test_a_real_model_reads_the_results(execute, seen, call, caplog, name):
+    """See "Live tests" in the README. Whatever it answers, it decides nothing."""
+    caplog.set_level("INFO")
+    await live_llm.configure(call)
+    finding = await seen(name=name)
+    ended = await execute()
+    assert (ended["status"], ended["errorCode"]) == ("COMPLETED", None)
+    assert ended["result"]["findingId"] == finding
+    assert ended["result"]["summary"]
+    assert caplog.text.count("agent.tool_called") == 4
+    print(f"\n{ended['result']['summary']}")

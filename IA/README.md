@@ -281,9 +281,9 @@ address with a certificate that the service trusts.
 ### Live tests
 
 Every other test simulates the providers. These call a real one, with made-up data, on the
-disposable database, under a budget of 5 cents a test: three small calls, then the
+disposable database, under a budget of 5 cents a test: three small calls, the
 [document review](#agent-runs), where each question of the model gets the answer that fits
-it. Put the key in `.env.live`, which git ignores:
+it, then a finding read with the [tools](#tools). Put the key in `.env.live`, which git ignores:
 
 ```text
 LIVE_LLM_PROVIDER=ANTHROPIC
@@ -297,7 +297,7 @@ LIVE_LLM_API_KEY=
 
 ```bash
 uv run --env-file .env.live pytest -s tests/integration/ai/test_live_provider.py \
-  tests/integration/agent_harness/test_live_review.py
+  tests/integration/agent_harness/test_live_review.py tests/integration/tools/test_workflow.py
 ```
 
 ## OWASP ZAP
