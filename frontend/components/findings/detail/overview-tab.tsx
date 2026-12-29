@@ -1,6 +1,7 @@
 import Link from "next/link"
 
 import { count, EVIDENCE, TRACKINGS } from "@/components/findings/finding-meta"
+import { GuidancePanel } from "@/components/knowledge/guidance-panel"
 import { ConfidenceBadge, EvidenceBadge, ReviewStateBadge, ZapRiskBadge } from "@/components/shared/badges"
 import { DetailField, DetailSection } from "@/components/shared/detail-sheet"
 import { Panel } from "@/components/shared/panel"
@@ -26,6 +27,7 @@ export const OverviewTab = ({ finding }: { finding: Finding }) => (
           {finding.remediation}
         </Prose>
       </Panel>
+      <GuidancePanel findingId={finding.id} />
       <Where finding={finding} />
       {finding.referenceUrls.length > 0 ? (
         <Panel title="Read more" description="The sources that ZAP refers to.">

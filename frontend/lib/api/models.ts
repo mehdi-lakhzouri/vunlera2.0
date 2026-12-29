@@ -140,6 +140,12 @@ export type FindingEvidence = Schemas["FindingEvidenceDto"];
 export type FindingExchange = Schemas["FindingExchangeDto"];
 export type EvidenceAvailability = Schemas["EvidenceAvailability"];
 
+export type Knowledge = Schemas["KnowledgeDto"];
+export type KnowledgeSource = Schemas["KnowledgeSourceDto"];
+export type KnowledgePassage = Schemas["KnowledgePassageDto"];
+export type KnowledgeMatch = Schemas["KnowledgeMatch"];
+export type Guidance = Schemas["GuidanceDto"];
+
 /** Query string of an operation, by its Swagger id. */
 export type QueryOf<Id extends keyof operations> = NonNullable<
   operations[Id]["parameters"]["query"]

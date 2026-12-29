@@ -85,6 +85,16 @@ export const useFindingOccurrences = (id: string, query: OccurrenceQuery) =>
     placeholderData: keepPreviousData,
   });
 
+/** Extracts of public documents about its weakness. They only change with an update. */
+export const useFindingGuidance = (id: string) =>
+  useQuery({
+    queryKey: [...keys.findings, "guidance", id],
+    queryFn: ({ signal }) =>
+      callData(() =>
+        http.GET("/api/v1/findings/{id}/guidance", { params: at(id), signal }),
+      ),
+  });
+
 /** The most complete first. */
 export const useFindingEvidence = (id: string, query: EvidenceQuery) =>
   useQuery({
