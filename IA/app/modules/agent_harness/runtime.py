@@ -32,6 +32,8 @@ from app.modules.agent_harness.model_gateway import ModelGateway
 from app.modules.agent_harness.tables import AgentRun
 from app.modules.agent_harness.workflow import AgentContext, Workflow
 from app.modules.agent_harness.workflows import find_workflow
+from app.modules.mcp.errors import McpError
+from app.modules.mcp.gateway import DocumentGateway
 from app.modules.skills.errors import SkillError
 from app.modules.tools.errors import ToolError
 from app.modules.tools.gateway import ToolGateway
@@ -142,17 +144,21 @@ async def _follow(
     config = _config(run)
     # LangGraph counts from zero each time it resumes: `_check` counts from the start.
     config["recursion_limit"] = settings.agent_max_steps
+    tools = ToolGateway.of(
+        resources.database,
+        run,
+        workflow.tools,
+        workflow.permissions,
+        settings.agent_max_tool_calls,
+    )
     updates = graph.astream(
         entry,
         config,
         context=AgentContext(
             model=ModelGateway.of(llm, run, settings),
-            tools=ToolGateway.of(
-                resources.database,
-                run,
-                workflow.tools,
-                workflow.permissions,
-                settings.agent_max_tool_calls,
+            tools=tools,
+            documents=DocumentGateway.of(
+                resources.database, run, workflow.documents, settings, tools
             ),
         ),
         # A checkpoint is announced before the nodes that follow it start.
@@ -211,7 +217,7 @@ def _error_code(error: Exception) -> str:
     if isinstance(error, SkillError):
         logger.error("Skill refused", event_type="agent.skill_refused", reason=error.message)
         return error.code
-    if isinstance(error, ToolError):
+    if isinstance(error, (ToolError, McpError)):
         logger.warning("Tool refused", event_type="agent.tool_refused", reason=error.message)
         return error.code
     if isinstance(error, GraphRecursionError):

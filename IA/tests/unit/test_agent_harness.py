@@ -14,6 +14,7 @@ from app.modules.agent_harness.workflow import AgentContext
 from app.modules.agent_harness.workflows import document_review as review
 from app.modules.agent_harness.workflows import find_workflow
 from app.modules.agent_harness.workflows.document_review import DocumentReviewState
+from app.modules.mcp.gateway import DocumentGateway
 from app.modules.skills.registry import get_registry
 from app.modules.skills.schemas import SkillRef
 from app.modules.tools.gateway import ToolGateway
@@ -95,7 +96,7 @@ async def test_the_graph_asks_twice_when_it_has_to():
         review.Summary(summary="Fine", missing_information=[], requires_review=True),
     )
     # It uses no tool.
-    context = AgentContext(model=model, tools=cast("ToolGateway", None))
+    context = AgentContext(model, cast("ToolGateway", None), cast("DocumentGateway", None))
     kinds: list[str] = []
     entry: Any = {"document": "INCOMPLETE"}
     for answer in ({"text": "Monday"}, {"approved": True}):
