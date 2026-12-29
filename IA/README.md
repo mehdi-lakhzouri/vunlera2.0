@@ -87,9 +87,11 @@ Disposable services:
 docker run -d --rm --name vunlera-test-pg -p 127.0.0.1:55432:5432 \
   -e POSTGRES_USER=vunlera -e POSTGRES_PASSWORD=vunlera postgres:17-alpine
 docker run -d --rm --name vunlera-test-redis -p 127.0.0.1:56379:6379 redis:7.4-alpine
+docker run -d --rm --name vunlera-test-qdrant -p 127.0.0.1:56333:6333 qdrant/qdrant:v1.18.3
 ```
 
-Set `TEST_DATABASE_URL` and `TEST_REDIS_URL` to use others.
+Set `TEST_DATABASE_URL`, `TEST_REDIS_URL` and `TEST_QDRANT_URL` to use others. The tests **drop** the
+`knowledge_` collections of that Qdrant.
 
 ## Structure
 
@@ -909,6 +911,10 @@ A tool lets a workflow read what this service stores about the project of its ru
 | `finding.get`      | `findingId`            | The same with the parameter, the dates, the review and the remediation  | `FINDINGS_READ`          |
 | `finding.evidence` | `findingId`            | For 5 alerts at most: status, length, SHA-256, intact or not            | `EVIDENCE_METADATA_READ` |
 | `memory.search`    | `findingId`, or null   | What earlier runs left: see [Memory](#memory)                           | `MEMORY_READ`            |
+| `knowledge.search` | `query`, `cweId`, `limit` | 6 extracts of public documents at most: see [Knowledge](#knowledge)  | `KNOWLEDGE_READ`         |
+
+`knowledge.search` is the only one that asks other services, Qdrant and the embedding model: it does
+so in `prepare`, before the transaction, so that no connection to PostgreSQL waits for them.
 
 The severity and the confidence are those of ZAP: no tool returns a verdict. None returns a request,
 an answer, or what ZAP quoted from them (`attack`, `evidence`, `details`). To check the SHA-256,
@@ -948,7 +954,7 @@ believing it, so the rest does not depend on the model:
 - the code chooses the tools and their arguments, never an answer of the model;
 - a result only has short typed fields, whose secrets are masked again here;
 - the answer of the model has a strict schema, without a field for an order;
-- no tool can write, call an address or run a command.
+- no tool can write, call an address that an argument gives, or run a command.
 
 An answer may still repeat a lie: a person has to read it before anything relies on it.
 
@@ -1125,7 +1131,7 @@ with `LLM_DATA_NOT_ALLOWED`. `AGENT_CLOUD_CONFIDENTIAL_DATA=true` lifts this for
 | Short term | The [checkpoints](#state-and-recovery) of LangGraph, one thread for a run | The end of the run   |
 | Episodic   | `agent_memories`: what a run leaves to the next ones                     | 90 or 365 days       |
 | Procedural | The [skills](#skills), in the repository                                 | Their next version   |
-| Semantic   | Nothing yet. A search over documents would be a tool, and its results blocks | -                |
+| Semantic   | The [knowledge base](#knowledge): public documents, nothing of a project  | The next update      |
 
 Only the episodic memory has code of its own, in `app/modules/memory/`. No workflow of the product
 uses it yet: the tests have one that does.
@@ -1200,6 +1206,113 @@ the memory.
 
 `find_workflow` refuses the workflows that have tools in production, so none reads the memory there:
 see [the reason](#before-a-workflow-uses-them-in-production).
+
+## Knowledge
+
+What OWASP, MITRE and ZAP publish, cut into passages, quoted with their address and licence. The page
+of a finding shows them under **Guidance**, and an agent searches them with `knowledge.search`. No
+model writes anything there, and nothing of a project goes in. The code is in
+`app/modules/knowledge/`.
+
+| Source                    | Version          | Licence                |
+| ------------------------- | ---------------- | ---------------------- |
+| OWASP Cheat Sheet Series  | Commit of GitHub | CC BY-SA 4.0           |
+| MITRE CWE                 | Of the catalog   | CWE Terms of Use       |
+| OWASP Top 10:2025         | Commit of GitHub | CC BY-SA 4.0           |
+| OWASP API Security 2023   | Commit of GitHub | CC BY-SA 4.0           |
+| ZAP Alert Reference       | Commit of GitHub | MIT, from [the rules](#rules) |
+
+The cheat sheet *XSS Filter Evasion* is left out: it is a list of attacks, and antivirus programs block
+it. The licences ask to show their notice: the API returns it with the extracts.
+
+### Setting it up
+
+1. Set `QDRANT_URL` and `QDRANT_API_KEY`, for the API and for the worker. Synchronize the rules of ZAP.
+2. In **AI settings**, add an embedding model and choose it in the `EMBEDDING` profile. With Ollama:
+   `ollama pull bge-m3`, then a model of type *Embedding* named `bge-m3`, with a context of 8,192.
+3. **AI settings → Knowledge → Update knowledge.** Nothing runs by itself: do it again for a new
+   version of the documents.
+
+### An update
+
+A Celery task downloads the sources, cuts them, asks the model for their vectors, and fills a **new**
+collection of Qdrant. Then one transaction of PostgreSQL replaces the passages and names the
+collection. Until then, and after a failure, the former version answers.
+
+- PostgreSQL holds the texts. Qdrant holds identifiers and vectors: it can be lost, and built again.
+- It stays within the limits of the [policy](#language-models): it waits for its turn, and cuts its
+  requests when they are too large. It takes a place of the worker meanwhile.
+- A source that gives less than half of its former passages is refused, so that a page that moved does
+  not empty the base. The rules of ZAP are not: they follow the instance.
+- The addresses are in `sources.py` only. No redirect is followed, the sizes are limited, an XML
+  document that declares a type or an entity is refused, and no file is written.
+- **Nobody reviews the new version before it is used.** Its commit is recorded, with the counts of
+  passages added and removed.
+
+### What a finding shows
+
+Exact links first, which need neither Qdrant nor a model:
+
+- its CWE gives the description and the mitigations of MITRE, and the risks of the two Top 10 that
+  list it, or that list a broader CWE;
+- its alert gives the cheat sheets that ZAP names for it.
+
+Then the passages whose meaning is close to the alert. The alert is itself in the index, so **no model
+is asked** and the address, the parameter and the evidence of the finding are never used. Below
+`min_score`, nothing is shown rather than a doubtful extract. That limit is measured at each update,
+because the scores of two models cannot be compared: three quarters of the alerts for which ZAP names a
+cheat sheet are closer to it.
+
+`match` tells which is which. `RELATED` is a computation that nobody checked.
+
+### What an agent finds
+
+```python
+found = await runtime.context.tools.call(KNOWLEDGE_SEARCH, {"query": question, "cweId": 89})
+Context(TASK, (finding.as_block(), *as_blocks(found)))
+```
+
+- The passages about the CWE take half of the places at most, then come those close in meaning.
+- **A question is confidential**: only a local model turns it into a vector, unless
+  `AGENT_CLOUD_CONFIDENTIAL_DATA=true`. It is never logged.
+- `search` tells how it went. `WORDS`: the model does not answer in 8 seconds, may not read the
+  question, or is not the one of the index, so Qdrant compared the words. `EXACT`: Qdrant does not
+  answer either, so only the CWE counted.
+- A passage is the text of somebody else: [data, and not an order](#a-result-is-not-trusted). Quote it
+  with its `url`.
+
+### Measuring the search
+
+```bash
+uv run python -m app.modules.knowledge.evaluate
+```
+
+It asks the 55 questions of `resources/knowledge/questions.yaml`, whose documents are known, and
+changes nothing. Run it after a change of model. Do not tune on the questions that are `held_out`.
+
+With `bge-m3`, on 2026-12-29:
+
+| Search                               | Questions   | recall@5 | MRR  |
+| ------------------------------------ | ----------- | -------- | ---- |
+| From an alert, as a finding does     | 20          | 1.00     | 0.92 |
+|                                      | 10 held out | 1.00     | 0.87 |
+| A question, by meaning               | 17          | 0.88     | 0.76 |
+|                                      | 8 held out  | 0.88     | 0.66 |
+| A question, by words                 | 17          | 1.00     | 0.83 |
+|                                      | 8 held out  | 0.88     | 0.59 |
+
+These are few questions: one of them moves a recall by 0.06 to 0.13. They find a search that is
+broken, and do not rank two that are close. Meaning and words together (RRF, four settings) were not
+better on the held out questions, so the simpler one is kept: by meaning, which does not need the
+words of the document, and by words when there is no model. There is no reranker either.
+
+### Limits
+
+- The extracts of a finding are the closest to the text of the alert, not always the first thing to
+  do: for an SQL injection, the least privilege comes before the parameterized queries.
+- The documents are in English, and so should the questions be.
+- Some embedding models want a prefix before a question or a passage: none is sent.
+- The testing guide of OWASP (WSTG), CVE and KEV are not there.
 
 ## Service authentication
 

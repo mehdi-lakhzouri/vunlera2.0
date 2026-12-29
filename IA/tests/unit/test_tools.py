@@ -32,6 +32,7 @@ CONTRACTS = {
     "finding.get": (1, "7a48f0407b02"),
     "finding.evidence": (1, "f19be93facc3"),
     "memory.search": (1, "ced5bc38f57c"),
+    "knowledge.search": (1, "811789c02cac"),
 }
 
 

@@ -6,6 +6,8 @@ TEST_ADMIN_URL = os.environ.get(
     "TEST_DATABASE_URL", "postgresql://vunlera:vunlera@127.0.0.1:55432/vunlera_ai_test"
 )
 TEST_REDIS_URL = os.environ.get("TEST_REDIS_URL", "redis://127.0.0.1:56379/15")
+# Its collections of knowledge are dropped. It has no key: that of docker/ refuses the tests.
+TEST_QDRANT_URL = os.environ.get("TEST_QDRANT_URL", "http://127.0.0.1:56333")
 
 RUNTIME_ROLE = "vunlera_ai_test_app"
 MIGRATION_ROLE = "vunlera_ai_test_migrator"

@@ -12,6 +12,7 @@ from app.core.resources import Resources
 from app.modules.agent_harness import lifecycle as agent_lifecycle
 from app.modules.agent_harness import runtime as agent_runtime
 from app.modules.auth_profiles.runner import LOST_AFTER_SECONDS, RUN_SECONDS, run_test
+from app.modules.knowledge import sync as knowledge
 from app.modules.scans import recovery
 from app.modules.scans import runner as scans_runner
 from app.workers.celery_app import TransientTaskError, celery_app
@@ -90,6 +91,18 @@ def recover_agents() -> None:
         run_agent.apply_async(
             args=(str(run_id),), countdown=_AGENT_RECOVERY_SECONDS, ignore_result=True
         )
+
+
+@celery_app.task(
+    name="knowledge.sync",
+    ignore_result=True,
+    # It stops by itself before.
+    soft_time_limit=knowledge.LONGEST_SECONDS + 60,
+    time_limit=knowledge.LONGEST_SECONDS + 120,
+)
+def sync_knowledge(sync_id: str) -> None:
+    """Delivered twice, it does nothing the second time."""
+    _run(lambda resources: knowledge.run_sync(resources, UUID(sync_id)))
 
 
 @signals.worker_ready.connect
