@@ -256,6 +256,33 @@ describe('Findings (e2e)', () => {
     expect(stub.calls).toEqual([]);
   });
 
+  it('gives the guidance to who can read the finding, and to nobody else', async () => {
+    const fix = { title: 'Prepared statements', match: 'SAME_CWE' };
+    const guided = (place: Place) => {
+      const url = holds(finding(place));
+      const held = stub.reply;
+      stub.reply = (call) =>
+        call.path.endsWith('/guidance')
+          ? { status: 200, data: { fix: [fix] } }
+          : held(call);
+      return `${url}/guidance`;
+    };
+    const url = guided(mine);
+    for (const { browser } of [owner, pentester, viewer]) {
+      stub.calls.length = 0;
+      const seen = await browser.get(url).expect(200);
+      expect(dataOf(seen.body)).toEqual({ fix: [fix] });
+      expect(stub.calls[1].claims.projectId).toBe(mine.projectId);
+    }
+    const other = guided(hidden);
+    stub.calls.length = 0;
+    await pentester.browser.get(other).expect(404);
+    await app.browser().get(other).expect(401);
+    expect(stub.calls.some(({ path }) => path.endsWith('/guidance'))).toBe(
+      false,
+    );
+  });
+
   it('answers the same for a hidden finding and for none', async () => {
     const url = holds(finding(hidden));
     const refused = await pentester.browser.get(url).expect(404);
