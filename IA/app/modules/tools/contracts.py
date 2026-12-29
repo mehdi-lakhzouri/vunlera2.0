@@ -9,6 +9,8 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.ai.service import LlmService, Origin
+from app.core.resources import Resources
 from app.core.responses import ApiModel
 from app.modules.context.builder import render
 from app.modules.context.contracts import Block, BlockKind, DataClassification
@@ -21,12 +23,26 @@ class ToolPermission(StrEnum):
     FINDINGS_READ = "FINDINGS_READ"
     EVIDENCE_METADATA_READ = "EVIDENCE_METADATA_READ"
     MEMORY_READ = "MEMORY_READ"
+    KNOWLEDGE_READ = "KNOWLEDGE_READ"
 
 
 class ToolModel(ApiModel):
     """Base of every input and output: no unknown field, and no value converted to fit."""
 
     model_config = ConfigDict(strict=True, from_attributes=True)
+
+
+@dataclass(frozen=True, slots=True)
+class Services:
+    """What a tool may ask outside the database of the project."""
+
+    resources: Resources
+    llm: LlmService
+    # For the usage log.
+    origin: Origin
+
+
+type Run[I: ToolModel, O: ToolModel] = Callable[[AsyncSession, UUID, I], Awaitable[O]]
 
 
 class Tool[I: ToolModel, O: ToolModel](BaseModel):
@@ -42,7 +58,9 @@ class Tool[I: ToolModel, O: ToolModel](BaseModel):
     input: type[I]
     output: type[O]
     # In a read-only transaction, for this project: every query has to filter on it.
-    run: Callable[[AsyncSession, UUID, I], Awaitable[O]]
+    run: Run[I, O]
+    # Asks another service first, while no transaction is open, and returns what to run instead.
+    prepare: Callable[[Services, I], Awaitable[Run[I, O]]] | None = None
     permission: ToolPermission
     classification: DataClassification
     timeout_seconds: Annotated[float, Field(gt=0, le=15)] = 5

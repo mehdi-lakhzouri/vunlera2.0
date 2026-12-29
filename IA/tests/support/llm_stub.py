@@ -24,6 +24,7 @@ class LlmStub:
         self.replies: list[dict[str, Any]] = [{}]
         self.url = ""
         self.model: Callable[[dict[str, Any]], dict[str, Any]] | None = None
+        self.embed: Callable[[str], list[float]] = lambda _text: [0.1, 0.2]
 
     def script(self, *replies: dict[str, Any]) -> None:
         self.replies = list(replies)
@@ -34,14 +35,16 @@ class LlmStub:
         return self.replies.pop(0) if len(self.replies) > 1 else self.replies[0]
 
 
-def _body(path: str, reply: dict[str, Any], request: dict[str, Any]) -> dict[str, Any]:
+def _body(
+    stub: LlmStub, path: str, reply: dict[str, Any], request: dict[str, Any]
+) -> dict[str, Any]:
     if reply.get("status", 200) != 200:
         # Providers do quote the key and the prompt in their errors.
         return {"error": {"message": f"refused sk-leaked-key {request}", "type": "error"}}
     if path.endswith("/embeddings"):
         data = [
-            {"object": "embedding", "index": i, "embedding": [0.1, 0.2]}
-            for i in range(len(request["input"]))
+            {"object": "embedding", "index": i, "embedding": stub.embed(text)}
+            for i, text in enumerate(request["input"])
         ]
         usage = {"prompt_tokens": 1000, "total_tokens": 1000}
         return {"object": "list", "data": data, "model": request["model"], "usage": usage}
@@ -97,7 +100,7 @@ def llm_stub() -> Generator[LlmStub]:
             stub.requests.append({"key": next(filter(None, headers), None), **request})
             reply = stub.next_reply(request)
             time.sleep(reply.get("delay", 0))
-            payload = json.dumps(_body(self.path, reply, request)).encode()
+            payload = json.dumps(_body(stub, self.path, reply, request)).encode()
             try:
                 self.send_response(reply.get("status", 200))
                 self.send_header("Content-Type", "application/json")

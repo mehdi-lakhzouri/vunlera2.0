@@ -73,6 +73,8 @@ class _Exchange[R, T]:
     text: str
     send: Callable[[ModelTarget], Awaitable[ProviderReply[R]]]
     read: Callable[[ProviderReply[R]], T]
+    # The longest part, when the model reads each one by itself.
+    longest: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -161,8 +163,11 @@ class LlmService:
         taken = (target.max_output_tokens or 0) + FRAME_TOKENS + await count(_format(schema))
         return largest - taken, count
 
-    async def embed(self, texts: Sequence[str], origin: Origin) -> LlmResult[list[list[float]]]:
-        plan = await self._plan(ProfileName.EMBEDDING, ModelType.EMBEDDING)
+    async def embed(
+        self, texts: Sequence[str], origin: Origin, *, local_only: bool = False
+    ) -> LlmResult[list[list[float]]]:
+        """`local_only`: no provider outside may read them."""
+        plan = await self._plan(ProfileName.EMBEDDING, ModelType.EMBEDDING, local_only=local_only)
         exchange = _embedding_exchange([plan.clean(text) for text in texts])
         return await self._run(plan, exchange, origin)
 
@@ -311,7 +316,8 @@ class LlmService:
         )
         tokens = highest.input_tokens + highest.output_tokens
         # Not the estimate of the cost: a request that is cut loses its instructions.
-        needed = await client.count_at_most(target, exchange.text) + highest.output_tokens
+        alone = exchange.text if exchange.longest is None else exchange.longest
+        needed = await client.count_at_most(target, alone) + highest.output_tokens
         if needed + FRAME_TOKENS > model.context_window:
             raise LlmError(LlmErrorCode.CONTEXT_TOO_LONG, "The request is too long for the model.")
         cost = cost_usd(model, highest)
@@ -422,7 +428,10 @@ def _format(schema: type[BaseModel] | None) -> str:
 
 def _embedding_exchange(texts: list[str]) -> _Exchange[list[list[float]], list[list[float]]]:
     return _Exchange(
-        "\n".join(texts), lambda target: client.embed(target, texts), lambda reply: reply.output
+        "\n".join(texts),
+        lambda target: client.embed(target, texts),
+        lambda reply: reply.output,
+        longest=max(texts, key=len, default=""),
     )
 
 
