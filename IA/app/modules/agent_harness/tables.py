@@ -62,6 +62,8 @@ class AgentRun(Base):
     # The question to a person, then the answer until the workflow has read it.
     review: Mapped[dict[str, Any] | None] = mapped_column(JSONB(none_as_null=True))
     answer: Mapped[dict[str, Any] | None] = mapped_column(JSONB(none_as_null=True))
+    # Who gave the last answer. It stays after the end.
+    answered_by: Mapped[UUID | None]
     result: Mapped[dict[str, Any] | None] = mapped_column(JSONB(none_as_null=True))
     error_code: Mapped[str | None] = mapped_column(String(60))
     # How many workers took it since a person last acted on it.

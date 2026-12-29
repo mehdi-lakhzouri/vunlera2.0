@@ -1,6 +1,6 @@
 """What the harness has to know about a workflow. The rest is a plain LangGraph graph."""
 
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -10,6 +10,7 @@ from pydantic import BaseModel
 from app.modules.agent_harness.enums import WorkflowName
 from app.modules.agent_harness.model_gateway import ModelGateway
 from app.modules.mcp.gateway import DocumentGateway
+from app.modules.memory.schemas import NewMemory
 from app.modules.tools.contracts import ToolPermission
 from app.modules.tools.gateway import ToolGateway
 
@@ -51,5 +52,9 @@ class Workflow:
     permissions: frozenset[ToolPermission] = frozenset()
     # By name, among those that `mcp/catalog.py` approves. None by default.
     documents: frozenset[str] = frozenset()
+    # What a run leaves to the next ones, from the values of its last state. It is only kept
+    # when the run completes. What a model wrote is a PROPOSAL, unless a person has just
+    # answered about it. None by default.
+    memories: Callable[[Mapping[str, Any]], Sequence[NewMemory]] | None = None
     # On sample data only.
     demo: bool = False

@@ -14,6 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.agent_harness.enums import RunError, RunStatus
 from app.modules.agent_harness.tables import CHECKPOINT_TABLES, AgentRun
+from app.modules.memory import service as memory
 
 _MOVES: dict[RunStatus, frozenset[RunStatus]] = {
     # Back to WAITING_FOR_REVIEW: the answer could not be queued.
@@ -83,8 +84,16 @@ async def erase(session: AsyncSession, project_id: UUID) -> int:
     """The runs of a project, whatever their status, and their checkpoints.
 
     A worker that is busy with one stops before the next step, as after a cancellation. What the
-    runs spent stays in `ai_usage_logs`.
+    runs spent stays in `ai_usage_logs`. What they left in the memory goes too.
     """
+    # In the order of `memory/service.py`: the findings may be erased at the same moment.
+    await session.execute(
+        select(AgentRun.id)
+        .where(AgentRun.project_id == project_id)
+        .order_by(AgentRun.id)
+        .with_for_update()
+    )
+    await memory.erase(session, project_id)
     erased = await session.scalars(
         delete(AgentRun).where(AgentRun.project_id == project_id).returning(AgentRun.id)
     )
@@ -140,5 +149,6 @@ async def recover(session: AsyncSession) -> list[UUID]:
     waiting = AgentRun.status == RunStatus.WAITING_FOR_REVIEW
     await move(session, RunStatus.TIMEOUT, waiting, AgentRun.updated_at < utc_now() - REVIEW_FOR)
     await forget_orphans(session)
+    await memory.forget_expired(session)
     unfinished = AgentRun.status.in_((RunStatus.QUEUED, RunStatus.RUNNING))
     return list(await session.scalars(select(AgentRun.id).where(unfinished)))

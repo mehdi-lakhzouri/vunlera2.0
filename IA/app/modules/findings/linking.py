@@ -16,6 +16,8 @@ from app.integrations.zap.enums import ZapRisk
 from app.modules.findings.enums import FindingSource
 from app.modules.findings.fingerprint import Identity, identify
 from app.modules.findings.tables import Finding, FindingOccurrence
+from app.modules.memory import service as memory
+from app.modules.memory.tables import AgentMemory
 from app.modules.scans.enums import ScanAlertConfidence
 from app.modules.scans.lifecycle import utc_now
 from app.modules.scans.tables import Scan, ScanAlert
@@ -110,6 +112,10 @@ async def erase_findings(session: AsyncSession, project_id: UUID, target_id: UUI
     which = Finding.project_id == project_id
     if target_id is not None:
         which &= Finding.target_id == target_id
+    # In the order of `memory/service.py`: the runs may be erased at the same moment.
+    await session.execute(select(Finding.id).where(which).order_by(Finding.id).with_for_update())
+    about = AgentMemory.finding_id.in_(select(Finding.id).where(which))
+    await memory.erase(session, project_id, about)
     await session.execute(delete(Finding).where(which))
 
 
