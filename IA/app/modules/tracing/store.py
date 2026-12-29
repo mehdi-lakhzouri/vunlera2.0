@@ -147,13 +147,19 @@ async def _end(
 async def _write(session: AsyncSession, recorder: Recorder, spans: Sequence[Span]) -> None:
     if not spans:
         return
+    # Written twice, a span stays the same.
+    rows = as_rows(recorder.trace_id, spans)
+    await session.execute(insert(AgentSpan).values(rows).on_conflict_do_nothing())
+
+
+def as_rows(trace_id: UUID, spans: Sequence[Span]) -> list[dict[str, Any]]:
     rows: list[dict[str, Any]] = []
     for span in spans:
         details, truncated = stored(span.kind, span.details)
         rows.append(
             {
                 "id": span.id,
-                "trace_id": recorder.trace_id,
+                "trace_id": trace_id,
                 "parent_id": span.parent_id,
                 "kind": span.kind,
                 "name": span.name,
@@ -165,8 +171,7 @@ async def _write(session: AsyncSession, recorder: Recorder, spans: Sequence[Span
                 "truncated": truncated,
             }
         )
-    # Written twice, a span stays the same.
-    await session.execute(insert(AgentSpan).values(rows).on_conflict_do_nothing())
+    return rows
 
 
 def _lost(recorder: Recorder, spans: Sequence[Span], error: Exception) -> None:

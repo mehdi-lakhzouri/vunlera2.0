@@ -16,14 +16,14 @@ class LangSmithStub:
         self.url = ""
         # Whole requests: the line, the headers and the body.
         self.received: list[bytes] = []
-        self.bodies: list[dict[str, Any]] = []
+        self.written: list[tuple[str, Any]] = []
         # Consumed in order; the last one repeats.
         self.statuses = [202]
         self.readable = True
 
     @property
     def batches(self) -> list[list[dict[str, Any]]]:
-        return [body["post"] for body in self.bodies]
+        return [body["post"] for path, body in self.written if path == "/api/v1/runs/batch"]
 
 
 @contextmanager
@@ -44,9 +44,11 @@ def langsmith_stub() -> Generator[LangSmithStub]:
             self.wfile.write(data)
 
         def do_POST(self) -> None:
-            stub.bodies.append(json.loads(self._keep()))
+            stub.written.append((self.path, json.loads(self._keep())))
             status = stub.statuses.pop(0) if len(stub.statuses) > 1 else stub.statuses[0]
             self._answer(status, {"detail": "sk-leaked-key"})
+
+        do_PATCH = do_POST  # noqa: N815
 
         def do_GET(self) -> None:
             self._keep()

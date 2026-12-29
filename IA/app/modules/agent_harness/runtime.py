@@ -240,7 +240,7 @@ async def _follow(
     async with aclosing(stream) as events:
         async for mode, event in events:
             if mode == "tasks":
-                _trace_step(recorder, event)
+                trace_step(recorder, event)
                 continue
             if mode == "checkpoints":
                 await traces.flush(resources.database, recorder)
@@ -255,7 +255,7 @@ async def _follow(
             )
 
 
-def _trace_step(recorder: Recorder, task: dict[str, Any]) -> None:
+def trace_step(recorder: Recorder, task: dict[str, Any]) -> None:
     """The event also holds the state, the answers and the error: they stay here."""
     if "triggers" in task:
         recorder.start_step(task["id"], task["name"])

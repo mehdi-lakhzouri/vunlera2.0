@@ -34,7 +34,9 @@ class LangSmithError(Exception):
         self.code = code
 
 
-class _Project(BaseModel):
+class Named(BaseModel):
+    """A project or a dataset."""
+
     id: UUID
     tenant_id: UUID
 
@@ -65,29 +67,38 @@ class LangSmith:
 
     async def send(self, runs: list[dict[str, Any]]) -> None:
         """Whole runs, once and for all. Sent twice, they keep their identifiers."""
+        await self.write("POST", "/api/v1/runs/batch", {"post": runs, "patch": []})
+
+    async def write(self, method: str, path: str, body: object) -> None:
+        """Every value has its identifier: what LangSmith has already is not a failure."""
         try:
-            answer = await self._http.post("/api/v1/runs/batch", json={"post": runs, "patch": []})
+            answer = await self._http.request(method, path, json=body)
         except httpx.TimeoutException:
             raise LangSmithError(ExportError.TIMEOUT) from None
         except httpx.HTTPError:
             raise LangSmithError(ExportError.UNREACHABLE) from None
-        # CONFLICT: LangSmith has them already.
         if answer.is_success or answer.status_code == HTTPStatus.CONFLICT:
             return
         if answer.is_server_error:
             raise LangSmithError(ExportError.UNAVAILABLE)
         raise LangSmithError(_CODES.get(answer.status_code, ExportError.REJECTED))
 
-    async def project_url(self) -> str | None:
-        """The page of the project. None: the key may only write, or the project is too new."""
-        wanted = {"name": self._settings.langsmith_project, "limit": 1}
+    async def find(self, path: str, name: str) -> Named | None:
+        """None: there is none, or the key may only write."""
         try:
-            answer = await self._http.get("/api/v1/sessions", params=wanted)
+            answer = await self._http.get(path, params={"name": name, "limit": 1})
             answer.raise_for_status()
-            found = TypeAdapter(list[_Project]).validate_json(answer.content)
+            found = TypeAdapter(list[Named]).validate_json(answer.content)
         except (httpx.HTTPError, ValidationError):
             return None
-        if not found:
+        return found[0] if found else None
+
+    async def project_url(self) -> str | None:
+        """The page of the project. None: the key may only write, or the project is too new."""
+        project = await self.find("/api/v1/sessions", self._settings.langsmith_project)
+        if project is None:
             return None
-        web = _WEB[self._settings.langsmith_region]
-        return f"{web}/o/{found[0].tenant_id}/projects/p/{found[0].id}"
+        return f"{self.organization_url(project)}/projects/p/{project.id}"
+
+    def organization_url(self, of: Named) -> str:
+        return f"{_WEB[self._settings.langsmith_region]}/o/{of.tenant_id}"
