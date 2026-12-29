@@ -116,6 +116,8 @@ class Settings(_EnvironmentSettings):
     # Encrypts the API keys of the LLM providers and of ZAP. Losing it means entering them again.
     credential_encryption_key: SecretStr
     ollama_allowed_hosts: Annotated[tuple[str, ...], NoDecode] = ()
+    # Where the MCP servers approved in the code are. See `app/modules/mcp/addresses.py`.
+    mcp_server_urls: Annotated[dict[str, str], NoDecode] = Field(default_factory=dict[str, str])
     request_max_body_bytes: int = Field(default=1_048_576, ge=1_024)
     # Of an imported ZAP report. backend-next has the same limit.
     scan_report_max_bytes: int = Field(default=10_485_760, ge=1_024)
@@ -141,6 +143,19 @@ class Settings(_EnvironmentSettings):
         if isinstance(value, str):
             return tuple(host.strip().lower() for host in value.split(",") if host.strip())
         return value
+
+    @field_validator("mcp_server_urls", mode="before")
+    @classmethod
+    def _split_servers(cls, value: object) -> object:
+        if not isinstance(value, str):
+            return value
+        servers: dict[str, str] = {}
+        for part in filter(None, (part.strip() for part in value.split(","))):
+            name, separator, url = part.partition("=")
+            if not separator or name.strip() in servers:
+                raise ValueError("must look like name=url,other=url, with each name once")
+            servers[name.strip()] = url.strip()
+        return servers
 
     @field_validator("service_auth_secret", "service_auth_previous_secret")
     @classmethod
