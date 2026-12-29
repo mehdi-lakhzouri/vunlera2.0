@@ -60,6 +60,7 @@ them. The seed never changes an existing ADMIN or policy.
 | `/api/v1/security-policies`    | Session and MFA rules, ADMIN only          |
 | `/api/v1/audit-logs`           | Audit trail, ADMIN only                    |
 | `/api/v1/ai/*`                 | LLM administration, ADMIN only             |
+| `/api/v1/knowledge`            | Documents of OWASP and MITRE, ADMIN only   |
 | `/api/v1/zap/*`                | OWASP ZAP, ADMIN only; `/summary` for all  |
 | `/api/v1/zap/rules/*`          | Catalog of ZAP rules; ADMIN refreshes it   |
 | `/api/v1/zap/policies/*`       | Active scan policies; ADMIN refreshes them |
@@ -74,7 +75,7 @@ src/common/        request context, errors, response envelope, pagination
 src/core/          Prisma, Redis, logging, health, mail, auth, client of the AI service
 src/modules/       audit, security policies, users, sessions, account security, invitations,
                    notifications, projects, project access, targets, authentication
-                   profiles, scans, findings, AI settings, ZAP
+                   profiles, scans, findings, AI settings, knowledge, ZAP
 test/              end-to-end tests
 docs/              guide for the frontend
 ```
@@ -358,6 +359,7 @@ the alerts about the same thing, and nobody confirmed it: see
 | `GET /stats`           | Counts by severity, confidence, new and recurring; same filters |
 | `GET /:id`             | One, with the documentation of its rule                         |
 | `GET /:id/occurrences` | Every alert behind it, with its scan, newest first              |
+| `GET /:id/guidance`    | What OWASP and MITRE say about its weakness                     |
 | `GET /:id/evidence`    | What shows it: extracts, requests and answers |
 
 - **Who.** Every role, for the projects that one can open, as for the scans. A filter on another
@@ -424,6 +426,14 @@ on the OWASP ZAP page. This API handles authorization, audit and forwarding.
 - `/zap/rules` is the catalog of scan rules, for every role. `POST /zap/rules/sync` is for
   ADMIN and works like the check. Its audit entry has the counts, or the reason.
 - `/zap/policies` does the same for the active scan policies. Nothing here changes one.
+
+## Knowledge
+
+`GET /knowledge` lists the documents of OWASP and MITRE that the Python service keeps, with their
+version and licence. `POST /knowledge/sync` reads them again in a worker: it answers 202, and is
+audited as `KNOWLEDGE_UPDATE_STARTED`. Both are for ADMIN (`aiSettings: manage`). Everybody reads the
+extracts on a finding, through `GET /findings/:id/guidance`, with the same access as the finding. See
+[its README](../IA/README.md#knowledge).
 
 ## Migrations
 

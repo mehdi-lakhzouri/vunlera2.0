@@ -10,6 +10,7 @@ import { AiServiceClient } from '../../core/ai-service/ai-service.client';
 import { PrismaService } from '../../core/prisma/prisma.service';
 import type { Prisma } from '../../generated/prisma/client';
 import { ProjectAccessService } from '../project-access/project-access.service';
+import type { GuidanceDto } from '../knowledge/dto/knowledge.responses';
 import type {
   FindingFiltersDto,
   ListFindingsQueryDto,
@@ -117,6 +118,11 @@ export class FindingsService {
     query: PaginationQueryDto,
   ): Promise<Paginated<FindingEvidenceDto>> {
     return this.behind(principal, id, 'evidence', query);
+  }
+
+  async guidance(principal: Principal, id: string): Promise<GuidanceDto> {
+    const { projectId } = await this.get(principal, id);
+    return this.ai.call('GET', `${FINDINGS}/${id}/guidance`, { projectId });
   }
 
   /** Nothing is asked about a finding before its project is known to be open. */

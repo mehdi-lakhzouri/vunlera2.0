@@ -23,6 +23,7 @@ import { AuditModule } from './modules/audit/audit.module';
 import { AuthProfilesModule } from './modules/auth-profiles/auth-profiles.module';
 import { FindingsModule } from './modules/findings/findings.module';
 import { InvitationsModule } from './modules/invitations/invitations.module';
+import { KnowledgeModule } from './modules/knowledge/knowledge.module';
 import { ProjectsModule } from './modules/projects/projects.module';
 import { ScansModule } from './modules/scans/scans.module';
 import { SessionsModule } from './modules/sessions/sessions.module';
@@ -67,6 +68,7 @@ import { ZapModule } from './modules/zap/zap.module';
     AuthProfilesModule,
     ScansModule,
     FindingsModule,
+    KnowledgeModule,
   ],
   providers: [
     // Guards run in this order.

@@ -7,6 +7,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from traceback import extract_tb
 from typing import Any, Self
+from uuid import UUID
 
 from pydantic import ValidationError
 from pydantic_core import PydanticSerializationError
@@ -20,7 +21,14 @@ from app.core.redaction import redact_data
 from app.modules.agent_harness.lifecycle import RunStoppedError, require_running
 from app.modules.agent_harness.tables import AgentRun
 from app.modules.tools.catalog import REGISTRY
-from app.modules.tools.contracts import Tool, ToolModel, ToolPermission, ToolResult
+from app.modules.tools.contracts import (
+    Run,
+    Services,
+    Tool,
+    ToolModel,
+    ToolPermission,
+    ToolResult,
+)
 from app.modules.tools.errors import ToolError, ToolErrorCode
 from app.modules.tools.registry import ToolsRegistry
 
@@ -45,6 +53,8 @@ class ToolGateway:
     permissions: frozenset[ToolPermission]
     max_calls: int
     registry: ToolsRegistry
+    # Without them, a tool only reads the database.
+    services: Services | None = None
     calls: int = 0
 
     @classmethod
@@ -55,10 +65,11 @@ class ToolGateway:
         allowed: frozenset[str],
         permissions: frozenset[ToolPermission],
         max_calls: int,
+        services: Services | None = None,
     ) -> Self:
         # It shares the connections of the application, which are writable again when they go back.
         engine = database.engine.execution_options(postgresql_readonly=True)
-        return cls(engine, run, allowed, permissions, max_calls, REGISTRY)
+        return cls(engine, run, allowed, permissions, max_calls, REGISTRY, services)
 
     def count(self, name: str) -> None:
         """One more use of a tool, or of a document: a run has a single budget for both."""
@@ -111,20 +122,31 @@ class ToolGateway:
 
         deadline = asyncio.timeout(tool.timeout_seconds)
         try:
-            async with (
-                deadline,
-                # The transaction is ours: a tool that commits does not start another one. After
-                # a first query, PostgreSQL refuses to make it writable.
-                self.engine.begin() as connection,
-                AsyncSession(connection, join_transaction_mode="rollback_only") as session,
-            ):
-                await require_running(session, self.run)
-                answer = await tool.run(session, project_id, checked)
+            async with deadline:
+                work = tool.run
+                if tool.prepare and self.services:
+                    # Not for a run that is cancelled: a model may have to be paid.
+                    async with self.engine.connect() as connection, AsyncSession(connection) as s:
+                        await require_running(s, self.run)
+                    work = await tool.prepare(self.services, checked)
+                answer = await self._read(work, project_id, checked)
         except Exception as error:
             if deadline.expired():
                 raise _error(ToolErrorCode.TOOL_TIMEOUT, tool, "did not end in time") from None
             raise _failure(tool, error) from None
         return _checked(tool, answer)
+
+    async def _read[I: ToolModel, O: ToolModel](
+        self, work: Run[I, O], project_id: UUID, arguments: I
+    ) -> O:
+        async with (
+            # The transaction is ours: a tool that commits does not start another one. After
+            # a first query, PostgreSQL refuses to make it writable.
+            self.engine.begin() as connection,
+            AsyncSession(connection, join_transaction_mode="rollback_only") as session,
+        ):
+            await require_running(session, self.run)
+            return await work(session, project_id, arguments)
 
 
 def _failure(tool: Tool[Any, Any], error: Exception) -> Exception:

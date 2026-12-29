@@ -7,6 +7,7 @@ import {
   PaginationQueryDto,
 } from '../../common/http/pagination';
 import { CurrentUser, RequirePermissions } from '../../core/auth/decorators';
+import { GuidanceDto } from '../knowledge/dto/knowledge.responses';
 import {
   FindingFiltersDto,
   ListEvidenceQueryDto,
@@ -108,5 +109,21 @@ export class FindingsController {
     @Query() query: ListEvidenceQueryDto,
   ): Promise<Paginated<FindingEvidenceDto>> {
     return this.findings.evidence(user, id, query);
+  }
+
+  @Get(':id/guidance')
+  @Read()
+  @ApiOperation({
+    summary: 'What OWASP and MITRE say about its weakness.',
+    description:
+      'Extracts of public documents, with their source and licence. Nobody wrote them for this finding.',
+  })
+  @ApiEnvelope(GuidanceDto)
+  @ApiErrors(ONE)
+  guidance(
+    @CurrentUser() user: Principal,
+    @Param('id', ParseUUIDPipe) id: string,
+  ): Promise<GuidanceDto> {
+    return this.findings.guidance(user, id);
   }
 }

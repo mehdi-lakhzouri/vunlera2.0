@@ -2208,6 +2208,63 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/findings/{id}/guidance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What OWASP and MITRE say about its weakness.
+         * @description Extracts of public documents, with their source and licence. Nobody wrote them for this finding.
+         */
+        get: operations["FindingsController_guidance_v1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/knowledge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The sources of the knowledge base, and its last update. */
+        get: operations["KnowledgeController_read_v1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/knowledge/sync": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Read every source again and rebuild the index, in a worker.
+         * @description Downloads public documents of OWASP and MITRE. What is there answers until the end, and stays when it fails.
+         */
+        post: operations["KnowledgeController_sync_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/get-session": {
         parameters: {
             query?: never;
@@ -3894,11 +3951,11 @@ export interface components {
             pagination?: components["schemas"]["PaginationMeta"];
         };
         /** @enum {string} */
-        AuditAction: "LOGIN_SUCCESS" | "LOGIN_FAILED" | "ACCOUNT_LOCKED" | "LOGOUT" | "SESSION_REVOKED" | "SESSION_TERMINATED" | "REAUTHENTICATED" | "REAUTHENTICATION_FAILED" | "ACCESS_DENIED" | "MFA_ENABLED" | "MFA_DISABLED" | "MFA_FAILED" | "MFA_RESET" | "MFA_BACKUP_CODES_REGENERATED" | "PASSKEY_ADDED" | "PASSKEY_REMOVED" | "EMAIL_VERIFIED" | "EMAIL_CHANGE_REQUESTED" | "EMAIL_CHANGED" | "PASSWORD_CHANGED" | "PASSWORD_RESET_REQUESTED" | "PASSWORD_RESET" | "ACCOUNT_CREATED" | "ACCOUNT_UPDATED" | "ACCOUNT_SUSPENDED" | "ACCOUNT_REACTIVATED" | "ACCOUNT_DELETED" | "ACCOUNT_RESTORED" | "ACCOUNT_PERMANENTLY_DELETED" | "ROLE_CHANGED" | "SECURITY_POLICY_UPDATED" | "INVITATION_CREATED" | "INVITATION_RESENT" | "INVITATION_REVOKED" | "INVITATION_ACCEPTED" | "INVITATION_REFUSED" | "INVITATION_DELIVERY_FAILED" | "PROJECT_CREATED" | "PROJECT_UPDATED" | "PROJECT_OWNER_CHANGED" | "PROJECT_ARCHIVED" | "PROJECT_UNARCHIVED" | "PROJECT_DELETED" | "PROJECT_RESTORED" | "PROJECT_PERMANENTLY_DELETED" | "PROJECT_MEMBER_ADDED" | "PROJECT_MEMBER_ROLE_CHANGED" | "PROJECT_MEMBER_REMOVED" | "TARGET_CREATED" | "TARGET_UPDATED" | "TARGET_SCOPE_APPROVED" | "TARGET_ARCHIVED" | "TARGET_UNARCHIVED" | "TARGET_DELETED" | "TARGET_RESTORED" | "TARGET_PERMANENTLY_DELETED" | "AI_PROVIDER_CREATED" | "AI_PROVIDER_UPDATED" | "AI_PROVIDER_TESTED" | "AI_MODEL_CREATED" | "AI_MODEL_UPDATED" | "AI_PROFILE_UPDATED" | "AI_POLICY_UPDATED" | "ZAP_SETTINGS_UPDATED" | "ZAP_API_KEY_REPLACED" | "ZAP_ENABLED" | "ZAP_DISABLED" | "ZAP_CONNECTION_TESTED" | "ZAP_RULES_SYNCED" | "ZAP_POLICIES_SYNCED" | "AUTH_PROFILE_CREATED" | "AUTH_PROFILE_DUPLICATED" | "AUTH_PROFILE_UPDATED" | "AUTH_PROFILE_CREDENTIALS_REPLACED" | "AUTH_PROFILE_ENABLED" | "AUTH_PROFILE_DISABLED" | "AUTH_PROFILE_ARCHIVED" | "AUTH_PROFILE_UNARCHIVED" | "AUTH_PROFILE_DELETED" | "AUTH_PROFILE_RESTORED" | "AUTH_SCRIPT_APPROVED" | "AUTH_SCRIPT_REMOVED" | "AUTH_TEST_STARTED" | "AUTH_TEST_CANCELLED" | "SCAN_CREATED" | "SCAN_UPDATED" | "SCAN_VALIDATED" | "SCAN_ARCHIVED" | "SCAN_STARTED" | "SCAN_CANCELLED" | "SCAN_IMPORTED";
+        AuditAction: "LOGIN_SUCCESS" | "LOGIN_FAILED" | "ACCOUNT_LOCKED" | "LOGOUT" | "SESSION_REVOKED" | "SESSION_TERMINATED" | "REAUTHENTICATED" | "REAUTHENTICATION_FAILED" | "ACCESS_DENIED" | "MFA_ENABLED" | "MFA_DISABLED" | "MFA_FAILED" | "MFA_RESET" | "MFA_BACKUP_CODES_REGENERATED" | "PASSKEY_ADDED" | "PASSKEY_REMOVED" | "EMAIL_VERIFIED" | "EMAIL_CHANGE_REQUESTED" | "EMAIL_CHANGED" | "PASSWORD_CHANGED" | "PASSWORD_RESET_REQUESTED" | "PASSWORD_RESET" | "ACCOUNT_CREATED" | "ACCOUNT_UPDATED" | "ACCOUNT_SUSPENDED" | "ACCOUNT_REACTIVATED" | "ACCOUNT_DELETED" | "ACCOUNT_RESTORED" | "ACCOUNT_PERMANENTLY_DELETED" | "ROLE_CHANGED" | "SECURITY_POLICY_UPDATED" | "INVITATION_CREATED" | "INVITATION_RESENT" | "INVITATION_REVOKED" | "INVITATION_ACCEPTED" | "INVITATION_REFUSED" | "INVITATION_DELIVERY_FAILED" | "PROJECT_CREATED" | "PROJECT_UPDATED" | "PROJECT_OWNER_CHANGED" | "PROJECT_ARCHIVED" | "PROJECT_UNARCHIVED" | "PROJECT_DELETED" | "PROJECT_RESTORED" | "PROJECT_PERMANENTLY_DELETED" | "PROJECT_MEMBER_ADDED" | "PROJECT_MEMBER_ROLE_CHANGED" | "PROJECT_MEMBER_REMOVED" | "TARGET_CREATED" | "TARGET_UPDATED" | "TARGET_SCOPE_APPROVED" | "TARGET_ARCHIVED" | "TARGET_UNARCHIVED" | "TARGET_DELETED" | "TARGET_RESTORED" | "TARGET_PERMANENTLY_DELETED" | "AI_PROVIDER_CREATED" | "AI_PROVIDER_UPDATED" | "AI_PROVIDER_TESTED" | "AI_MODEL_CREATED" | "AI_MODEL_UPDATED" | "AI_PROFILE_UPDATED" | "AI_POLICY_UPDATED" | "KNOWLEDGE_UPDATE_STARTED" | "ZAP_SETTINGS_UPDATED" | "ZAP_API_KEY_REPLACED" | "ZAP_ENABLED" | "ZAP_DISABLED" | "ZAP_CONNECTION_TESTED" | "ZAP_RULES_SYNCED" | "ZAP_POLICIES_SYNCED" | "AUTH_PROFILE_CREATED" | "AUTH_PROFILE_DUPLICATED" | "AUTH_PROFILE_UPDATED" | "AUTH_PROFILE_CREDENTIALS_REPLACED" | "AUTH_PROFILE_ENABLED" | "AUTH_PROFILE_DISABLED" | "AUTH_PROFILE_ARCHIVED" | "AUTH_PROFILE_UNARCHIVED" | "AUTH_PROFILE_DELETED" | "AUTH_PROFILE_RESTORED" | "AUTH_SCRIPT_APPROVED" | "AUTH_SCRIPT_REMOVED" | "AUTH_TEST_STARTED" | "AUTH_TEST_CANCELLED" | "SCAN_CREATED" | "SCAN_UPDATED" | "SCAN_VALIDATED" | "SCAN_ARCHIVED" | "SCAN_STARTED" | "SCAN_CANCELLED" | "SCAN_IMPORTED";
         /** @enum {string} */
         AuditOutcome: "SUCCESS" | "FAILURE" | "DENIED";
         /** @enum {string} */
-        AuditResource: "auth" | "session" | "user" | "route" | "invitation" | "project" | "target" | "security_policy" | "ai_provider" | "ai_model" | "ai_profile" | "ai_policy" | "zap_settings" | "zap_rules" | "zap_policies" | "auth_profile" | "scan";
+        AuditResource: "auth" | "session" | "user" | "route" | "invitation" | "project" | "target" | "security_policy" | "ai_provider" | "ai_model" | "ai_profile" | "ai_policy" | "knowledge" | "zap_settings" | "zap_rules" | "zap_policies" | "auth_profile" | "scan";
         /** @enum {string} */
         GlobalRole: "ADMIN" | "PENTESTER" | "VIEWER";
         AuditLogDto: {
@@ -4548,7 +4605,7 @@ export interface components {
             enabled?: boolean;
         };
         /** @enum {string} */
-        AiCallError: "AUTHENTICATION" | "MODEL_NOT_FOUND" | "RATE_LIMITED" | "TIMEOUT" | "UNAVAILABLE" | "INVALID_REQUEST" | "CONTEXT_TOO_LONG" | "CONTENT_FILTERED" | "OUTPUT_TRUNCATED" | "INVALID_OUTPUT" | "THINKING_NOT_DISABLED" | "CANCELLED" | "UNKNOWN" | "NOT_CONFIGURED" | "AI_DISABLED" | "TOO_MANY_TOKENS" | "BUDGET_EXCEEDED" | "TOO_MANY_REQUESTS" | "TOO_MANY_CONCURRENT_REQUESTS" | "CALL_LIMIT_REACHED";
+        AiCallError: "AUTHENTICATION" | "MODEL_NOT_FOUND" | "RATE_LIMITED" | "TIMEOUT" | "UNAVAILABLE" | "INVALID_REQUEST" | "CONTEXT_TOO_LONG" | "CONTENT_FILTERED" | "OUTPUT_TRUNCATED" | "INVALID_OUTPUT" | "THINKING_NOT_DISABLED" | "CANCELLED" | "UNKNOWN" | "NOT_CONFIGURED" | "DATA_NOT_ALLOWED" | "AI_DISABLED" | "TOO_MANY_TOKENS" | "BUDGET_EXCEEDED" | "TOO_MANY_REQUESTS" | "TOO_MANY_CONCURRENT_REQUESTS" | "CALL_LIMIT_REACHED";
         AiProviderTestDto: {
             connected: boolean;
             latencyMs: number | null;
@@ -6685,6 +6742,81 @@ export interface components {
             details: string | null;
             /** @description Kept for some alerts of each scan. */
             exchanges: components["schemas"]["FindingExchangeDto"][];
+        };
+        /** @enum {string} */
+        KnowledgeSource: "CHEAT_SHEETS" | "CWE" | "TOP_10" | "API_TOP_10" | "ZAP_ALERTS";
+        /**
+         * @description Why it is here. RELATED is a computation: nobody checked it.
+         * @enum {string}
+         */
+        KnowledgeMatch: "SAME_CWE" | "BROADER_CWE" | "CITED" | "RELATED";
+        KnowledgePassageDto: {
+            /** Format: uuid */
+            id: string;
+            source: components["schemas"]["KnowledgeSource"];
+            title: string;
+            headings: string[];
+            /** @description Text with a few marks of Markdown. Never HTML. */
+            content: string;
+            url: string;
+            /** @description Why it is here. RELATED is a computation: nobody checked it. */
+            match: components["schemas"]["KnowledgeMatch"];
+        };
+        KnowledgeSourceDto: {
+            source: components["schemas"]["KnowledgeSource"];
+            /** @example OWASP Cheat Sheet Series */
+            name: string;
+            homeUrl: string;
+            /** @example CC BY-SA 4.0 */
+            license: string;
+            licenseUrl: string;
+            /** @description To be shown with every extract. */
+            notice: string;
+            /** @description Null: never read. */
+            version: string | null;
+            /** Format: date-time */
+            syncedAt: string | null;
+            passages: number;
+            /** @description By the last update. */
+            added: number;
+            /** @description By the last update. */
+            removed: number;
+        };
+        GuidanceDto: {
+            /**
+             * Format: date-time
+             * @description Null: an administrator has to update the knowledge first.
+             */
+            builtAt: string | null;
+            /** @description False: only the exact links could be read. */
+            complete: boolean;
+            fix: components["schemas"]["KnowledgePassageDto"][];
+            weakness: components["schemas"]["KnowledgePassageDto"][];
+            risk: components["schemas"]["KnowledgePassageDto"][];
+            /** @description Of these extracts. */
+            sources: components["schemas"]["KnowledgeSourceDto"][];
+        };
+        KnowledgeDto: {
+            /**
+             * Format: date-time
+             * @description Null: there is nothing to search yet.
+             */
+            builtAt: string | null;
+            /** @description The embedding model is not the one that built the index. */
+            rebuildNeeded: boolean;
+            /** @description An update waits for a worker. */
+            waiting: boolean;
+            running: boolean;
+            /** @description Passages of the update that runs, or of the last one. */
+            done: number;
+            total: number;
+            /** Format: date-time */
+            requestedAt: string | null;
+            /** Format: date-time */
+            finishedAt: string | null;
+            /** @description Of the last update. What was there still answers. */
+            error: string | null;
+            sources: components["schemas"]["KnowledgeSourceDto"][];
         };
     };
     responses: never;
@@ -16651,6 +16783,206 @@ export interface operations {
             };
             /** @description NOT_FOUND */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+            /** @description AI_SERVICE_UNAVAILABLE */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+        };
+    };
+    FindingsController_guidance_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["GuidanceDto"];
+                        meta: components["schemas"]["ResponseMeta"];
+                        /** @example null */
+                        error: Record<string, never> | null;
+                    };
+                };
+            };
+            /** @description VALIDATION_ERROR */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+            /** @description FORBIDDEN */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+            /** @description NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+            /** @description AI_SERVICE_UNAVAILABLE */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+        };
+    };
+    KnowledgeController_read_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["KnowledgeDto"];
+                        meta: components["schemas"]["ResponseMeta"];
+                        /** @example null */
+                        error: Record<string, never> | null;
+                    };
+                };
+            };
+            /** @description FORBIDDEN */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+            /** @description AI_SERVICE_UNAVAILABLE */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+        };
+    };
+    KnowledgeController_sync_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["KnowledgeDto"];
+                        meta: components["schemas"]["ResponseMeta"];
+                        /** @example null */
+                        error: Record<string, never> | null;
+                    };
+                };
+            };
+            /** @description FORBIDDEN */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+            /** @description CONFLICT: no embedding model is chosen, Qdrant is not configured, or an update is running */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

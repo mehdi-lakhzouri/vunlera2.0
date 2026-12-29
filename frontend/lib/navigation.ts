@@ -11,6 +11,7 @@ import {
   Gauge,
   Laptop,
   Layers,
+  LibraryBig,
   LayoutDashboard,
   ListChecks,
   Lock,
@@ -102,6 +103,7 @@ export const AI_PAGE: NavItem = {
     { id: "models", label: "Models", icon: Boxes },
     { id: "profiles", label: "Profiles", icon: Layers },
     { id: "policy", label: "Policy", icon: Scale },
+    { id: "knowledge", label: "Knowledge", icon: LibraryBig },
   ].map((tab) => ({ ...tab, permission: "ai-settings:manage" as const })),
 };
 

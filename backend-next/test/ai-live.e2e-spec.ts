@@ -112,6 +112,8 @@ const secret = process.env.TEST_AI_SERVICE_SECRET ?? '';
     ['response', 'FindingStatsDto', 'FindingStatsOut'],
     ['response', 'FindingOccurrenceDto', 'OccurrenceOut'],
     ['response', 'FindingEvidenceDto', 'EvidenceOut'],
+    ['response', 'KnowledgeDto', 'KnowledgeOut'],
+    ['response', 'GuidanceDto', 'GuidanceOut'],
     ['response', 'FindingExchangeDto', 'ExchangeOut'],
     ['request', 'CreateScanDto', 'ScanIn'],
     ['request', 'UpdateScanDto', 'ScanPatch'],

@@ -9,6 +9,7 @@ from app.modules.agent_harness.router import router as agent_runs_router
 from app.modules.ai_settings.router import router as ai_settings_router
 from app.modules.auth_profiles.router import router as auth_profiles_router
 from app.modules.findings.router import router as findings_router
+from app.modules.knowledge.router import router as knowledge_router
 from app.modules.scans.execution_router import router as scan_execution_router
 from app.modules.scans.router import router as scans_router
 
@@ -24,6 +25,7 @@ protected.include_router(scans_router)
 protected.include_router(scan_execution_router)
 protected.include_router(findings_router)
 protected.include_router(agent_runs_router)
+protected.include_router(knowledge_router)
 
 api_router = APIRouter(prefix="/api/v1")
 api_router.include_router(health.router)

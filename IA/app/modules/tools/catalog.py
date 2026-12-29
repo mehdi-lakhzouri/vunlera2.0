@@ -19,6 +19,8 @@ from app.modules.findings.enums import (
     FindingReviewState,
     FindingTracking,
 )
+from app.modules.knowledge import retrieval as knowledge
+from app.modules.knowledge.schemas import KnowledgeFound, KnowledgeQuery
 from app.modules.memory import retrieval
 from app.modules.memory.schemas import MemoryList, MemoryQuery
 from app.modules.scans.enums import ScanAlertConfidence
@@ -199,6 +201,28 @@ MEMORY_SEARCH = Tool(
     max_output_bytes=65_536,
 )
 
+KNOWLEDGE_SEARCH = Tool(
+    name="knowledge.search",
+    version=1,
+    description="Finds extracts of OWASP, MITRE CWE and ZAP about a question or a weakness.",
+    input=KnowledgeQuery,
+    output=KnowledgeFound,
+    run=knowledge.search,
+    prepare=knowledge.prepare,
+    permission=ToolPermission.KNOWLEDGE_READ,
+    # Public documents. The question is confidential: only a local model reads it.
+    classification=DataClassification.INTERNAL,
+    timeout_seconds=15,
+    max_output_bytes=65_536,
+)
+
 REGISTRY = ToolsRegistry(
-    (PROJECT_OVERVIEW, FINDING_LIST, FINDING_GET, FINDING_EVIDENCE, MEMORY_SEARCH)
+    (
+        PROJECT_OVERVIEW,
+        FINDING_LIST,
+        FINDING_GET,
+        FINDING_EVIDENCE,
+        MEMORY_SEARCH,
+        KNOWLEDGE_SEARCH,
+    )
 )

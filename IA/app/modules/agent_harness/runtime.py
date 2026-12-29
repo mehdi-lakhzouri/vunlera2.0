@@ -21,7 +21,7 @@ from sqlalchemy.exc import DBAPIError
 from structlog.contextvars import bound_contextvars
 
 from app.ai.errors import LlmError
-from app.ai.service import LlmService
+from app.ai.service import LlmService, Origin
 from app.core.credentials import CredentialCipher
 from app.core.logging import get_logger
 from app.core.resources import Resources
@@ -38,6 +38,7 @@ from app.modules.mcp.gateway import DocumentGateway
 from app.modules.memory import service as memory
 from app.modules.memory.schemas import NewMemory
 from app.modules.skills.errors import SkillError
+from app.modules.tools.contracts import Services
 from app.modules.tools.errors import ToolError
 from app.modules.tools.gateway import ToolGateway
 
@@ -165,6 +166,7 @@ async def _follow(
         workflow.tools,
         workflow.permissions,
         settings.agent_max_tool_calls,
+        Services(resources, llm, Origin(project_id=run.project_id, user_id=run.requested_by)),
     )
     updates = graph.astream(
         entry,

@@ -17,13 +17,13 @@ from app.core.config import Settings
 from app.core.credentials import CredentialCipher
 from app.core.logging import get_logger
 from app.core.resources import Resources
+from app.integrations.github import DownloadError
 from app.integrations.zap.client import InstalledRule, ZapError
 from app.integrations.zap.connection import open_zap
 from app.integrations.zap.enums import ZapRuleType
 from app.integrations.zap.rules.documentation import (
     SITE,
     Documentation,
-    DocumentationError,
     download,
 )
 from app.integrations.zap.synchronization import (
@@ -141,7 +141,7 @@ async def _sync(resources: Resources, cipher: CredentialCipher) -> ZapSettings:
         async with asyncio.timeout(MAX_SECONDS):
             zap = await _read_zap(row, cipher, resources.settings)
             documentation = await download(zap.plugin_ids)
-    except (ZapError, DocumentationError) as failure:
+    except (ZapError, DownloadError) as failure:
         error = str(failure)
     except TimeoutError:
         error = "ZAP or its documentation took too long to answer."
