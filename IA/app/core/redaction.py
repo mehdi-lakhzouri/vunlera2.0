@@ -80,6 +80,22 @@ _NAMED = re.compile(
 )
 
 
+def redact_data(value: Any) -> Any:
+    """The same for each text of JSON values, before they are written as JSON."""
+    if isinstance(value, str):
+        return redact_content(value)
+    if isinstance(value, Mapping):
+        return {
+            key: REDACTED
+            if isinstance(inner, str) and _is_sensitive(str(key))
+            else redact_data(inner)
+            for key, inner in cast("Mapping[object, Any]", value).items()
+        }
+    if isinstance(value, (list, tuple)):
+        return [redact_data(inner) for inner in cast("Iterable[Any]", value)]
+    return value
+
+
 def redact_content(text: str) -> str:
     """Hides secrets and e-mail addresses in a text that others will read.
 

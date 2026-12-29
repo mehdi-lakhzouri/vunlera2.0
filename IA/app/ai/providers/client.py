@@ -1,7 +1,9 @@
 """The only module that knows LiteLLM. One call here is one HTTP request at most."""
 
 import asyncio
+import math
 import os
+import re
 from collections.abc import Sequence
 from functools import lru_cache
 from typing import Any
@@ -162,6 +164,17 @@ async def count_tokens(target: ModelTarget | None, text: str) -> int:
     litellm = await _litellm()
     model = _name(target.provider_type, target.model_identifier) if target else ""
     return await asyncio.to_thread(litellm.token_counter, model=model, text=text)
+
+
+async def count_at_most(target: ModelTarget | None, text: str) -> int:
+    """More than `count_tokens`, for the limit of a context window.
+
+    LiteLLM counts with the tokenizer of OpenAI for most models. It groups the digits by three,
+    where Qwen, Gemma and Llama count each one: identifiers, dates and fingerprints take up to
+    half more. A server such as Ollama cuts what is too long without a word.
+    """
+    digits = len(re.findall(r"[0-9]", text))
+    return math.ceil((await count_tokens(target, text) + digits * 2 / 3) * 1.15)
 
 
 async def translate(
