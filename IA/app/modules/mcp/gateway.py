@@ -63,7 +63,7 @@ class DocumentGateway:
         read, problem = None, None
         try:
             read = await self._read(document)
-            return ToolResult(document.name, read)
+            return ToolResult(document.name, read, document.classification, sha256=read.sha256)
         except BaseException as error:
             # Also a cancellation, which is not a failure of the server.
             known = isinstance(error, (McpError, ToolError))

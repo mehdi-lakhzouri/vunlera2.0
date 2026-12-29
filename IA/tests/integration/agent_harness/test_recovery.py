@@ -63,11 +63,11 @@ def lost_database(monkeypatch):
     """The connection breaks once, when the run asks for the summary."""
     ask, broken = ModelGateway.ask, []
 
-    async def fail_once(self, profile, instructions, *rest):
-        if "summarise a document" in instructions and not broken:
+    async def fail_once(self, profile, context, schema):
+        if "summarise a document" in context.task and not broken:
             broken.append(True)
             raise ConnectionError("password=hunter2")
-        return await ask(self, profile, instructions, *rest)
+        return await ask(self, profile, context, schema)
 
     monkeypatch.setattr(ModelGateway, "ask", fail_once)
 
@@ -88,6 +88,20 @@ async def test_an_interrupted_run_goes_on_from_its_checkpoint(
     # The document was assessed, and paid, once.
     assert [step_of(request) for request in stub.requests] == ["assess", "summarize"]
     assert await db.fetchval("SELECT attempts FROM agent_runs") == 2
+
+
+async def test_an_interruption_changes_nothing_in_what_the_model_reads(
+    data, start, work, model, stub, lost_database, recover
+):
+    interrupted = await start()
+    with pytest.raises(TransientTaskError):
+        await work(interrupted)
+    await recover()
+    await work(interrupted)
+    await work(await start())
+    first, again = stub.requests[:2], stub.requests[2:]
+    assert [step_of(request) for request in again] == ["assess", "summarize"]
+    assert [request["messages"] for request in first] == [request["messages"] for request in again]
 
 
 async def test_a_recovery_without_a_database_is_tried_again(monkeypatch):

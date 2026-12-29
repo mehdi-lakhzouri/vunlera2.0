@@ -1,8 +1,7 @@
 """What a tool declares. Whatever it declares, `gateway.py` enforces it."""
 
-import json
 from collections.abc import Awaitable, Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from enum import StrEnum
 from typing import Annotated, Self
 from uuid import UUID
@@ -11,6 +10,8 @@ from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_vali
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.responses import ApiModel
+from app.modules.context.builder import render
+from app.modules.context.contracts import Block, BlockKind, DataClassification
 
 
 class ToolPermission(StrEnum):
@@ -19,15 +20,6 @@ class ToolPermission(StrEnum):
     PROJECT_READ = "PROJECT_READ"
     FINDINGS_READ = "FINDINGS_READ"
     EVIDENCE_METADATA_READ = "EVIDENCE_METADATA_READ"
-
-
-class DataClassification(StrEnum):
-    """Of a result. Written to the logs, which never hold the result itself."""
-
-    # Counts, which name nothing.
-    INTERNAL = "INTERNAL"
-    # Weaknesses and addresses of the application of a customer.
-    CONFIDENTIAL = "CONFIDENTIAL"
 
 
 class ToolModel(ApiModel):
@@ -75,14 +67,30 @@ class ToolResult[O: ToolModel]:
 
     tool: str
     data: O
+    # The strictest one, unless the gateway knows better.
+    classification: DataClassification = DataClassification.CONFIDENTIAL
+    version: str | None = None
+    # Of a document, as its server sent it.
+    sha256: str | None = field(default=None, repr=False)
+
+    def as_block(self, *, required: bool = True, priority: int = 0) -> Block:
+        """For the context of a question to a model."""
+        return Block(
+            BlockKind.TOOL_RESULT,
+            self.data.model_dump(mode="json", by_alias=True),
+            self.classification,
+            self.tool,
+            self.version,
+            self.sha256,
+            required,
+            priority,
+        )
 
     def as_content(self) -> str:
-        """For the content of a request to a model, never for its instructions.
+        """What the model reads of it.
 
         In ASCII, and without `<` or `>`: the text of a result cannot close its element, nor
         hide characters. It can still lie: a workflow never lets an answer of the model choose
         a tool, a finding or a permission.
         """
-        told = json.dumps(self.data.model_dump(mode="json", by_alias=True))
-        told = told.replace("<", "\\u003c").replace(">", "\\u003e")
-        return f'<tool_result tool="{self.tool}">\n{told}\n</tool_result>'
+        return render(self.as_block())

@@ -17,6 +17,7 @@ from typing import Any
 import uvicorn
 from mcp.server.mcpserver import MCPServer
 
+from app.modules.context.contracts import DataClassification
 from app.modules.mcp.contracts import Document
 
 GUIDE_TEXT = "# Headers\n\nA synthetic guide: send a content policy. Déjà vu, 日本."
@@ -31,6 +32,7 @@ GUIDE = Document(
     mime_type="text/markdown",
     max_bytes=2_000,
     sha256=None,
+    classification=DataClassification.INTERNAL,
 )
 # The same, whose text was reviewed.
 FIXED = GUIDE.model_copy(
