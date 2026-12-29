@@ -908,8 +908,8 @@ an answer, or what ZAP quoted from them (`attack`, `evidence`, `details`). To ch
 
 ```python
 found = await runtime.context.tools.call(FINDING_GET, {"findingId": state.finding_id})
-found.data.severity   # typed, to decide in the code
-found.as_content()    # for the content of a request to a model
+found.data.severity  # typed, to decide in the code
+found.as_content()  # for the content of a request to a model
 ```
 
 ### What the gateway enforces

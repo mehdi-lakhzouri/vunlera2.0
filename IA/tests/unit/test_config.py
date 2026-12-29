@@ -67,17 +67,6 @@ def test_an_error_never_repeats_a_value():
     assert "hunter2" not in message
 
 
-def test_origins_are_normalised():
-    settings = load_settings(trusted_origins="http://localhost:3000/, https://app.vunlera.io")
-    assert settings.trusted_origins == ("http://localhost:3000", "https://app.vunlera.io")
-
-
-@pytest.mark.parametrize("origins", ["*", "localhost:3000", "https://app.vunlera.io/path"])
-def test_unsafe_origins_are_refused(origins):
-    with pytest.raises(ConfigurationError, match="TRUSTED_ORIGINS"):
-        load_settings(trusted_origins=origins)
-
-
 def test_the_soft_limit_comes_before_the_hard_one():
     with pytest.raises(ConfigurationError, match="WORKER_SOFT_TIME_LIMIT_SECONDS"):
         load_settings(worker_soft_time_limit_seconds=300, worker_time_limit_seconds=300)
@@ -94,7 +83,6 @@ def test_a_safe_production_setup_is_accepted():
         ("database_url", "postgresql://vunlera_ai:change-me@db:5432/vunlera"),
         ("redis_url", "redis://cache:6379/2"),
         ("service_auth_secret", "change-me-" + "x" * 40),
-        ("trusted_origins", "http://app.vunlera.io"),
         ("log_format", "console"),
         ("app_reload", True),
     ],

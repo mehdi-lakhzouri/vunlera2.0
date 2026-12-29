@@ -115,7 +115,6 @@ class Settings(_EnvironmentSettings):
     service_auth_max_ttl_seconds: int = Field(default=60, ge=5, le=300)
     # Encrypts the API keys of the LLM providers and of ZAP. Losing it means entering them again.
     credential_encryption_key: SecretStr
-    trusted_origins: Annotated[tuple[str, ...], NoDecode] = ()
     ollama_allowed_hosts: Annotated[tuple[str, ...], NoDecode] = ()
     request_max_body_bytes: int = Field(default=1_048_576, ge=1_024)
     # Of an imported ZAP report. backend-next has the same limit.
@@ -136,26 +135,12 @@ class Settings(_EnvironmentSettings):
         }
         return defaults | values
 
-    @field_validator("trusted_origins", "ollama_allowed_hosts", mode="before")
+    @field_validator("ollama_allowed_hosts", mode="before")
     @classmethod
-    def _split_addresses(cls, value: object) -> object:
+    def _split_hosts(cls, value: object) -> object:
         if isinstance(value, str):
-            return tuple(o.strip().rstrip("/").lower() for o in value.split(",") if o.strip())
+            return tuple(host.strip().lower() for host in value.split(",") if host.strip())
         return value
-
-    @field_validator("trusted_origins")
-    @classmethod
-    def _check_origins(cls, origins: tuple[str, ...]) -> tuple[str, ...]:
-        for origin in origins:
-            parts = urlsplit(origin)
-            if (
-                parts.scheme not in {"http", "https"}
-                or not parts.hostname
-                or parts.path
-                or "@" in parts.netloc
-            ):
-                raise ValueError("must be http(s) origins without a path; '*' is refused")
-        return origins
 
     @field_validator("service_auth_secret", "service_auth_previous_secret")
     @classmethod
@@ -218,8 +203,6 @@ def _production_problems(settings: Settings) -> list[str]:
         problems.append("REDIS_URL needs a real password in production")
     if settings.qdrant_url and settings.qdrant_api_key is None:
         problems.append("QDRANT_API_KEY is required with QDRANT_URL in production")
-    if any(not origin.startswith("https://") for origin in settings.trusted_origins):
-        problems.append("TRUSTED_ORIGINS must all use https in production")
     if settings.log_format != "json":
         problems.append("LOG_FORMAT must be json in production")
     if settings.app_reload:
