@@ -17,6 +17,7 @@ from app.core.exceptions import register_exception_handlers
 from app.core.logging import configure_logging, get_logger
 from app.core.middleware import register_middleware
 from app.core.resources import Resources
+from app.modules.mcp.addresses import server_urls
 
 logger = get_logger(__name__)
 
@@ -71,6 +72,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 def main() -> None:
     try:
         settings = get_settings()
+        server_urls(settings)
     except ConfigurationError as error:
         sys.exit(str(error))
     uvicorn.run(

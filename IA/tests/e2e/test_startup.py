@@ -70,6 +70,7 @@ def test_production(tmp_path):
     [
         ({"SERVICE_AUTH_SECRET": ""}, "SERVICE_AUTH_SECRET"),
         (PRODUCTION | {"REDIS_URL": "redis://cache:6379/2"}, "REDIS_URL"),
+        ({"MCP_SERVER_URLS": "unknown=https://docs.internal/mcp"}, "MCP_SERVER_URLS"),
     ],
 )
 def test_an_invalid_setup_stops_the_api_with_a_clear_message(env, variable):

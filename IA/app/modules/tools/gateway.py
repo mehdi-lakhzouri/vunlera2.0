@@ -60,6 +60,14 @@ class ToolGateway:
         engine = database.engine.execution_options(postgresql_readonly=True)
         return cls(engine, run, allowed, permissions, max_calls, REGISTRY)
 
+    def count(self, name: str) -> None:
+        """One more use of a tool, or of a document: a run has a single budget for both."""
+        if self.calls >= self.max_calls:
+            raise ToolError(
+                ToolErrorCode.TOOL_CALL_LIMIT_REACHED, f"Tool '{name}' is one call too many."
+            )
+        self.calls += 1
+
     async def call[I: ToolModel, O: ToolModel](
         self, tool: Tool[I, O], arguments: Mapping[str, object] | None = None
     ) -> ToolResult[O]:
@@ -95,9 +103,7 @@ class ToolGateway:
             raise _error(ToolErrorCode.TOOL_NOT_ALLOWED, tool, "is not given to this workflow")
         if project_id is None:
             raise _error(ToolErrorCode.TOOL_NOT_ALLOWED, tool, "needs a run of a project")
-        if self.calls >= self.max_calls:
-            raise _error(ToolErrorCode.TOOL_CALL_LIMIT_REACHED, tool, "is one call too many")
-        self.calls += 1
+        self.count(tool.name)
         try:
             checked = tool.input.model_validate_json(json.dumps(dict(arguments)))
         except (TypeError, ValueError):

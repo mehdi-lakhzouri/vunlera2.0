@@ -9,6 +9,7 @@ from pydantic import BaseModel
 
 from app.modules.agent_harness.enums import WorkflowName
 from app.modules.agent_harness.model_gateway import ModelGateway
+from app.modules.mcp.gateway import DocumentGateway
 from app.modules.tools.contracts import ToolPermission
 from app.modules.tools.gateway import ToolGateway
 
@@ -19,6 +20,7 @@ class AgentContext:
 
     model: ModelGateway
     tools: ToolGateway
+    documents: DocumentGateway
 
 
 @dataclass(frozen=True, slots=True)
@@ -27,8 +29,8 @@ class Workflow:
 
     - The state only holds plain JSON values: it is written after each step.
     - A node reaches the model and the tools through `runtime.context`.
-    - The code chooses the tools and their arguments, never an answer of the model. A node
-      calls the tools that it needs, and the state keeps references, not their results.
+    - The code chooses the tools, their arguments and the documents, never an answer of the
+      model. A node reads what it needs, and the state keeps references, not the results.
     - A node may run twice, after a crash or an answer: one call to a model per node, and
       nothing before `interrupt`.
     - `interrupt` gets `{"kind": ..., ...}`, where the kind is a key of `answers`.
@@ -47,5 +49,7 @@ class Workflow:
     # By name, with the permissions that they need. None by default.
     tools: frozenset[str] = frozenset()
     permissions: frozenset[ToolPermission] = frozenset()
+    # By name, among those that `mcp/catalog.py` approves. None by default.
+    documents: frozenset[str] = frozenset()
     # On sample data only.
     demo: bool = False

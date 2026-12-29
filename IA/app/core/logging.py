@@ -40,9 +40,14 @@ _QUIETER = {
     "kombu": logging.WARNING,
     "httpx": logging.WARNING,
     "httpcore": logging.WARNING,
+    "httpx2": logging.WARNING,
+    "httpcore2": logging.WARNING,
     # They write prompts and answers below these levels.
     "openai": logging.WARNING,
     "LiteLLM": logging.CRITICAL,
+    # The MCP SDK, under two names. It writes the messages and the addresses, at every level.
+    "mcp": logging.CRITICAL,
+    "client": logging.CRITICAL,
 }
 
 

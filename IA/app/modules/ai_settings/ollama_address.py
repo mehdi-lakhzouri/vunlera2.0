@@ -4,6 +4,7 @@ import re
 from ipaddress import ip_address
 from urllib.parse import urlsplit
 
+from app.core.addresses import is_unusable
 from app.core.config import Settings
 from app.core.exceptions import invalid
 
@@ -44,9 +45,7 @@ def ollama_origin(
             raise invalid(field, malformed) from None
         local = host in {"localhost", "host.docker.internal"}
     else:
-        # ::1 is also in a reserved range. Link-local holds the metadata servers of the clouds.
-        unusable = ip.is_unspecified or ip.is_link_local or ip.is_multicast or ip.is_reserved
-        if unusable and not ip.is_loopback:
+        if is_unusable(ip):
             raise invalid(field, "Use a reachable Ollama server address.")
         local = ip.is_loopback or ip.is_private
         if ip.version == 6:
