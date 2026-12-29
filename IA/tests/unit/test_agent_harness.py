@@ -13,6 +13,8 @@ from app.modules.agent_harness.lifecycle import FINISHED, sources
 from app.modules.agent_harness.workflows import document_review as review
 from app.modules.agent_harness.workflows import find_workflow
 from app.modules.agent_harness.workflows.document_review import DocumentReviewState
+from app.modules.skills.registry import get_registry
+from app.modules.skills.schemas import SkillRef
 
 S = RunStatus
 
@@ -75,6 +77,9 @@ class _Model:
 
     def __init__(self, *answers: Any) -> None:
         self.answers = list(answers)
+
+    def select_skill(self, name: str) -> SkillRef:
+        return get_registry().get(name).ref
 
     async def ask(self, *_arguments: Any) -> Any:
         return self.answers.pop(0)

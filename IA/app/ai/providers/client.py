@@ -154,10 +154,13 @@ async def embed(target: ModelTarget, texts: Sequence[str]) -> ProviderReply[list
     return ProviderReply(vectors, _usage(response))
 
 
-async def count_tokens(target: ModelTarget, text: str) -> int:
-    """An estimate: the tokenizers of some providers are not public."""
+async def count_tokens(target: ModelTarget | None, text: str) -> int:
+    """
+    An estimate: the tokenizers of some providers are not public. Without a target,
+    it comes from LiteLLM's default tokenizer.
+    """
     litellm = await _litellm()
-    model = _name(target.provider_type, target.model_identifier)
+    model = _name(target.provider_type, target.model_identifier) if target else ""
     return await asyncio.to_thread(litellm.token_counter, model=model, text=text)
 
 

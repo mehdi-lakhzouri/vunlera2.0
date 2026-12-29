@@ -14,6 +14,8 @@ COPY alembic.ini ./
 COPY migrations ./migrations
 COPY resources ./resources
 COPY app ./app
+# An image with an invalid skill is not built.
+RUN python -m app.modules.skills validate
 USER vunlera
 EXPOSE 8000
 HEALTHCHECK --interval=15s --timeout=5s --start-period=10s \

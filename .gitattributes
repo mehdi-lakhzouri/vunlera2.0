@@ -1,2 +1,4 @@
 # Run by Linux containers, whatever the machine.
 *.sh text eol=lf
+# Skills are identified by their hash.
+SKILL.md text eol=lf

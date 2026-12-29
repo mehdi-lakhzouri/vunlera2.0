@@ -6,8 +6,8 @@ FastAPI, SQLAlchemy 2, Celery, PostgreSQL, Redis. Python 3.13, managed by
 It holds the foundation (configuration, logs, service authentication, database,
 worker, probes), the administration of the LLM providers and the service that calls
 them, the connection to OWASP ZAP and the scans it runs, and the harness that runs agent
-workflows. Security agents, RAG and MCP are not here yet: create their package with their first
-code.
+workflows with [skills](#skills). Security agents, RAG and MCP are not here yet: create their
+package with their first code.
 
 ## Setup
 
@@ -808,6 +808,8 @@ on with the version it started with. After a new version:
 | Waiting for a person   | Its question can be read, an answer gets 409: cancel it and start another one |
 | Queued, or interrupted | `FAILED` with `WORKFLOW_CHANGED`, without a call to a model                  |
 
+A changed [skill](#skills) needs no new version: the run ends with `SKILL_CHANGED` when it needs it.
+
 Nothing converts a run to the new version. So let the runs end before a deployment, and deploy the
 API and the worker together: a run created by one and taken by the other, at another version, fails
 the same way. Nothing detects a change whose `version` was not raised.
@@ -815,6 +817,62 @@ the same way. Nothing detects a change whose `version` was not raised.
 **Upgrading LangGraph** may change its tables. `setup()` is never called, because the application
 cannot create a table: `test_our_migration_creates_what_langgraph_expects` then fails, and a new
 migration has to follow the `MIGRATIONS` list of `langgraph-checkpoint-postgres`.
+
+## Skills
+
+A skill is a set of instructions that a workflow gives to a model, in the
+[Agent Skills](https://agentskills.io/specification) format:
+`app/modules/skills/definitions/<name>/SKILL.md`. It is text of the repository, reviewed like code.
+It runs nothing and grants nothing.
+
+| Skill                  | For                                                      | Used by           |
+| ---------------------- | -------------------------------------------------------- | ----------------- |
+| `document-review`      | Find what is missing or contradictory, then summarise    | `DOCUMENT_REVIEW` |
+| `evidence-quality`     | Judge how complete and traceable records are             | Nothing yet       |
+| `remediation-writing`  | Explain the fix of an approved issue                     | Nothing yet       |
+| `report-summarization` | Shorten a report for a technical or an executive reader  | Nothing yet       |
+
+```bash
+uv run python -m app.modules.skills validate       # exit code 1 when one is invalid
+uv run python -m app.modules.skills list [--json]  # versions, sizes, fingerprints
+```
+
+Neither needs a service or a setting. The Docker build runs the first one.
+
+```markdown
+---
+name: document-review            # the name of its directory
+description: What it does. When to use it.
+metadata:
+  version: "1.0.0"               # semantic version, quoted
+  category: "document-analysis"
+  owner: "vunlera"
+---
+# Objective
+...
+```
+
+- **Loaded late.** The first run of a worker reads and validates every skill, and keeps only their
+  metadata. The instructions of one skill are read when a workflow asks the model with it, and no
+  other skill is in the request. The workflow names its skill in the code: no model chooses one.
+- **Same instructions until the end.** The state, the result and the logs of a run hold the name,
+  the version and the SHA-256 of its skill, never its text. A run that finds another version or
+  another content ends with `SKILL_CHANGED`, without a call to a model, even if nobody raised the
+  version. That includes a run whose question was just answered: let the runs end before a
+  deployment.
+- **Within the context.** The skill, the task, the document, the format of the answer and the
+  tokens kept for the answer must fit in the context window of the model. Otherwise the run ends
+  with `LLM_CONTEXT_TOO_LONG` and nothing is cut. The sizes in tokens are estimates.
+- **Checked.** A header of 2,048 bytes and instructions of 8,192 bytes at most, UTF-8, no unknown or
+  repeated field. Links, other files, code fences and URLs are refused. One invalid skill makes the
+  registry refuse to start: the runs end with `SKILL_INVALID`.
+
+**Stricter than the standard.** It advises readers to accept imperfect skills. These are ours, so a
+mistake is an error. `metadata` is required with these three keys, `allowed-tools` is refused, and
+so are `scripts/`, `references/` and `assets/`: nothing here could use them yet.
+
+To change a skill, edit it, raise its `version`, then run `validate` and the live tests: the
+answers of a small model change with a few words.
 
 ## Service authentication
 

@@ -24,7 +24,8 @@ class Workflow:
 
     name: WorkflowName
     # Raise it with any change of the graph or of its state: the runs that wait for a
-    # person cannot go on with another version.
+    # person cannot go on with another version. A change of a skill needs nothing: its
+    # fingerprint is in the state.
     version: int
     build: Callable[[], StateGraph[Any, ModelGateway, Any, Any]]
     parameters: type[BaseModel]
