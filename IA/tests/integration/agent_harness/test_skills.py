@@ -1,12 +1,21 @@
 """The skill of a workflow: which one reaches the model, and what happens when it changed."""
 
 import shutil
+from urllib.parse import urlsplit
+from uuid import uuid4
 
 import pytest
 
 from app.modules.agent_harness import model_gateway
+from app.modules.ai_settings import ollama
 from app.modules.skills.registry import DEFINITIONS, SkillsRegistry, get_registry
-from tests.integration.agent_harness.conftest import CHECKPOINTS, checkpoints, step_of
+from tests.integration.agent_harness.conftest import (
+    CHECKPOINTS,
+    checkpoints,
+    review_model,
+    step_of,
+)
+from tests.integration.ai.conftest import created
 
 SKILL = "document-review"
 
@@ -59,6 +68,41 @@ async def test_only_the_selected_skill_reaches_the_model(data, start, work, mode
         assert not [info for info in registry.list_skills() if info.description in str(request)]
     result = (await data("GET", f"/{run}"))["result"]
     assert result["skill"] == registry.get(SKILL).ref.model_dump()
+
+
+async def test_a_local_model_follows_the_skill(call, data, start, work, stub, monkeypatch):
+    """Ollama, with the sizes that its setup suggests: the skill fits in them."""
+
+    async def metadata(*_):
+        return {"capabilities": ["completion", "thinking"]}
+
+    monkeypatch.setattr(ollama, "_request", metadata)
+    stub.model = review_model
+    setup = {
+        "id": str(uuid4()),
+        "modelId": str(uuid4()),
+        "name": "Local",
+        "port": urlsplit(stub.url).port,
+        "modelIdentifier": "qwen3.5:4b",
+        "contextWindow": 4_096,
+        "maxOutputTokens": 2_048,
+    }
+    await created(call("POST", "ollama", setup))
+    profile = {
+        "version": 0,
+        "primaryModelId": setup["modelId"],
+        "maxOutputTokens": 1_024,
+        "thinkingMode": "DISABLED",
+    }
+    await created(call("PUT", "profiles/FAST", profile))
+    run = await start()
+    await work(run)
+    assert await _ended(data, run) == ("COMPLETED", None)
+    instructions = get_registry().load(SKILL).instructions
+    assert len(stub.requests) == 2
+    for request in stub.requests:
+        assert request["model"] == "qwen3.5:4b"
+        assert request["messages"][0]["content"].startswith(instructions)
 
 
 async def test_a_waiting_run_keeps_the_reference_only(db, data, start, work, model, caplog):

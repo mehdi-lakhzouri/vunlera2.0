@@ -21,6 +21,7 @@ from app.core.resources import ResourcesDep
 from app.core.responses import ApiModel, ApiResponse, Patch, Record, success
 from app.core.security import CallerDep
 from app.modules.ai_settings.common import find_model, find_provider
+from app.modules.ai_settings.ollama_address import ollama_origin
 
 router = APIRouter(prefix="/providers", tags=["AI providers"])
 
@@ -115,6 +116,8 @@ async def create_provider(
     resources: ResourcesDep,
     cipher: CipherDep,
 ) -> ApiResponse[ProviderOut]:
+    if body.provider_type is ProviderType.OLLAMA:
+        raise invalid("providerType", "Use the Ollama setup to register a local model.")
     provider = AiProvider(
         id=body.id,
         name=body.name,
@@ -140,11 +143,21 @@ async def update_provider(
     cipher: CipherDep,
 ) -> ApiResponse[ProviderOut]:
     provider = await find_provider(session, provider_id)
+    local = provider.provider_type is ProviderType.OLLAMA
+    if local and body.api_key is not None:
+        raise invalid("apiKey", "Local Ollama does not use an API key.")
     if "base_url" in body.model_fields_set:
-        base_url = _check_base_url(body.base_url, resources.settings)
-        if base_url != provider.base_url and body.api_key is None:
+        if local:
+            origin = ollama_origin(body.base_url or "", resources.settings, field="baseUrl")
+            base_url = f"{origin}/v1"
+        else:
+            base_url = _check_base_url(body.base_url, resources.settings)
+        if not local and base_url != provider.base_url and body.api_key is None:
             # Otherwise the stored key could be sent to an address of one's choice.
             raise invalid("apiKey", "must be entered again when the address changes")
+        if base_url != provider.base_url:
+            provider.status = ProviderStatus.UNTESTED
+            provider.last_tested_at = provider.last_error = None
         provider.base_url = base_url
     if body.api_key is not None:
         provider.credential_ciphertext = cipher.encrypt(body.api_key)
@@ -184,7 +197,10 @@ async def test_provider(
     async with database.sessions.begin() as session:
         provider = await find_provider(session, provider_id)
         # The key may have been replaced during the test.
-        if provider.credential_ciphertext == model.provider.credential_ciphertext:
+        if (
+            provider.credential_ciphertext == model.provider.credential_ciphertext
+            and provider.base_url == model.provider.base_url
+        ):
             provider.status = (
                 ProviderStatus.CONNECTED if result.connected else ProviderStatus.FAILED
             )

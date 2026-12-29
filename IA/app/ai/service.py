@@ -7,7 +7,7 @@ sensitive data, enforces the policy, retries, falls back and logs every attempt.
 import asyncio
 import time
 from collections.abc import Awaitable, Callable, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from decimal import Decimal
 from typing import Any
 from uuid import UUID
@@ -16,7 +16,7 @@ from pydantic import BaseModel, ValidationError
 from sqlalchemy import select
 from sqlalchemy.orm import joinedload
 
-from app.ai.enums import ModelType, ProfileName, ThinkingMode, UsageStatus
+from app.ai.enums import ModelType, ProfileName, ProviderType, ThinkingMode, UsageStatus
 from app.ai.errors import FALLBACK, RETRYABLE, LlmError, LlmErrorCode
 from app.ai.guardrails.limits import read_policy, reserve, settle
 from app.ai.providers import client
@@ -144,13 +144,17 @@ class LlmService:
             )
         else:
             messages = [Message(role="user", content="Reply with the word OK.")]
-            exchange = _Exchange[str, None](
+            local = model.provider.provider_type is ProviderType.OLLAMA
+            exchange = _Exchange[str, str | None](
                 messages[0].content,
                 lambda target: client.complete(target, messages),
-                # Any answer proves the connection, even a truncated one.
-                lambda _reply: None,
+                # For local chat, a reasoning-only or empty response is not enough.
+                _read_text if local else lambda _reply: None,
             )
-            await self._attempt(self._target(model, None), model, exchange, attempt)
+            target = self._target(model, None)
+            if local and model.capabilities.get("reasoning"):
+                target = replace(target, thinking_mode=ThinkingMode.DISABLED)
+            await self._attempt(target, model, exchange, attempt)
         return _elapsed_ms(started)
 
     async def _plan(

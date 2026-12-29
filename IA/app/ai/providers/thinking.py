@@ -30,7 +30,8 @@ async def thinking_problem(
     if catalog is None:
         # A server of our own, such as Ollama: it answers 400 when it cannot, and the
         # answers are checked. The provider itself would need a catalog entry.
-        return None if provider is ProviderType.OPENAI and model.provider.base_url else _UNKNOWN
+        local = provider in {ProviderType.OPENAI, ProviderType.OLLAMA} and model.provider.base_url
+        return None if local else _UNKNOWN
     if mode is ThinkingMode.DISABLED:
         return None if _is_off(provider, catalog, sent) else "its thinking cannot be turned off"
     return _enabled_problem(provider, sent, max_output_tokens, temperature)

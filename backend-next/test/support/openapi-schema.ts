@@ -31,6 +31,8 @@ export function describeSchema(
   document: OpenApi,
   name: string,
   kind: 'request' | 'response',
+  /** Added by backend-next itself: never asked from a client. */
+  generated: readonly string[] = ['id'],
 ): object {
   const root = document.components.schemas[name];
   if (!root) throw new Error(`No schema named ${name}`);
@@ -54,8 +56,7 @@ export function describeSchema(
       const required = new Set(schema.required);
       return Object.fromEntries(
         Object.entries(schema.properties)
-          // Added by backend-next itself: never asked from a client.
-          .filter(([key]) => !(key === 'id' && kind === 'request'))
+          .filter(([key]) => kind === 'response' || !generated.includes(key))
           .map(([key, value]): [string, unknown] => [
             required.has(key) ? key : `${key}?`,
             describe(value),
