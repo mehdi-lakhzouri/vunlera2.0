@@ -23,6 +23,7 @@ from app.ai.providers import client
 from app.ai.providers.thinking import thinking_problem
 from app.ai.schemas.llm import (
     Capabilities,
+    Composer,
     LlmResult,
     Message,
     ModelTarget,
@@ -43,6 +44,8 @@ MAX_BACKOFF_SECONDS = 8
 TEST_TIMEOUT_SECONDS = 15
 # Enough for a reasoning model to say something.
 TEST_OUTPUT_TOKENS = 256
+# The marks that a provider writes around the messages.
+FRAME_TOKENS = 32
 
 # The provider may have done the work: the highest cost stays on the books.
 _MAY_BE_BILLED = frozenset(
@@ -113,11 +116,18 @@ class LlmService:
     async def complete_structured[T: BaseModel](
         self,
         profile: ProfileName,
-        messages: Sequence[Message],
+        messages: Sequence[Message] | Composer,
         schema: type[T],
         origin: Origin,
         run: RunLimits | None = None,
+        *,
+        local_only: bool = False,
     ) -> LlmResult[T]:
+        """`messages` may be a composer, which writes them for each model that is tried.
+
+        `local_only`: no provider outside may read them, not even as a fallback.
+        """
+
         def read(reply: ProviderReply[str]) -> T:
             try:
                 return schema.model_validate_json(_read_text(reply))
@@ -126,8 +136,30 @@ class LlmService:
                     LlmErrorCode.INVALID_OUTPUT, "The answer does not match the expected format."
                 ) from None
 
-        plan = await self._plan(profile, ModelType.CHAT, structured=True, run=run)
-        return await self._run(plan, _text_exchange(plan, messages, schema, read), origin)
+        plan = await self._plan(
+            profile, ModelType.CHAT, structured=True, run=run, local_only=local_only
+        )
+        if isinstance(messages, Sequence):
+            return await self._run(plan, _text_exchange(plan, messages, schema, read), origin)
+
+        async def written_for(model: AiModel) -> _Exchange[str, T]:
+            composed = await messages.compose(*await self._room(plan, model, schema))
+            return _exchange(composed, schema, read)
+
+        return await self._run(plan, written_for, origin)
+
+    async def _room(
+        self, plan: _Plan, model: AiModel, schema: type[BaseModel]
+    ) -> tuple[int, Callable[[str], Awaitable[int]]]:
+        """What the answer and its format leave to the messages, and how to count them."""
+        target = self._target(model, plan.profile, plan.run)
+
+        async def count(text: str) -> int:
+            return await client.count_at_most(target, text)
+
+        largest = min(model.context_window, plan.policy.max_tokens_per_request)
+        taken = (target.max_output_tokens or 0) + FRAME_TOKENS + await count(_format(schema))
+        return largest - taken, count
 
     async def embed(self, texts: Sequence[str], origin: Origin) -> LlmResult[list[list[float]]]:
         plan = await self._plan(ProfileName.EMBEDDING, ModelType.EMBEDDING)
@@ -164,6 +196,7 @@ class LlmService:
         *,
         structured: bool = False,
         run: RunLimits | None = None,
+        local_only: bool = False,
     ) -> _Plan:
         """Checks the configuration before anything is sent."""
         if name.model_type is not model_type:
@@ -190,6 +223,13 @@ class LlmService:
             raise LlmError(
                 LlmErrorCode.NOT_CONFIGURED, f"No approved model can serve the {name} profile."
             )
+        if local_only:
+            models = [m for m in models if m.provider.provider_type is ProviderType.OLLAMA]
+            if not models:
+                raise LlmError(
+                    LlmErrorCode.DATA_NOT_ALLOWED,
+                    f"The {name} profile has no local model for confidential data.",
+                )
         return _Plan(profile, policy, models, run)
 
     def _target(
@@ -222,12 +262,16 @@ class LlmService:
         )
 
     async def _run[R, T](
-        self, plan: _Plan, exchange: _Exchange[R, T], origin: Origin
+        self,
+        plan: _Plan,
+        exchange: _Exchange[R, T] | Callable[[AiModel], Awaitable[_Exchange[R, T]]],
+        origin: Origin,
     ) -> LlmResult[T]:
         """Each model gets 1 + max_retries attempts, then the next one takes over."""
         number = 0
         for position, model in enumerate(plan.models):
             fallback = model.id != plan.profile.primary_model_id
+            sent = await exchange(model) if callable(exchange) else exchange
             for retry in range(plan.profile.max_retries + 1):
                 number += 1
                 attempt = _attempt_fields(origin, number, fallback, plan.profile.id)
@@ -235,7 +279,7 @@ class LlmService:
                     target = self._target(model, plan.profile, plan.run)
                     await _check_thinking(model, target)
                     output, usage, cost = await self._attempt(
-                        target, model, exchange, attempt, plan.run
+                        target, model, sent, attempt, plan.run
                     )
                 except LlmError as error:
                     if error.code in RETRYABLE and retry < plan.profile.max_retries:
@@ -266,7 +310,9 @@ class LlmService:
             await client.count_tokens(target, exchange.text), target.max_output_tokens or 0
         )
         tokens = highest.input_tokens + highest.output_tokens
-        if tokens > model.context_window:
+        # Not the estimate of the cost: a request that is cut loses its instructions.
+        needed = await client.count_at_most(target, exchange.text) + highest.output_tokens
+        if needed + FRAME_TOKENS > model.context_window:
             raise LlmError(LlmErrorCode.CONTEXT_TOO_LONG, "The request is too long for the model.")
         cost = cost_usd(model, highest)
         async with self._database.sessions.begin() as session:
@@ -358,10 +404,20 @@ def _text_exchange[T](
     read: Callable[[ProviderReply[str]], T],
 ) -> _Exchange[str, T]:
     cleaned = [Message(role=m.role, content=plan.clean(m.content)) for m in messages]
-    text = "\n".join(message.content for message in cleaned)
-    if schema is not None:
-        text += str(schema.model_json_schema())
-    return _Exchange(text, lambda target: client.complete(target, cleaned, schema), read)
+    return _exchange(cleaned, schema, read)
+
+
+def _exchange[T](
+    messages: Sequence[Message],
+    schema: type[BaseModel] | None,
+    read: Callable[[ProviderReply[str]], T],
+) -> _Exchange[str, T]:
+    text = "\n".join(message.content for message in messages) + _format(schema)
+    return _Exchange(text, lambda target: client.complete(target, messages, schema), read)
+
+
+def _format(schema: type[BaseModel] | None) -> str:
+    return str(schema.model_json_schema()) if schema else ""
 
 
 def _embedding_exchange(texts: list[str]) -> _Exchange[list[list[float]], list[list[float]]]:

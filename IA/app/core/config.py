@@ -103,6 +103,8 @@ class Settings(_EnvironmentSettings):
     # Each time that it runs: the wait for a person does not count.
     agent_timeout_seconds: int = Field(default=120, ge=5, le=3_600)
     agent_max_output_tokens: int = Field(default=1_024, ge=16)
+    # Otherwise, only a local model reads the findings of a project.
+    agent_cloud_confidential_data: bool = False
 
     # Logging and documentation. The defaults depend on APP_ENV.
     log_level: LogLevel = "INFO"

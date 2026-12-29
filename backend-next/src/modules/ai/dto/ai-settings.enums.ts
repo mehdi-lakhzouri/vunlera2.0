@@ -34,7 +34,7 @@ export const AiThinkingMode = {
 } as const;
 export type AiThinkingMode = keyof typeof AiThinkingMode;
 
-/** Why an LLM call failed. The last seven: refused before calling the provider. */
+/** Why an LLM call failed. The last eight: refused before calling the provider. */
 export const AiCallError = {
   AUTHENTICATION: 'AUTHENTICATION',
   MODEL_NOT_FOUND: 'MODEL_NOT_FOUND',
@@ -50,6 +50,7 @@ export const AiCallError = {
   CANCELLED: 'CANCELLED',
   UNKNOWN: 'UNKNOWN',
   NOT_CONFIGURED: 'NOT_CONFIGURED',
+  DATA_NOT_ALLOWED: 'DATA_NOT_ALLOWED',
   AI_DISABLED: 'AI_DISABLED',
   TOO_MANY_TOKENS: 'TOO_MANY_TOKENS',
   BUDGET_EXCEEDED: 'BUDGET_EXCEEDED',

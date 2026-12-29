@@ -6,7 +6,7 @@ import time
 from collections.abc import Mapping
 from dataclasses import dataclass
 from traceback import extract_tb
-from typing import Any, Self, cast
+from typing import Any, Self
 
 from pydantic import ValidationError
 from pydantic_core import PydanticSerializationError
@@ -16,7 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 from app.core.database import Database
 from app.core.exceptions import AppError, ErrorCode
 from app.core.logging import get_logger
-from app.core.redaction import redact_content
+from app.core.redaction import redact_data
 from app.modules.agent_harness.lifecycle import RunStoppedError, require_running
 from app.modules.agent_harness.tables import AgentRun
 from app.modules.tools.catalog import REGISTRY
@@ -91,7 +91,7 @@ class ToolGateway:
                 problem=problem,
                 duration_ms=round((time.monotonic() - started) * 1000),
             )
-        return ToolResult(tool.name, data)
+        return ToolResult(tool.name, data, tool.classification, str(tool.version))
 
     async def _call[I: ToolModel, O: ToolModel](
         self, tool: Tool[I, O], arguments: Mapping[str, object]
@@ -158,7 +158,8 @@ def _checked[I: ToolModel, O: ToolModel](tool: Tool[I, O], answer: O) -> tuple[O
     try:
         if type(answer) is not tool.output:
             raise TypeError
-        told = json.dumps(_redacted(answer.model_dump(mode="json", warnings=False)))
+        # The findings are masked when they are stored. This one does not depend on it.
+        told = json.dumps(redact_data(answer.model_dump(mode="json", warnings=False)))
         size = len(told)
         if size > tool.max_output_bytes:
             # Never cut: half of a result would pass for a whole one.
@@ -168,17 +169,6 @@ def _checked[I: ToolModel, O: ToolModel](tool: Tool[I, O], answer: O) -> tuple[O
         raise _error(
             ToolErrorCode.TOOL_INVALID_OUTPUT, tool, "returns something unexpected"
         ) from None
-
-
-def _redacted(value: Any) -> Any:
-    """The findings are masked when they are stored. This one does not depend on it."""
-    if isinstance(value, str):
-        return redact_content(value)
-    if isinstance(value, dict):
-        return {key: _redacted(inner) for key, inner in cast("dict[str, Any]", value).items()}
-    if isinstance(value, list):
-        return [_redacted(inner) for inner in cast("list[Any]", value)]
-    return value
 
 
 def _error(code: ToolErrorCode, tool: Tool[Any, Any], reason: str) -> ToolError:

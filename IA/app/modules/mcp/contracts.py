@@ -4,6 +4,7 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from app.modules.context.contracts import DataClassification
 from app.modules.tools.contracts import ToolModel
 
 
@@ -24,6 +25,8 @@ class Document(BaseModel):
     # None: dynamic, its server may change it at any time, and only the source was reviewed.
     # It has no default, so that whoever approves a document says which one it is.
     sha256: Annotated[str, Field(pattern=r"^[0-9a-f]{64}$")] | None
+    # No default either: a confidential document is only read by a local model.
+    classification: DataClassification
 
 
 class DocumentText(ToolModel):

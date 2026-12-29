@@ -1,11 +1,16 @@
 """Shared by the endpoints of this module."""
 
+from typing import Annotated
 from uuid import UUID
 
+from pydantic import Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.ai.tables import AiModel, AiProvider
 from app.core.exceptions import not_found
+
+Identifier = Annotated[str, Field(pattern=r"^[\w][\w.:/@-]{0,159}$", examples=["gpt-5-mini"])]
+Tokens = Annotated[int, Field(ge=1, le=100_000_000)]
 
 
 async def find_provider(session: AsyncSession, provider_id: UUID) -> AiProvider:

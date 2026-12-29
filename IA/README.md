@@ -175,7 +175,7 @@ For every attempt the service:
 | `RATE_LIMITED`, `TIMEOUT`, `UNAVAILABLE`, `INVALID_OUTPUT`      | Yes     | Yes      |
 | `AUTHENTICATION`, `MODEL_NOT_FOUND`                             | No      | Yes      |
 | Invalid, filtered, truncated or too long; refused by the policy | No      | No       |
-| `THINKING_NOT_DISABLED`                                         | No      | No       |
+| `THINKING_NOT_DISABLED`, `DATA_NOT_ALLOWED`                     | No      | No       |
 
 Only this service retries: LiteLLM and its HTTP clients never repeat a call.
 
@@ -262,7 +262,10 @@ Checked with Ollama 0.40.6 and `qwen3.5:4b`:
 - **Turn thinking off** for short structured answers: this model spends thousands of tokens
   on it, which truncates the answer.
 - The context is 4,096 tokens unless `OLLAMA_CONTEXT_LENGTH` says otherwise. Give the model
-  the same `contextWindow`: Ollama cuts a longer request without an error.
+  the same `contextWindow`: Ollama cuts a longer request without an error, and the
+  instructions go first. Vunlera refuses such a request, as long as `contextWindow` is true.
+- **A cloud model of Ollama is refused**, when it is registered: its requests leave the
+  machine. `OLLAMA_NO_CLOUD=1` turns these models off in Ollama itself.
 - The first call loads the model, which can outlast the 15 seconds of a connection test:
   test again.
 
@@ -283,7 +286,9 @@ address with a certificate that the service trusts.
 Every other test simulates the providers. These call a real one, with made-up data, on the
 disposable database, under a budget of 5 cents a test: three small calls, the
 [document review](#agent-runs), where each question of the model gets the answer that fits
-it, then a finding read with the [tools](#tools). Put the key in `.env.live`, which git ignores:
+it, then a finding read with the [tools](#tools). `test_live_evaluation.py` measures the review on
+invented documents: run it before and after a change of a skill, a prompt or the
+[context](#context), with `LIVE_LLM_REPEATS=20` since the answers vary. Put the key in `.env.live`, which git ignores:
 
 ```text
 LIVE_LLM_PROVIDER=ANTHROPIC
@@ -814,7 +819,8 @@ count. Only `LlmService` retries a call: neither LangGraph nor Celery does.
 2. Add its name to `WorkflowName`, and the workflow to `workflows/__init__.py`.
 3. Name the [tools](#tools) that it uses in `tools`, and their permissions in `permissions`. It has
    none by default.
-4. Raise `version` with every later change of the graph, of its state, of its answers or of a tool.
+4. Ask the model with a [`Context`](#context). Never write data in its `task`.
+5. Raise `version` with every later change of the graph, of its state, of its answers or of a tool.
 
 **Versions.** One version of each workflow exists at a time, the one in the code, and a run only goes
 on with the version it started with. After a new version:
@@ -877,9 +883,7 @@ metadata:
   another content ends with `SKILL_CHANGED`, without a call to a model, even if nobody raised the
   version. That includes a run whose question was just answered: let the runs end before a
   deployment.
-- **Within the context.** The skill, the task, the document, the format of the answer and the
-  tokens kept for the answer must fit in the context window of the model. Otherwise the run ends
-  with `LLM_CONTEXT_TOO_LONG` and nothing is cut. The sizes in tokens are estimates.
+- **Never cut.** A skill is always in the request as a whole: see [Context](#context).
 - **Checked.** A header of 2,048 bytes and instructions of 8,192 bytes at most, UTF-8, no unknown or
   repeated field. Links, other files, code fences and URLs are refused. One invalid skill makes the
   registry refuse to start: the runs end with `SKILL_INVALID`.
@@ -910,7 +914,7 @@ an answer, or what ZAP quoted from them (`attack`, `evidence`, `details`). To ch
 ```python
 found = await runtime.context.tools.call(FINDING_GET, {"findingId": state.finding_id})
 found.data.severity  # typed, to decide in the code
-found.as_content()  # for the content of a request to a model
+found.as_block()  # for the context of a question to a model
 ```
 
 ### What the gateway enforces
@@ -934,7 +938,7 @@ a failure of the tool: the run is delivered again.
 
 ### A result is not trusted
 
-The tested application chose a part of it, such as a page or a parameter. `as_content()` writes it in
+The tested application chose a part of it, such as a page or a parameter. The model reads it in
 ASCII JSON without `<` or `>`, so that it cannot leave its element. That does not stop a model from
 believing it, so the rest does not depend on the model:
 
@@ -976,13 +980,14 @@ is empty, and no workflow of the product reads a document.
 read = await runtime.context.documents.read(GUIDE)  # a `Document` of the catalog
 read.data.sha256  # to keep in the state, instead of the text
 read.data.reviewed  # whether it is the very text that a person reviewed
-read.as_content()  # for the content of a request to a model
+read.as_block()  # for the context of a question to a model
 ```
 
 ### What is approved, and where
 
 - **The code approves.** `catalog.py` lists each document: its name, its server, its exact URI, its
-  type, its largest size, and whether it may change. A change of this list is a review.
+  type, its largest size, its classification, and whether it may change. A change of this list is a
+  review.
 - **The environment gives the address.** `MCP_SERVER_URLS=name=https://host/mcp`. The API and the
   worker do not start with a name that the code does not know, or with an address that is refused:
   HTTPS is required, except on this machine or its network outside production. A server without an
@@ -1047,6 +1052,65 @@ scopes. It also speaks `2024-11-05`. The [tools](#tools) read the findings inste
 `find_workflow` refuses, when `APP_ENV=production`, every workflow that has documents. To remove this
 limit, review a real server: who writes its documents, who can change them, and how it is protected.
 Begin with fixed documents.
+
+## Context
+
+What a model reads for one question. A workflow describes it, and `app/modules/context/` writes the
+request:
+
+```python
+Context(
+    task="Summarise the finding.",  # text of the code, never built from data
+    skill=state.skill,
+    blocks=(
+        finding.as_block(),
+        guide.as_block(required=False, priority=1),
+        Block(BlockKind.CLARIFICATION, state.answer, DataClassification.INTERNAL),
+    ),
+)
+```
+
+| Part                                | Written by          | Message  | Left out |
+| ----------------------------------- | ------------------- | -------- | -------- |
+| Skill, task, then the common rules  | The code            | `system` | Never    |
+| Format of the answer                | The code            | None: `response_format` | Never |
+| Blocks                              | Anyone: not trusted | `user`   | Only when `required=False` |
+
+A block has a kind, a content, a classification and a name chosen by the code. Its version and its
+SHA-256 say where it comes from: they go to the logs, not to the model. A document that a person
+reviewed is a block like another one. A new source of data needs a new `BlockKind`, and nothing else.
+
+### When there is not enough room
+
+The room is the smallest of the context window and of the limit of the AI policy, without the answer
+and its format. The request is written for each model that is tried: a fallback may be smaller.
+
+1. A block that says the same as another one is told once.
+2. What is required is always there. If it does not fit, the run ends with `LLM_CONTEXT_TOO_LONG`, or
+   `LLM_TOO_MANY_TOKENS` for the policy, and nothing is sent.
+3. The other blocks go in by priority, then in the order of the workflow. Each one is whole or absent.
+4. The model is told the names of those that are absent, so that it does not conclude that nothing was
+   found. The logs tell them too, but the workflow does not know it.
+
+The sizes are estimates, on the high side. LiteLLM counts with the tokenizer of OpenAI for most
+models, which is up to 34% short for identifiers and fingerprints with `qwen3.5:4b`. So
+`count_at_most` counts each digit and adds 15%. The budgets keep the plain estimate.
+
+### Who may read confidential data
+
+A block is `INTERNAL` or `CONFIDENTIAL`. With a confidential one, **only a model of an Ollama provider
+is asked**: neither the primary nor the fallback may be outside. Without a local model, the run ends
+with `LLM_DATA_NOT_ALLOWED`. `AGENT_CLOUD_CONFIDENTIAL_DATA=true` lifts this for the whole service.
+
+### What protects the request
+
+- The secrets of every block are masked, even when the policy turns the masking off. They are masked
+  text by text, before the JSON is written.
+- `<`, `>` and the characters that nobody sees are escaped: a text cannot close its element.
+- This does not stop a model from believing a lie. The rest [does not depend on the
+  model](#a-result-is-not-trusted).
+- `agent.context_composed` logs the size, the kinds, the names, the provenance, what was left out, and
+  a SHA-256 of the whole. The same context gives the same one. The content is never logged.
 
 ## Service authentication
 

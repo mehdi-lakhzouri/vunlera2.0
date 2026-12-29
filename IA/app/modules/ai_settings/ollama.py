@@ -17,7 +17,7 @@ from app.core.exceptions import AppError, conflict, invalid
 from app.core.resources import ResourcesDep
 from app.core.responses import ApiModel, ApiResponse, success
 from app.core.security import CallerDep
-from app.modules.ai_settings.models import Identifier, Tokens
+from app.modules.ai_settings.common import Identifier, Tokens
 from app.modules.ai_settings.ollama_address import DEFAULT_ADDRESS, ollama_origin
 from app.modules.ai_settings.providers import Name
 
@@ -96,6 +96,20 @@ def _models(data: dict[str, Any]) -> list[dict[str, Any]]:
     return rows
 
 
+def _is_remote(info: dict[str, Any]) -> bool:
+    """Ollama hands over the requests to a "cloud" model: they leave this machine."""
+    return bool(info.get("remote_host") or info.get("remote_model"))
+
+
+async def find_local_model(origin: str, identifier: str) -> dict[str, Any]:
+    info = await _request(origin, "show", identifier)
+    if _is_remote(info):
+        raise invalid(
+            "modelIdentifier", "This model runs in the cloud of Ollama. Choose one that runs here."
+        )
+    return info
+
+
 def _chats(row: dict[str, Any]) -> bool:
     """Older versions say nothing: the registration asks again."""
     features = row.get("capabilities")
@@ -105,7 +119,8 @@ def _chats(row: dict[str, Any]) -> bool:
 @router.post("/discover", summary="Check Ollama and list its chat models.")
 async def discover(body: OllamaAddress, resources: ResourcesDep) -> ApiResponse[OllamaDiscovery]:
     origin = ollama_origin(body.address, resources.settings, port=body.port)
-    installed = [row for row in _models(await _request(origin, "tags")) if _chats(row)]
+    rows = _models(await _request(origin, "tags"))
+    installed = [row for row in rows if _chats(row) and not _is_remote(row)]
     # The runtime context can be much smaller than the model's advertised maximum.
     # Older Ollama versions may omit /api/ps or the context length.
     running: dict[str, int] = {}
@@ -136,7 +151,7 @@ async def connect(
     origin = ollama_origin(body.address, resources.settings, port=body.port)
     if body.max_output_tokens >= body.context_window:
         raise invalid("maxOutputTokens", "Leave room in the context window for the prompt.")
-    info = await _request(origin, "show", body.model_identifier)
+    info = await find_local_model(origin, body.model_identifier)
     features = info.get("capabilities")
     if not isinstance(features, list) or "completion" not in features:
         raise invalid("modelIdentifier", "Choose an Ollama model that supports chat.")

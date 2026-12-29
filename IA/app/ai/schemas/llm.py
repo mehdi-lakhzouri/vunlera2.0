@@ -1,8 +1,9 @@
 """What goes into an LLM call and what comes out."""
 
+from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass
 from decimal import Decimal
-from typing import Literal
+from typing import Literal, Protocol
 from uuid import UUID
 
 from pydantic import Field, SecretStr
@@ -21,6 +22,17 @@ class Capabilities(ApiModel):
 class Message(ApiModel):
     role: Literal["system", "user", "assistant"]
     content: str = Field(min_length=1)
+
+
+class Composer(Protocol):
+    """Writes the messages once it is known which model reads them.
+
+    It masks the sensitive data itself, whatever the policy says.
+    """
+
+    async def compose(self, room: int, count: Callable[[str], Awaitable[int]]) -> Sequence[Message]:
+        """`room`: the tokens left for all the messages, which `count` estimates."""
+        ...
 
 
 @dataclass(frozen=True, slots=True)
