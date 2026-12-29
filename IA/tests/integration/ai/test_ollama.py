@@ -132,3 +132,41 @@ async def test_another_service_is_not_taken_for_ollama(call, monkeypatch, reply)
     answer = await call("POST", "ollama/discover", {"port": 11434})
     assert answer.status_code == 409
     assert "at this address" in answer.json()["error"]["message"]
+
+
+REMOTE = {"capabilities": ["completion"], "remote_host": "https://ollama.com", "remote_model": "x"}
+
+
+async def test_a_cloud_model_of_ollama_is_not_a_local_one(call, db, stub, monkeypatch):
+    """Its requests go through the local server, then outside."""
+
+    async def metadata(_origin, path, model=None):
+        if path == "tags":
+            return {"models": [{"name": "x:cloud", **REMOTE}, {"name": "qwen3.5:4b"}]}
+        return REMOTE if model == "x:cloud" else {"capabilities": ["completion"], "models": []}
+
+    monkeypatch.setattr(ollama, "_request", metadata)
+    found = await created(call("POST", "ollama/discover", {"port": 11434}))
+    assert [model["identifier"] for model in found["models"]] == ["qwen3.5:4b"]
+
+    first = setup(urlsplit(stub.url).port)
+    refused = await call("POST", "ollama", first | {"modelIdentifier": "x:cloud"})
+    assert refused.status_code == 400
+    assert await db.fetchval("SELECT count(*) FROM ai_providers") == 0
+
+    await created(call("POST", "ollama", first))
+    second = {
+        "id": str(uuid4()),
+        "providerId": first["id"],
+        "modelIdentifier": "x:cloud",
+        "displayName": "Another",
+        "contextWindow": 4096,
+        "maxOutputTokens": 1024,
+        "inputCostPerMillion": 0,
+        "outputCostPerMillion": 0,
+        "capabilities": {"structuredOutputs": True},
+    }
+    refused = await call("POST", "models", second)
+    assert refused.status_code == 400
+    assert refused.json()["error"]["details"][0]["field"] == "modelIdentifier"
+    await created(call("POST", "models", second | {"modelIdentifier": "llama:8b"}))
