@@ -87,11 +87,27 @@ export const useAiUsage = (days: number) =>
   });
 
 export type CreateAiProvider = BodyOf<"AiSettingsController_createProvider_v1">;
+export type OllamaAddress = BodyOf<"AiSettingsController_discoverOllama_v1">;
+export type CreateOllama = BodyOf<"AiSettingsController_createOllama_v1">;
 export type UpdateAiProvider = BodyOf<"AiSettingsController_updateProvider_v1">;
 export type CreateAiModel = BodyOf<"AiSettingsController_createModel_v1">;
 export type UpdateAiModel = BodyOf<"AiSettingsController_updateModel_v1">;
 export type PutAiProfile = BodyOf<"AiSettingsController_updateProfile_v1">;
 export type UpdateAiPolicy = BodyOf<"AiSettingsController_updatePolicy_v1">;
+
+export const useDiscoverOllama = () =>
+  useApiMutation(
+    (body: OllamaAddress) =>
+      callData(() => http.POST("/api/v1/ai/ollama/discover", { body })),
+    { inlineError: true },
+  );
+
+export const useCreateOllama = () =>
+  useApiMutation(
+    (body: CreateOllama) =>
+      callData(() => http.POST("/api/v1/ai/ollama", { body })),
+    { invalidates: [ai.providers, ai.models], inlineError: true },
+  );
 
 export const useCreateAiProvider = () =>
   useApiMutation(

@@ -20,6 +20,7 @@ import {
   ProviderStatusBadge,
 } from "@/components/ai/ai-meta"
 import { ModelDialog } from "@/components/ai/model-dialog"
+import { EditOllamaDialog } from "@/components/ai/ollama-edit-dialog"
 import {
   AddProviderDialog,
   EditProviderDialog,
@@ -108,12 +109,14 @@ export function ProvidersPanel() {
       shortcut: "E",
       onSelect: () => setDialog({ kind: "edit", provider }),
     },
-    {
-      label: "Replace key",
-      icon: KeyRound,
-      shortcut: "K",
-      onSelect: () => setDialog({ kind: "key", provider }),
-    },
+    ...(provider.providerType === "OLLAMA"
+      ? []
+      : [{
+          label: "Replace key",
+          icon: KeyRound,
+          shortcut: "K",
+          onSelect: () => setDialog({ kind: "key", provider }),
+        }]),
     {
       label: provider.enabled ? "Disable" : "Enable",
       icon: Power,
@@ -129,7 +132,7 @@ export function ProvidersPanel() {
         <p className="text-sm text-muted-foreground">
           {list.length === 0
             ? "No provider yet."
-            : `${list.length} provider${list.length > 1 ? "s" : ""}. Keys are encrypted by the AI engine and never returned.`}
+            : `${list.length} provider${list.length > 1 ? "s" : ""}. Cloud keys are encrypted by the AI engine and never returned.`}
         </p>
         {list.length > 0 ? (
           <Button size="sm" onClick={() => setDialog({ kind: "add" })}>
@@ -142,7 +145,7 @@ export function ProvidersPanel() {
         <EmptyState
           icon={Server}
           title="Connect your first LLM provider"
-          description="OpenAI, Anthropic, Google Gemini or xAI, with a key of your organisation. Nothing leaves Vunlera before you do."
+          description="Connect a cloud provider with an API key or use a local model with Ollama."
         >
           <Button size="sm" onClick={() => setDialog({ kind: "add" })}>
             <Plus className="size-4" /> Add provider
@@ -255,7 +258,9 @@ export function ProvidersPanel() {
           onClose={close}
         />
       ) : null}
-      {dialog?.kind === "edit" || dialog?.kind === "key" ? (
+      {dialog?.kind === "edit" && dialog.provider.providerType === "OLLAMA" ? (
+        <EditOllamaDialog provider={dialog.provider} onClose={close} />
+      ) : dialog?.kind === "edit" || dialog?.kind === "key" ? (
         <EditProviderDialog
           provider={dialog.provider}
           replaceKey={dialog.kind === "key"}

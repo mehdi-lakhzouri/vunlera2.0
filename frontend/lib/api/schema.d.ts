@@ -816,6 +816,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/ai/ollama/discover": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Check local Ollama and list its installed models. */
+        post: operations["AiSettingsController_discoverOllama_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ai/ollama": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Register Ollama and its first chat model together. */
+        post: operations["AiSettingsController_createOllama_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/ai/providers": {
         parameters: {
             query?: never;
@@ -852,7 +886,7 @@ export interface paths {
         head?: never;
         /**
          * Rename, enable, disable, or replace the API key.
-         * @description A new baseUrl needs the API key again.
+         * @description A new baseUrl needs the API key again, except for local Ollama.
          */
         patch: operations["AiSettingsController_updateProvider_v1"];
         trace?: never;
@@ -4422,7 +4456,7 @@ export interface components {
         /** @enum {string} */
         AiProfileName: "FAST" | "REASONING" | "REPORTING" | "EMBEDDING";
         /** @enum {string} */
-        AiProviderType: "OPENAI" | "ANTHROPIC" | "GEMINI" | "XAI";
+        AiProviderType: "OPENAI" | "ANTHROPIC" | "GEMINI" | "XAI" | "OLLAMA";
         AiTaskSummaryDto: {
             name: components["schemas"]["AiProfileName"];
             /** @description AI, the profile, its model and its provider are all enabled. */
@@ -4434,6 +4468,36 @@ export interface components {
             /** @description False: every LLM call is stopped. */
             enabled: boolean;
             tasks: components["schemas"]["AiTaskSummaryDto"][];
+        };
+        OllamaModelDto: {
+            identifier: string;
+            contextWindow: number | null;
+        };
+        OllamaDiscoveryDto: {
+            models: components["schemas"]["OllamaModelDto"][];
+        };
+        OllamaAddressDto: {
+            /** @example http://127.0.0.1 */
+            address?: string;
+            /** @example 11434 */
+            port: number;
+        };
+        OllamaConnectionDto: {
+            /** Format: uuid */
+            providerId: string;
+            /** Format: uuid */
+            modelId: string;
+        };
+        CreateOllamaDto: {
+            /** @example http://127.0.0.1 */
+            address?: string;
+            /** @example 11434 */
+            port: number;
+            name: string;
+            /** @example qwen3.5:4b */
+            modelIdentifier: string;
+            contextWindow: number;
+            maxOutputTokens: number;
         };
         /** @enum {string} */
         AiProviderStatus: "UNTESTED" | "CONNECTED" | "FAILED";
@@ -4467,7 +4531,7 @@ export interface components {
              * @description Encrypted, and never returned.
              */
             apiKey: string;
-            /** @description https only. Null: the provider's own address. */
+            /** @description HTTPS or local HTTP in development. Null: the provider's own address. */
             baseUrl?: string | null;
             /** @default true */
             enabled: boolean;
@@ -4479,7 +4543,7 @@ export interface components {
              * @description Encrypted, and never returned.
              */
             apiKey?: string;
-            /** @description https only. Null: the provider's own address. */
+            /** @description HTTPS or local HTTP in development. Null: the provider's own address. */
             baseUrl?: string | null;
             enabled?: boolean;
         };
@@ -9594,6 +9658,174 @@ export interface operations {
                         meta: components["schemas"]["ResponseMeta"];
                         /** @example null */
                         error: Record<string, never> | null;
+                    };
+                };
+            };
+            /** @description AI_SERVICE_UNAVAILABLE */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+        };
+    };
+    AiSettingsController_discoverOllama_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OllamaAddressDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["OllamaDiscoveryDto"];
+                        meta: components["schemas"]["ResponseMeta"];
+                        /** @example null */
+                        error: Record<string, never> | null;
+                    };
+                };
+            };
+            /** @description VALIDATION_ERROR */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+            /** @description FORBIDDEN, SESSION_NOT_FRESH */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+            /** @description CONFLICT */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+            /** @description AI_SERVICE_UNAVAILABLE */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+        };
+    };
+    AiSettingsController_createOllama_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateOllamaDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["OllamaConnectionDto"];
+                        meta: components["schemas"]["ResponseMeta"];
+                        /** @example null */
+                        error: Record<string, never> | null;
+                    };
+                };
+            };
+            /** @description VALIDATION_ERROR */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+            /** @description FORBIDDEN, SESSION_NOT_FRESH */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+            /** @description CONFLICT */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
                     };
                 };
             };

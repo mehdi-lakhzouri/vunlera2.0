@@ -13,7 +13,6 @@ import { zodResolver } from "@hookform/resolvers/zod"
 import {
   ArrowLeft,
   ArrowRight,
-  Check,
   CheckCircle2,
   ChevronDown,
   Globe,
@@ -29,10 +28,12 @@ import { z } from "zod"
 
 import {
   MODEL_TYPES,
-  PROVIDER_TYPES,
+  CLOUD_PROVIDERS,
   PROVIDERS,
   ProviderMark,
 } from "@/components/ai/ai-meta"
+import { OllamaSetup } from "@/components/ai/ollama-setup"
+import { ProviderProgress } from "@/components/ai/provider-progress"
 import {
   FormAlert,
   FormField,
@@ -108,7 +109,7 @@ const name = z
   .max(80, "At most 80 characters.")
 
 const createSchema = z.object({
-  providerType: z.enum(PROVIDER_TYPES),
+  providerType: z.enum([...CLOUD_PROVIDERS, "OLLAMA"]),
   name,
   apiKey,
   baseUrl,
@@ -116,7 +117,7 @@ const createSchema = z.object({
 })
 
 const PROVIDER_STEPS = [
-  { label: "Vendor", description: "Choose the vendor you want to connect." },
+  { label: "Provider", description: "Connect a cloud provider or a local model runtime." },
   {
     label: "Credentials",
     description: "Name this connection and enter your API key.",
@@ -143,8 +144,6 @@ export function AddProviderDialog({
 }) {
   const create = useCreateAiProvider()
   const [step, setStep] = React.useState(0)
-  const stepHeading = React.useRef<HTMLHeadingElement>(null)
-  const previousStep = React.useRef(step)
   const vendorGroupId = React.useId()
   const form = useForm({
     resolver: zodResolver(createSchema),
@@ -160,12 +159,6 @@ export function AddProviderDialog({
   const providerType = useWatch({ control, name: "providerType" })
   const vendor = PROVIDERS[providerType]
   const isLastStep = step === PROVIDER_STEPS.length - 1
-
-  React.useEffect(() => {
-    if (previousStep.current === step) return
-    previousStep.current = step
-    stepHeading.current?.focus()
-  }, [step])
 
   const save = form.handleSubmit(
     async ({ baseUrl, ...values }) => {
@@ -194,12 +187,16 @@ export function AddProviderDialog({
     }
   }
 
+  if (providerType === "OLLAMA" && step > 0) {
+    return <OllamaSetup onBack={() => setStep(0)} onClose={onClose} />
+  }
+
   return (
     <FormDialog
       title="Add an LLM provider"
       description={PROVIDER_STEPS[step].description}
       className={cn(
-        "gap-4 sm:max-w-lg",
+        "gap-4 sm:max-w-xl",
         "[&_[data-slot=dialog-footer]]:flex-row [&_[data-slot=dialog-footer]]:flex-wrap [&_[data-slot=dialog-footer]]:justify-end",
       )}
       onSubmit={submit}
@@ -229,26 +226,7 @@ export function AddProviderDialog({
       }
     >
       <FieldGroup>
-        <div className="space-y-2">
-          <h2
-            ref={stepHeading}
-            tabIndex={-1}
-            className="flex items-center justify-between gap-2 text-sm font-medium outline-none"
-          >
-            <span className="text-xs text-muted-foreground">
-              Step {step + 1} of {PROVIDER_STEPS.length}
-            </span>
-            <span>{PROVIDER_STEPS[step].label}</span>
-          </h2>
-          <div aria-hidden="true" className="grid grid-cols-3 gap-1.5">
-            {PROVIDER_STEPS.map(({ label }, index) => (
-              <div
-                key={label}
-                className={cn("h-1 rounded-full", index <= step ? "bg-primary" : "bg-muted")}
-              />
-            ))}
-          </div>
-        </div>
+        <ProviderProgress step={step + 1} label={PROVIDER_STEPS[step].label} />
 
         <FormAlert key={formState.submitCount}>
           {formState.errors.root?.message}
@@ -261,7 +239,7 @@ export function AddProviderDialog({
             render={({ field: { value, onChange, ...field } }) => (
               <RadioGroup
                 {...field}
-                aria-label="Vendor"
+                aria-label="Provider"
                 value={value}
                 onValueChange={(next) => {
                   onChange(next)
@@ -270,32 +248,47 @@ export function AddProviderDialog({
                   form.resetField("baseUrl")
                   form.clearErrors("root")
                 }}
-                className="grid-cols-2 gap-2"
+                className="grid-cols-2 gap-2.5"
               >
-                {PROVIDER_TYPES.map((type) => {
+                <h3 className="col-span-2 text-base font-semibold">Cloud providers</h3>
+                {CLOUD_PROVIDERS.map((type) => {
                   const id = `${vendorGroupId}-${type}`
                   return (
                     <FieldLabel
                       key={type}
                       htmlFor={id}
                       className={cn(
-                        "relative min-h-16 w-full cursor-pointer flex-col items-center justify-center gap-1.5 rounded-2xl border p-2 pr-5 text-center",
-                        "hover:bg-muted/50 has-data-checked:border-primary has-focus-visible:ring-2 has-focus-visible:ring-ring",
-                        "sm:flex-row sm:justify-start sm:gap-2.5 sm:px-3 sm:pr-7 sm:text-left",
+                        "min-h-16 w-full cursor-pointer items-center gap-2 rounded-2xl border p-2",
+                        "hover:bg-muted/50 has-data-checked:border-primary has-data-checked:bg-primary/5 has-focus-visible:ring-2 has-focus-visible:ring-ring",
+                        "sm:gap-3 sm:px-3",
                       )}
                     >
-                      <ProviderMark type={type} className="size-9" />
-                      <span>{PROVIDERS[type].label}</span>
-                      {value === type && (
-                        <Check
-                          aria-hidden="true"
-                          className="absolute top-2 right-2 size-3.5 text-primary sm:top-1/2 sm:-translate-y-1/2"
-                        />
-                      )}
-                      <RadioGroupItem id={id} value={type} className="sr-only" />
+                      <ProviderMark type={type} className="size-8 sm:size-10" />
+                      <span className="min-w-0 flex-1 font-medium">{PROVIDERS[type].label}</span>
+                      <RadioGroupItem id={id} value={type} className="border-muted-foreground/40 bg-transparent" />
                     </FieldLabel>
                   )
                 })}
+                <h3 className="col-span-2 mt-2 border-t pt-4 text-base font-semibold">
+                  Local models
+                </h3>
+                <FieldLabel
+                  htmlFor={`${vendorGroupId}-OLLAMA`}
+                  className="col-span-2 w-full cursor-pointer items-center gap-3 rounded-2xl border p-3 hover:bg-muted/50 has-data-checked:border-primary has-data-checked:bg-primary/5 has-focus-visible:ring-2 has-focus-visible:ring-ring"
+                >
+                  <ProviderMark type="OLLAMA" className="size-11" />
+                  <span className="min-w-0 flex-1">
+                    <span className="block font-semibold">Ollama</span>
+                    <span className="block text-sm font-normal text-muted-foreground">
+                      Run models on your own machine or server.
+                    </span>
+                  </span>
+                  <RadioGroupItem
+                    id={`${vendorGroupId}-OLLAMA`}
+                    value="OLLAMA"
+                    className="border-muted-foreground/40 bg-transparent"
+                  />
+                </FieldLabel>
               </RadioGroup>
             )}
           />
@@ -387,7 +380,7 @@ function BaseUrlInput<T extends FieldValues>({ control }: { control: Control<T> 
   )
 }
 
-function EnabledField<T extends FieldValues>({
+export function EnabledField<T extends FieldValues>({
   control,
 }: {
   control: Control<T>
@@ -555,6 +548,13 @@ const ADVICE: Partial<Record<AiCallError, string>> = {
   AI_DISABLED: "Allow AI calls again in Policy.",
 }
 
+const OLLAMA_ADVICE: Partial<Record<AiCallError, string>> = {
+  ...ADVICE,
+  MODEL_NOT_FOUND: "Check the exact name of the model in Ollama.",
+  TIMEOUT: "The first load of a model can take longer: try again.",
+  UNAVAILABLE: "Start Ollama, or edit the address of this provider.",
+}
+
 /**
  * Sends one tiny real request through a model of the provider. It shows how
  * long the provider took, or why it failed and what to do.
@@ -587,8 +587,9 @@ export function TestProviderDialog({
             <PlugZap className="size-4" /> Test {provider.name}
           </DialogTitle>
           <DialogDescription>
-            One tiny real request, answered in at most 15 seconds. It costs a
-            fraction of a cent and counts in the budget.
+            {provider.providerType === "OLLAMA"
+              ? "Ollama has 15 seconds to answer. If it is loading the model, try again."
+              : "One tiny real request, answered in at most 15 seconds. It costs a fraction of a cent and counts in the budget."}
           </DialogDescription>
         </DialogHeader>
 
@@ -646,7 +647,11 @@ export function TestProviderDialog({
               <AlertDescription>{errorMessage(test.error)}</AlertDescription>
             </Alert>
           ) : result && tested ? (
-            <TestResult result={result} model={tested} />
+            <TestResult
+              result={result}
+              model={tested}
+              advice={provider.providerType === "OLLAMA" ? OLLAMA_ADVICE : ADVICE}
+            />
           ) : null}
         </div>
 
@@ -676,9 +681,11 @@ export function TestProviderDialog({
 function TestResult({
   result: { connected, latencyMs, errorCode, message },
   model,
+  advice,
 }: {
   result: AiProviderTest
   model: AiModel
+  advice: Partial<Record<AiCallError, string>>
 }) {
   if (connected) {
     return (
@@ -686,9 +693,7 @@ function TestResult({
         <CheckCircle2 className="mt-0.5 size-5 shrink-0 text-green-600 dark:text-green-400" />
         <div className="min-w-0 flex-1">
           <p className="text-sm font-medium">{model.displayName} answered</p>
-          <p className="text-xs text-muted-foreground">
-            The key works. The provider now shows as connected.
-          </p>
+          <p className="text-xs text-muted-foreground">The provider now shows as connected.</p>
         </div>
         {latencyMs !== null ? (
           <Badge variant="secondary" className="font-mono">
@@ -711,7 +716,7 @@ function TestResult({
       </AlertTitle>
       <AlertDescription className="space-y-1">
         {message ? <p>{message}</p> : null}
-        {errorCode && ADVICE[errorCode] ? <p>{ADVICE[errorCode]}</p> : null}
+        {errorCode && advice[errorCode] ? <p>{advice[errorCode]}</p> : null}
       </AlertDescription>
     </Alert>
   )
