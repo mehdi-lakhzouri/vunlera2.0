@@ -114,6 +114,7 @@ class Settings(_EnvironmentSettings):
     # Encrypts the API keys of the LLM providers and of ZAP. Losing it means entering them again.
     credential_encryption_key: SecretStr
     trusted_origins: Annotated[tuple[str, ...], NoDecode] = ()
+    ollama_allowed_hosts: Annotated[tuple[str, ...], NoDecode] = ()
     request_max_body_bytes: int = Field(default=1_048_576, ge=1_024)
     # Of an imported ZAP report. backend-next has the same limit.
     scan_report_max_bytes: int = Field(default=10_485_760, ge=1_024)
@@ -133,11 +134,11 @@ class Settings(_EnvironmentSettings):
         }
         return defaults | values
 
-    @field_validator("trusted_origins", mode="before")
+    @field_validator("trusted_origins", "ollama_allowed_hosts", mode="before")
     @classmethod
-    def _split_origins(cls, value: object) -> object:
+    def _split_addresses(cls, value: object) -> object:
         if isinstance(value, str):
-            return tuple(o.strip().rstrip("/") for o in value.split(",") if o.strip())
+            return tuple(o.strip().rstrip("/").lower() for o in value.split(",") if o.strip())
         return value
 
     @field_validator("trusted_origins")

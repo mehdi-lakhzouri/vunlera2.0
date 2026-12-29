@@ -239,10 +239,25 @@ dropped as soon as the answer is read: it is in no log, checkpoint or result.
 
 ### Ollama
 
-A local server that speaks the OpenAI protocol is a provider of type `OPENAI`, with the
-address `http://127.0.0.1:11434/v1` and any text as the key, which Ollama ignores. Its
-models are not in LiteLLM's catalog: enter their limits, their capabilities and a price of
-0. Checked with Ollama 0.40.6 and `qwen3.5:4b`:
+A provider of type `OLLAMA` is a local server. LiteLLM calls it with the OpenAI protocol at
+`<address>:<port>/v1`. It has no key and its models cost 0. An ADMIN adds it in the screen
+**AI settings → Providers**, in three steps:
+
+1. `POST /ai/ollama/discover` checks the address and lists the installed chat models, with
+   the context of those that are loaded.
+2. `POST /ai/ollama` checks that the model exists and can chat, then saves the provider and
+   this first model together. The other models are added in **Models**.
+3. `POST /ai/providers/{id}/test` sends a short prompt to the model, through LiteLLM.
+
+The address is the one the AI engine uses, not the one of the browser:
+
+| Address | Outside production | In production |
+| --- | --- | --- |
+| This machine, a private IP address, `host.docker.internal` | accepted | in `OLLAMA_ALLOWED_HOSTS`, over HTTPS |
+| Another host name, a public IP address | in `OLLAMA_ALLOWED_HOSTS` | in `OLLAMA_ALLOWED_HOSTS`, over HTTPS |
+| Link-local (cloud metadata), multicast, `0.0.0.0` | refused | refused |
+
+Checked with Ollama 0.40.6 and `qwen3.5:4b`:
 
 - **Turn thinking off** for short structured answers: this model spends thousands of tokens
   on it, which truncates the answer.
@@ -251,10 +266,9 @@ models are not in LiteLLM's catalog: enter their limits, their capabilities and 
 - The first call loads the model, which can outlast the 15 seconds of a connection test:
   test again.
 
-HTTP is accepted for `localhost` and `127.0.0.1` only, and never in production. In a
-container that address is the container itself, so `--profile ollama` starts the worker with
-a relay, which listens there inside the worker and hands over to the Ollama of the machine.
-From `docker/`:
+In a container, `127.0.0.1` is the container itself, so `--profile ollama` starts the worker
+with a relay, which listens there on port 11434 and hands over to the Ollama of the machine.
+Another port of this machine has no relay. From `docker/`:
 
 ```bash
 docker compose --profile ollama up -d --build worker ollama-relay
