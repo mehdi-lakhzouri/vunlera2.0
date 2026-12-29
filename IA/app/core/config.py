@@ -98,6 +98,8 @@ class Settings(_EnvironmentSettings):
     agent_max_steps: int = Field(default=8, ge=1, le=100)
     # Requests sent to a provider, with the retries and the fallback.
     agent_max_llm_calls: int = Field(default=3, ge=1, le=50)
+    # Uses of a tool, each time that it runs.
+    agent_max_tool_calls: int = Field(default=10, ge=1, le=100)
     # Each time that it runs: the wait for a person does not count.
     agent_timeout_seconds: int = Field(default=120, ge=5, le=3_600)
     agent_max_output_tokens: int = Field(default=1_024, ge=16)
