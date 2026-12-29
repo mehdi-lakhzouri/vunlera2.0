@@ -20,6 +20,7 @@ class ToolPermission(StrEnum):
     PROJECT_READ = "PROJECT_READ"
     FINDINGS_READ = "FINDINGS_READ"
     EVIDENCE_METADATA_READ = "EVIDENCE_METADATA_READ"
+    MEMORY_READ = "MEMORY_READ"
 
 
 class ToolModel(ApiModel):

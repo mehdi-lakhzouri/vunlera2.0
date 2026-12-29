@@ -31,6 +31,8 @@ class BlockKind(StrEnum):
     CLARIFICATION = "clarification"
     # Of a tool, or of an MCP server.
     TOOL_RESULT = "tool_result"
+    # Of an earlier run.
+    MEMORY = "memory"
 
 
 @dataclass(frozen=True, slots=True)
