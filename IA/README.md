@@ -266,7 +266,9 @@ Checked with Ollama 0.40.6 and `qwen3.5:4b`:
   on it, which truncates the answer.
 - The context is 4,096 tokens unless `OLLAMA_CONTEXT_LENGTH` says otherwise. Give the model
   the same `contextWindow`: Ollama cuts a longer request without an error, and the
-  instructions go first. Vunlera refuses such a request, as long as `contextWindow` is true.
+  instructions go first. Vunlera refuses such a request, as long as `contextWindow` is true. The
+  [Validation agent](#validation-agent) works better with 16,384, when the memory of the graphics card
+  allows it.
 - **A cloud model of Ollama is refused**, when it is registered: its requests leave the
   machine. `OLLAMA_NO_CLOUD=1` turns these models off in Ollama itself.
 - The first call loads the model, which can outlast the 15 seconds of a connection test:
@@ -762,9 +764,15 @@ and run again. In Docker:
 ## Agent runs
 
 `app/modules/agent_harness/` runs a [LangGraph](https://docs.langchain.com/oss/python/langgraph/overview)
-workflow in the worker: bounded, resumable after a crash, and able to wait for a person. The one
-workflow, `DOCUMENT_REVIEW`, summarises invented sample documents. It proves the harness, and is
-refused when `APP_ENV=production`.
+workflow in the worker: bounded, resumable after a crash, and able to wait for a person.
+
+| Workflow             | What it does                                                               |
+| -------------------- | -------------------------------------------------------------------------- |
+| `FINDING_VALIDATION` | Proposes a verdict on one finding: see [Validation agent](#validation-agent) |
+| `DOCUMENT_REVIEW`    | Summarises invented sample documents, to prove the harness                 |
+
+Both are refused when `APP_ENV=production`: the first one until [this is
+solved](#before-a-workflow-uses-them-in-production), the second one for good.
 
 ```text
 QUEUED ──> RUNNING ──> COMPLETED | FAILED | TIMEOUT
@@ -787,10 +795,12 @@ run is only found with a token for its own project.
 ### Limits
 
 `AGENT_MAX_STEPS`, `AGENT_MAX_LLM_CALLS`, `AGENT_TIMEOUT_SECONDS` and `AGENT_MAX_OUTPUT_TOKENS`
-hold for one run, on top of its profile and of the AI policy: the lowest limit wins. The steps and
+hold for one run, on top of its profile and of the AI policy: the lowest limit wins. A workflow may
+have `limits` of its own in the code, which replace these four: the Validation Agent has. The steps and
 the calls are counted from the start of the run, whatever the crashes and the answers. The time, and
-the uses of a [tool](#tools) in `AGENT_MAX_TOOL_CALLS`, are counted each time it runs. A call is a request sent to a provider, so the retries and the fallback
-count. Only `LlmService` retries a call: neither LangGraph nor Celery does.
+the uses of a [tool](#tools) in `AGENT_MAX_TOOL_CALLS`, are counted each time it runs. A call is a
+request sent to a provider, so the retries and the fallback count. Only `LlmService` retries a call:
+neither LangGraph nor Celery does.
 
 ### State and recovery
 
@@ -824,7 +834,9 @@ count. Only `LlmService` retries a call: neither LangGraph nor Celery does.
    none by default.
 4. Ask the model with a [`Context`](#context). Never write data in its `task`.
 5. Return in `memories` what the next runs should know, if anything: see [Memory](#memory).
-6. Raise `version` with every later change of the graph, of its state, of its answers or of a tool.
+6. Write in `record` a result that needs a table of its own, if any. It runs in the transaction that
+   ends the run or makes it wait for a person, so twice for one run.
+7. Raise `version` with every later change of the graph, of its state, of its answers or of a tool.
 
 **Versions.** One version of each workflow exists at a time, the one in the code, and a run only goes
 on with the version it started with. After a new version:
@@ -855,6 +867,7 @@ It runs nothing and grants nothing.
 | Skill                  | For                                                      | Used by           |
 | ---------------------- | -------------------------------------------------------- | ----------------- |
 | `document-review`      | Find what is missing or contradictory, then summarise    | `DOCUMENT_REVIEW` |
+| `security-headers-review`, `cookie-security-review`, `information-disclosure-review`, `mixed-content-review`, `cors-configuration-review` | Read the evidence of one family of findings | `FINDING_VALIDATION`, one per run |
 | `evidence-quality`     | Judge how complete and traceable records are             | Nothing yet       |
 | `remediation-writing`  | Explain the fix of an approved issue                     | Nothing yet       |
 | `report-summarization` | Shorten a report for a technical or an executive reader  | Nothing yet       |
@@ -909,16 +922,21 @@ A tool lets a workflow read what this service stores about the project of its ru
 | `project.overview` | Nothing                | Counts of targets scanned, scans, findings by severity                  | `PROJECT_READ`           |
 | `finding.list`     | `severities`, `limit`  | The 20 most serious at most: title, severity, confidence, CWE, page     | `FINDINGS_READ`          |
 | `finding.get`      | `findingId`            | The same with the parameter, the dates, the review and the remediation  | `FINDINGS_READ`          |
+| `finding.occurrences` | `findingId`         | The 10 latest at most: page, date, and how the scan was set up          | `FINDINGS_READ`          |
+| `finding.rule`     | `findingId`            | The documentation of the ZAP rule, from the catalog                     | `FINDINGS_READ`          |
 | `finding.evidence` | `findingId`            | For 5 alerts at most: status, length, SHA-256, intact or not            | `EVIDENCE_METADATA_READ` |
+| `evidence.alerts`  | `findingId`            | For 5 alerts at most: what ZAP quoted, and whether an exchange is kept  | `EVIDENCE_READ`          |
+| `evidence.exchange` | `findingId`, `alertId` | What ZAP quoted, with extracts of the stored request and answer: 4,000 characters of headers, and 2,000 of the body around the quote | `EVIDENCE_READ` |
 | `memory.search`    | `findingId`, or null   | What earlier runs left: see [Memory](#memory)                           | `MEMORY_READ`            |
 | `knowledge.search` | `query`, `cweId`, `limit` | 6 extracts of public documents at most: see [Knowledge](#knowledge)  | `KNOWLEDGE_READ`         |
 
 `knowledge.search` is the only one that asks other services, Qdrant and the embedding model: it does
 so in `prepare`, before the transaction, so that no connection to PostgreSQL waits for them.
 
-The severity and the confidence are those of ZAP: no tool returns a verdict. None returns a request,
-an answer, or what ZAP quoted from them (`attack`, `evidence`, `details`). To check the SHA-256,
-`finding.evidence` reads the messages in the memory of the worker, and drops them.
+The severity and the confidence are those of ZAP: no tool returns a verdict. **Only the two tools of
+`EVIDENCE_READ` return what the application wrote**, already masked, and say when an extract was cut or
+when what is stored is not what was collected. To check the SHA-256, `finding.evidence` reads the
+messages in the memory of the worker, and drops them.
 
 ```python
 found = await runtime.context.tools.call(FINDING_GET, {"findingId": state.finding_id})
@@ -951,8 +969,10 @@ The tested application chose a part of it, such as a page or a parameter. The mo
 ASCII JSON without `<` or `>`, so that it cannot leave its element. That does not stop a model from
 believing it, so the rest does not depend on the model:
 
-- the code chooses the tools and their arguments, never an answer of the model;
-- a result only has short typed fields, whose secrets are masked again here;
+- the code chooses the tools and their arguments. The model of an agent may say what to read next, in
+  a closed list that the code maps to its tools: it never writes the name of a tool, an identifier or
+  an argument;
+- a result only has typed fields of a limited size, whose secrets are masked again here;
 - the answer of the model has a strict schema, without a field for an order;
 - no tool can write, call an address that an argument gives, or run a command.
 
@@ -974,7 +994,7 @@ Until then no route of backend-next starts a run.
 
 1. Write its input, its output and its function in `catalog.py`, and add it to `REGISTRY`. Filter
    every query on the project.
-2. Return as little as possible, and no long text of the application or of an attacker.
+2. Return as little as possible. What the application or an attacker wrote needs `EVIDENCE_READ`.
 3. Raise its `version` with any change of its input or output, and that of the workflows that use it.
    `test_a_changed_contract_has_a_new_version` fails otherwise.
 
@@ -1100,8 +1120,9 @@ and its format. The request is written for each model that is tried: a fallback 
 2. What is required is always there. If it does not fit, the run ends with `LLM_CONTEXT_TOO_LONG`, or
    `LLM_TOO_MANY_TOKENS` for the policy, and nothing is sent.
 3. The other blocks go in by priority, then in the order of the workflow. Each one is whole or absent.
-4. The model is told the names of those that are absent, so that it does not conclude that nothing was
-   found. The logs tell them too, but the workflow does not know it.
+4. The model is told the names of those that are absent, or their `label` when they have one, so that it
+   does not conclude that nothing was found. `model.answer` tells them to the workflow too, with the
+   answer: a decision that relies on one of them can be refused.
 
 The sizes are estimates, on the high side. LiteLLM counts with the tokenizer of OpenAI for most
 models, which is up to 34% short for identifiers and fingerprints with `qwen3.5:4b`. So
@@ -1133,8 +1154,8 @@ with `LLM_DATA_NOT_ALLOWED`. `AGENT_CLOUD_CONFIDENTIAL_DATA=true` lifts this for
 | Procedural | The [skills](#skills), in the repository                                 | Their next version   |
 | Semantic   | The [knowledge base](#knowledge): public documents, nothing of a project  | The next update      |
 
-Only the episodic memory has code of its own, in `app/modules/memory/`. No workflow of the product
-uses it yet: the tests have one that does.
+Only the episodic memory has code of its own, in `app/modules/memory/`. The [Validation
+agent](#validation-agent) writes it and reads it.
 
 ### What is kept
 
@@ -1198,7 +1219,7 @@ an empty one: the run ends, unless the workflow handles it.
 
 An expired memory is not read any more. It is erased when a run writes one, or when a worker starts.
 The deletion of a project erases all of its memory, and that of a target erases what is about its
-findings. **What is about the project as a whole stays**, even if it names a deleted target: attach a
+findings, after it cancelled the runs that were reading them. **What is about the project as a whole stays**, even if it names a deleted target: attach a
 memory to its finding whenever there is one.
 
 `service.erase` removes one memory, such as a wrong one. No route calls it yet, because no screen shows
@@ -1331,7 +1352,7 @@ in `agent_spans`:
 
 | Kind       | One for each                | Details                                              |
 | ---------- | --------------------------- | ---------------------------------------------------- |
-| `STEP`     | Node of the graph           |                                                      |
+| `STEP`     | Node of the graph           | Of an agent only: iteration, decision, source it asked for, why it was refused, verdict, why it stopped, calls and tokens so far |
 | `SKILL`    | Use of a skill, once its file is checked | Version, SHA-256                        |
 | `TOOL`     | Use of a tool, refused or not. Also the memory and the knowledge | Version, classification, size, number of results, addresses of the public passages |
 | `DOCUMENT` | Reading of an MCP document  | Classification, size, SHA-256                        |
@@ -1373,8 +1394,8 @@ docker compose --profile telemetry up -d --build telemetry-worker    # or in Doc
 ```
 
 **What leaves**: the tree, the times, the statuses, the codes, the identifier of the run, the names
-and versions of the workflow, skills and tools, the models, the tokens and the cost. Never a project,
-a user, a correlation identifier, the address of a passage or the SHA-256 of what a model read. `_TOLD` in
+and versions of the workflow, skills and tools, the models, the tokens and the cost. Never a verdict, a
+project, a user, a correlation identifier, the address of a passage or the SHA-256 of what a model read. `_TOLD` in
 `export.py` is the whole list, and a test reads the bytes that are sent.
 
 - The traces are sent with the REST API of LangSmith, not with its SDK, which adds the name of the
@@ -1422,6 +1443,91 @@ calls with the AI budget, waits when the limit per minute is reached, and does n
 `--langsmith` also creates a dataset and one experiment per profile in LangSmith, to read the answers
 side by side. It is the only thing that sends texts, and only those of this file: **never add a real
 document to it**. It needs a service key, not the export. LangSmith keeps them until you erase them.
+
+## Validation agent
+
+`app/modules/validation/` assesses one finding from what is already stored, and proposes
+`TRUE_POSITIVE`, `FALSE_POSITIVE` or `INCONCLUSIVE` with its evidence. It sends nothing to the
+application, starts no scan, and changes neither the finding nor a decision of a person.
+
+```text
+prepare ──> assess ──> decide ─┬─> consult ──> assess …   the model wants to read more
+                               ├─> assess                 its decision was refused
+                               ├─> ask_review             it asks a person
+                               └─> end                    a verdict, or a limit
+```
+
+The model says what to read, in which order, and when to stop. `assess` is its only call: one answer
+holds what the evidence shows and the next decision, `CONTINUE`, `COMPLETE` or `ESCALATE`. `decide` is
+code: it follows the decision, refuses it with a reason, or ends the run.
+
+| Source        | Tool                  | Gives                                             |
+| ------------- | --------------------- | ------------------------------------------------- |
+| `EVIDENCE`    | `evidence.alerts`     | `E1`, `E2`… the only references that support a verdict |
+| `EXCHANGE of E1` | `evidence.exchange` | The stored request and answer behind `E1`, with what ZAP quoted. Without the pages for the headers and the cookies |
+| `OCCURRENCES` | `finding.occurrences` | Where, when, and by which scans                   |
+| `RULE`        | `finding.rule`        | `R1`, the documentation of ZAP                    |
+| `KNOWLEDGE`   | `knowledge.search`    | `K1`… extracts of OWASP and MITRE                 |
+| `HISTORY`     | `memory.search`       | What earlier runs proposed, what a person decided |
+
+### What the code decides
+
+- **What is supported.** Security headers, cookies, information disclosure, mixed content and CORS, by
+  the number of the rule: `rules.py`. Another finding ends as `UNSUPPORTED_CATEGORY`, and no model is asked.
+- **What can be answered.** The format of each answer only offers the sources that were not read and the
+  references that exist. It offers a verdict when the evidence read so far can prove one, and then all
+  three: a model that cannot write the verdict it thinks of writes the opposite. Everything is checked
+  again after it, because a provider may not enforce a format.
+- **What a verdict needs.** The evidence was asked for, and one exchange when some are stored. The
+  verdict cites an evidence that was read and that had room in the request. That something is *absent*,
+  or a `FALSE_POSITIVE`, needs a stored answer whose headers are whole and intact. **Missing evidence
+  never makes a false positive.**
+- **When to stop.** 8 decisions, 3 refused ones, 12 calls, 60,000 tokens or 240 seconds. The proposal is
+  then `INCONCLUSIVE`, with the reason. It is not a failure of the run.
+- **When a person is needed.** Always for `FALSE_POSITIVE` and `INCONCLUSIVE`, and when an evidence
+  contradicts the verdict. `ESCALATE` makes the run wait for `POST /agent-runs/{id}/resume`.
+- **What the reader has to know.** `limitations` tells that no exchange is stored, that the finding has
+  more alerts, that the context was too small, or that a `FALSE_POSITIVE` is proposed although the answer
+  holds what ZAP quoted.
+
+What the code cannot check is whether the text of the model says the truth about the evidence that it
+cites. There is no confidence score, since none would be calibrated.
+
+### What is kept
+
+`finding_analyses` has one row for each run: the proposal with its references, what is not known, the
+versions of the agent, of the prompt and of the skill, the models, and apart from them the decision of
+the person. Nothing is overwritten by a later run, and it goes away with its finding.
+`GET /findings/{id}/analyses` lists the 20 latest. The identifiers are checked again when the row is
+written. The state of the graph only holds references: neither an exchange nor what the model thought.
+
+### Using it
+
+It uses the models of the `REASONING` profile, chosen in **AI settings**, local or not. A finding is
+confidential, so that a provider outside is [only asked when it is
+allowed](#who-may-read-confidential-data). No screen starts a run yet:
+
+```bash
+uv run python -m app.modules.validation --rule 10038 10021 --limit 3
+uv run python -m app.modules.validation --finding <id> --json
+```
+
+To add a kind of finding, add its rules to `rules.py`, with its skill, and raise the versions in
+`definition.py`.
+
+### What was measured
+
+On 2026-12-30, on 30 findings of two laboratory applications, with `qwen3.5:4b`, a temperature of 0 and
+no thinking. The expected answers were written before the first run, from the stored evidence.
+
+| Context of the model | As expected | Left open, although the evidence settles it | Wrong | Debatable |
+| -------------------- | ----------- | ------------------------------------------- | ----- | --------- |
+| 4,096 tokens         | 22          | 5                                           | 2     | 1         |
+| 16,384 tokens        | 28          | 1                                           | 0     | 1         |
+
+It takes 16 to 18 seconds and 4 decisions on average, from 2 to 8. One run failed with an error 500 of
+Ollama, and was started again. This is not a benchmark: the agent was corrected with the same findings,
+they are few, and a small model answers differently from one run to the next. Even with a right verdict, its text may state something that the evidence does not say.
 
 ## Service authentication
 
