@@ -66,6 +66,14 @@ class RunLimits:
 
 
 @dataclass(frozen=True, slots=True)
+class RunUsage:
+    """What one agent run has used."""
+
+    calls: int
+    tokens: int
+
+
+@dataclass(frozen=True, slots=True)
 class ProviderReply[T]:
     """`usage` is None when the provider does not report it. `thought` tells that the model
     thought before it answered; what it thought is never kept."""

@@ -2,7 +2,7 @@
 
 import asyncio
 import time
-from collections.abc import AsyncGenerator, Sequence
+from collections.abc import AsyncGenerator, Awaitable, Callable, Mapping, Sequence
 from contextlib import aclosing
 from dataclasses import dataclass, field
 from traceback import extract_tb
@@ -18,6 +18,7 @@ from langgraph.types import Command, StateSnapshot
 from langsmith import tracing_context  # pyright: ignore[reportUnknownVariableType]
 from pydantic import ValidationError
 from sqlalchemy.exc import DBAPIError
+from sqlalchemy.ext.asyncio import AsyncSession
 from structlog.contextvars import bound_contextvars
 
 from app.ai.errors import LlmError
@@ -31,7 +32,7 @@ from app.modules.agent_harness.enums import RunError, RunStatus
 from app.modules.agent_harness.lifecycle import RunStoppedError
 from app.modules.agent_harness.model_gateway import ModelGateway
 from app.modules.agent_harness.tables import AgentRun
-from app.modules.agent_harness.workflow import AgentContext, Workflow
+from app.modules.agent_harness.workflow import AgentContext, Limits, Workflow
 from app.modules.agent_harness.workflows import find_workflow
 from app.modules.mcp.errors import McpError
 from app.modules.mcp.gateway import DocumentGateway
@@ -57,6 +58,8 @@ class _End:
     values: dict[str, Any] = field(default_factory=dict[str, Any])
     # For the next runs. Only a run that completes leaves some.
     memories: Sequence[NewMemory] = ()
+    # Of the workflow. Also when it waits for a person.
+    record: Callable[[AsyncSession, AgentRun], Awaitable[None]] | None = None
 
 
 _TRACED = {
@@ -106,6 +109,8 @@ async def _run(
         mine = AgentRun.attempts == run.attempts
         kept = await lifecycle.move(session, end.status, AgentRun.id == run.id, mine, **end.values)
         if kept:
+            if end.record:
+                await end.record(session, kept[0])
             await memory.keep(session, kept[0], end.memories)
         else:
             # Cancelled meanwhile: what was written since then goes too.
@@ -141,7 +146,7 @@ async def _outcome(
     workflow = find_workflow(run.workflow, resources.settings)
     if workflow is None or workflow.version != run.workflow_version:
         return _failed(RunError.WORKFLOW_CHANGED)
-    deadline = asyncio.timeout(resources.settings.agent_timeout_seconds)
+    deadline = asyncio.timeout(workflow.limits_in(resources.settings).seconds)
     try:
         # LangChain would send the states to LangSmith if a variable of the machine asked for it.
         with tracing_context(enabled=False):
@@ -173,7 +178,7 @@ async def _advance(
         if run.answer is None or run.review is None or run.review["id"] != question["id"]:
             # The worker that asked it died before it could tell: no step runs again.
             recorder.ask(question["kind"])
-            return _waiting(question)
+            return _waiting(question, workflow, before.values)
         await _trace_answer(resources, run, question["kind"])
         entry = Command[Any](resume={question["id"]: run.answer})
     if before.created_at is None or before.next:
@@ -181,14 +186,23 @@ async def _advance(
 
     after = await _read(graph, run)
     if question := _question(after):
-        return _waiting(question)
+        return _waiting(question, workflow, after.values)
     found = {name: after.values.get(name) for name in workflow.result.model_fields}
     result = workflow.result.model_validate(found)
     return _End(
         RunStatus.COMPLETED,
         {"result": result.model_dump(mode="json", by_alias=True)},
         workflow.memories(after.values) if workflow.memories else (),
+        _record(workflow, after.values),
     )
+
+
+def _record(
+    workflow: Workflow, values: Mapping[str, Any]
+) -> Callable[[AsyncSession, AgentRun], Awaitable[None]] | None:
+    if (record := workflow.record) is None:
+        return None
+    return lambda session, run: record(session, run, values)
 
 
 async def _trace_answer(resources: Resources, run: AgentRun, kind: str) -> None:
@@ -210,10 +224,11 @@ async def _follow(
 ) -> None:
     """Runs the nodes until the end, a question or a limit."""
     settings = resources.settings
+    limits = workflow.limits_in(settings)
     llm = LlmService(resources.database, CredentialCipher(settings.credential_encryption_key))
     config = _config(run)
     # LangGraph counts from zero each time it resumes: `_check` counts from the start.
-    config["recursion_limit"] = settings.agent_max_steps
+    config["recursion_limit"] = limits.steps
     tools = ToolGateway.of(
         resources.database,
         run,
@@ -226,7 +241,7 @@ async def _follow(
         entry,
         config,
         context=AgentContext(
-            model=ModelGateway.of(llm, run, settings),
+            model=ModelGateway.of(llm, run, settings, limits.llm_calls, limits.output_tokens),
             tools=tools,
             documents=DocumentGateway.of(
                 resources.database, run, workflow.documents, settings, tools
@@ -246,7 +261,7 @@ async def _follow(
                 continue
             if mode == "checkpoints":
                 await traces.flush(resources.database, recorder)
-                await _check(resources, run, event)
+                await _check(resources, run, limits, event)
                 started = time.monotonic()
                 continue
             logger.info(
@@ -267,11 +282,13 @@ def trace_step(recorder: Recorder, task: dict[str, Any]) -> None:
         recorder.end_step(task["id"], str(asked[0]["value"]["kind"]) if asked else None)
 
 
-async def _check(resources: Resources, run: AgentRun, checkpoint: dict[str, Any]) -> None:
+async def _check(
+    resources: Resources, run: AgentRun, limits: Limits, checkpoint: dict[str, Any]
+) -> None:
     """May the next step start?"""
     if not checkpoint["next"]:
         return
-    if checkpoint["metadata"]["step"] >= resources.settings.agent_max_steps:
+    if checkpoint["metadata"]["step"] >= limits.steps:
         raise GraphRecursionError
     async with resources.database.sessions() as session:
         await lifecycle.require_running(session, run)
@@ -325,8 +342,12 @@ def _failed(error: str) -> _End:
     return _End(RunStatus.FAILED, {"error_code": error})
 
 
-def _waiting(question: dict[str, Any]) -> _End:
-    return _End(RunStatus.WAITING_FOR_REVIEW, {"review": question, "answer": None})
+def _waiting(question: dict[str, Any], workflow: Workflow, values: Mapping[str, Any]) -> _End:
+    return _End(
+        RunStatus.WAITING_FOR_REVIEW,
+        {"review": question, "answer": None},
+        record=_record(workflow, values),
+    )
 
 
 def _elapsed_ms(started: float) -> int:
