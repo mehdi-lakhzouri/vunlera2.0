@@ -171,6 +171,8 @@ async def _advance(
         entry = run.parameters
     elif question := _question(before):
         if run.answer is None or run.review is None or run.review["id"] != question["id"]:
+            # The worker that asked it died before it could tell: no step runs again.
+            recorder.ask(question["kind"])
             return _waiting(question)
         await _trace_answer(resources, run, question["kind"])
         entry = Command[Any](resume={question["id"]: run.answer})

@@ -120,6 +120,35 @@ async def test_the_trace_of_a_dead_worker_is_ended_by_the_next_one(
     assert [execution["incomplete"] for execution in told["executions"]] == [True, False]
 
 
+async def test_a_worker_that_dies_once_it_has_asked(
+    data, start, work, model, traces, monkeypatch, activity
+):
+    """The question is in the checkpoint, and nowhere else."""
+    outcome = runtime._outcome
+
+    async def die(*arguments):
+        assert (await outcome(*arguments)).status == "WAITING_FOR_REVIEW"
+        raise ConnectionError
+
+    async def silent(*_arguments):
+        """The process is gone: nothing more is written."""
+
+    run = await start("INCOMPLETE")
+    with monkeypatch.context() as crash:
+        crash.setattr(runtime, "_outcome", die)
+        crash.setattr(runtime, "_give_up", silent)
+        with pytest.raises(TransientTaskError):
+            await work(run)
+    await work(run)
+    assert (await data("GET", f"/{run}"))["status"] == "WAITING_FOR_REVIEW"
+    dead, alive = await traces(run)
+    assert (dead["status"], dead["error_code"]) == ("FAILED", "WORKER_LOST")
+    assert (alive["status"], alive["attempt"]) == ("INTERRUPTED", 2)
+    assert tree(alive) == [["REVIEW", "CLARIFICATION", "INTERRUPTED", []]]
+    told = await activity(f"/{run}")
+    assert [execution["incomplete"] for execution in told["executions"]] == [True, False]
+
+
 async def test_a_message_delivered_twice_is_one_execution(start, model, traces, work):
     run = await start()
     await work_together([run, run])

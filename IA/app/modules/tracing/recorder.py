@@ -116,10 +116,14 @@ class Recorder:
         if step is None:
             return
         if question:
-            asked = Span(SpanKind.REVIEW, question, step.id)
-            self.add(asked)
-            self.end(asked, TraceStatus.INTERRUPTED)
+            self.ask(question, step.id)
         self.end(step, TraceStatus.INTERRUPTED if question else TraceStatus.SUCCEEDED)
+
+    def ask(self, question: str, step_id: UUID | None = None) -> None:
+        """A person is asked, and the execution stops there."""
+        asked = Span(SpanKind.REVIEW, question, step_id)
+        self.add(asked)
+        self.end(asked, TraceStatus.INTERRUPTED)
 
     def close(self, status: TraceStatus, code: str | None) -> None:
         """What was still open ended with the execution."""
