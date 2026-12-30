@@ -5,10 +5,11 @@ from collections.abc import Callable
 
 import pytest
 
-from tests.integration.agent_harness.conftest import review_model, run_body, step_of
+from tests.integration.agent_harness.conftest import ACTOR, review_model, run_body, step_of
 from tests.integration.tracing.conftest import KEY
 from tests.support.langsmith_stub import LangSmithStub, langsmith_stub
 from tests.support.processes import running, wait_until
+from tests.support.tokens import bearer, service_token
 
 CELERY = ("celery", "-A", "app.workers.celery_app", "worker")
 
@@ -43,7 +44,9 @@ async def eventually(condition: Callable[[], bool], what: str) -> None:
     await asyncio.to_thread(wait_until, condition, what, 60)
 
 
-async def test_the_exports_never_wait_in_front_of_the_agents(data, model, worker, remote, db):
+async def test_the_exports_never_wait_in_front_of_the_agents(
+    client, data, model, worker, remote, db
+):
     """LangSmith is down, then absent: the agents answer all the same."""
 
     async def ended(run: str) -> None:
@@ -69,9 +72,17 @@ async def test_the_exports_never_wait_in_front_of_the_agents(data, model, worker
             # It takes neither a run nor the recovery of ZAP.
             assert "agents." not in sent.read_text("utf-8")
             assert "zap.recover" not in sent.read_text("utf-8")
-            await ended((await data("POST", "", run_body()))["id"])
+            # The request, the task and the trace have the same correlation identifier.
+            headers = bearer(service_token(actorId=ACTOR)) | {"X-Correlation-Id": "trace-me"}
+            asked = await client.post("/api/v1/agent-runs", json=run_body(), headers=headers)
+            await ended(asked.json()["data"]["id"])
             await eventually(lambda: len(remote.batches) == 4, "the last export")
     states = await db.fetch("SELECT export_status::text FROM agent_traces")
+    known = await db.fetchval(
+        "SELECT correlation_id FROM agent_traces ORDER BY started_at DESC LIMIT 1"
+    )
+    assert known == "trace-me"
+    assert '"correlationId": "trace-me"' in log.read_text("utf-8")
     assert [row[0] for row in states] == ["SENT"] * 3
     for written in (log, sent):
         assert KEY not in written.read_text("utf-8")

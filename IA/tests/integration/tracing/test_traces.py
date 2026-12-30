@@ -282,3 +282,29 @@ async def test_an_erased_run_stops_without_a_failure(db, start, work, model, mon
     await work(await start())
     assert await db.fetchval("SELECT count(*) FROM agent_traces") == 0
     assert "Agent run failed" not in caplog.text
+
+
+async def test_a_fallback_is_one_question_and_several_requests(
+    start, work, model, add_model, call, stub, traces, activity
+):
+    other = await add_model({"id": model["providerId"]}, "gpt-4.1-mini")
+    profile = {"version": 1, "primaryModelId": model["id"], "fallbackModelId": other["id"]}
+    limits = {"maxOutputTokens": 4_000, "maxRetries": 0}
+    assert (await call("PUT", "profiles/FAST", profile | limits)).status_code == 200
+    stub.model = lambda request: (
+        {"status": 503} if request["model"] == "gpt-4.1" else review_model(request)
+    )
+    run = await start()
+    await work(run)
+    (trace,) = await traces(run)
+    ((kind, name, status, inside),) = tree(trace)[1][3]
+    assert (kind, name, status) == ("MODEL", "FAST", "SUCCEEDED")
+    # The context is built again for the second model: its limit and its rights are its own.
+    assert [child[0] for child in inside] == ["SKILL", "CONTEXT", "CONTEXT"]
+
+    (execution,) = (await activity(f"/{run}"))["executions"]
+    (first, *_) = [span["calls"] for span in execution["spans"] if span["kind"] == "MODEL"]
+    assert [(one["model"], one["errorCode"], one["fallbackUsed"]) for one in first] == [
+        ("gpt-4.1", "UNAVAILABLE", False),
+        ("gpt-4.1-mini", None, True),
+    ]
