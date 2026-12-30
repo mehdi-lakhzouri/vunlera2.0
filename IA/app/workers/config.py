@@ -6,6 +6,8 @@ from typing import Any
 from app.core.config import Settings
 
 DEFAULT_QUEUE = "vunlera-ai.default"
+# Of a worker of its own: `celery ... worker -Q vunlera-ai.telemetry`.
+TELEMETRY_QUEUE = "vunlera-ai.telemetry"
 # A scan: five hours, the wait for ZAP and the cleaning.
 LONGEST_TASK_SECONDS = 5 * 3_600 + 900
 
@@ -33,6 +35,8 @@ def celery_options(settings: Settings) -> dict[str, Any]:
         "timezone": "UTC",
         "enable_utc": True,
         "task_default_queue": DEFAULT_QUEUE,
+        # Another worker takes them: none waits in front of a scan or an agent.
+        "task_routes": {"telemetry.*": {"queue": TELEMETRY_QUEUE}},
         "task_track_started": True,
         # Acknowledged once finished: a task lost with its machine runs again, so
         # every task must be idempotent.

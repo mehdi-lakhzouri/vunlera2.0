@@ -41,6 +41,9 @@ from app.modules.skills.errors import SkillError
 from app.modules.tools.contracts import Services
 from app.modules.tools.errors import ToolError
 from app.modules.tools.gateway import ToolGateway
+from app.modules.tracing import store as traces
+from app.modules.tracing.enums import SpanKind, TraceError, TraceStatus
+from app.modules.tracing.recorder import Recorder, recording, span
 
 logger = get_logger(__name__)
 
@@ -56,6 +59,13 @@ class _End:
     memories: Sequence[NewMemory] = ()
 
 
+_TRACED = {
+    RunStatus.COMPLETED: TraceStatus.SUCCEEDED,
+    RunStatus.WAITING_FOR_REVIEW: TraceStatus.INTERRUPTED,
+    RunStatus.CANCELLED: TraceStatus.CANCELLED,
+}
+
+
 async def run_agent(resources: Resources, run_id: UUID) -> None:
     """Delivered twice, it does nothing the second time, unless the first worker died."""
     async with open_saver(resources.settings, run_id) as saver:
@@ -64,24 +74,34 @@ async def run_agent(resources: Resources, run_id: UUID) -> None:
             return
         async with resources.database.sessions.begin() as session:
             run = await lifecycle.claim(session, run_id)
-        if run is None:
+            await traces.abandon(session, run_id, resources.settings)
+            recorder = await traces.start(session, run, resources.settings) if run else None
+        if run is None or recorder is None:
             return
         with bound_contextvars(
             run_id=str(run.id),
             thread_id=str(run.thread_id),
             workflow=run.workflow,
             workflow_version=run.workflow_version,
+            trace_id=str(recorder.trace_id),
         ):
-            await _run(resources, saver, run)
+            await _run(resources, saver, run, recorder)
 
 
-async def _run(resources: Resources, saver: AsyncPostgresSaver, run: AgentRun) -> None:
+async def _run(
+    resources: Resources, saver: AsyncPostgresSaver, run: AgentRun, recorder: Recorder
+) -> None:
     logger.info("Agent run started", event_type="agent.started", attempt=run.attempts)
     started = time.monotonic()
     try:
-        end = await _outcome(resources, saver, run)
+        with recording(recorder):
+            end = await _outcome(resources, saver, run, recorder)
     except RunStoppedError:
         end = _End(RunStatus.CANCELLED)
+    except DATABASE_ERRORS:
+        await _give_up(resources, recorder)
+        raise
+    code = end.values.get("error_code")
     async with resources.database.sessions.begin() as session:
         mine = AgentRun.attempts == run.attempts
         kept = await lifecycle.move(session, end.status, AgentRun.id == run.id, mine, **end.values)
@@ -90,17 +110,34 @@ async def _run(resources: Resources, saver: AsyncPostgresSaver, run: AgentRun) -
         else:
             # Cancelled meanwhile: what was written since then goes too.
             await lifecycle.forget_orphans(session)
+        status = _TRACED.get(end.status, TraceStatus.FAILED) if kept else TraceStatus.CANCELLED
+        failure = (code or TraceError.TIMEOUT) if status is TraceStatus.FAILED else None
+        await traces.finish(session, recorder, status, failure, resources.settings)
     logger.info(
         "Agent run stopped",
         event_type="agent.stopped",
         status=end.status.value,
         kept=bool(kept),
-        error_code=end.values.get("error_code"),
+        error_code=code,
         duration_ms=_elapsed_ms(started),
     )
 
 
-async def _outcome(resources: Resources, saver: AsyncPostgresSaver, run: AgentRun) -> _End:
+async def _give_up(resources: Resources, recorder: Recorder) -> None:
+    """The database may be back already. Otherwise, the next worker ends this trace."""
+    try:
+        async with resources.database.sessions.begin() as session:
+            failed, lost = TraceStatus.FAILED, TraceError.DATABASE_LOST
+            await traces.finish(session, recorder, failed, lost, resources.settings)
+    except DATABASE_ERRORS as error:
+        logger.warning(
+            "Trace not ended", event_type="agent.trace_lost", error_type=type(error).__name__
+        )
+
+
+async def _outcome(
+    resources: Resources, saver: AsyncPostgresSaver, run: AgentRun, recorder: Recorder
+) -> _End:
     workflow = find_workflow(run.workflow, resources.settings)
     if workflow is None or workflow.version != run.workflow_version:
         return _failed(RunError.WORKFLOW_CHANGED)
@@ -109,7 +146,7 @@ async def _outcome(resources: Resources, saver: AsyncPostgresSaver, run: AgentRu
         # LangChain would send the states to LangSmith if a variable of the machine asked for it.
         with tracing_context(enabled=False):
             async with deadline:
-                return await _advance(resources, saver, run, workflow)
+                return await _advance(resources, saver, run, workflow, recorder)
     except Exception as error:
         if isinstance(error, RunStoppedError):
             raise
@@ -121,7 +158,11 @@ async def _outcome(resources: Resources, saver: AsyncPostgresSaver, run: AgentRu
 
 
 async def _advance(
-    resources: Resources, saver: AsyncPostgresSaver, run: AgentRun, workflow: Workflow
+    resources: Resources,
+    saver: AsyncPostgresSaver,
+    run: AgentRun,
+    workflow: Workflow,
+    recorder: Recorder,
 ) -> _End:
     graph = workflow.build().compile(checkpointer=saver)
     before = await _read(graph, run)
@@ -130,10 +171,13 @@ async def _advance(
         entry = run.parameters
     elif question := _question(before):
         if run.answer is None or run.review is None or run.review["id"] != question["id"]:
+            # The worker that asked it died before it could tell: no step runs again.
+            recorder.ask(question["kind"])
             return _waiting(question)
+        await _trace_answer(resources, run, question["kind"])
         entry = Command[Any](resume={question["id"]: run.answer})
     if before.created_at is None or before.next:
-        await _follow(resources, graph, run, workflow, entry)
+        await _follow(resources, graph, run, workflow, entry, recorder)
 
     after = await _read(graph, run)
     if question := _question(after):
@@ -147,12 +191,22 @@ async def _advance(
     )
 
 
+async def _trace_answer(resources: Resources, run: AgentRun, kind: str) -> None:
+    """That a person answered, and after how long. Never what."""
+    async with resources.database.sessions() as session:
+        asked = await traces.asked_at(session, run.id)
+    waited = max(0, round((lifecycle.utc_now() - asked).total_seconds())) if asked else None
+    with span(SpanKind.REVIEW, kind, waited_seconds=waited):
+        pass
+
+
 async def _follow(
     resources: Resources,
     graph: CompiledStateGraph[Any, AgentContext, Any, Any],
     run: AgentRun,
     workflow: Workflow,
     entry: Any,
+    recorder: Recorder,
 ) -> None:
     """Runs the nodes until the end, a question or a limit."""
     settings = resources.settings
@@ -179,7 +233,7 @@ async def _follow(
             ),
         ),
         # A checkpoint is announced before the nodes that follow it start.
-        stream_mode=["checkpoints", "updates"],
+        stream_mode=["checkpoints", "updates", "tasks"],
         # Each step is written before the next one starts: a crash repeats one step at most.
         durability="sync",
     )
@@ -187,7 +241,11 @@ async def _follow(
     stream = cast("AsyncGenerator[tuple[str, dict[str, Any]]]", updates)
     async with aclosing(stream) as events:
         async for mode, event in events:
+            if mode == "tasks":
+                trace_step(recorder, event)
+                continue
             if mode == "checkpoints":
+                await traces.flush(resources.database, recorder)
                 await _check(resources, run, event)
                 started = time.monotonic()
                 continue
@@ -197,6 +255,16 @@ async def _follow(
                 node_name=", ".join(event),
                 duration_ms=_elapsed_ms(started),
             )
+
+
+def trace_step(recorder: Recorder, task: dict[str, Any]) -> None:
+    """The event also holds the state, the answers and the error: they stay here."""
+    if "triggers" in task:
+        recorder.start_step(task["id"], task["name"])
+    elif task["error"] is None:
+        # Otherwise the run is over, and ends the step with it.
+        asked = task["interrupts"]
+        recorder.end_step(task["id"], str(asked[0]["value"]["kind"]) if asked else None)
 
 
 async def _check(resources: Resources, run: AgentRun, checkpoint: dict[str, Any]) -> None:

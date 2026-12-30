@@ -29,6 +29,7 @@ export const keys = {
   health: ["health"],
   ai: ["ai"],
   knowledge: ["knowledge"],
+  agentActivity: ["agent-activity"],
   zap: ["zap"],
   scans: ["scans"],
   findings: ["findings"],

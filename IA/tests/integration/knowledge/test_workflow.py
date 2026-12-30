@@ -107,3 +107,12 @@ async def test_an_agent_reads_the_passages_as_data(
         *(place["projectId"], actor),
     )
     assert {row["name"] for row in usage} == {"EMBEDDING", "FAST"}
+    # The trace knows which public passages were found, and which search paid for them.
+    found = await db.fetchrow(
+        "SELECT s.details, p.name::text FROM agent_spans s JOIN ai_usage_logs u"
+        " ON u.agent_span_id = s.id JOIN ai_model_profiles p ON p.id = u.profile_id"
+        " WHERE s.name = 'knowledge.search'"
+    )
+    assert found["name"] == "EMBEDDING"
+    assert quoted[0]["url"] in json.loads(found["details"])["sources"]
+    assert "prepared statements" not in found["details"]

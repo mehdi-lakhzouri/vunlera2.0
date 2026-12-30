@@ -13,6 +13,7 @@ from sqlalchemy import ColumnElement, Text, cast, delete, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.agent_harness.enums import RunError, RunStatus
+from app.modules.agent_harness.errors import RunStoppedError
 from app.modules.agent_harness.tables import CHECKPOINT_TABLES, AgentRun
 from app.modules.memory import service as memory
 
@@ -52,10 +53,6 @@ FINISHED = frozenset(status for status, moves in _MOVES.items() if not moves)
 REVIEW_FOR = timedelta(days=7)
 # Workers that may take the same run, one after the other.
 MAX_ATTEMPTS = 3
-
-
-class RunStoppedError(Exception):
-    """Somebody cancelled the run, or erased it."""
 
 
 def utc_now() -> datetime:

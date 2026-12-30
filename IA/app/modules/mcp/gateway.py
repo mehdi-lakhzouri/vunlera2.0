@@ -18,6 +18,8 @@ from app.modules.mcp.errors import McpError, McpErrorCode
 from app.modules.tools.contracts import ToolResult
 from app.modules.tools.errors import ToolError
 from app.modules.tools.gateway import ToolGateway
+from app.modules.tracing.enums import SpanKind
+from app.modules.tracing.recorder import span
 
 logger = get_logger(__name__)
 
@@ -62,7 +64,17 @@ class DocumentGateway:
         started = time.monotonic()
         read, problem = None, None
         try:
-            read = await self._read(document)
+            with span(
+                SpanKind.DOCUMENT,
+                document.name,
+                classification=document.classification,
+                fixed=document.sha256 is not None,
+            ) as reading:
+                read = await self._read(document)
+                reading.details |= {
+                    "sha256": read.sha256,
+                    "document_bytes": len(read.text.encode()),
+                }
             return ToolResult(document.name, read, document.classification, sha256=read.sha256)
         except BaseException as error:
             # Also a cancellation, which is not a failure of the server.

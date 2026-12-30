@@ -1,6 +1,7 @@
 "use client"
 
 
+import { ActivityPanel } from "@/components/agent-activity/activity-panel"
 import { ModelsPanel } from "@/components/ai/models-panel"
 import { PolicyPanel } from "@/components/ai/policy-panel"
 import { ProfilesPanel } from "@/components/ai/profiles-panel"
@@ -52,6 +53,7 @@ function AiSettings() {
           profiles: <ProfilesPanel />,
           policy: <PolicyPanel />,
           knowledge: <KnowledgePanel />,
+          activity: <ActivityPanel />,
         }}
       />
     </div>

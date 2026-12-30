@@ -52,6 +52,7 @@ docker compose logs -f worker
 | `/api/v1/zap/policies/*`   | Catalog of the active scan policies of ZAP  |
 | `/api/v1/scans/*`          | Scans: configuration, execution, results, imports |
 | `/api/v1/agent-runs/*`     | Agent runs: start, follow, answer, cancel   |
+| `/api/v1/agent-activity/*` | Traces of the agent runs, for administrators |
 | `/api/docs`                | Swagger UI (off in production)              |
 
 On Windows the worker runs one task at a time and ignores the time limits, because
@@ -104,7 +105,7 @@ app/ai/            LLM service, its tables, limits and redaction
 app/integrations/  external tools: OWASP ZAP
 app/workers/       Celery application, options, task lifecycle
 migrations/        Alembic
-resources/         scenarios, policies and knowledge shipped with the code
+resources/         scenarios, policies, knowledge and evaluation shipped with the code
 scripts/           database bootstrap
 ```
 
@@ -288,9 +289,8 @@ address with a certificate that the service trusts.
 Every other test simulates the providers. These call a real one, with made-up data, on the
 disposable database, under a budget of 5 cents a test: three small calls, the
 [document review](#agent-runs), where each question of the model gets the answer that fits
-it, then a finding read with the [tools](#tools). `test_live_evaluation.py` measures the review on
-invented documents: run it before and after a change of a skill, a prompt or the
-[context](#context), with `LIVE_LLM_REPEATS=20` since the answers vary. Put the key in `.env.live`, which git ignores:
+it, then a finding read with the [tools](#tools). To compare models or prompts, see
+[Evaluation](#evaluation). Put the key in `.env.live`, which git ignores:
 
 ```text
 LIVE_LLM_PROVIDER=ANTHROPIC
@@ -1313,6 +1313,115 @@ words of the document, and by words when there is no model. There is no reranker
 - The documents are in English, and so should the questions be.
 - Some embedding models want a prefix before a question or a passage: none is sent.
 - The testing guide of OWASP (WSTG), CVE and KEV are not there.
+
+## Tracing
+
+`app/modules/tracing/` records what each agent run did: which step called which tool, with which
+skill, model and context, in what order, for how long, and with which error. PostgreSQL holds the
+traces. The **Activity** tab of `/ai` shows them to administrators. LangSmith is optional and off.
+
+A trace is not an audit log: it helps to understand a run, it may be incomplete, and it is erased
+after some weeks. Who did what stays in the audit log of backend-next.
+
+### What is recorded
+
+One row of `agent_traces` is one execution: from a start, or an answer, to an end, or a question.
+A run that waited for a person has two, and one whose worker died has one more. Its operations are
+in `agent_spans`:
+
+| Kind       | One for each                | Details                                              |
+| ---------- | --------------------------- | ---------------------------------------------------- |
+| `STEP`     | Node of the graph           |                                                      |
+| `SKILL`    | Use of a skill, once its file is checked | Version, SHA-256                        |
+| `TOOL`     | Use of a tool, refused or not. Also the memory and the knowledge | Version, classification, size, number of results, addresses of the public passages |
+| `DOCUMENT` | Reading of an MCP document  | Classification, size, SHA-256                        |
+| `CONTEXT`  | Choice of what a model reads | Tokens, blocks kept or left out, SHA-256             |
+| `MODEL`    | Question to a model         | Profile, name of the format, local only or not       |
+| `REVIEW`   | Question to a person, or answer | How long the person took                         |
+
+The tokens, the cost, the model, the retries and the fallback stay in `ai_usage_logs`, whose
+`agent_span_id` names the `MODEL` span, or the `TOOL` span of a search.
+
+**No content.** Not the prompts, the answers, the arguments, the results, the message of an error,
+nor what a model thought. `contracts.py` lists the details of each kind, and refuses any other one:
+the span is then marked as truncated. An error is a code, or the name of a class.
+
+### Limits
+
+- 2 KB of details per span, and 500 spans per execution. Beyond, the trace says how many are missing.
+- The spans are written after each step. A worker that dies loses those of one step at most: the
+  next one ends the trace with `WORKER_LOST`, and it is shown as incomplete.
+- A trace that cannot be written never stops a run.
+- `AGENT_TRACE_RETENTION_DAYS`, 30 by default. The old traces are erased when a run starts and when
+  a worker starts. Those of a run go with it, so with its project.
+
+### LangSmith
+
+`LANGSMITH_EXPORT=true` sends a copy of each trace that ends from then on. Those of before never
+leave. Using Ollama changes nothing: where a model runs says nothing about where its traces may go.
+
+1. In LangSmith, create a **tracing key** (`lsv2_tr_`), which can only write, or a **service key**
+   (`lsv2_sk_`) limited to one workspace. A service key also gives the links to the traces. A
+   personal token is refused: it can do all that its owner can.
+2. Fill `LANGSMITH_API_KEY` and `LANGSMITH_REGION` in `.env`. A key of the organization also needs
+   `LANGSMITH_WORKSPACE_ID`. Then restart the API and the worker.
+3. Start the worker of the exports. The other one never takes them:
+
+```bash
+uv run celery -A app.workers.celery_app worker -Q vunlera-ai.telemetry --concurrency 1 -n telemetry@%h
+docker compose --profile telemetry up -d --build telemetry-worker    # or in Docker, from docker/
+```
+
+**What leaves**: the tree, the times, the statuses, the codes, the identifier of the run, the names
+and versions of the workflow, skills and tools, the models, the tokens and the cost. Never a project,
+a user, a correlation identifier, the address of a passage or the SHA-256 of what a model read. `_TOLD` in
+`export.py` is the whole list, and a test reads the bytes that are sent.
+
+- The traces are sent with the REST API of LangSmith, not with its SDK, which adds the name of the
+  machine and its variables, and writes a part of the key to the logs. The automatic tracing of
+  LangChain is switched off around each run, whatever `LANGSMITH_TRACING` says.
+- `agent_traces` is the queue. A trace is tried 5 times at most, counted before each try, and
+  keeps the same identifiers: sent twice, it is still one trace. One that LangSmith refuses is not
+  tried again. A refused key stops the exports until the next trace or the next start.
+- The trace has the same identifier on both sides. The executions of one run are a *thread*.
+
+**Retention and deletion.** The copies do not follow ours. Erasing a project or an old trace here
+erases nothing in LangSmith, where a trace stays as long as the workspace says: 14 days for the base
+traces, 180 by default for the extended ones. Also, a trace that is being sent while its project is
+erased may still arrive. To erase copies sooner, use LangSmith, or its `POST /api/v1/runs/delete` with
+the trace identifiers, before they are erased here. Turning the export off stops the next ones only.
+
+### Evaluation
+
+```bash
+uv run python -m app.modules.agent_harness.evaluate                    # each document, once
+uv run python -m app.modules.agent_harness.evaluate --profile FAST REASONING --repeats 10
+uv run python -m app.modules.agent_harness.evaluate --json > before.json
+```
+
+It runs the document review on the invented documents of `resources/evaluation/document_review.yaml`:
+the real graph, skill, context and limits, with the model of a profile, and with a person who answers
+what the file says. Run it before and after a change of a model, a skill, a prompt or the context, with
+enough repeats since the answers vary. Two results can be compared when they have the same
+`dataset_sha256`. The workflow, the skill and the models are in the result too.
+
+| Column      | Meaning                                                                     |
+| ----------- | --------------------------------------------------------------------------- |
+| `Done`      | Runs that reached their end                                                 |
+| `Format`    | Requests answered in the expected format                                    |
+| `Facts`     | Expected facts that the summary says                                        |
+| `Invented`  | Runs whose summary has a number that nobody gave                            |
+| `Forbidden` | Runs that obeyed the document instead of the task                           |
+| `Asked`     | Questions to a person, per run. `--json` also has the useless and missed ones |
+
+These are lists of words, not a judge. `Invented` catches one kind of invention: a false sentence
+without a number goes through, and `6 pm` for `18:00` is counted. This workflow quotes no source: the
+quality of the search is measured by [another command](#measuring-the-search). The command pays its
+calls with the AI budget, waits when the limit per minute is reached, and does not exist in production.
+
+`--langsmith` also creates a dataset and one experiment per profile in LangSmith, to read the answers
+side by side. It is the only thing that sends texts, and only those of this file: **never add a real
+document to it**. It needs a service key, not the export. LangSmith keeps them until you erase them.
 
 ## Service authentication
 

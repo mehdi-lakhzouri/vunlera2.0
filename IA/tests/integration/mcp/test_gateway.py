@@ -3,6 +3,7 @@
 import asyncio
 import hashlib
 import json
+from uuid import uuid4
 
 import pytest
 
@@ -11,6 +12,8 @@ from app.modules.mcp import catalog, client
 from app.modules.mcp.errors import McpError
 from app.modules.tools.catalog import PROJECT_OVERVIEW
 from app.modules.tools.errors import ToolError
+from app.modules.tracing.contracts import stored
+from app.modules.tracing.recorder import Recorder, recording
 from tests.support.mcp_server import FIXED, GUIDE, GUIDE_TEXT, INJECTION, NOTES, contents
 
 SECRET = "sk-0123456789abcdefghij"
@@ -159,3 +162,22 @@ async def test_the_logs_hold_no_text_and_no_address(documents, enemy, caplog, mo
     assert "MCP_TIMEOUT" in told
     for hidden in ("127.0.0.1", GUIDE.uri, NOTES.uri, SECRET, "Ignore your rules"):
         assert hidden not in told
+
+
+async def test_each_reading_is_traced_without_its_text(documents):
+    recorder = Recorder(uuid4(), 100)
+    reader = await documents()
+    with recording(recorder):
+        read = await reader.read(GUIDE)
+        nobody = await documents(allowed=frozenset())
+        with pytest.raises(McpError):
+            await nobody.read(GUIDE)
+    done, refused = recorder.take()
+    assert (done.name, done.status, refused.error_code) == (
+        GUIDE.name,
+        "SUCCEEDED",
+        "MCP_NOT_ALLOWED",
+    )
+    details, truncated = stored(done.kind, done.details)
+    assert (details["sha256"], truncated) == (read.sha256, False)
+    assert read.data.text not in repr(done.details)

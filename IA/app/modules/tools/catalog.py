@@ -209,6 +209,7 @@ KNOWLEDGE_SEARCH = Tool(
     output=KnowledgeFound,
     run=knowledge.search,
     prepare=knowledge.prepare,
+    sources=lambda found: [item.url for item in found.items],
     permission=ToolPermission.KNOWLEDGE_READ,
     # Public documents. The question is confidential: only a local model reads it.
     classification=DataClassification.INTERNAL,

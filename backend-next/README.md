@@ -61,6 +61,7 @@ them. The seed never changes an existing ADMIN or policy.
 | `/api/v1/audit-logs`           | Audit trail, ADMIN only                    |
 | `/api/v1/ai/*`                 | LLM administration, ADMIN only             |
 | `/api/v1/knowledge`            | Documents of OWASP and MITRE, ADMIN only   |
+| `/api/v1/agent-activity/*`     | Traces of the agent runs, ADMIN only       |
 | `/api/v1/zap/*`                | OWASP ZAP, ADMIN only; `/summary` for all  |
 | `/api/v1/zap/rules/*`          | Catalog of ZAP rules; ADMIN refreshes it   |
 | `/api/v1/zap/policies/*`       | Active scan policies; ADMIN refreshes them |
@@ -75,7 +76,8 @@ src/common/        request context, errors, response envelope, pagination
 src/core/          Prisma, Redis, logging, health, mail, auth, client of the AI service
 src/modules/       audit, security policies, users, sessions, account security, invitations,
                    notifications, projects, project access, targets, authentication
-                   profiles, scans, findings, AI settings, knowledge, ZAP
+                   profiles, scans, findings, AI settings, knowledge,
+                   agent activity, ZAP
 test/              end-to-end tests
 docs/              guide for the frontend
 ```
@@ -434,6 +436,13 @@ version and licence. `POST /knowledge/sync` reads them again in a worker: it ans
 audited as `KNOWLEDGE_UPDATE_STARTED`. Both are for ADMIN (`aiSettings: manage`). Everybody reads the
 extracts on a finding, through `GET /findings/:id/guidance`, with the same access as the finding. See
 [its README](../IA/README.md#knowledge).
+
+## Agent activity
+
+`GET /agent-activity` lists the agent runs of every project, `/agent-activity/:id` tells what one did,
+and `/agent-activity/tracing` whether copies leave for LangSmith. All are for ADMIN
+(`aiSettings: manage`) and only read. No answer holds a prompt, a result or a key. It is not the audit
+log, which stays here. See [the README of the Python service](../IA/README.md#tracing).
 
 ## Migrations
 

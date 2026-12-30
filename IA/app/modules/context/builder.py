@@ -14,6 +14,8 @@ from app.ai.schemas.llm import Message
 from app.core.logging import get_logger
 from app.core.redaction import redact_content, redact_data
 from app.modules.context.contracts import Block, BlockKind, Context
+from app.modules.tracing.enums import SpanKind
+from app.modules.tracing.recorder import Span, span
 
 logger = get_logger(__name__)
 
@@ -141,6 +143,10 @@ class ContextBuilder:
         What is required is always there, even when it does not fit: `LlmService` then refuses the
         request before anything is sent.
         """
+        with span(SpanKind.CONTEXT, "context") as composition:
+            return await self._compose(room, count, composition)
+
+    async def _compose(self, room: int, count: _Count, composition: Span) -> list[Message]:
         instructions = _instructions(self.context, self.skill)
         pieces = _pieces(self.context.blocks)
         for piece in pieces:
@@ -167,22 +173,25 @@ class ContextBuilder:
                 content="\n".join(piece.text for piece in pieces if piece.kept) or "No data.",
             ),
         ]
-        self._log(room, room - left, pieces, messages)
+        composition.details = self._told(room, room - left, pieces, messages)
         return messages
 
-    def _log(
+    def _told(
         self, room: int, tokens: int, pieces: Sequence[_Piece], messages: Sequence[Message]
-    ) -> None:
+    ) -> dict[str, object]:
+        """What the logs and the trace say of it."""
         told = json.dumps([message.content for message in messages])
+        # Of the messages: the same context gives the same one.
+        sha256 = hashlib.sha256(told.encode()).hexdigest()
+        duplicates = len(self.context.blocks) - len(pieces)
         logger.info(
             "Context composed",
             event_type="agent.context_composed",
             max_tokens=room,
             # An estimate, on the high side.
             input_tokens=tokens,
-            # Of the messages: the same context gives the same one.
-            sha256=hashlib.sha256(told.encode()).hexdigest(),
-            duplicates=len(self.context.blocks) - len(pieces),
+            sha256=sha256,
+            duplicates=duplicates,
             blocks=[
                 {
                     "kind": piece.block.kind.value,
@@ -196,6 +205,22 @@ class ContextBuilder:
                 for piece in pieces
             ],
         )
+        return {
+            "max_tokens": room,
+            "input_tokens": tokens,
+            "duplicates": duplicates,
+            "sha256": sha256,
+            "blocks": [
+                {
+                    "kind": piece.block.kind,
+                    "name": piece.block.name or None,
+                    "classification": piece.block.classification,
+                    "input_tokens": piece.tokens,
+                    "kept": piece.kept,
+                }
+                for piece in pieces
+            ],
+        }
 
 
 def _left_out(pieces: Sequence[_Piece]) -> str:

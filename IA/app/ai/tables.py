@@ -140,6 +140,11 @@ class AiUsageLog(_Entity, Base):
             "agent_run_id",
             postgresql_where=text("agent_run_id IS NOT NULL"),
         ),
+        Index(
+            "ix_ai_usage_logs_agent_span_id",
+            "agent_span_id",
+            postgresql_where=text("agent_span_id IS NOT NULL"),
+        ),
     )
 
     request_id: Mapped[UUID]
@@ -149,6 +154,8 @@ class AiUsageLog(_Entity, Base):
     user_id: Mapped[UUID | None]
     # No foreign key: what was spent outlives the run.
     agent_run_id: Mapped[UUID | None]
+    # The span that made the call, for the same reason. It is erased first.
+    agent_span_id: Mapped[UUID | None]
     provider_id: Mapped[UUID] = mapped_column(ForeignKey("ai_providers.id"))
     model_id: Mapped[UUID] = mapped_column(ForeignKey("ai_models.id"))
     # NULL for a connection test.
