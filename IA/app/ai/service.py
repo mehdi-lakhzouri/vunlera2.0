@@ -174,6 +174,18 @@ class LlmService:
         exchange = _embedding_exchange([plan.clean(text) for text in texts])
         return await self._run(plan, exchange, origin)
 
+    async def refusal(
+        self, profile: ProfileName, *, local_only: bool = False
+    ) -> LlmErrorCode | None:
+        """Why a structured question would not be sent, as it is configured now. Sends nothing."""
+        try:
+            plan = await self._plan(
+                profile, profile.model_type, structured=True, local_only=local_only
+            )
+        except LlmError as error:
+            return error.code
+        return None if plan.policy.enabled else LlmErrorCode.AI_DISABLED
+
     async def spent(self, run_id: UUID) -> RunUsage:
         async with self._database.sessions() as session:
             return await run_usage(session, run_id)

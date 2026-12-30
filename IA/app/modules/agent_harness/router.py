@@ -38,7 +38,7 @@ def _enqueue(run_id: UUID) -> None:
     run_agent.apply_async(args=(str(run_id),), ignore_result=True, retry=False)
 
 
-async def _dispatch(resources: Resources, run: AgentRun, undo: RunStatus, **values: Any) -> None:
+async def dispatch(resources: Resources, run: AgentRun, undo: RunStatus, **values: Any) -> None:
     """After the commit: the worker may be faster than the end of this request."""
     try:
         await asyncio.to_thread(_enqueue, run.id)
@@ -65,7 +65,7 @@ async def create_run(
 ) -> ApiResponse[RunOut]:
     async with resources.database.sessions.begin() as session:
         run = await service.create(session, caller, body, resources.settings)
-    await _dispatch(resources, run, RunStatus.FAILED, error_code=RunError.NOT_QUEUED)
+    await dispatch(resources, run, RunStatus.FAILED, error_code=RunError.NOT_QUEUED)
     return _out(run)
 
 
@@ -96,5 +96,5 @@ async def resume_run(
     async with resources.database.sessions.begin() as session:
         run = await service.find(session, caller, run_id)
         run = await service.answer(session, caller, run, body, resources.settings)
-    await _dispatch(resources, run, RunStatus.WAITING_FOR_REVIEW, answer=None, answered_by=None)
+    await dispatch(resources, run, RunStatus.WAITING_FOR_REVIEW, answer=None, answered_by=None)
     return _out(run)

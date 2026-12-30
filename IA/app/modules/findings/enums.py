@@ -11,6 +11,10 @@ class FindingReviewState(StrEnum):
     """What a person decided. Nothing else changes it: not a scan, nor the lack of one."""
 
     UNREVIEWED = "UNREVIEWED"
+    # As a verdict of `validation/enums.py`. The last decision holds.
+    TRUE_POSITIVE = "TRUE_POSITIVE"
+    FALSE_POSITIVE = "FALSE_POSITIVE"
+    INCONCLUSIVE = "INCONCLUSIVE"
 
 
 class FindingTracking(StrEnum):

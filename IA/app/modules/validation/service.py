@@ -1,35 +1,38 @@
-"""Keeps what the agent proposes, and reads it back."""
+"""Keeps what the agent proposes, and what a person decides about it."""
 
 from collections.abc import Mapping
 from datetime import UTC, datetime
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.ai.enums import UsageStatus
 from app.ai.tables import AiModel, AiProvider, AiUsageLog
-from app.core.exceptions import not_found
+from app.core.exceptions import conflict
 from app.core.logging import get_logger
 from app.core.redaction import redact_content
 from app.modules.agent_harness.tables import AgentRun
+from app.modules.findings.enums import FindingReviewState
 from app.modules.findings.tables import Finding, FindingOccurrence
+from app.modules.memory import service as memory
+from app.modules.memory.enums import MemoryStatus
+from app.modules.memory.schemas import MAX_ALERTS, MAX_SUMMARY, NewMemory
 from app.modules.validation.definition import AGENT
-from app.modules.validation.enums import ReviewStatus
+from app.modules.validation.enums import ReviewStatus, Verdict
 from app.modules.validation.schemas import (
     MAX_COMMENT,
     AgentVersions,
     AnalysisOut,
+    HumanVerdict,
     Proposal,
     ValidationState,
 )
 from app.modules.validation.tables import FindingAnalysis
 
 logger = get_logger(__name__)
-
-_MAX_ANALYSES = 20
 
 
 async def record(session: AsyncSession, run: AgentRun, values: Mapping[str, Any]) -> None:
@@ -45,17 +48,10 @@ async def record(session: AsyncSession, run: AgentRun, values: Mapping[str, Any]
     if problem := await _problem(session, run, finding_id, state.proposal):
         logger.warning("Analysis not kept", event_type="validation.not_kept", reason=problem)
         return
-    review, person = state.review, run.answered_by
     reviewed: dict[str, object] = {}
-    if review and person:
-        reviewed = {
-            "reviewed_verdict": review.verdict,
-            "review_comment": redact_content(review.comment)[:MAX_COMMENT]
-            if review.comment
-            else None,
-            "reviewed_by": person,
-            "reviewed_at": datetime.now(UTC),
-        }
+    if state.review and run.answered_by:
+        reviewed = _signed(state.review, run.answered_by)
+        await _set_state(session, finding_id, state.review.verdict)
     versions = AgentVersions(
         agent=AGENT.id,
         workflow_version=run.workflow_version,
@@ -120,26 +116,70 @@ async def _models(session: AsyncSession, run_id: UUID) -> list[str]:
     return sorted(f"{provider.value}/{model}" for provider, model in rows)
 
 
-async def analyses(session: AsyncSession, project_id: UUID, finding_id: UUID) -> list[AnalysisOut]:
-    """Newest first."""
-    found = await session.scalar(
-        select(Finding.id).where(Finding.id == finding_id, Finding.project_id == project_id)
-    )
-    if found is None:
-        raise not_found("Finding")
-    rows = await session.execute(
-        select(FindingAnalysis, AgentRun.status)
-        .join(AgentRun, AgentRun.id == FindingAnalysis.run_id)
-        .where(FindingAnalysis.finding_id == finding_id, AgentRun.project_id == project_id)
-        .order_by(FindingAnalysis.created_at.desc(), FindingAnalysis.run_id)
-        .limit(_MAX_ANALYSES)
-    )
-    return [_out(analysis, status) for analysis, status in rows]
+async def decide(session: AsyncSession, run: AgentRun, review: HumanVerdict, person: UUID) -> None:
+    """About a run that ended, which is locked. One that waits for an answer goes on instead."""
+    analysis = await session.get(FindingAnalysis, run.id, with_for_update=True)
+    if analysis is None:
+        raise conflict("This analysis proposed nothing.")
+    if analysis.reviewed_verdict:
+        # A decision is never replaced: the next one is about another proposal.
+        raise conflict("Somebody already decided about this analysis. Start a new one.")
+    for name, value in _signed(review, person).items():
+        setattr(analysis, name, value)
+    await _set_state(session, analysis.finding_id, review.verdict)
+    # The memory of a person needs one.
+    run.answered_by = person
+    proposal = _proposal(analysis)
+    said = decided(analysis.finding_id, analysis.proposed_verdict, proposal, review)
+    await memory.keep(session, run, [said])
+    logger.info("Analysis reviewed", event_type="validation.reviewed", run_id=str(run.id))
 
 
-def _out(analysis: FindingAnalysis, run_status: Any) -> AnalysisOut:
+def _signed(review: HumanVerdict, person: UUID) -> dict[str, object]:
+    comment = redact_content(review.comment)[:MAX_COMMENT] if review.comment else None
+    return {
+        "reviewed_verdict": review.verdict,
+        "review_comment": comment,
+        "reviewed_by": person,
+        "reviewed_at": datetime.now(UTC),
+    }
+
+
+async def _set_state(session: AsyncSession, finding_id: UUID, verdict: Verdict) -> None:
+    """The only thing that changes in a finding, and only for a person."""
+    state = FindingReviewState(verdict.value)
+    await session.execute(
+        update(Finding).where(Finding.id == finding_id).values(review_state=state)
+    )
+
+
+def decided(
+    finding_id: UUID, proposed: Verdict, proposal: Proposal, review: HumanVerdict
+) -> NewMemory:
+    agreed = review.verdict is proposed
+    status = MemoryStatus.VALIDATED if agreed else MemoryStatus.CORRECTED
+    said = f"A person decided {review.verdict}. {review.comment or ''}"
+    return remembered(finding_id, status, said, proposal)
+
+
+def remembered(finding_id: UUID, status: MemoryStatus, said: str, proposal: Proposal) -> NewMemory:
+    said = said.strip()
+    cited = [one.alert_id for one in proposal.supporting][:MAX_ALERTS]
+    return NewMemory(
+        status=status,
+        summary=said if len(said) <= MAX_SUMMARY else f"{said[: MAX_SUMMARY - 1]}…",
+        finding_id=finding_id,
+        alert_ids=frozenset(cited),
+    )
+
+
+def _proposal(analysis: FindingAnalysis) -> Proposal:
     # An earlier version of the agent may have written more. The history stays readable.
-    proposal = Proposal.model_validate(analysis.proposal, extra="ignore")
+    return Proposal.model_validate(analysis.proposal, extra="ignore")
+
+
+def as_out(analysis: FindingAnalysis) -> AnalysisOut:
+    proposal = _proposal(analysis)
     status = ReviewStatus.PENDING if proposal.requires_review else ReviewStatus.NOT_REQUIRED
     if analysis.reviewed_verdict:
         status = ReviewStatus.REVIEWED
@@ -148,5 +188,5 @@ def _out(analysis: FindingAnalysis, run_status: Any) -> AnalysisOut:
         for name in AnalysisOut.model_fields
         if name in FindingAnalysis.__table__.columns
     }
-    told = proposal.model_dump(exclude={"memories", "consulted", "requires_review"})
-    return AnalysisOut(**own, **told, run_status=run_status, review_status=status)
+    told = proposal.model_dump(exclude={"memories", "requires_review"})
+    return AnalysisOut(**own, **told, review_status=status)
