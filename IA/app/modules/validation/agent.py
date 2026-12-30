@@ -9,6 +9,7 @@
 do next. `decide` follows it, refuses it, or stops the run. The model never routes the graph.
 """
 
+import re
 import time
 from collections.abc import Mapping
 from typing import Any
@@ -25,7 +26,7 @@ from app.modules.agent_harness.enums import WorkflowName
 from app.modules.agent_harness.workflow import AgentContext, Workflow
 from app.modules.context.contracts import Context
 from app.modules.memory.enums import MemoryStatus
-from app.modules.memory.schemas import MAX_ALERTS, MAX_SUMMARY, NewMemory
+from app.modules.memory.schemas import NewMemory
 from app.modules.tools.errors import ToolError, ToolErrorCode
 from app.modules.tracing.recorder import tell
 from app.modules.validation import service
@@ -33,15 +34,26 @@ from app.modules.validation.definition import AGENT
 from app.modules.validation.enums import (
     Limitation,
     NextStep,
+    Problem,
     ReferenceKind,
     Source,
     Termination,
     Verdict,
 )
+from app.modules.validation.grounding import ground, unescaped, with_quotes
 from app.modules.validation.prompts import STOPPED, answer_for, task
 from app.modules.validation.reading import Reader
-from app.modules.validation.rules import category_of, problem_of, reports_an_absence, wanted_by
+from app.modules.validation.rules import (
+    ATTACKS,
+    against,
+    category_of,
+    problem_of,
+    reports_an_absence,
+    wanted_by,
+)
 from app.modules.validation.schemas import (
+    MAX_EXCERPT,
+    MAX_EXCERPTS,
     MAX_JUSTIFICATION,
     MAX_OPEN_QUESTION,
     MAX_OPEN_QUESTIONS,
@@ -61,6 +73,7 @@ type Update = dict[str, object]
 _UNREADABLE = frozenset({LlmErrorCode.INVALID_OUTPUT, LlmErrorCode.OUTPUT_TRUNCATED})
 _KNOWLEDGE = frozenset({ReferenceKind.RULE, ReferenceKind.PASSAGE})
 _QUESTION = "VERDICT"
+_NEXT_SENTENCE = re.compile(r"(?<=[.!?])\s+(?=[A-Z])")
 
 
 class _Steps:
@@ -100,9 +113,13 @@ class _Steps:
         if answer.decision is NextStep.CONTINUE:
             # It is not a result: only where to go is kept.
             answer = answer.model_copy(update={"assessment": ""})
+        unseen = {*reply.left_out, *self._reader.lost}
+        answer = with_quotes(answer, blocks, unseen)
         return update | {
             "answer": answer.model_dump(mode="json"),
-            "left_out": sorted(reply.left_out),
+            # Now: the next step no longer has what was read.
+            "grounds": ground(answer, blocks, unseen).model_dump(),
+            "left_out": sorted(unseen),
         }
 
     async def decide(self, state: ValidationState, runtime: Runtime[AgentContext]) -> Update:
@@ -118,6 +135,7 @@ class _Steps:
             "answer": None,
             "refused": problem and problem.value,
             "refusals": state.refusals + (problem is not None),
+            "unseen_told": state.unseen_told or problem is Problem.UNSEEN_DETAIL,
             "open_questions": questions,
             "wanted": None,
         }
@@ -203,21 +221,31 @@ def _conclude(state: ValidationState, answer: Decision, usage: RunUsage) -> Upda
     cited = [state.references[name] for name in answer.supporting]
     if answer.verdict is Verdict.FALSE_POSITIVE and any(one.quote_found for one in cited):
         read_by["limitations"].append(Limitation.QUOTE_IN_ANSWER)
+    if state.grounds.unseen:
+        read_by["limitations"].append(Limitation.UNSEEN_DETAIL)
     escalated = answer.decision is NextStep.ESCALATE
     termination = Termination.ESCALATED if escalated else Termination.CONCLUDED
     # An agent that asks a person has no verdict of its own.
     verdict = Verdict.INCONCLUSIVE if escalated or not answer.verdict else answer.verdict
+    # What the model cites, and what the code found against it.
+    contradicting = [*answer.contradicting, *against(verdict, state)]
     proposal = Proposal(
-        justification=_cut(redact_content(answer.assessment.strip()), MAX_JUSTIFICATION),
+        justification=_cut(_redacted(answer.assessment), MAX_JUSTIFICATION),
         supporting=_evidence(state, answer.supporting),
-        contradicting=_evidence(state, answer.contradicting),
+        contradicting=_evidence(state, [n for n in contradicting if n not in answer.supporting]),
+        excerpts=[] if state.grounds.missing else _excerpts(answer.excerpts),
         knowledge=[
-            KnowledgeReference(kind=known.kind, title=known.title or known.id, url=known.url)
+            KnowledgeReference(
+                reference=name, kind=known.kind, title=known.title or known.id, url=known.url
+            )
             for name in dict.fromkeys(answer.knowledge)
             if (known := state.references[name]).kind in _KNOWLEDGE
         ],
         open_questions=_questions(answer.open_questions),
-        requires_review=verdict in AGENT.reviewed or bool(answer.contradicting),
+        requires_review=verdict in AGENT.reviewed
+        or state.category in ATTACKS
+        or state.grounds.unseen
+        or bool(contradicting),
         **read_by,
     )
     return _end(state, termination, verdict, proposal, usage)
@@ -269,6 +297,9 @@ def _read_by(state: ValidationState) -> dict[str, Any]:
         Limitation.MORE_ALERTS: any(done.total > done.found for done in alerts),
         Limitation.SOURCE_UNAVAILABLE: any(done.failed for done in state.consulted),
         Limitation.CONTEXT_TOO_SMALL: bool(state.left_out),
+        Limitation.NOTHING_QUOTED: state.category in ATTACKS
+        and bool(evidence)
+        and not any(one.quoted for one in evidence),
     }
     return {
         "consulted": state.consulted,
@@ -280,6 +311,7 @@ def _read_by(state: ValidationState) -> dict[str, Any]:
 def _evidence(state: ValidationState, names: list[str]) -> list[EvidenceReference]:
     return [
         EvidenceReference(
+            reference=name,
             alert_id=UUID(state.references[name].id),
             exchange_read=state.references[name].exchange_read,
         )
@@ -287,9 +319,21 @@ def _evidence(state: ValidationState, names: list[str]) -> list[EvidenceReferenc
     ]
 
 
+def _excerpts(copied: list[str]) -> list[str]:
+    said = [_cut(redact_content(unescaped(text).strip()), MAX_EXCERPT) for text in copied]
+    return [text for text in dict.fromkeys(said) if text][:MAX_EXCERPTS]
+
+
 def _questions(asked: list[str]) -> list[str]:
-    said = [_cut(redact_content(question.strip()), MAX_OPEN_QUESTION) for question in asked]
+    said = [_cut(_redacted(question), MAX_OPEN_QUESTION) for question in asked]
     return [question for question in said if question][:MAX_OPEN_QUESTIONS]
+
+
+def _redacted(text: str) -> str:
+    """A header is hidden up to the end of its line. In a text, the next sentence is not its value:
+    the reader would lose the reason."""
+    lines = _NEXT_SENTENCE.sub("\r", text.strip())
+    return redact_content(lines).replace("\r", " ")
 
 
 def _cut(text: str, most: int) -> str:
@@ -301,24 +345,13 @@ def leave(values: Mapping[str, Any]) -> list[NewMemory]:
     state = ValidationState.model_validate(values)
     if state.proposal is None or state.verdict is None:
         return []
+    finding_id = UUID(state.finding_id)
     if state.review:
-        agreed = state.review.verdict is state.verdict
-        status = MemoryStatus.VALIDATED if agreed else MemoryStatus.CORRECTED
-        summary = f"A person decided {state.review.verdict}. {state.review.comment or ''}"
-    elif state.termination is Termination.CONCLUDED:
-        status = MemoryStatus.PROPOSAL
-        summary = f"The agent proposed {state.verdict}. {state.proposal.justification}"
-    else:
+        return [service.decided(finding_id, state.verdict, state.proposal, state.review)]
+    if state.termination is not Termination.CONCLUDED:
         return []
-    cited = [one.alert_id for one in state.proposal.supporting][:MAX_ALERTS]
-    return [
-        NewMemory(
-            status=status,
-            summary=_cut(summary.strip(), MAX_SUMMARY),
-            finding_id=UUID(state.finding_id),
-            alert_ids=frozenset(cited),
-        )
-    ]
+    said = f"The agent proposed {state.verdict}. {state.proposal.justification}"
+    return [service.remembered(finding_id, MemoryStatus.PROPOSAL, said, state.proposal)]
 
 
 def build() -> StateGraph[ValidationState, AgentContext, ValidationState, ValidationState]:

@@ -1,6 +1,6 @@
 """What the Validation Agent proposes for a finding, and what a person decides
 
-One empty table. Nothing that exists is changed.
+One empty table, and the decisions that a finding may have. No row is changed.
 
 Revision ID: 0022_finding_analyses
 Revises: 0021_agent_traces
@@ -26,7 +26,12 @@ _VERDICT: sa.Enum = postgresql.ENUM(
 )
 
 
+_DECISIONS = ("TRUE_POSITIVE", "FALSE_POSITIVE", "INCONCLUSIVE")
+
+
 def upgrade() -> None:
+    for decision in _DECISIONS:
+        op.execute(f"ALTER TYPE finding_review_state ADD VALUE '{decision}'")
     _VERDICT.create(op.get_bind())
     op.create_table(
         "finding_analyses",
@@ -77,5 +82,15 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
+    """What people decided is lost: PostgreSQL cannot take a value out of a type."""
     op.drop_table("finding_analyses")
     op.execute("DROP TYPE finding_verdict")
+    op.execute("ALTER TABLE findings ALTER COLUMN review_state DROP DEFAULT")
+    op.execute("ALTER TYPE finding_review_state RENAME TO finding_review_state_old")
+    op.execute("CREATE TYPE finding_review_state AS ENUM ('UNREVIEWED')")
+    op.execute(
+        "ALTER TABLE findings ALTER COLUMN review_state TYPE finding_review_state"
+        " USING 'UNREVIEWED'::finding_review_state"
+    )
+    op.execute("ALTER TABLE findings ALTER COLUMN review_state SET DEFAULT 'UNREVIEWED'")
+    op.execute("DROP TYPE finding_review_state_old")

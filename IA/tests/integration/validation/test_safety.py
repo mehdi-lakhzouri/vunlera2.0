@@ -55,6 +55,7 @@ async def test_a_person_decides_what_the_agent_could_not(
     """Two answers of the application disagree."""
     finding = await recorded(NO_SNIFF, "X-Content-Type-Options: nosniff", "Server: old")
     before = dict(await db.fetchrow("SELECT * FROM findings"))
+    assert before["review_state"] == "UNREVIEWED"
     plays(read("EVIDENCE"), read("EXCHANGE", "E1"), escalate(contradicting=["E1"]))
     run = await validate(finding)
     assert run["status"] == "WAITING_FOR_REVIEW"
@@ -62,7 +63,6 @@ async def test_a_person_decides_what_the_agent_could_not(
     assert run["review"]["kind"] == "VERDICT"
     assert run["review"]["details"] == {"findingId": finding}
     [waiting] = await analyses(finding)
-    assert waiting["runStatus"] == "WAITING_FOR_REVIEW"
     assert (waiting["termination"], waiting["reviewStatus"]) == ("ESCALATED", "PENDING")
     assert len(waiting["contradicting"]) == 1
 
@@ -76,14 +76,15 @@ async def test_a_person_decides_what_the_agent_could_not(
     assert (analysis["reviewStatus"], analysis["reviewedVerdict"]) == ("REVIEWED", decided)
     assert analysis["reviewComment"] == "Checked with password=[REDACTED]"
     assert analysis["reviewedBy"] == ACTOR
-    assert dict(await db.fetchrow("SELECT * FROM findings")) == before
+    # What the scanner said stays as it was.
+    assert dict(await db.fetchrow("SELECT * FROM findings")) == before | {"review_state": decided}
     memory = await db.fetchrow("SELECT status, summary, reviewed_by FROM agent_memories")
     assert (memory["status"], str(memory["reviewed_by"])) == (status, ACTOR)
     assert memory["summary"].startswith(f"A person decided {decided}.")
 
 
 async def test_a_proposal_is_remembered_as_a_proposal_and_proves_nothing(
-    recorded, plays, validate, analyses, db, stub
+    recorded, plays, validate, ask, db, stub
 ):
     finding = await recorded(NO_SNIFF, "Server: old")
     plays(*PROVEN)
@@ -103,9 +104,10 @@ async def test_a_proposal_is_remembered_as_a_proposal_and_proves_nothing(
     assert "Nobody verified" in stub.requests[-2]["messages"][0]["content"]
     assert "only E references" in situation(stub.requests[-1])
     # The first proposal is still there.
-    listed = await analyses(finding)
-    assert listed[0]["runId"] == again["id"]
-    assert [one["proposedVerdict"] for one in listed] == ["INCONCLUSIVE", "TRUE_POSITIVE"]
+    listed = (await ask("GET", finding))["items"]
+    assert listed[0]["id"] == again["id"]
+    proposed = [one["analysis"]["proposedVerdict"] for one in listed]
+    assert proposed == ["INCONCLUSIVE", "TRUE_POSITIVE"]
 
 
 async def test_a_run_that_was_stopped_leaves_no_memory(seen, plays, validate, db):
@@ -154,7 +156,7 @@ async def test_a_cut_or_altered_answer_proves_no_absence(recorded, plays, valida
 
 
 async def test_the_finding_of_another_project_is_not_found(
-    recorded, plays, validate, analyses, db, stub
+    recorded, plays, validate, analyses, ask, db, stub
 ):
     finding = await recorded(NO_SNIFF, "Server: old")
     plays(*PROVEN)
@@ -165,8 +167,8 @@ async def test_the_finding_of_another_project_is_not_found(
     assert await db.fetchval("SELECT count(*) FROM finding_analyses") == 0
     await validate(finding)
     assert len(await analyses(finding)) == 1
-    await analyses(finding, project=other, status=404)
-    await analyses(str(uuid4()), status=404)
+    await ask("GET", finding, projectId=other, status=404)
+    await ask("GET", str(uuid4()), status=404)
 
 
 async def test_nothing_goes_to_a_provider_outside_without_an_agreement(
@@ -278,6 +280,107 @@ async def test_a_worker_that_dies_is_replaced_without_paying_again(
     assert await checkpoints(db) == 0
 
 
+async def test_what_disappears_after_a_crash_proves_nothing_any_more(
+    recorded, plays, begin, work, data, db, place, analyses, stub, monkeypatch
+):
+    """The checkpoint says that the exchange was read. The new worker does not find it."""
+    answer, died = ModelGateway.answer, []
+
+    async def die_once(self, profile, context, schema):
+        if len(stub.requests) == 2 and not died:
+            died.append(True)
+            raise ConnectionError
+        return await answer(self, profile, context, schema)
+
+    monkeypatch.setattr(ModelGateway, "answer", die_once)
+    finding = await recorded(NO_SNIFF, "Server: old")
+    plays(*PROVEN, conclude("INCONCLUSIVE"))
+    run = await begin(finding)
+    with pytest.raises(TransientTaskError):
+        await work(run)
+    await db.execute("DELETE FROM finding_evidence")
+    await work(run)
+    ended = await data("GET", f"/{run}", projectId=place["projectId"])
+    assert (ended["status"], ended["result"]["verdict"]) == ("COMPLETED", "INCONCLUSIVE")
+    # The verdict of the model was refused.
+    assert "did not have the evidence" in situation(stub.requests[3])
+    assert len(await analyses(finding)) == 1
+
+
+async def test_a_worker_that_dies_while_it_asks_a_person_asks_once(
+    recorded, plays, begin, work, answer, data, db, place, analyses, stub, monkeypatch
+):
+    move, died = lifecycle.move, []
+
+    async def die(session, status, *where, **values):
+        moved = await move(session, status, *where, **values)
+        if status is RunStatus.WAITING_FOR_REVIEW and not died:
+            died.append(status)
+            raise ConnectionError
+        return moved
+
+    monkeypatch.setattr(lifecycle, "move", die)
+    finding = await recorded(NO_SNIFF, "Server: old")
+    plays(read("EVIDENCE"), read("EXCHANGE", "E1"), escalate(contradicting=["E1"]))
+    run = await begin(finding)
+    with pytest.raises(TransientTaskError):
+        await work(run)
+    assert await analyses(finding) == []
+    await work(run)
+    waiting = await data("GET", f"/{run}", projectId=place["projectId"])
+    assert waiting["status"] == "WAITING_FOR_REVIEW"
+    assert len(await analyses(finding)) == 1
+    ended = await answer(waiting, verdict="TRUE_POSITIVE")
+    assert ended["status"] == "COMPLETED"
+    # No step of the model ran twice.
+    assert len(stub.requests) == 3
+
+
+async def test_a_worker_that_dies_after_the_answer_of_a_person_keeps_it(
+    recorded, plays, validate, answer, work, data, place, analyses, stub, monkeypatch
+):
+    move, died = lifecycle.move, []
+
+    async def die(session, status, *where, **values):
+        moved = await move(session, status, *where, **values)
+        if status is RunStatus.COMPLETED and not died:
+            died.append(status)
+            raise ConnectionError
+        return moved
+
+    finding = await recorded(NO_SNIFF, "Server: old")
+    plays(read("EVIDENCE"), read("EXCHANGE", "E1"), escalate(contradicting=["E1"]))
+    waiting = await validate(finding)
+    monkeypatch.setattr(lifecycle, "move", die)
+    with pytest.raises(TransientTaskError):
+        await answer(waiting, verdict="FALSE_POSITIVE")
+    await work(waiting["id"])
+    ended = await data("GET", f"/{waiting['id']}", projectId=place["projectId"])
+    assert ended["status"] == "COMPLETED"
+    [analysis] = await analyses(finding)
+    assert (analysis["reviewedVerdict"], analysis["reviewedBy"]) == ("FALSE_POSITIVE", ACTOR)
+    assert len(stub.requests) == 3
+
+
+async def test_a_worker_that_always_dies_stops_after_three_attempts(
+    seen, plays, begin, work, data, place, analyses, monkeypatch
+):
+    async def die(*_args):
+        raise ConnectionError
+
+    monkeypatch.setattr(ModelGateway, "answer", die)
+    finding = await seen(plugin_id=NO_SNIFF)
+    plays(read("EVIDENCE"))
+    run = await begin(finding)
+    for _ in range(3):
+        with pytest.raises(TransientTaskError):
+            await work(run)
+    await work(run)
+    ended = await data("GET", f"/{run}", projectId=place["projectId"])
+    assert (ended["status"], ended["errorCode"]) == ("FAILED", "WORKER_LOST")
+    assert await analyses(finding) == []
+
+
 async def test_a_crash_at_the_end_leaves_one_analysis(
     seen, plays, begin, work, db, stub, monkeypatch
 ):
@@ -334,9 +437,10 @@ def ended(app, client, db, place):
         run_id = uuid4()
         await db.execute(
             "INSERT INTO agent_runs (id, workflow, workflow_version, project_id, parameters,"
-            " status) VALUES ($1, 'FINDING_VALIDATION', 1, $2, '{}', 'RUNNING')",
+            " status) VALUES ($1, 'FINDING_VALIDATION', 1, $2, $3, 'RUNNING')",
             run_id,
             place["projectId"],
+            json.dumps({"finding_id": finding}),
         )
         supporting = [{"alert_id": alert, "exchange_read": True} for alert in alerts]
         proposal = {"justification": "x", "supporting": supporting, "requires_review": False}

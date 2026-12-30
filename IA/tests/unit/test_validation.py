@@ -21,11 +21,19 @@ from app.modules.validation.enums import (
 )
 from app.modules.validation.prompts import _WHY, STOPPED, answer_for, task
 from app.modules.validation.rules import category_of, problem_of, unread
-from app.modules.validation.schemas import Consultation, Decision, Reference, ValidationState
+from app.modules.validation.schemas import (
+    Consultation,
+    Decision,
+    Grounds,
+    Reference,
+    ValidationState,
+)
 
 FINDING = "0b9c2f0e-0000-4000-8000-000000000001"
 EVIDENCE = Reference(kind=ReferenceKind.EVIDENCE, id="1", quoted=True)
 WHOLE = {"has_exchange": True, "exchange_read": True, "headers_whole": True}
+# The words of the answer are those of the application.
+COPIED = Grounds(given=True, in_answer=True)
 
 
 def state(absence: bool = False, **evidence: object) -> ValidationState:
@@ -33,6 +41,7 @@ def state(absence: bool = False, **evidence: object) -> ValidationState:
         finding_id=FINDING,
         absence=absence,
         references={"E1": EVIDENCE.model_copy(update=evidence)},
+        grounds=COPIED,
         consulted=[
             Consultation(source=Source.EVIDENCE),
             Consultation(source=Source.EXCHANGE, reference="E1"),
@@ -48,6 +57,7 @@ def concluded(verdict: Verdict, *supporting: str, questions: tuple[str, ...] = (
             "decision": "COMPLETE",
             "source": None,
             "verdict": verdict,
+            "excerpts": [],
             "supporting": [*supporting],
             "contradicting": [],
             "knowledge": [],
@@ -135,10 +145,12 @@ def test_each_category_has_its_skill_and_its_rules():
     assert {*AGENT.skills} == {*Category}
     assert {*AGENT.skills.values()} <= skills
     supported = {10038: "SECURITY_HEADERS", 10010: "COOKIES", 10036: "INFORMATION_DISCLOSURE"}
-    supported |= {10040: "MIXED_CONTENT", 10098: "CORS"}
+    supported |= {10040: "MIXED_CONTENT", 10098: "CORS", 40018: "SQL_INJECTION"}
+    supported |= {40012: "CROSS_SITE_SCRIPTING", 10202: "BROKEN_ACCESS_CONTROL"}
+    supported |= {40046: "SERVER_SIDE_REQUEST_FORGERY"}
     assert {rule: category_of(rule) for rule in supported} == supported
-    # SQL injection, reflected XSS, and an unknown rule.
-    assert [category_of(rule) for rule in (40018, 40012, 999)] == [None] * 3
+    # Remote file inclusion, command injection, and an unknown rule.
+    assert [category_of(rule) for rule in (7, 90020, 999)] == [None] * 3
 
 
 def test_the_agent_only_reads():
@@ -233,8 +245,26 @@ def test_the_format_only_offers_what_exists():
 )
 def test_the_format_offers_a_verdict_when_the_evidence_can_prove_one(seen, offered):
     assert offers(seen)["verdict"] == offered
-    for seen.refused in (Problem.FALSE_POSITIVE_UNPROVEN, Problem.NO_ROOM):
+    for seen.refused in (
+        Problem.FALSE_POSITIVE_UNPROVEN,
+        Problem.NO_ROOM,
+        Problem.ATTACK_UNPROVEN,
+    ):
         assert offers(seen)["verdict"] == ["INCONCLUSIVE"]
+
+
+def test_a_wrong_choice_of_words_can_be_corrected():
+    seen = state(**WHOLE)
+    seen.refused = Problem.NOT_THE_ANSWER
+    assert offers(seen)["verdict"] == [*Verdict]
+
+
+def test_an_excerpt_that_is_missing_is_asked_for():
+    seen = state(**WHOLE)
+    schema = answer_for(seen).model_json_schema()["properties"]["excerpts"]
+    assert (schema.get("minItems"), schema["maxItems"]) == (None, 3)
+    seen.refused = Problem.NO_EXCERPT
+    assert answer_for(seen).model_json_schema()["properties"]["excerpts"]["minItems"] == 1
 
 
 def test_an_answer_that_had_no_room_is_not_asked_for_again():

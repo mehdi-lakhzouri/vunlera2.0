@@ -1,6 +1,6 @@
 ---
 name: mixed-content-review
-description: Assesses findings about pages over HTTPS that load something over HTTP. Use when mixed content is reported.
+description: Assesses findings about pages over HTTPS that load something over HTTP.
 metadata:
   version: "1.0.0"
   category: "finding-validation"

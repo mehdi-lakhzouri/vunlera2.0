@@ -12,8 +12,8 @@ from tests.integration.ai.conftest import created
 from tests.integration.validation.conftest import (
     NO_SNIFF,
     POWERED_BY,
-    SQL_INJECTION,
     TIMESTAMP,
+    UNSUPPORTED,
     conclude,
     decision,
     escalate,
@@ -119,7 +119,7 @@ async def test_it_may_stop_as_soon_as_it_saw_the_evidence(seen, plays, validate,
 
 
 async def test_an_unsupported_finding_asks_no_model(seen, plays, validate, analyses, stub):
-    finding = await seen(plugin_id=SQL_INJECTION)
+    finding = await seen(plugin_id=UNSUPPORTED)
     plays(conclude("TRUE_POSITIVE"))
     run = await validate(finding)
     assert run["result"]["termination"] == "UNSUPPORTED_CATEGORY"
@@ -143,7 +143,7 @@ async def test_an_unsupported_finding_asks_no_model(seen, plays, validate, analy
         ("I think that it is fine.", "the expected format"),
         (conclude("TRUE_POSITIVE", "E7"), "a reference that does not exist"),
         (conclude("TRUE_POSITIVE", "E1", knowledge=["K1"]), "a reference that does not exist"),
-        (conclude("TRUE_POSITIVE"), "needs an evidence"),
+        (conclude("TRUE_POSITIVE"), "holds no evidence that shows"),
         # The scanner cannot quote what is absent, and no answer is stored.
         (conclude("TRUE_POSITIVE", "E1"), "only an exchange whose headers are whole"),
         (conclude("FALSE_POSITIVE", "E1"), "a false positive needs an exchange"),
@@ -258,10 +258,14 @@ async def test_a_source_that_fails_is_told_and_proves_nothing(
 async def test_a_quote_is_enough_for_what_is_there(seen, plays, validate, analyses):
     """Not for what is absent. The reader is told that no answer is stored."""
     finding = await seen(plugin_id=POWERED_BY, evidence="X-Powered-By: PHP/8.1")
-    plays(read("EVIDENCE"), conclude("TRUE_POSITIVE", "E1"))
+    shown = conclude(
+        "TRUE_POSITIVE", "E1", assessment="It gives its version.", excerpts=["PHP/8.1"]
+    )
+    plays(read("EVIDENCE"), shown)
     run = await validate(finding)
     assert run["result"]["verdict"] == "TRUE_POSITIVE"
     [analysis] = await analyses(finding)
+    assert analysis["excerpts"] == ["PHP/8.1"]
     assert [one["exchangeRead"] for one in analysis["supporting"]] == [False]
     assert analysis["limitations"] == ["NO_STORED_EXCHANGE"]
 
@@ -270,7 +274,12 @@ async def test_a_false_positive_needs_the_answer_and_a_person(
     recorded, plays, validate, analyses, stub
 ):
     finding = await recorded(NO_SNIFF, "X-Content-Type-Options: nosniff")
-    proven = conclude("FALSE_POSITIVE", "E1", assessment="The answer has the header.")
+    proven = conclude(
+        "FALSE_POSITIVE",
+        "E1",
+        assessment="The answer has the header.",
+        excerpts=["X-Content-Type-Options: nosniff"],
+    )
     plays(proven, read("EVIDENCE"), proven, read("EXCHANGE", "E1"), proven)
     run = await validate(finding)
     for early in (1, 3):
@@ -287,7 +296,12 @@ async def test_a_false_positive_about_something_that_is_there_warns_its_reader(
     finding = await recorded(
         TIMESTAMP, "Server: x", evidence="1700000001", **{"response-body": "?id=1700000001"}
     )
-    proven = conclude("FALSE_POSITIVE", "E1", assessment="It is the number of a link.")
+    proven = conclude(
+        "FALSE_POSITIVE",
+        "E1",
+        assessment="It is the number of a link.",
+        excerpts=["?id=1700000001"],
+    )
     plays(read("EVIDENCE"), read("EXCHANGE", "E1"), proven)
     await validate(finding)
     # The exchange says what was quoted: the alert itself may have no room.

@@ -60,6 +60,10 @@ AGENT = AgentDefinition(
         Category.INFORMATION_DISCLOSURE: "information-disclosure-review",
         Category.MIXED_CONTENT: "mixed-content-review",
         Category.CORS: "cors-configuration-review",
+        Category.SQL_INJECTION: "sql-injection-review",
+        Category.CROSS_SITE_SCRIPTING: "cross-site-scripting-review",
+        Category.BROKEN_ACCESS_CONTROL: "access-control-review",
+        Category.SERVER_SIDE_REQUEST_FORGERY: "ssrf-review",
     },
     tools=frozenset(
         tool.name

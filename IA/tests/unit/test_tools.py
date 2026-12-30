@@ -29,12 +29,12 @@ from app.modules.tools.registry import ToolsRegistry
 CONTRACTS = {
     "project.overview": (1, "80c22b827f64"),
     "finding.list": (1, "e914b57e0fc0"),
-    "finding.get": (2, "1ea3ec16c05b"),
+    "finding.get": (2, "8b430d2e4313"),
     "finding.evidence": (1, "f19be93facc3"),
     "finding.occurrences": (1, "9ea5d007410c"),
     "finding.rule": (1, "c6328355d9c9"),
     "evidence.alerts": (1, "a1adddd730c4"),
-    "evidence.exchange": (1, "2bfe8a6d2de1"),
+    "evidence.exchange": (1, "967bdeb89b64"),
     "memory.search": (1, "ced5bc38f57c"),
     "knowledge.search": (1, "811789c02cac"),
 }

@@ -38,6 +38,10 @@ class Category(StrEnum):
     INFORMATION_DISCLOSURE = "INFORMATION_DISCLOSURE"
     MIXED_CONTENT = "MIXED_CONTENT"
     CORS = "CORS"
+    SQL_INJECTION = "SQL_INJECTION"
+    CROSS_SITE_SCRIPTING = "CROSS_SITE_SCRIPTING"
+    BROKEN_ACCESS_CONTROL = "BROKEN_ACCESS_CONTROL"
+    SERVER_SIDE_REQUEST_FORGERY = "SERVER_SIDE_REQUEST_FORGERY"
 
 
 class ReferenceKind(StrEnum):
@@ -68,6 +72,17 @@ class Problem(StrEnum):
     NO_ROOM = "NO_ROOM"
     ABSENCE_UNPROVEN = "ABSENCE_UNPROVEN"
     FALSE_POSITIVE_UNPROVEN = "FALSE_POSITIVE_UNPROVEN"
+    # What it writes does not come from what it read: see `grounding.py`.
+    NO_EXCERPT = "NO_EXCERPT"
+    EXCERPT_NOT_FOUND = "EXCERPT_NOT_FOUND"
+    # The words of the application can be copied, and it copied others.
+    NOT_THE_ANSWER = "NOT_THE_ANSWER"
+    # There are none.
+    ATTACK_UNPROVEN = "ATTACK_UNPROVEN"
+    # The stored headers say the opposite of the verdict.
+    CONTRADICTED = "CONTRADICTED"
+    OTHER_VERDICT = "OTHER_VERDICT"
+    UNSEEN_DETAIL = "UNSEEN_DETAIL"
 
 
 class Termination(StrEnum):
@@ -97,6 +112,23 @@ class Limitation(StrEnum):
     CONTEXT_TOO_SMALL = "CONTEXT_TOO_SMALL"
     # A FALSE_POSITIVE is proposed, and the stored answer holds what the scanner quoted.
     QUOTE_IN_ANSWER = "QUOTE_IN_ANSWER"
+    # The scanner compared pages, or measured a time: nothing that is stored shows it again.
+    NOTHING_QUOTED = "NOTHING_QUOTED"
+    # The text names something that nothing that was read holds.
+    UNSEEN_DETAIL = "UNSEEN_DETAIL"
+
+
+class Blocker(StrEnum):
+    """Why an analysis cannot start now. Nothing is sent to find it out."""
+
+    NOT_SUPPORTED = "NOT_SUPPORTED"
+    # The profile of the agent has no model that can answer.
+    NO_MODEL = "NO_MODEL"
+    # Its models are outside, and may not read confidential data.
+    CONFIDENTIAL = "CONFIDENTIAL"
+    AI_DISABLED = "AI_DISABLED"
+    # The agent is not open in this environment.
+    UNAVAILABLE = "UNAVAILABLE"
 
 
 class ReviewStatus(StrEnum):

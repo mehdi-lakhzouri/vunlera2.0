@@ -1,6 +1,6 @@
 ---
 name: cookie-security-review
-description: Assesses findings about the attributes of a cookie, such as HttpOnly, Secure, SameSite or its scope. Use when one is reported as absent or loose.
+description: Assesses findings about the attributes of a cookie, such as HttpOnly, Secure, SameSite or its scope.
 metadata:
   version: "1.0.0"
   category: "finding-validation"

@@ -28,6 +28,8 @@ from app.modules.tools.contracts import ToolModel, ToolResult
 from app.modules.tools.errors import ToolError, ToolErrorCode
 from app.modules.tools.gateway import ToolGateway
 from app.modules.validation.enums import Category, ReferenceKind, Source
+from app.modules.validation.grounding import is_a_status
+from app.modules.validation.rules import is_absent
 from app.modules.validation.schemas import Consultation, Reference, ValidationState
 
 # Close to the weakness of the finding. More would hide the evidence.
@@ -69,6 +71,8 @@ class Reader:
     def __init__(self) -> None:
         self._finding: ToolResult[FindingDetail] | None = None
         self._read: dict[tuple[Source, str | None], tuple[Block, ...]] = {}
+        # Read before a crash, and gone since. By their label.
+        self.lost: set[str] = set()
 
     async def finding(self, context: AgentContext, finding_id: str) -> FindingDetail:
         return (await self._detail(context.tools, finding_id)).data
@@ -90,7 +94,8 @@ class Reader:
     async def blocks(self, context: AgentContext, state: ValidationState) -> tuple[Block, ...]:
         """The finding, then all that was read about it."""
         finding = await self._detail(context.tools, state.finding_id)
-        about = _block(finding, finding.data.model_dump(mode="json", by_alias=True, exclude={"id"}))
+        # What a person decided is in the history, where the model reads that it proves nothing.
+        about = _block(finding, _told(finding.data, exclude={"id", "review_state"}))
         told: list[Block] = [about]
         first = _FIRST_EXCHANGE
         for done in state.consulted:
@@ -98,13 +103,25 @@ class Reader:
                 continue
             key = (done.source, done.reference)
             if key not in self._read:
-                self._read[key] = (await self._from(context.tools, state, done)).blocks
+                self._read[key] = await self._again(context.tools, state, done)
             for block in self._read[key]:
                 priority = block.priority
                 if done.source is Source.EXCHANGE:
                     priority, first = max(first, priority), 0
                 told.append(replace(block, priority=priority, label=block.label or done.label))
         return tuple(told)
+
+    async def _again(
+        self, tools: ToolGateway, state: ValidationState, done: Consultation
+    ) -> tuple[Block, ...]:
+        """A verdict cannot rest on what is no longer there."""
+        try:
+            return (await self._from(tools, state, done)).blocks
+        except ToolError as error:
+            if error.code not in _UNAVAILABLE:
+                raise
+            self.lost.add(done.label)
+            return ()
 
     async def _detail(self, tools: ToolGateway, finding_id: str) -> ToolResult[FindingDetail]:
         if self._finding is None:
@@ -120,7 +137,8 @@ class Reader:
             case Source.EVIDENCE:
                 return await _evidence(tools, about, state, priority)
             case Source.EXCHANGE:
-                return await _exchange(tools, about, state, wanted.reference or "", priority)
+                finding = (await self._detail(tools, state.finding_id)).data
+                return await _exchange(tools, finding, state, wanted.reference or "", priority)
             case Source.OCCURRENCES:
                 seen = await tools.call(FINDING_OCCURRENCES, about)
                 block = _block(seen, _told(seen.data), priority)
@@ -193,7 +211,8 @@ async def _evidence(
         known[name] = state.references.get(name) or Reference(
             kind=ReferenceKind.EVIDENCE,
             id=str(item.alert_id),
-            quoted=item.evidence is not None,
+            # A status alone is not a quote: it does not tell what failed.
+            quoted=item.evidence is not None and not is_a_status(item.evidence),
             has_exchange=item.has_exchange,
         )
     return _Read(tuple(blocks), known, len(blocks), alerts.data.total)
@@ -201,24 +220,28 @@ async def _evidence(
 
 async def _exchange(
     tools: ToolGateway,
-    about: dict[str, object],
+    finding: FindingDetail,
     state: ValidationState,
     name: str,
     priority: int,
 ) -> _Read:
     evidence = state.references[name]
-    kept = await tools.call(EVIDENCE_EXCHANGE, about | {"alertId": evidence.id})
-    whole = any(
-        one.kind is ExchangeKind.OBSERVED
+    about: dict[str, object] = {"findingId": state.finding_id, "alertId": evidence.id}
+    kept = await tools.call(EVIDENCE_EXCHANGE, about)
+    # Of the answer that raised the alert.
+    whole = [
+        one.response_head
+        for one in kept.data.items
+        if one.kind is ExchangeKind.OBSERVED
         and one.intact
         and one.response_head is not None
         and one.response_head_whole
-        for one in kept.data.items
-    )
+    ]
     read = evidence.model_copy(
         update={
             "exchange_read": True,
-            "headers_whole": whole,
+            "headers_whole": bool(whole),
+            "absent": is_absent(finding.alert_ref, finding.param, whole[0]) if whole else None,
             "quote_found": any(one.quote_in_response for one in kept.data.items),
         }
     )

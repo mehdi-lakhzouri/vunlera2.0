@@ -1,6 +1,6 @@
 ---
 name: information-disclosure-review
-description: Assesses findings about details that an answer reveals, such as versions, errors, comments, addresses or timestamps. Use when a leak is reported.
+description: Assesses findings about details that an answer reveals, such as versions, errors, comments or addresses.
 metadata:
   version: "1.0.0"
   category: "finding-validation"

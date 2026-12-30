@@ -270,6 +270,7 @@ class ExchangeExcerpt(ToolModel):
     request_head: str
     request_body: str | None
     status_code: int | None = Field(description="Null: nothing answered.")
+    duration_ms: int | None = Field(description="Of the answer, in milliseconds.")
     response_head: str | None
     response_head_whole: bool = Field(description="False: a header may be missing here only.")
     response_body: str | None = Field(
@@ -305,6 +306,7 @@ async def _exchange(
                 request_head=one.request_head[:_HEAD],
                 request_body=one.request_body and one.request_body[:_BODY],
                 status_code=one.status_code,
+                duration_ms=one.duration_ms,
                 response_head=one.response_head and one.response_head[:_HEAD],
                 response_head_whole=len(one.response_head or "") <= _HEAD,
                 response_body=one.response_body and _around(one.response_body, alert.evidence),

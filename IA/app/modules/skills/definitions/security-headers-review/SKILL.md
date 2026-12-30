@@ -1,6 +1,6 @@
 ---
 name: security-headers-review
-description: Assesses findings about response headers that protect a page, such as CSP, HSTS or framing. Use when one is reported as absent or weak.
+description: Assesses findings about response headers that protect a page, such as CSP, HSTS or framing.
 metadata:
   version: "1.0.0"
   category: "finding-validation"

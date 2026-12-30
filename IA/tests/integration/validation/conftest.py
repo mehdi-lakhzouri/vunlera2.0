@@ -66,6 +66,8 @@ NO_SNIFF = 10021
 POWERED_BY = 10037
 TIMESTAMP = 10096
 SQL_INJECTION = 40018
+# Remote OS command injection: no category of the agent has it.
+UNSUPPORTED = 90020
 # What the agent must never leave outside of its proposal.
 THOUGHT = "A thought that nobody should keep"
 
@@ -79,6 +81,7 @@ def decision(kind: str, **fields: Any) -> dict[str, Any]:
         "decision": kind,
         "source": None,
         "verdict": None,
+        "excerpts": [],
         "supporting": [],
         "contradicting": [],
         "knowledge": [],
@@ -178,14 +181,39 @@ def validate(begin, data, work, place) -> Callable[..., Awaitable[dict[str, Any]
 
 
 @pytest.fixture
-def analyses(client: httpx.AsyncClient, place) -> Callable[..., Awaitable[Any]]:
-    async def of(finding: str, project: str = place["projectId"], status: int = 200) -> Any:
-        response = await client.get(
-            f"/api/v1/findings/{finding}/analyses",
-            headers=bearer(service_token(projectId=project)),
+def ask(client: httpx.AsyncClient, place) -> Callable[..., Awaitable[Any]]:
+    """The routes of the analyses of a finding, as backend-next calls them."""
+
+    async def send(
+        method: str,
+        finding: str,
+        path: str = "",
+        body: Any = None,
+        status: int = 200,
+        **claims: Any,
+    ) -> Any:
+        response = await client.request(
+            method,
+            f"/api/v1/findings/{finding}/analyses{path}",
+            json=body,
+            headers=bearer(
+                service_token(**({"projectId": place["projectId"], "actorId": ACTOR} | claims))
+            ),
         )
         assert response.status_code == status, response.text
-        return response.json()["data"] if status == 200 else None
+        answered = response.json()
+        return answered["data"] if status < 400 else answered["error"]["message"]
+
+    return send
+
+
+@pytest.fixture
+def analyses(ask) -> Callable[..., Awaitable[Any]]:
+    """Only what was proposed."""
+
+    async def of(finding: str) -> list[dict[str, Any]]:
+        items = (await ask("GET", finding))["items"]
+        return [item["analysis"] for item in items if item["analysis"]]
 
     return of
 

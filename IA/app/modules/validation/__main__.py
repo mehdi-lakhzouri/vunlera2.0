@@ -30,8 +30,8 @@ from app.modules.findings.tables import Finding
 from app.modules.tracing.enums import SpanKind
 from app.modules.tracing.tables import AgentSpan, AgentTrace
 from app.modules.validation.agent import FINDING_VALIDATION
+from app.modules.validation.requests import run_of
 from app.modules.validation.schemas import ValidationParameters
-from app.modules.validation.service import analyses
 
 _TOLD = ("decision", "source", "refused", "verdict", "termination")
 
@@ -64,9 +64,8 @@ async def _validate(resources: Resources, finding: Finding) -> dict[str, Any]:
             .where(AgentTrace.run_id == run.id, AgentSpan.kind == SpanKind.STEP)
             .order_by(AgentSpan.started_at)
         )
-        found = await analyses(session, finding.project_id, finding.id)
+        analysis = (await run_of(session, finding.project_id, finding.id, run.id)).analysis
     told = [(name, details, spent) for name, details, spent in steps]
-    analysis = next((one for one in found if one.run_id == run.id), None)
     return {
         "finding": str(finding.id),
         "rule": finding.alert_ref,

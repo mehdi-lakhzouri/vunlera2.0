@@ -1,6 +1,6 @@
 ---
 name: cors-configuration-review
-description: Assesses findings about cross-origin resource sharing. Use when an answer is reported as readable by other sites.
+description: Assesses findings about cross-origin resource sharing.
 metadata:
   version: "1.0.0"
   category: "finding-validation"
