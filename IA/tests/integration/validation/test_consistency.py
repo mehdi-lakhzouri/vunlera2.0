@@ -61,6 +61,29 @@ async def test_a_model_that_keeps_a_wrong_detail_is_followed_and_a_person_is_tol
     assert analysis["reviewStatus"] == "PENDING"
 
 
+async def test_a_model_that_changes_its_mind_is_read_by_a_person(
+    recorded, plays, validate, analyses
+):
+    """A refusal explains what is wrong. It may also push to another verdict."""
+    finding = await recorded(POWERED_BY, "X-Powered-By: PHP/8.1", evidence="X-Powered-By: PHP/8.1")
+    silent = conclude("INCONCLUSIVE", open_questions=[])
+    plays(*READ, silent, read("RULE"), confirmed("PHP/8.1"))
+    run = await validate(finding)
+    assert run["result"]["verdict"] == "TRUE_POSITIVE"
+    [analysis] = await analyses(finding)
+    assert analysis["reviewStatus"] == "PENDING"
+
+
+async def test_the_words_tell_which_evidence_is_cited(recorded, plays, validate, analyses):
+    finding = await recorded(POWERED_BY, "X-Powered-By: PHP/8.1", evidence="X-Powered-By: PHP/8.1")
+    plays(*READ, confirmed("PHP/8.1") | {"supporting": []})
+    run = await validate(finding)
+    assert run["result"]["verdict"] == "TRUE_POSITIVE"
+    [analysis] = await analyses(finding)
+    assert [one["reference"] for one in analysis["supporting"]] == ["E1"]
+    assert analysis["reviewStatus"] == "NOT_REQUIRED"
+
+
 async def test_a_secret_is_not_copied(recorded, plays, validate, analyses):
     finding = await recorded(
         POWERED_BY, "X-Powered-By: PHP/8.1", **{"response-body": "PHP/8.1 api_key=abcdef0123456789"}
@@ -119,8 +142,9 @@ async def test_the_stored_headers_are_worth_more_than_the_model(
     assert analysis["reviewStatus"] == "PENDING"
 
 
-async def test_a_page_that_disagrees_is_cited_even_when_the_model_forgets_it(
-    recorded, plays, validate, analyses
+@pytest.mark.parametrize("cites_both", [False, True])
+async def test_a_page_that_disagrees_is_told_whatever_the_model_says_of_it(
+    recorded, plays, validate, analyses, cites_both
 ):
     finding = await recorded(NO_SNIFF, "Server: old", "X-Content-Type-Options: nosniff")
     names = {}
@@ -130,7 +154,7 @@ async def test_a_page_that_disagrees_is_cited_even_when_the_model_forgets_it(
         told = request["messages"][1]["content"]
         after = told.split("evidence.exchange")[1:]
         names["without"] = "E1" if "nosniff" not in after[0] else "E2"
-        return conclude("TRUE_POSITIVE", names["without"])
+        return conclude("TRUE_POSITIVE", *(["E1", "E2"] if cites_both else [names["without"]]))
 
     plays(*READ, read("EXCHANGE", "E2"), second)
     run = await validate(finding)

@@ -58,6 +58,9 @@ _HEADERS = {
 }
 # The policy protects a page from framing without `X-Frame-Options`.
 _FRAMING = re.compile(r"^content-security-policy:.*frame-ancestors", re.IGNORECASE | re.MULTILINE)
+# These directives of a policy are not covered by its `default-src`. The scanner also reports one
+# that allows everything: to find them all does not refute it.
+_NO_FALLBACK = ("10055-13", {"frame-ancestors", "form-action", "base-uri"})
 # The attribute of a cookie, the same way.
 _ATTRIBUTES = {"10010": "httponly", "10011": "secure", "10054-1": "samesite"}
 
@@ -90,6 +93,10 @@ def is_absent(alert_ref: str, param: str | None, response_head: str) -> bool | N
             if name == "set-cookie" and param and value.startswith(f"{param.casefold()}=")
         ]
         return any(attribute not in cookie for cookie in cookies) if cookies else None
+    if alert_ref == _NO_FALLBACK[0]:
+        policies = [value for name, value in values if name == "content-security-policy"]
+        given = {part.split()[0] for part in re.split("[;,]", ";".join(policies)) if part.strip()}
+        return True if policies and _NO_FALLBACK[1] - given else None
     header = next((_HEADERS[ref] for ref in known if ref in _HEADERS), None)
     if header is None:
         return None
@@ -211,9 +218,11 @@ def _of_the_verdict(answer: Decision, state: ValidationState) -> Problem | None:
         return None
     if problem := _unproven(answer.verdict, answer.supporting, state):
         return problem
-    # Another page may differ: it does not refuse the verdict, and its reader is told.
-    opposite = against(answer.verdict, state)
-    return Problem.CONTRADICTED if {*answer.supporting} <= {*opposite} else None
+    # Another page may differ: it does not refuse the verdict, and its reader is told. Those whose
+    # headers do not tell are on no side.
+    telling = {name for name in answer.supporting if state.references[name].absent is not None}
+    opposite = {*against(answer.verdict, state)}
+    return Problem.CONTRADICTED if telling and telling <= opposite else None
 
 
 def _of_the_words(answer: Decision, state: ValidationState) -> Problem | None:

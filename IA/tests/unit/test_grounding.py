@@ -4,7 +4,7 @@ import pytest
 
 from app.modules.context.contracts import Block, BlockKind, DataClassification
 from app.modules.validation.enums import Category, Problem, ReferenceKind, Source, Verdict
-from app.modules.validation.grounding import ground, is_a_status, with_quotes
+from app.modules.validation.grounding import ground, is_a_status, tidied
 from app.modules.validation.rules import against, category_of, is_absent, problem_of
 from app.modules.validation.schemas import (
     Consultation,
@@ -127,7 +127,7 @@ def test_the_code_copies_a_quote_better_than_the_model():
     seen = (alert(evidence="</p><b>Marker"), alert("E2", evidence="Another"), exchange())
 
     def copied(*excerpts, left_out=(), **more):
-        return with_quotes(answered("It shows it.", *excerpts, **more), seen, left_out).excerpts
+        return tidied(answered("It shows it.", *excerpts, **more), seen, left_out).excerpts
 
     assert copied("E1", "as it is") == ["</p><b>Marker", "as it is"]
     # It closed the tags by itself, or added spaces.
@@ -140,7 +140,43 @@ def test_the_code_copies_a_quote_better_than_the_model():
     assert copied("E1", left_out=("EVIDENCE of E1",)) == ["E1"]
     assert ground(answered("It shows it.", "E2"), seen, ()).missing
     # A scanner that measured something quoted nothing.
-    assert with_quotes(answered("So.", "E1"), (alert(evidence=None),), ()).excerpts == ["E1"]
+    assert tidied(answered("So.", "E1"), (alert(evidence=None),), ()).excerpts == ["E1"]
+
+
+@pytest.mark.parametrize(
+    ("excerpts", "contradicting", "cited"),
+    [
+        (["an error in your SQL"], [], ["E1"]),
+        # Both hold the first text, and one of them the second.
+        (["Search"], [], ["E1", "E2"]),
+        (["Search", "Three results"], [], ["E2"]),
+        (["E2"], [], ["E2"]),
+        (["an error in your SQL"], ["E1"], []),
+        (["Nobody wrote this"], [], []),
+        ([], [], []),
+    ],
+)
+def test_the_evidence_that_holds_the_words_is_the_one_that_is_cited(excerpts, contradicting, cited):
+    other = exchange("E2", body="<h1>Search</h1><p>Three results</p>")
+    seen = (alert(), exchange(), alert("E2", evidence="results"), other)
+    forgot = answered("It shows it.", *excerpts, supporting=[], contradicting=contradicting)
+    assert tidied(forgot, seen, ()).supporting == cited
+
+
+def test_what_the_model_cites_is_left_as_it_is():
+    assert tidied(answered("It shows it.", "E1"), (alert(), alert("E2")), ()).supporting == ["E1"]
+
+
+@pytest.mark.parametrize(
+    ("copied", "missing"),
+    [
+        ("<h1>Search</h1> ... in your SQL syntax", False),
+        ("<h1>Search</h1> … in another SQL syntax", True),
+        ("<h1>Search</h1> ... SQL", True),
+    ],
+)
+def test_a_quote_may_leave_out_its_middle(copied, missing):
+    assert grounds(copied).missing is missing
 
 
 @pytest.mark.parametrize(
@@ -348,6 +384,15 @@ def test_the_text_and_the_verdict_agree(said, problem):
         ("10010", "sid", "Set-Cookie: sid=***; Path=/", True),
         ("10010", "sid", "Set-Cookie: sid=***; HttpOnly", False),
         ("10011", "sid", "Set-Cookie: other=***; Path=/", None),
+        # `default-src` does not cover them.
+        ("10055-13", None, "Content-Security-Policy: default-src 'none'", True),
+        (
+            "10055-13",
+            None,
+            "Content-Security-Policy: base-uri 'none'; Form-Action 'self'; frame-ancestors *",
+            None,
+        ),
+        ("10055-13", None, "Server: x", None),
         # These are about a value, not about an absence.
         ("10038-4", None, "Server: x", None),
         ("10037", None, "Server: x", None),
@@ -372,6 +417,13 @@ def test_a_verdict_that_the_headers_deny_is_refused(verdict, absent, problem):
     seen = state(Category.SECURITY_HEADERS, ANSWER, absent=absent)
     seen.absence = True
     assert problem_of(answered(verdict=verdict), seen) is problem
+
+
+def test_an_evidence_whose_headers_were_not_read_does_not_hide_the_contradiction():
+    seen = state(Category.SECURITY_HEADERS, ANSWER, absent=True)
+    seen.references["E2"] = Reference(kind=ReferenceKind.EVIDENCE, id="2", quoted=True)
+    refuted = answered(verdict="FALSE_POSITIVE", supporting=["E1", "E2"])
+    assert problem_of(refuted, seen) is Problem.CONTRADICTED
 
 
 def test_another_page_that_disagrees_is_told_and_refuses_nothing():

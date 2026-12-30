@@ -197,6 +197,8 @@ class ValidationState(_Strict):
     refusals: int = 0
     # Once is enough: the text of a right verdict may stay clumsy, and its reader is told.
     unseen_told: bool = False
+    # Its earlier verdicts, that were refused. To change one's mind asks for another look.
+    refused_verdicts: list[Verdict] = []
     open_questions: list[str] = []
 
     # The end

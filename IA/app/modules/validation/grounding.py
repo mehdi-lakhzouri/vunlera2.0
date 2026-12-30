@@ -42,6 +42,8 @@ _HEADER = re.compile(
 )
 _VERSION = re.compile(r"\b\d+(?:\.\d+)+\b")
 _CODE = re.compile(r"\b(?:status(?: code)?|HTTP)(?: of| is)? ([1-5]\d\d)\b", re.IGNORECASE)
+_DOTS = re.compile(r"\.\.\.|…")
+_QUOTE_OF = f"{Source.EVIDENCE} of "
 _OURS = frozenset(name.casefold() for name in (*Verdict, *Source))
 
 
@@ -57,25 +59,41 @@ def is_a_status(text: str) -> bool:
     return _STATUS.fullmatch(_plain(text)) is not None
 
 
-def with_quotes(answer: Decision, blocks: Sequence[Block], left_out: Collection[str]) -> Decision:
-    """`E1` among the excerpts stands for what the scanner quoted in E1, when it is cited.
+def tidied(answer: Decision, blocks: Sequence[Block], left_out: Collection[str]) -> Decision:
+    """What a small model means, when it does not write it as it was asked.
 
-    A small model also corrects the markup that it should copy: with the same letters and digits,
-    the quote takes the place of its copy. What a person reads is always the evidence.
+    - It copies the right words, and forgets to cite the evidence that holds them.
+    - It writes `E1` for what the scanner quoted in E1.
+    - It corrects the markup that it copies: with the same letters and digits, the quote takes the
+      place of its copy. What a person reads is always the evidence.
     """
-    quotes = {
-        name: str(quote)[:MAX_EXCERPT]
-        for name in answer.supporting
-        for block in blocks
-        if _label(block) == f"{Source.EVIDENCE} of {name}" and _label(block) not in left_out
+    seen = [block for block in blocks if _label(block) not in left_out]
+    told = {
+        label.removeprefix(_QUOTE_OF): content.get("evidence")
+        for block in seen
+        if (label := _label(block)).startswith(_QUOTE_OF)
         for content in _contents([block])
-        if (quote := content.get("evidence"))
     }
+    supporting = answer.supporting or [
+        name
+        for name in told
+        if name not in answer.contradicting and _holds(name, answer.excerpts, seen)
+    ]
+    quotes = {name: str(told[name])[:MAX_EXCERPT] for name in supporting if told.get(name)}
     same = {_letters(quote): quote for quote in quotes.values() if not _too_short(quote)}
     excerpts = [
         quotes.get(text.strip()) or same.get(_letters(text)) or text for text in answer.excerpts
     ]
-    return answer.model_copy(update={"excerpts": excerpts})
+    return answer.model_copy(update={"excerpts": excerpts, "supporting": supporting})
+
+
+def _holds(name: str, excerpts: Sequence[str], seen: Sequence[Block]) -> bool:
+    """All of the words are in this evidence, or it is the one that they name."""
+    *_, everything = _of_the_evidence(seen, [name])
+    copied = [text for text in excerpts if text.strip()]
+    return bool(copied) and all(
+        text.strip() == name or _is_copied(_plain(text), everything) for text in copied
+    )
 
 
 def ground(answer: Decision, blocks: Sequence[Block], left_out: Collection[str]) -> Grounds:
@@ -86,7 +104,7 @@ def ground(answer: Decision, blocks: Sequence[Block], left_out: Collection[str])
     telling = [text for text in excerpts if not is_a_status(text)]
     return Grounds(
         given=bool(excerpts),
-        missing=any(_too_short(text) or text not in everything for text in excerpts),
+        missing=not all(_is_copied(text, everything) for text in excerpts),
         in_answer=any(text in answers for text in telling),
         in_quote=any(text in quotes for text in telling),
         unseen=_names_unseen(
@@ -135,6 +153,12 @@ def _names_unseen(assessment: str, seen: str) -> bool:
         if any(not re.search(rf"\b{code}\b", seen) for code in _CODE.findall(sentence)):
             return True
     return False
+
+
+def _is_copied(plain: str, seen: str) -> bool:
+    """A quote may leave out its middle, with dots: each part has to be there."""
+    parts = [plain] if plain in seen else [part.strip() for part in _DOTS.split(plain)]
+    return all(not _too_short(part) and part in seen for part in parts)
 
 
 def _is_in(plain: str, seen: str) -> bool:

@@ -40,7 +40,7 @@ from app.modules.validation.enums import (
     Termination,
     Verdict,
 )
-from app.modules.validation.grounding import ground, unescaped, with_quotes
+from app.modules.validation.grounding import ground, tidied, unescaped
 from app.modules.validation.prompts import STOPPED, answer_for, task
 from app.modules.validation.reading import Reader
 from app.modules.validation.rules import (
@@ -114,7 +114,7 @@ class _Steps:
             # It is not a result: only where to go is kept.
             answer = answer.model_copy(update={"assessment": ""})
         unseen = {*reply.left_out, *self._reader.lost}
-        answer = with_quotes(answer, blocks, unseen)
+        answer = tidied(answer, blocks, unseen)
         return update | {
             "answer": answer.model_dump(mode="json"),
             # Now: the next step no longer has what was read.
@@ -136,6 +136,8 @@ class _Steps:
             "refused": problem and problem.value,
             "refusals": state.refusals + (problem is not None),
             "unseen_told": state.unseen_told or problem is Problem.UNSEEN_DETAIL,
+            "refused_verdicts": state.refused_verdicts
+            + ([answer.verdict] if problem and answer and answer.verdict else []),
             "open_questions": questions,
             "wanted": None,
         }
@@ -227,12 +229,13 @@ def _conclude(state: ValidationState, answer: Decision, usage: RunUsage) -> Upda
     termination = Termination.ESCALATED if escalated else Termination.CONCLUDED
     # An agent that asks a person has no verdict of its own.
     verdict = Verdict.INCONCLUSIVE if escalated or not answer.verdict else answer.verdict
-    # What the model cites, and what the code found against it.
-    contradicting = [*answer.contradicting, *against(verdict, state)]
+    # What the model cites, and what the code found against it, even among what supports it.
+    opposite = against(verdict, state)
+    contradicting = [*answer.contradicting, *opposite]
     proposal = Proposal(
         justification=_cut(_redacted(answer.assessment), MAX_JUSTIFICATION),
-        supporting=_evidence(state, answer.supporting),
-        contradicting=_evidence(state, [n for n in contradicting if n not in answer.supporting]),
+        supporting=_evidence(state, [n for n in answer.supporting if n not in opposite]),
+        contradicting=_evidence(state, contradicting),
         excerpts=[] if state.grounds.missing else _excerpts(answer.excerpts),
         knowledge=[
             KnowledgeReference(
@@ -245,6 +248,7 @@ def _conclude(state: ValidationState, answer: Decision, usage: RunUsage) -> Upda
         requires_review=verdict in AGENT.reviewed
         or state.category in ATTACKS
         or state.grounds.unseen
+        or any(earlier is not verdict for earlier in state.refused_verdicts)
         or bool(contradicting),
         **read_by,
     )

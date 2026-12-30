@@ -118,8 +118,14 @@ _WHY = {
     ),
 }
 
-# The verdict was refused for what the evidence is, not for how it was written: it stays open.
-_LEFT_OPEN = {Problem.FALSE_POSITIVE_UNPROVEN, Problem.NO_ROOM, Problem.ATTACK_UNPROVEN}
+# The evidence does not allow a verdict, or the model said so, and forgot to say what is missing: to
+# ask again for a verdict would push it to choose one.
+_LEFT_OPEN = {
+    Problem.FALSE_POSITIVE_UNPROVEN,
+    Problem.NO_ROOM,
+    Problem.ATTACK_UNPROVEN,
+    Problem.NO_OPEN_QUESTION,
+}
 
 # A memory is read, and never cited.
 _CITABLE = (ReferenceKind.EVIDENCE, ReferenceKind.RULE, ReferenceKind.PASSAGE)

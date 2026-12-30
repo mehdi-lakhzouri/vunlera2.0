@@ -249,6 +249,8 @@ def test_the_format_offers_a_verdict_when_the_evidence_can_prove_one(seen, offer
         Problem.FALSE_POSITIVE_UNPROVEN,
         Problem.NO_ROOM,
         Problem.ATTACK_UNPROVEN,
+        # It said that it does not know: only the question is asked for.
+        Problem.NO_OPEN_QUESTION,
     ):
         assert offers(seen)["verdict"] == ["INCONCLUSIVE"]
 
