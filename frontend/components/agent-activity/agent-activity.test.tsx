@@ -225,3 +225,17 @@ it("never shows a detail that it does not know", () => {
   )
   expect(facts).toEqual(["3 results", "2.0 kB", "1 public source"])
 })
+
+it("says what an agent decided at a step", () => {
+  const facts = (details: Record<string, unknown>) => spanFacts(span("s", { details }))
+  expect(facts({ iteration: 1, decision: "CONTINUE", source: "EVIDENCE", tokens: 900 })).toEqual([
+    "Reads next: Evidence",
+  ])
+  expect(facts({ decision: "COMPLETE", refused: "TOO_EARLY" })).toEqual([
+    "Decision refused: Too early",
+  ])
+  expect(facts({ verdict: "TRUE_POSITIVE", termination: "CONCLUDED", thought: "secret" })).toEqual([
+    "Proposal: True positive",
+    "End: Concluded",
+  ])
+})

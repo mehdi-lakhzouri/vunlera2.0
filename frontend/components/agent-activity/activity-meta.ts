@@ -87,7 +87,17 @@ export function spanFacts({ kind, status, details, calls }: AgentSpan): string[]
     if (typeof value === "number") facts.push(tell(value))
   }
   const list = (name: string) => (Array.isArray(details[name]) ? details[name] : [])
+  const code = (name: string, label: string) => {
+    const value = details[name]
+    if (typeof value === "string") facts.push(`${label}: ${humanize(value)}`)
+  }
 
+  if (kind === "STEP") {
+    code("source", "Reads next")
+    code("refused", "Decision refused")
+    code("verdict", "Proposal")
+    code("termination", "End")
+  }
   if (kind === "SKILL" && typeof details.version === "string") {
     facts.push(`Version ${details.version}`)
   }
