@@ -99,7 +99,7 @@ class _Piece:
 
     @property
     def label(self) -> str:
-        return self.block.name or self.block.kind.value
+        return self.block.label or self.block.name or self.block.kind.value
 
 
 def _pieces(blocks: Sequence[Block]) -> list[_Piece]:
@@ -130,12 +130,14 @@ def _instructions(context: Context, skill: str | None) -> str:
     return "\n\n".join([skill, *parts] if skill else parts)
 
 
-@dataclass(frozen=True, slots=True)
+@dataclass(slots=True)
 class ContextBuilder:
     """`skill`: the instructions that belong to `context.skill`, already checked."""
 
     context: Context
     skill: str | None
+    # Of the last messages: the labels of what had no room.
+    left_out: frozenset[str] = frozenset()
 
     async def compose(self, room: int, count: _Count) -> list[Message]:
         """`room` is in tokens, for both messages.
@@ -163,7 +165,9 @@ class ContextBuilder:
             if piece.tokens <= left:
                 piece.kept = True
                 left -= piece.tokens
-        if missing := [piece for piece in pieces if not piece.kept]:
+        missing = [piece for piece in pieces if not piece.kept]
+        self.left_out = frozenset(piece.label for piece in missing)
+        if missing:
             instructions += _left_out(missing)
 
         messages = [

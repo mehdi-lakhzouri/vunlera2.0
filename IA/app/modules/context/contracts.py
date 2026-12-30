@@ -12,6 +12,8 @@ from enum import StrEnum
 from app.modules.skills.schemas import SkillRef
 
 _NAME = re.compile(r"[a-z][a-z0-9._-]{0,59}|")
+# Three words at most.
+_LABEL = re.compile(r"[\w.-]{1,30}(?: [\w.-]{1,30}){0,2}|", re.ASCII)
 
 
 class DataClassification(StrEnum):
@@ -51,10 +53,12 @@ class Block:
     # When the room is short, what is not required goes, starting with the lowest priority.
     required: bool = True
     priority: int = 0
+    # How the task speaks of it, when it is not by its name.
+    label: str = ""
 
     def __post_init__(self) -> None:
         # It may be told in the instructions: it cannot hold a sentence.
-        if not _NAME.fullmatch(self.name):
+        if not (_NAME.fullmatch(self.name) and _LABEL.fullmatch(self.label)):
             raise ValueError("The name of a block is a short identifier")
 
 

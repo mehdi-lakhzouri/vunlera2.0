@@ -23,7 +23,10 @@ _TEXT_RULES: tuple[tuple[re.Pattern[str], str], ...] = (
     (re.compile(r"\b(bearer|basic)\s+[\w.~+/=-]+", re.I), rf"\1 {REDACTED}"),
     (
         re.compile(
-            r"\b((?:access_|refresh_)?token|code|password|secret|api_?key)=[^\s&\"']+", re.I
+            # Not twice: it would take the `;` that follows with it.
+            r"\b((?:access_|refresh_)?token|code|password|secret|api_?key)=(?!\[REDACTED\])"
+            r"[^\s&\"']+",
+            re.I,
         ),
         rf"\1={REDACTED}",
     ),
@@ -73,11 +76,31 @@ _CONTENT_RULES: tuple[re.Pattern[str], ...] = (
 )
 # The value of a header or of a JSON field, up to its end.
 _NAMED = re.compile(
-    r"(\b(?:set-cookie|cookie|authorization|x-api-key)\s*:\s*)[^\r\n]+"
+    r"(\b(?:(?<!set-)cookie|authorization|x-api-key)\s*:\s*)[^\r\n]+"
     r"|(\"(?:password|passwd|secret|client_secret|api_?key|access_token|refresh_token)\""
     r"\s*:\s*\")(?:[^\"\\]|\\.)*",
     re.I,
 )
+# A cookie that an application sets: how it is protected is not a secret, its value is.
+# Without a word boundary: in a JSON text, the end of the line before is written `\n`.
+_SET_COOKIE = re.compile(r"(set-cookie\s*:\s*)([^\r\n]+)", re.I)
+_COOKIE_NAME = re.compile(r"[\w.-]{1,60}(?==)", re.ASCII)
+_COOKIE_ATTRIBUTE = re.compile(
+    r"secure|httponly|partitioned|samesite=(?:strict|lax|none)|max-age=-?\d{1,12}"
+    r"|path=/[\w./-]{0,60}|domain=[\w.-]{1,100}|expires=[\w ,:+-]{1,40}",
+    re.I | re.ASCII,
+)
+
+
+def _set_cookie(header: re.Match[str]) -> str:
+    """Its name, and the attributes that a browser knows. All the rest is hidden."""
+    cookie, *attributes = header[2].split(";")
+    name = _COOKIE_NAME.match(cookie)
+    kept = [f"{name[0]}={REDACTED}" if name else REDACTED]
+    for attribute in map(str.strip, attributes):
+        if attribute:
+            kept.append(attribute if _COOKIE_ATTRIBUTE.fullmatch(attribute) else REDACTED)
+    return header[1] + "; ".join(kept)
 
 
 def redact_data(value: Any) -> Any:
@@ -101,6 +124,7 @@ def redact_content(text: str) -> str:
 
     Hosts, URLs and IP addresses stay: a security analysis needs them.
     """
+    text = _SET_COOKIE.sub(_set_cookie, text)
     text = _NAMED.sub(lambda m: f"{m[1] or m[2]}{REDACTED}", text)
     for rule in _CONTENT_RULES:
         text = rule.sub(REDACTED, text)
