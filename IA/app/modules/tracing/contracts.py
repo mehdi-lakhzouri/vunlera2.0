@@ -23,14 +23,30 @@ MAX_DETAILS_BYTES = 2_048
 Identifier = Annotated[str, Field(pattern=r"^[A-Za-z_][\w.-]{0,99}$")]
 Sha256 = Annotated[str, Field(pattern=r"^[0-9a-f]{64}$")]
 Count = Annotated[int, Field(ge=0)]
+# Of an enum of the code: it cannot hold a sentence.
+Code = Annotated[str, Field(pattern=r"^[A-Z][A-Z0-9_]{0,59}$")]
 # Of a public document of the knowledge base, never of a target.
 PublicUrl = Annotated[str, Field(pattern=r"^https://[!-~]{1,300}$")]
 
 
 class Details(BaseModel):
-    """Nothing to tell: a step has a name, a status and a duration."""
-
     model_config = ConfigDict(extra="forbid", strict=True)
+
+
+class StepDetails(Details):
+    """Of an agent: what it decided there, and why it stopped. The other steps tell nothing."""
+
+    iteration: Count | None = None
+    decision: Code | None = None
+    # What it asked to read.
+    source: Code | None = None
+    # Why the code refused the decision.
+    refused: Code | None = None
+    verdict: Code | None = None
+    termination: Code | None = None
+    # Used by the run so far.
+    calls: Count | None = None
+    tokens: Count | None = None
 
 
 class SkillDetails(Details):
@@ -86,7 +102,7 @@ class ReviewDetails(Details):
 
 
 _DETAILS: dict[SpanKind, type[Details]] = {
-    SpanKind.STEP: Details,
+    SpanKind.STEP: StepDetails,
     SpanKind.SKILL: SkillDetails,
     SpanKind.TOOL: ToolDetails,
     SpanKind.DOCUMENT: DocumentDetails,

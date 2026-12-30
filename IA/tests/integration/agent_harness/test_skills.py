@@ -57,7 +57,7 @@ async def test_only_the_selected_skill_reaches_the_model(data, start, work, mode
     await work(run)
     registry = get_registry()
     bodies = {info.name: registry.load(info.name).instructions for info in registry.list_skills()}
-    assert len(bodies) == 4
+    assert len(bodies) == 13
     for request in stub.requests:
         system, user = (message["content"] for message in request["messages"])
         assert system.startswith(f"{bodies[SKILL]}\n\n# Task\n\nYou ")

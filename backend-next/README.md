@@ -55,7 +55,7 @@ them. The seed never changes an existing ADMIN or policy.
 | `…/targets/:id/scans`          | Scans: prepare, run, stop, results         |
 | `/api/v1/scans`                | Scans of every project one can open        |
 | `/api/v1/scan-options`         | Types, presets and limits of the scans     |
-| `/api/v1/findings/*`           | What the scans observed, to read only      |
+| `/api/v1/findings/*`           | What the scans observed, and its analyses  |
 | `/api/v1/notifications`        | Own notifications                          |
 | `/api/v1/security-policies`    | Session and MFA rules, ADMIN only          |
 | `/api/v1/audit-logs`           | Audit trail, ADMIN only                    |
@@ -351,8 +351,8 @@ open testing period are the authorisation.
 
 ## Findings
 
-Under `/api/v1/findings`, to read only: the scans and the imports write them. A finding groups
-the alerts about the same thing, and nobody confirmed it: see
+Under `/api/v1/findings`. The scans and the imports write them, and only the decision of a person changes
+one: its `reviewState`. A finding groups the alerts about the same thing: see
 [its README](../IA/README.md#findings) for what is merged.
 
 | Route                  | Answers                                                         |
@@ -363,6 +363,10 @@ the alerts about the same thing, and nobody confirmed it: see
 | `GET /:id/occurrences` | Every alert behind it, with its scan, newest first              |
 | `GET /:id/guidance`    | What OWASP and MITRE say about its weakness                     |
 | `GET /:id/evidence`    | What shows it: extracts, requests and answers |
+| `GET /:id/analyses`    | What the Validation Agent proposed, what a person decided, and whether another analysis can start |
+| `POST /:id/analyses`   | Starts one: 202, then `GET /:id/analyses/:analysis` follows it |
+| `POST /:id/analyses/:analysis/cancel` | Stops it                                         |
+| `POST /:id/analyses/:analysis/review` | `{ verdict, comment }`, once for each analysis   |
 
 - **Who.** Every role, for the projects that one can open, as for the scans. A filter on another
   project or target gives an empty list and zeros; a finding of another project answers the
@@ -373,7 +377,12 @@ the alerts about the same thing, and nobody confirmed it: see
 - **Evidence.** Same access as the finding, of all the scans, of one (`scanId`) or of one
   occurrence (`alertId`). The texts are short and masked by the Python service,
   and come from the application that was tested: show them as text, never as HTML.
-- **Audit.** Reading is not recorded, as for the scans.
+- **Analyses.** Everybody reads them. To start, stop or review one takes ADMIN, the owner of the
+  project or one of its PENTESTER members, as for a scan (`aiAgent: execute`, `finding: validate`), and a
+  target that is not archived, except to stop. The permissions are checked here; the Python service runs the agent.
+  The person who decides comes from the session, never from the body.
+- **Audit.** Reading is not recorded, as for the scans. `FINDING_ANALYSIS_STARTED`,
+  `FINDING_ANALYSIS_CANCELLED` and `FINDING_REVIEWED`, with the verdict and without the comment.
 
 ## Uploaded files
 

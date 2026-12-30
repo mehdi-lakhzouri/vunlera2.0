@@ -2228,6 +2228,87 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/findings/{findingId}/analyses": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The analyses of a finding, and whether another one can start.
+         * @description What the agent proposes is not a decision: only a review by a person is one.
+         */
+        get: operations["FindingAnalysesController_list_v1"];
+        put?: never;
+        /**
+         * Ask the Validation Agent to assess a finding.
+         * @description It reads what is already stored, and sends nothing to the application. One at a time for each finding.
+         */
+        post: operations["FindingAnalysesController_start_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/findings/{findingId}/analyses/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One analysis: its status, then its proposal. */
+        get: operations["FindingAnalysesController_get_v1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/findings/{findingId}/analyses/{id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Stop an analysis. Nothing it did is kept.
+         * @description CONFLICT once it has ended.
+         */
+        post: operations["FindingAnalysesController_cancel_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/findings/{findingId}/analyses/{id}/review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Decide about a proposal. It becomes the state of the finding.
+         * @description Once for each analysis: another decision needs another analysis. What the agent proposed is kept.
+         */
+        post: operations["FindingAnalysesController_review_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/knowledge": {
         parameters: {
             query?: never;
@@ -4005,11 +4086,11 @@ export interface components {
             pagination?: components["schemas"]["PaginationMeta"];
         };
         /** @enum {string} */
-        AuditAction: "LOGIN_SUCCESS" | "LOGIN_FAILED" | "ACCOUNT_LOCKED" | "LOGOUT" | "SESSION_REVOKED" | "SESSION_TERMINATED" | "REAUTHENTICATED" | "REAUTHENTICATION_FAILED" | "ACCESS_DENIED" | "MFA_ENABLED" | "MFA_DISABLED" | "MFA_FAILED" | "MFA_RESET" | "MFA_BACKUP_CODES_REGENERATED" | "PASSKEY_ADDED" | "PASSKEY_REMOVED" | "EMAIL_VERIFIED" | "EMAIL_CHANGE_REQUESTED" | "EMAIL_CHANGED" | "PASSWORD_CHANGED" | "PASSWORD_RESET_REQUESTED" | "PASSWORD_RESET" | "ACCOUNT_CREATED" | "ACCOUNT_UPDATED" | "ACCOUNT_SUSPENDED" | "ACCOUNT_REACTIVATED" | "ACCOUNT_DELETED" | "ACCOUNT_RESTORED" | "ACCOUNT_PERMANENTLY_DELETED" | "ROLE_CHANGED" | "SECURITY_POLICY_UPDATED" | "INVITATION_CREATED" | "INVITATION_RESENT" | "INVITATION_REVOKED" | "INVITATION_ACCEPTED" | "INVITATION_REFUSED" | "INVITATION_DELIVERY_FAILED" | "PROJECT_CREATED" | "PROJECT_UPDATED" | "PROJECT_OWNER_CHANGED" | "PROJECT_ARCHIVED" | "PROJECT_UNARCHIVED" | "PROJECT_DELETED" | "PROJECT_RESTORED" | "PROJECT_PERMANENTLY_DELETED" | "PROJECT_MEMBER_ADDED" | "PROJECT_MEMBER_ROLE_CHANGED" | "PROJECT_MEMBER_REMOVED" | "TARGET_CREATED" | "TARGET_UPDATED" | "TARGET_SCOPE_APPROVED" | "TARGET_ARCHIVED" | "TARGET_UNARCHIVED" | "TARGET_DELETED" | "TARGET_RESTORED" | "TARGET_PERMANENTLY_DELETED" | "AI_PROVIDER_CREATED" | "AI_PROVIDER_UPDATED" | "AI_PROVIDER_TESTED" | "AI_MODEL_CREATED" | "AI_MODEL_UPDATED" | "AI_PROFILE_UPDATED" | "AI_POLICY_UPDATED" | "KNOWLEDGE_UPDATE_STARTED" | "ZAP_SETTINGS_UPDATED" | "ZAP_API_KEY_REPLACED" | "ZAP_ENABLED" | "ZAP_DISABLED" | "ZAP_CONNECTION_TESTED" | "ZAP_RULES_SYNCED" | "ZAP_POLICIES_SYNCED" | "AUTH_PROFILE_CREATED" | "AUTH_PROFILE_DUPLICATED" | "AUTH_PROFILE_UPDATED" | "AUTH_PROFILE_CREDENTIALS_REPLACED" | "AUTH_PROFILE_ENABLED" | "AUTH_PROFILE_DISABLED" | "AUTH_PROFILE_ARCHIVED" | "AUTH_PROFILE_UNARCHIVED" | "AUTH_PROFILE_DELETED" | "AUTH_PROFILE_RESTORED" | "AUTH_SCRIPT_APPROVED" | "AUTH_SCRIPT_REMOVED" | "AUTH_TEST_STARTED" | "AUTH_TEST_CANCELLED" | "SCAN_CREATED" | "SCAN_UPDATED" | "SCAN_VALIDATED" | "SCAN_ARCHIVED" | "SCAN_STARTED" | "SCAN_CANCELLED" | "SCAN_IMPORTED";
+        AuditAction: "LOGIN_SUCCESS" | "LOGIN_FAILED" | "ACCOUNT_LOCKED" | "LOGOUT" | "SESSION_REVOKED" | "SESSION_TERMINATED" | "REAUTHENTICATED" | "REAUTHENTICATION_FAILED" | "ACCESS_DENIED" | "MFA_ENABLED" | "MFA_DISABLED" | "MFA_FAILED" | "MFA_RESET" | "MFA_BACKUP_CODES_REGENERATED" | "PASSKEY_ADDED" | "PASSKEY_REMOVED" | "EMAIL_VERIFIED" | "EMAIL_CHANGE_REQUESTED" | "EMAIL_CHANGED" | "PASSWORD_CHANGED" | "PASSWORD_RESET_REQUESTED" | "PASSWORD_RESET" | "ACCOUNT_CREATED" | "ACCOUNT_UPDATED" | "ACCOUNT_SUSPENDED" | "ACCOUNT_REACTIVATED" | "ACCOUNT_DELETED" | "ACCOUNT_RESTORED" | "ACCOUNT_PERMANENTLY_DELETED" | "ROLE_CHANGED" | "SECURITY_POLICY_UPDATED" | "INVITATION_CREATED" | "INVITATION_RESENT" | "INVITATION_REVOKED" | "INVITATION_ACCEPTED" | "INVITATION_REFUSED" | "INVITATION_DELIVERY_FAILED" | "PROJECT_CREATED" | "PROJECT_UPDATED" | "PROJECT_OWNER_CHANGED" | "PROJECT_ARCHIVED" | "PROJECT_UNARCHIVED" | "PROJECT_DELETED" | "PROJECT_RESTORED" | "PROJECT_PERMANENTLY_DELETED" | "PROJECT_MEMBER_ADDED" | "PROJECT_MEMBER_ROLE_CHANGED" | "PROJECT_MEMBER_REMOVED" | "TARGET_CREATED" | "TARGET_UPDATED" | "TARGET_SCOPE_APPROVED" | "TARGET_ARCHIVED" | "TARGET_UNARCHIVED" | "TARGET_DELETED" | "TARGET_RESTORED" | "TARGET_PERMANENTLY_DELETED" | "AI_PROVIDER_CREATED" | "AI_PROVIDER_UPDATED" | "AI_PROVIDER_TESTED" | "AI_MODEL_CREATED" | "AI_MODEL_UPDATED" | "AI_PROFILE_UPDATED" | "AI_POLICY_UPDATED" | "KNOWLEDGE_UPDATE_STARTED" | "ZAP_SETTINGS_UPDATED" | "ZAP_API_KEY_REPLACED" | "ZAP_ENABLED" | "ZAP_DISABLED" | "ZAP_CONNECTION_TESTED" | "ZAP_RULES_SYNCED" | "ZAP_POLICIES_SYNCED" | "AUTH_PROFILE_CREATED" | "AUTH_PROFILE_DUPLICATED" | "AUTH_PROFILE_UPDATED" | "AUTH_PROFILE_CREDENTIALS_REPLACED" | "AUTH_PROFILE_ENABLED" | "AUTH_PROFILE_DISABLED" | "AUTH_PROFILE_ARCHIVED" | "AUTH_PROFILE_UNARCHIVED" | "AUTH_PROFILE_DELETED" | "AUTH_PROFILE_RESTORED" | "AUTH_SCRIPT_APPROVED" | "AUTH_SCRIPT_REMOVED" | "AUTH_TEST_STARTED" | "AUTH_TEST_CANCELLED" | "SCAN_CREATED" | "SCAN_UPDATED" | "SCAN_VALIDATED" | "SCAN_ARCHIVED" | "SCAN_STARTED" | "SCAN_CANCELLED" | "SCAN_IMPORTED" | "FINDING_ANALYSIS_STARTED" | "FINDING_ANALYSIS_CANCELLED" | "FINDING_REVIEWED";
         /** @enum {string} */
         AuditOutcome: "SUCCESS" | "FAILURE" | "DENIED";
         /** @enum {string} */
-        AuditResource: "auth" | "session" | "user" | "route" | "invitation" | "project" | "target" | "security_policy" | "ai_provider" | "ai_model" | "ai_profile" | "ai_policy" | "knowledge" | "zap_settings" | "zap_rules" | "zap_policies" | "auth_profile" | "scan";
+        AuditResource: "auth" | "session" | "user" | "route" | "invitation" | "project" | "target" | "security_policy" | "ai_provider" | "ai_model" | "ai_profile" | "ai_policy" | "knowledge" | "zap_settings" | "zap_rules" | "zap_policies" | "auth_profile" | "scan" | "finding";
         /** @enum {string} */
         GlobalRole: "ADMIN" | "PENTESTER" | "VIEWER";
         AuditLogDto: {
@@ -6577,7 +6658,7 @@ export interface components {
          * @description What a person decided. No scan changes it.
          * @enum {string}
          */
-        FindingReviewState: "UNREVIEWED";
+        FindingReviewState: "UNREVIEWED" | "TRUE_POSITIVE" | "FALSE_POSITIVE" | "INCONCLUSIVE";
         /**
          * @description RECURRING: seen by several scans.
          * @enum {string}
@@ -6850,6 +6931,145 @@ export interface components {
             /** @description Of these extracts. */
             sources: components["schemas"]["KnowledgeSourceDto"][];
         };
+        /**
+         * @description Null: the agent does not support it.
+         * @enum {string}
+         */
+        AnalysisCategory: "SECURITY_HEADERS" | "COOKIES" | "INFORMATION_DISCLOSURE" | "MIXED_CONTENT" | "CORS" | "SQL_INJECTION" | "CROSS_SITE_SCRIPTING" | "BROKEN_ACCESS_CONTROL" | "SERVER_SIDE_REQUEST_FORGERY";
+        /**
+         * @description Why another analysis cannot start. Null: it can.
+         * @enum {string}
+         */
+        AnalysisBlocker: "NOT_SUPPORTED" | "NO_MODEL" | "CONFIDENTIAL" | "AI_DISABLED" | "UNAVAILABLE";
+        /**
+         * @description WAITING_FOR_REVIEW: the agent asks a person.
+         * @enum {string}
+         */
+        AgentRunStatus: "QUEUED" | "RUNNING" | "WAITING_FOR_REVIEW" | "COMPLETED" | "FAILED" | "CANCELLED" | "TIMEOUT";
+        /**
+         * @description Of the agent. Nobody confirmed it.
+         * @enum {string}
+         */
+        FindingVerdict: "TRUE_POSITIVE" | "FALSE_POSITIVE" | "INCONCLUSIVE";
+        /**
+         * @description Why the agent stopped.
+         * @enum {string}
+         */
+        AnalysisTermination: "CONCLUDED" | "ESCALATED" | "UNSUPPORTED_CATEGORY" | "INVALID_DECISIONS" | "ITERATION_LIMIT" | "MODEL_CALL_LIMIT" | "TOOL_CALL_LIMIT" | "TOKEN_LIMIT" | "TIME_LIMIT";
+        AnalysisEvidenceDto: {
+            /**
+             * @description As the justification names it.
+             * @example E1
+             */
+            reference: string | null;
+            /**
+             * Format: uuid
+             * @description Among the evidence of the finding.
+             */
+            alertId: string;
+            /** @description The agent read the stored request and answer, and not only the alert. */
+            exchangeRead: boolean;
+        };
+        AnalysisKnowledgeDto: {
+            /** @example R1 */
+            reference: string | null;
+            /** @enum {string} */
+            kind: "RULE" | "PASSAGE";
+            title: string;
+            url: string | null;
+        };
+        /** @enum {string} */
+        AnalysisSource: "EVIDENCE" | "EXCHANGE" | "OCCURRENCES" | "RULE" | "KNOWLEDGE" | "HISTORY";
+        AnalysisReadingDto: {
+            source: components["schemas"]["AnalysisSource"];
+            /** @description Of an exchange. */
+            reference: string | null;
+            found: number;
+            /** @description Of what exists. */
+            total: number;
+            failed: boolean;
+        };
+        /** @enum {string} */
+        AnalysisLimitation: "NO_STORED_EXCHANGE" | "MORE_ALERTS" | "SOURCE_UNAVAILABLE" | "CONTEXT_TOO_SMALL" | "QUOTE_IN_ANSWER" | "NOTHING_QUOTED" | "UNSEEN_DETAIL";
+        AnalysisSkillDto: {
+            name: string;
+            version: string;
+        };
+        AnalysisVersionsDto: {
+            workflowVersion: number;
+            promptVersion: number;
+            skill: components["schemas"]["AnalysisSkillDto"] | null;
+            /**
+             * @example [
+             *       "OLLAMA/qwen3.5:4b"
+             *     ]
+             */
+            models: string[];
+        };
+        /** @enum {string} */
+        AnalysisReviewStatus: "NOT_REQUIRED" | "PENDING" | "REVIEWED";
+        AnalysisProposalDto: {
+            /** @description Null: the agent does not support it. */
+            category: components["schemas"]["AnalysisCategory"] | null;
+            /** @description Of the agent. Nobody confirmed it. */
+            proposedVerdict: components["schemas"]["FindingVerdict"];
+            /** @description Why the agent stopped. */
+            termination: components["schemas"]["AnalysisTermination"];
+            /** @description Written by the agent: to show as text. */
+            justification: string;
+            /** @description Chosen by the agent, and found word for word in the stored evidence. */
+            excerpts: string[];
+            supporting: components["schemas"]["AnalysisEvidenceDto"][];
+            /** @description Given by the agent, or found by the code. */
+            contradicting: components["schemas"]["AnalysisEvidenceDto"][];
+            knowledge: components["schemas"]["AnalysisKnowledgeDto"][];
+            openQuestions: string[];
+            consulted: components["schemas"]["AnalysisReadingDto"][];
+            limitations: components["schemas"]["AnalysisLimitation"][];
+            versions: components["schemas"]["AnalysisVersionsDto"];
+            reviewStatus: components["schemas"]["AnalysisReviewStatus"];
+            /** @description Of a person. */
+            reviewedVerdict: components["schemas"]["FindingVerdict"] | null;
+            reviewComment: string | null;
+            reviewedBy: components["schemas"]["UserRef"] | null;
+            /** Format: date-time */
+            reviewedAt: string | null;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        AnalysisDto: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            findingId: string;
+            /** @description WAITING_FOR_REVIEW: the agent asks a person. */
+            status: components["schemas"]["AgentRunStatus"];
+            errorCode: string | null;
+            requestedBy: components["schemas"]["UserRef"] | null;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            startedAt: string | null;
+            /** Format: date-time */
+            finishedAt: string | null;
+            /** @description Null: nothing was proposed, or not yet. */
+            analysis: components["schemas"]["AnalysisProposalDto"] | null;
+        };
+        AnalysesDto: {
+            /** @description Null: the agent does not support it. */
+            category: components["schemas"]["AnalysisCategory"] | null;
+            /** @description Why another analysis cannot start. Null: it can. */
+            blocker: components["schemas"]["AnalysisBlocker"] | null;
+            /** @description The user may start, stop and review an analysis here. */
+            canEdit: boolean;
+            /** @description Newest first, 20 at most. */
+            items: components["schemas"]["AnalysisDto"][];
+        };
+        ReviewAnalysisDto: {
+            /** @description It may differ from the proposal, which is kept. */
+            verdict: components["schemas"]["FindingVerdict"];
+            comment?: string | null;
+        };
         KnowledgeDto: {
             /**
              * Format: date-time
@@ -6872,8 +7092,6 @@ export interface components {
             error: string | null;
             sources: components["schemas"]["KnowledgeSourceDto"][];
         };
-        /** @enum {string} */
-        AgentRunStatus: "QUEUED" | "RUNNING" | "WAITING_FOR_REVIEW" | "COMPLETED" | "FAILED" | "CANCELLED" | "TIMEOUT";
         AgentActivityDto: {
             /** Format: uuid */
             id: string;
@@ -17046,6 +17264,465 @@ export interface operations {
             };
             /** @description NOT_FOUND */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+            /** @description AI_SERVICE_UNAVAILABLE */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+        };
+    };
+    FindingAnalysesController_list_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                findingId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["AnalysesDto"];
+                        meta: components["schemas"]["ResponseMeta"];
+                        /** @example null */
+                        error: Record<string, never> | null;
+                    };
+                };
+            };
+            /** @description VALIDATION_ERROR */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+            /** @description FORBIDDEN */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+            /** @description NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+            /** @description AI_SERVICE_UNAVAILABLE */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+        };
+    };
+    FindingAnalysesController_start_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                findingId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["AnalysisDto"];
+                        meta: components["schemas"]["ResponseMeta"];
+                        /** @example null */
+                        error: Record<string, never> | null;
+                    };
+                };
+            };
+            /** @description VALIDATION_ERROR */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+            /** @description FORBIDDEN, PROJECT_ACCESS_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+            /** @description NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+            /** @description CONFLICT, TARGET_ARCHIVED, PROJECT_ARCHIVED */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+            /** @description AI_SERVICE_UNAVAILABLE */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+        };
+    };
+    FindingAnalysesController_get_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                findingId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["AnalysisDto"];
+                        meta: components["schemas"]["ResponseMeta"];
+                        /** @example null */
+                        error: Record<string, never> | null;
+                    };
+                };
+            };
+            /** @description VALIDATION_ERROR */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+            /** @description FORBIDDEN */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+            /** @description NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+            /** @description AI_SERVICE_UNAVAILABLE */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+        };
+    };
+    FindingAnalysesController_cancel_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                findingId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["AnalysisDto"];
+                        meta: components["schemas"]["ResponseMeta"];
+                        /** @example null */
+                        error: Record<string, never> | null;
+                    };
+                };
+            };
+            /** @description VALIDATION_ERROR */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+            /** @description FORBIDDEN, PROJECT_ACCESS_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+            /** @description NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+            /** @description CONFLICT, TARGET_ARCHIVED, PROJECT_ARCHIVED */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+            /** @description AI_SERVICE_UNAVAILABLE */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+        };
+    };
+    FindingAnalysesController_review_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                findingId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReviewAnalysisDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["AnalysisDto"];
+                        meta: components["schemas"]["ResponseMeta"];
+                        /** @example null */
+                        error: Record<string, never> | null;
+                    };
+                };
+            };
+            /** @description VALIDATION_ERROR */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+            /** @description FORBIDDEN, PROJECT_ACCESS_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+            /** @description NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+            /** @description CONFLICT, TARGET_ARCHIVED, PROJECT_ARCHIVED */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

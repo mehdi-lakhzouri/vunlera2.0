@@ -22,6 +22,8 @@ class ToolPermission(StrEnum):
     PROJECT_READ = "PROJECT_READ"
     FINDINGS_READ = "FINDINGS_READ"
     EVIDENCE_METADATA_READ = "EVIDENCE_METADATA_READ"
+    # What the scanner quoted, and extracts of the requests and of the answers.
+    EVIDENCE_READ = "EVIDENCE_READ"
     MEMORY_READ = "MEMORY_READ"
     KNOWLEDGE_READ = "KNOWLEDGE_READ"
 

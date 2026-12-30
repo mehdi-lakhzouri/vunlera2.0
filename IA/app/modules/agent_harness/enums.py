@@ -6,6 +6,8 @@ class WorkflowName(StrEnum):
 
     # On sample documents, to prove the harness. Refused in production.
     DOCUMENT_REVIEW = "DOCUMENT_REVIEW"
+    # The Validation Agent: one finding, from what is already stored.
+    FINDING_VALIDATION = "FINDING_VALIDATION"
 
 
 class RunStatus(StrEnum):

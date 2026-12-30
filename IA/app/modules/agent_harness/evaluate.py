@@ -264,7 +264,8 @@ async def review(
     run = AgentRun(id=uuid4(), workflow=workflow.name.value, workflow_version=workflow.version)
     recorder = Recorder(time_ordered_id(started), MAX_SPANS)
     llm = LlmService(resources.database, CredentialCipher(settings.credential_encryption_key))
-    model = ModelGateway.of(llm, run, settings)
+    limits = workflow.limits_in(settings)
+    model = ModelGateway.of(llm, run, settings, limits.llm_calls, limits.output_tokens)
     tools = ToolGateway.of(resources.database, run, frozenset(), frozenset(), 0)
     context = AgentContext(
         model=_OneProfile(
@@ -281,7 +282,7 @@ async def review(
     graph = workflow.build().compile(checkpointer=InMemorySaver())
     config: RunnableConfig = {
         "configurable": {"thread_id": str(run.id)},
-        "recursion_limit": settings.agent_max_steps,
+        "recursion_limit": limits.steps,
     }
     # Instead of the first step, which only knows the sample documents of the workflow.
     skill = model.select_skill("document-review").model_dump()
@@ -290,7 +291,7 @@ async def review(
     with tracing_context(enabled=False), recording(recorder):
         await graph.aupdate_state(config, loaded, as_node="load_document")
         replies, questions, error = await _converse(
-            graph, config, context, recorder, case, settings.agent_timeout_seconds
+            graph, config, context, recorder, case, limits.seconds
         )
     values = (await graph.aget_state(config)).values
     outputs = {name: values.get(name) for name in ("summary", "missing_information")}

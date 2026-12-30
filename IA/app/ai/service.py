@@ -18,7 +18,7 @@ from sqlalchemy.orm import joinedload
 
 from app.ai.enums import ModelType, ProfileName, ProviderType, ThinkingMode, UsageStatus
 from app.ai.errors import FALLBACK, RETRYABLE, LlmError, LlmErrorCode
-from app.ai.guardrails.limits import read_policy, reserve, settle
+from app.ai.guardrails.limits import read_policy, reserve, run_usage, settle
 from app.ai.providers import client
 from app.ai.providers.thinking import thinking_problem
 from app.ai.schemas.llm import (
@@ -29,6 +29,7 @@ from app.ai.schemas.llm import (
     ModelTarget,
     ProviderReply,
     RunLimits,
+    RunUsage,
     TokenUsage,
 )
 from app.ai.tables import AiModel, AiModelProfile, AiPolicy
@@ -172,6 +173,22 @@ class LlmService:
         plan = await self._plan(ProfileName.EMBEDDING, ModelType.EMBEDDING, local_only=local_only)
         exchange = _embedding_exchange([plan.clean(text) for text in texts])
         return await self._run(plan, exchange, origin)
+
+    async def refusal(
+        self, profile: ProfileName, *, local_only: bool = False
+    ) -> LlmErrorCode | None:
+        """Why a structured question would not be sent, as it is configured now. Sends nothing."""
+        try:
+            plan = await self._plan(
+                profile, profile.model_type, structured=True, local_only=local_only
+            )
+        except LlmError as error:
+            return error.code
+        return None if plan.policy.enabled else LlmErrorCode.AI_DISABLED
+
+    async def spent(self, run_id: UUID) -> RunUsage:
+        async with self._database.sessions() as session:
+            return await run_usage(session, run_id)
 
     async def test_model(self, model: AiModel, origin: Origin) -> int:
         """A tiny real call, under the same policy. Returns the latency in milliseconds."""

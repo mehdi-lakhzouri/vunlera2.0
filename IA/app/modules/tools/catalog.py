@@ -1,6 +1,7 @@
 """The tools. They only read what the findings and the scans already expose.
 
-None returns a verdict, a request, an answer, or what a scanner quoted from one.
+None returns a verdict. Only those of `EVIDENCE_READ` return what the application wrote: a request,
+an answer, or what the scanner quoted from one.
 """
 
 from datetime import datetime
@@ -11,6 +12,7 @@ from pydantic import Field
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.exceptions import not_found
 from app.integrations.zap.enums import ZapRisk
 from app.modules.findings import evidence, queries
 from app.modules.findings.enums import (
@@ -23,7 +25,7 @@ from app.modules.knowledge import retrieval as knowledge
 from app.modules.knowledge.schemas import KnowledgeFound, KnowledgeQuery
 from app.modules.memory import retrieval
 from app.modules.memory.schemas import MemoryList, MemoryQuery
-from app.modules.scans.enums import ScanAlertConfidence
+from app.modules.scans.enums import ScanAlertConfidence, ScanPreset, ScanStatus, ScanType
 from app.modules.scans.tables import Scan
 from app.modules.tools.contracts import DataClassification, Tool, ToolModel, ToolPermission
 from app.modules.tools.registry import ToolsRegistry
@@ -31,6 +33,11 @@ from app.modules.tools.registry import ToolsRegistry
 MAX_FINDINGS = 20
 # Each may have two exchanges.
 MAX_ALERTS = 5
+MAX_OCCURRENCES = 10
+# Of an extract, in characters. The headers matter more than the body.
+_HEAD = 4_000
+_BODY = 2_000
+_DETAILS = 1_000
 
 
 class NoInput(ToolModel):
@@ -104,6 +111,8 @@ class FindingRef(ToolModel):
 
 
 class FindingDetail(FindingSummary):
+    plugin_id: int = Field(description="Of the rule.")
+    alert_ref: str = Field(description="Of the rule, such as 10038-1.")
     method: str | None
     param: str | None = Field(description="Its name.")
     first_seen_at: datetime
@@ -145,6 +154,181 @@ async def _evidence(session: AsyncSession, project_id: UUID, arguments: FindingR
     return EvidenceList.model_validate(page)
 
 
+class OccurrenceScan(ToolModel):
+    type: ScanType
+    preset: ScanPreset
+    status: ScanStatus = Field(description="An unfinished scan did not look at everything.")
+    partial: bool
+    imported: bool = Field(description="From the report of another ZAP.")
+    signed_in: bool
+
+
+class Occurrence(ToolModel):
+    seen_at: datetime
+    url: str
+    method: str
+    param: str | None
+    severity: ZapRisk = Field(description="Of the scanner.")
+    confidence: ScanAlertConfidence = Field(description="Of the scanner. It is not a verdict.")
+    scan: OccurrenceScan
+
+
+class OccurrenceList(ToolModel):
+    items: Annotated[list[Occurrence], Field(max_length=MAX_OCCURRENCES)]
+    total: int
+
+
+async def _occurrences(
+    session: AsyncSession, project_id: UUID, arguments: FindingRef
+) -> OccurrenceList:
+    page = await queries.occurrences(session, project_id, arguments.finding_id, 1, MAX_OCCURRENCES)
+    ran = {
+        scan.id: scan
+        for scan in await session.execute(
+            select(Scan.id, Scan.preset, Scan.auth_profile_id).where(
+                Scan.id.in_({item.scan.id for item in page.items})
+            )
+        )
+    }
+    return OccurrenceList(
+        items=[
+            Occurrence(
+                **item.model_dump(include=set(Occurrence.model_fields) - {"scan"}),
+                scan=OccurrenceScan(
+                    **item.scan.model_dump(exclude={"id", "name"}),
+                    preset=ran[item.scan.id].preset,
+                    signed_in=ran[item.scan.id].auth_profile_id is not None,
+                ),
+            )
+            for item in page.items
+        ],
+        total=page.total,
+    )
+
+
+class RuleDocumentation(ToolModel):
+    alert_ref: str
+    title: str
+    description: str | None = Field(description="Null: the catalog has no documentation.")
+    remediation: str | None
+    reference_urls: list[str]
+    documentation_url: str | None
+
+
+async def _rule(
+    session: AsyncSession, project_id: UUID, arguments: FindingRef
+) -> RuleDocumentation:
+    found = await queries.project_finding(session, project_id, arguments.finding_id)
+    return RuleDocumentation.model_validate(found)
+
+
+class AlertEvidence(ToolModel):
+    """Written by the scanner, which quotes the application."""
+
+    alert_id: UUID
+    seen_at: datetime
+    url: str
+    method: str
+    param: str | None
+    attack: str | None = Field(description="Null for a passive rule.")
+    evidence: str | None = Field(description="What the scanner quoted. Null: nothing.")
+    details: str | None
+    details_cut: bool
+    has_exchange: bool = Field(description="The request and the answer are kept.")
+
+
+class AlertEvidenceList(ToolModel):
+    items: Annotated[list[AlertEvidence], Field(max_length=MAX_ALERTS)]
+    total: int = Field(description="Zero does not make the finding a false positive.")
+
+
+async def _alerts(
+    session: AsyncSession, project_id: UUID, arguments: FindingRef
+) -> AlertEvidenceList:
+    page = await evidence.search(session, project_id, arguments.finding_id, 1, MAX_ALERTS)
+    own = set(AlertEvidence.model_fields) - {"details", "details_cut", "has_exchange"}
+    return AlertEvidenceList(
+        items=[
+            AlertEvidence(
+                **item.model_dump(include=own),
+                details=item.details and item.details[:_DETAILS],
+                details_cut=len(item.details or "") > _DETAILS,
+                has_exchange=bool(item.exchanges),
+            )
+            for item in page.items
+        ],
+        total=page.total,
+    )
+
+
+class AlertRef(FindingRef):
+    alert_id: UUID
+
+
+class ExchangeExcerpt(ToolModel):
+    kind: ExchangeKind
+    request_head: str
+    request_body: str | None
+    status_code: int | None = Field(description="Null: nothing answered.")
+    duration_ms: int | None = Field(description="Of the answer, in milliseconds.")
+    response_head: str | None
+    response_head_whole: bool = Field(description="False: a header may be missing here only.")
+    response_body: str | None = Field(
+        description="Around what the scanner quoted, or the beginning. Null: empty, or not a text."
+    )
+    response_body_whole: bool
+    quote_in_response: bool = Field(
+        description="It holds what the scanner quoted. False proves nothing: it may be cut."
+    )
+    intact: bool = Field(description="False: what is stored is not what was collected.")
+
+
+class ExchangeExcerpts(ToolModel):
+    alert_id: UUID
+    quote: str | None = Field(description="Of the scanner. Null: nothing.")
+    items: Annotated[list[ExchangeExcerpt], Field(min_length=1, max_length=len(ExchangeKind))]
+
+
+async def _exchange(
+    session: AsyncSession, project_id: UUID, arguments: AlertRef
+) -> ExchangeExcerpts:
+    finding_id, alert_id = arguments.finding_id, arguments.alert_id
+    page = await evidence.search(session, project_id, finding_id, 1, 1, alert_id=alert_id)
+    if not (page.items and page.items[0].exchanges):
+        raise not_found("Exchange")
+    alert = page.items[0]
+    return ExchangeExcerpts(
+        alert_id=alert_id,
+        quote=alert.evidence,
+        items=[
+            ExchangeExcerpt(
+                kind=one.kind,
+                request_head=one.request_head[:_HEAD],
+                request_body=one.request_body and one.request_body[:_BODY],
+                status_code=one.status_code,
+                duration_ms=one.duration_ms,
+                response_head=one.response_head and one.response_head[:_HEAD],
+                response_head_whole=len(one.response_head or "") <= _HEAD,
+                response_body=one.response_body and _around(one.response_body, alert.evidence),
+                response_body_whole=not one.truncated and len(one.response_body or "") <= _BODY,
+                quote_in_response=any(
+                    alert.evidence and part and alert.evidence in part
+                    for part in (one.response_head, one.response_body)
+                ),
+                intact=one.intact,
+            )
+            for one in alert.exchanges
+        ],
+    )
+
+
+def _around(body: str, quote: str | None) -> str:
+    """A quote that is not there, such as one of a header, gives the beginning."""
+    found = body.find(quote) if quote else -1
+    start = max(0, min(found - _BODY // 2, len(body) - _BODY))
+    return body[start : start + _BODY]
+
+
 PROJECT_OVERVIEW = Tool(
     name="project.overview",
     version=1,
@@ -169,7 +353,7 @@ FINDING_LIST = Tool(
 )
 FINDING_GET = Tool(
     name="finding.get",
-    version=1,
+    version=2,
     description="Reads one finding of the project, with the remediation of its rule.",
     input=FindingRef,
     output=FindingDetail,
@@ -188,6 +372,51 @@ FINDING_EVIDENCE = Tool(
     permission=ToolPermission.EVIDENCE_METADATA_READ,
     classification=DataClassification.CONFIDENTIAL,
     max_output_bytes=8_192,
+)
+FINDING_OCCURRENCES = Tool(
+    name="finding.occurrences",
+    version=1,
+    description="Lists where and when the scans saw a finding, and how each scan was set up.",
+    input=FindingRef,
+    output=OccurrenceList,
+    run=_occurrences,
+    permission=ToolPermission.FINDINGS_READ,
+    classification=DataClassification.CONFIDENTIAL,
+    max_output_bytes=16_384,
+)
+FINDING_RULE = Tool(
+    name="finding.rule",
+    version=1,
+    description="Reads the documentation of the ZAP rule that reported a finding.",
+    input=FindingRef,
+    output=RuleDocumentation,
+    run=_rule,
+    permission=ToolPermission.FINDINGS_READ,
+    # Which rule it is says something about the project.
+    classification=DataClassification.CONFIDENTIAL,
+    max_output_bytes=16_384,
+)
+EVIDENCE_ALERTS = Tool(
+    name="evidence.alerts",
+    version=1,
+    description="Reads what the scanner quoted in the alerts of a finding, without its secrets.",
+    input=FindingRef,
+    output=AlertEvidenceList,
+    run=_alerts,
+    permission=ToolPermission.EVIDENCE_READ,
+    classification=DataClassification.CONFIDENTIAL,
+    max_output_bytes=32_768,
+)
+EVIDENCE_EXCHANGE = Tool(
+    name="evidence.exchange",
+    version=1,
+    description="Reads extracts of the stored request and answer of one alert of a finding.",
+    input=AlertRef,
+    output=ExchangeExcerpts,
+    run=_exchange,
+    permission=ToolPermission.EVIDENCE_READ,
+    classification=DataClassification.CONFIDENTIAL,
+    max_output_bytes=65_536,
 )
 MEMORY_SEARCH = Tool(
     name="memory.search",
@@ -223,6 +452,10 @@ REGISTRY = ToolsRegistry(
         FINDING_LIST,
         FINDING_GET,
         FINDING_EVIDENCE,
+        FINDING_OCCURRENCES,
+        FINDING_RULE,
+        EVIDENCE_ALERTS,
+        EVIDENCE_EXCHANGE,
         MEMORY_SEARCH,
         KNOWLEDGE_SEARCH,
     )

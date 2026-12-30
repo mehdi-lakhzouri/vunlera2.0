@@ -53,7 +53,7 @@ export const OverviewTab = ({ finding }: { finding: Finding }) => (
 const Judgement = ({ finding }: { finding: Finding }) => (
   <DetailSection
     title="Who says what"
-    description="ZAP rates what it observed. Only a person can confirm it."
+    description="ZAP rates what it observed, and the AI only proposes. A person decides."
   >
     <DetailField label="ZAP severity" wide>
       <ZapRiskBadge value={finding.severity} />
@@ -65,7 +65,11 @@ const Judgement = ({ finding }: { finding: Finding }) => (
     </DetailField>
     <DetailField label="Human review" wide>
       <ReviewStateBadge value={finding.reviewState} />
-      <Note>Nobody has said yet whether it is true.</Note>
+      <Note>
+        {finding.reviewState === "UNREVIEWED"
+          ? "Nobody has said yet whether it is true."
+          : "A person decided it, from an AI analysis."}
+      </Note>
     </DetailField>
   </DetailSection>
 )

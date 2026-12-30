@@ -7,7 +7,21 @@ import pytest
 from app.ai.providers.client import count_tokens
 from app.modules.skills.registry import get_registry
 
-NAMES = ["document-review", "evidence-quality", "remediation-writing", "report-summarization"]
+NAMES = [
+    "access-control-review",
+    "cookie-security-review",
+    "cors-configuration-review",
+    "cross-site-scripting-review",
+    "document-review",
+    "evidence-quality",
+    "information-disclosure-review",
+    "mixed-content-review",
+    "remediation-writing",
+    "report-summarization",
+    "security-headers-review",
+    "sql-injection-review",
+    "ssrf-review",
+]
 HEADINGS = ["# Objective", "# Instructions", "# Constraints", "# Expected output"]
 # They share the 4,096 tokens of a small model with the document and with the answer.
 MAX_BODY_TOKENS = 300

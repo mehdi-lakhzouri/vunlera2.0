@@ -136,8 +136,14 @@ async def test_wrong_arguments_are_refused(gateway, arguments):
 async def test_another_project_does_not_exist(gateway, seen):
     mine, theirs = str(uuid4()), str(uuid4())
     finding = await seen(project=theirs, name="Theirs")
-    tools = await gateway(project=mine)
-    for tool in (FINDING_GET, catalog.FINDING_EVIDENCE):
+    tools = await gateway(project=mine, max_calls=20)
+    for tool in (
+        FINDING_GET,
+        catalog.FINDING_EVIDENCE,
+        catalog.FINDING_OCCURRENCES,
+        catalog.FINDING_RULE,
+        catalog.EVIDENCE_ALERTS,
+    ):
         other = str(uuid4())
         answers = [await refused(tools, tool, {"findingId": id_}) for id_ in (finding, other)]
         # Nothing tells that one of them exists.
@@ -400,6 +406,8 @@ async def test_a_finding(gateway, seen, db):
     told = read.model_dump(mode="json", exclude={"id", "last_seen_at", "first_seen_at"})
     assert told == {
         "title": "XSS",
+        "plugin_id": 40012,
+        "alert_ref": "40012",
         "severity": "HIGH",
         "confidence": "MEDIUM",
         "cwe_id": 79,
@@ -430,6 +438,64 @@ async def test_the_evidence_is_only_described(gateway, proven, db):
     await db.execute("UPDATE finding_evidence SET response_body = 'Other'")
     result = await tools.call(catalog.FINDING_EVIDENCE, {"findingId": finding})
     assert result.data.items[0].exchanges[0].intact is False
+
+
+async def test_an_exchange_is_an_extract_around_the_quote(gateway, proven, db):
+    long = "a" * 3_000 + " id=1700000001 " + "b" * 3_000
+    finding = await proven(**{"response-body": long, "evidence": "1700000001"})
+    tools = await gateway()
+    [alert] = (await tools.call(catalog.EVIDENCE_ALERTS, {"findingId": finding})).data.items
+    assert (alert.evidence, alert.has_exchange) == ("1700000001", True)
+
+    async def read() -> catalog.ExchangeExcerpt:
+        wanted = {"findingId": finding, "alertId": str(alert.alert_id)}
+        found = (await tools.call(catalog.EVIDENCE_EXCHANGE, wanted)).data
+        assert found.quote in {"1700000001", "X-Powered-By", "Not there"}
+        return found.items[0]
+
+    exchange = await read()
+    assert exchange.quote_in_response
+    assert "a id=1700000001 b" in (exchange.response_body or "")
+    assert len(exchange.response_body or "") == 2_000
+    assert (exchange.response_head_whole, exchange.response_body_whole) == (True, False)
+    assert exchange.intact
+    assert SECRET not in exchange.request_head
+    # A quote of a header, or none: the beginning of what is stored.
+    await db.execute("UPDATE scan_alerts SET evidence = 'X-Powered-By'")
+    beginning = await db.fetchval("SELECT left(response_body, 2000) FROM finding_evidence")
+    exchange = await read()
+    assert (exchange.response_body, exchange.quote_in_response) == (beginning, True)
+    await db.execute("UPDATE scan_alerts SET evidence = 'Not there'")
+    assert not (await read()).quote_in_response
+    # Somebody changed what is stored, and the headers have no room.
+    await db.execute("UPDATE finding_evidence SET response_head = repeat('X-A: b', 1000)")
+    exchange = await read()
+    assert len(exchange.response_head or "") == 4_000
+    assert (exchange.response_head_whole, exchange.intact) == (False, False)
+
+
+async def test_the_exchange_of_another_finding_does_not_exist(gateway, proven, seen, db):
+    finding = await proven()
+    other = await seen(name="Other", plugin_id=10021)
+    alert = await db.fetchval("SELECT scan_alert_id FROM finding_evidence")
+    tools = await gateway()
+    for wanted in (
+        {"findingId": other, "alertId": str(alert)},
+        {"findingId": finding, "alertId": str(uuid4())},
+    ):
+        assert await refused(tools, catalog.EVIDENCE_EXCHANGE, wanted) == "TOOL_RESOURCE_NOT_FOUND"
+
+
+async def test_where_it_was_seen_and_its_rule(gateway, seen, db):
+    await db.execute("UPDATE zap_rules SET solution = 'Encode it.' WHERE alert_ref = '40012'")
+    about = {"findingId": await seen()}
+    tools = await gateway()
+    found = (await tools.call(catalog.FINDING_OCCURRENCES, about)).data
+    [once] = found.items
+    assert (found.total, once.url) == (1, "https://shop.example.com/search?q=1")
+    assert (once.scan.signed_in, once.scan.imported, once.scan.partial) == (False, False, False)
+    rule = (await tools.call(catalog.FINDING_RULE, about)).data
+    assert (rule.alert_ref, rule.remediation) == ("40012", "Encode it.")
 
 
 async def test_a_finding_without_evidence(gateway, seen):

@@ -34,9 +34,12 @@ _NOT_A_MOMENT = frozenset({ExportError.KEY_REFUSED, ExportError.REJECTED})
 
 _RUN_TYPES = {SpanKind.TOOL: "tool", SpanKind.DOCUMENT: "retriever"}
 # What leaves, among what PostgreSQL keeps. Not the fingerprints of what a model read, which would
-# confirm a guess about it, nor the addresses of the passages.
+# confirm a guess about it, nor the addresses of the passages, nor a verdict.
 _TOLD: Mapping[SpanKind, tuple[str, ...]] = {
-    SpanKind.STEP: (),
+    SpanKind.STEP: (
+        *("iteration", "decision", "source", "refused", "termination"),
+        *("calls", "tokens"),
+    ),
     SpanKind.SKILL: ("version", "sha256"),
     SpanKind.TOOL: ("version", "classification", "output_bytes", "results"),
     SpanKind.DOCUMENT: ("classification", "fixed", "document_bytes"),

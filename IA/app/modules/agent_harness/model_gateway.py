@@ -6,7 +6,7 @@ from typing import Self
 from pydantic import BaseModel
 
 from app.ai.enums import ProfileName
-from app.ai.schemas.llm import RunLimits
+from app.ai.schemas.llm import RunLimits, RunUsage
 from app.ai.service import LlmService, Origin
 from app.core.config import Settings
 from app.core.logging import get_logger
@@ -19,6 +19,13 @@ from app.modules.tracing.enums import SpanKind
 from app.modules.tracing.recorder import span
 
 logger = get_logger(__name__)
+
+
+@dataclass(frozen=True, slots=True)
+class Answer[T: BaseModel]:
+    value: T
+    # The blocks that the model did not get, by their label: the answer cannot rely on them.
+    left_out: frozenset[str]
 
 
 @dataclass(frozen=True, slots=True)
@@ -38,11 +45,13 @@ class ModelGateway:
     cloud_confidential_data: bool
 
     @classmethod
-    def of(cls, llm: LlmService, run: AgentRun, settings: Settings) -> Self:
+    def of(
+        cls, llm: LlmService, run: AgentRun, settings: Settings, calls: int, output_tokens: int
+    ) -> Self:
         return cls(
             llm,
             Origin(project_id=run.project_id, user_id=run.requested_by),
-            RunLimits(run.id, settings.agent_max_llm_calls, settings.agent_max_output_tokens),
+            RunLimits(run.id, calls, output_tokens),
             get_registry(),
             settings.agent_cloud_confidential_data,
         )
@@ -52,6 +61,11 @@ class ModelGateway:
         return self.skills.get(name).ref
 
     async def ask[T: BaseModel](self, profile: ProfileName, context: Context, schema: type[T]) -> T:
+        return (await self.answer(profile, context, schema)).value
+
+    async def answer[T: BaseModel](
+        self, profile: ProfileName, context: Context, schema: type[T]
+    ) -> Answer[T]:
         """The skill is read again for each call, and refused if it is not the one of `context`."""
         local_only = context.is_confidential and not self.cloud_confidential_data
         with span(
@@ -62,9 +76,10 @@ class ModelGateway:
             local_only=local_only,
         ) as call:
             skill = self._activate(context.skill) if context.skill else None
+            builder = ContextBuilder(context, skill)
             result = await self.llm.complete_structured(
                 profile,
-                ContextBuilder(context, skill),
+                builder,
                 schema,
                 replace(self.origin, span_id=call.reference),
                 self.limits,
@@ -79,7 +94,11 @@ class ModelGateway:
             cost_usd=str(result.cost_usd),
             fallback_used=result.fallback_used,
         )
-        return result.output
+        return Answer(result.output, builder.left_out)
+
+    async def spent(self) -> RunUsage:
+        """By the run so far, whatever the crashes and the answers."""
+        return await self.llm.spent(self.limits.run_id)
 
     def _activate(self, ref: SkillRef) -> str:
         with span(SpanKind.SKILL, ref.name, version=ref.version, sha256=ref.sha256):

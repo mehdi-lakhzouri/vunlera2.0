@@ -48,7 +48,18 @@ it("keeps apart what ZAP says and what a person says", async () => {
   expect(screen.getByText("A header is not there.")).toBeTruthy()
   expect(screen.getByRole("link", { name: "CWE-693" })).toBeTruthy()
   expect(await screen.findByText("Complete evidence")).toBeTruthy()
-  expect(document.body.textContent).not.toMatch(/true positive|AI analysis/i)
+  expect(document.body.textContent).not.toMatch(/true positive/i)
+})
+
+it("tells the decision of a person from what ZAP says", async () => {
+  get.mockImplementation((async (path: string) =>
+    path.endsWith("/evidence")
+      ? answer(items)
+      : answer({ ...finding, reviewState: "TRUE_POSITIVE" })) as never)
+  show(<FindingPage id="f1" />)
+  expect((await screen.findAllByText("True positive")).length).toBeGreaterThan(0)
+  expect(screen.getByText(/A person decided it/)).toBeTruthy()
+  expect(screen.queryByText("Not reviewed")).toBeNull()
 })
 
 it("goes from an occurrence to its evidence", async () => {

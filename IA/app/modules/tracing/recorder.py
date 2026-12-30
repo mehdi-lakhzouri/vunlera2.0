@@ -158,6 +158,13 @@ def _step(recorder: Recorder) -> Span | None:
     return recorder.start_step(execution.task_id, str(name)) if execution else None
 
 
+def tell(**details: object) -> None:
+    """About the step that is running."""
+    recorder = _recorder.get()
+    if recorder and (step := _step(recorder)):
+        step.details |= details
+
+
 @contextmanager
 def span(kind: SpanKind, name: str, **details: object) -> Generator[Span]:
     """Its details may grow until it ends."""

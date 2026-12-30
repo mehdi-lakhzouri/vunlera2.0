@@ -18,7 +18,8 @@ import app.modules.findings.tables  # pyright: ignore[reportUnusedImport]
 import app.modules.knowledge.tables  # pyright: ignore[reportUnusedImport]
 import app.modules.memory.tables  # pyright: ignore[reportUnusedImport]
 import app.modules.scans.tables  # pyright: ignore[reportUnusedImport]
-import app.modules.tracing.tables  # noqa: F401  # pyright: ignore[reportUnusedImport]
+import app.modules.tracing.tables  # pyright: ignore[reportUnusedImport]
+import app.modules.validation.tables  # noqa: F401  # pyright: ignore[reportUnusedImport]
 from app.core.config import load_migration_settings
 from app.core.database import Base, async_url
 

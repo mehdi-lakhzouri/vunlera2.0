@@ -29,8 +29,12 @@ from app.modules.tools.registry import ToolsRegistry
 CONTRACTS = {
     "project.overview": (1, "80c22b827f64"),
     "finding.list": (1, "e914b57e0fc0"),
-    "finding.get": (1, "7a48f0407b02"),
+    "finding.get": (2, "8b430d2e4313"),
     "finding.evidence": (1, "f19be93facc3"),
+    "finding.occurrences": (1, "9ea5d007410c"),
+    "finding.rule": (1, "c6328355d9c9"),
+    "evidence.alerts": (1, "a1adddd730c4"),
+    "evidence.exchange": (1, "967bdeb89b64"),
     "memory.search": (1, "ced5bc38f57c"),
     "knowledge.search": (1, "811789c02cac"),
 }
@@ -141,10 +145,12 @@ def test_a_changed_contract_has_a_new_version():
 
 
 def test_no_result_has_a_place_for_a_message_or_a_verdict():
-    """What the application or an attacker wrote, and what only a person decides."""
-    forbidden = {
+    """What only a person decides, and what the application or an attacker wrote: for this one, an
+    agent needs a permission of its own."""
+    everywhere = {"verdict", "projectId"}
+    written = {
         *("requestHead", "requestBody", "responseHead", "responseBody"),
-        *("evidence", "attack", "details", "verdict", "projectId"),
+        *("evidence", "attack", "details"),
     }
 
     def names(schema: Any) -> set[str]:
@@ -158,7 +164,8 @@ def test_no_result_has_a_place_for_a_message_or_a_verdict():
     for known in REGISTRY.list_tools():
         found = names(known.output.model_json_schema())
         assert found
-        assert not found & forbidden, known.name
+        quotes = known.permission is ToolPermission.EVIDENCE_READ
+        assert not found & (everywhere if quotes else everywhere | written), known.name
 
 
 @pytest.mark.parametrize(

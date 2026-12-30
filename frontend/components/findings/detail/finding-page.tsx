@@ -1,7 +1,8 @@
 "use client"
 
-import { Bug, FileSearch, Gauge, ListTree, SearchX } from "lucide-react"
+import { Bug, FileSearch, Gauge, ListTree, SearchX, Sparkles } from "lucide-react"
 
+import { AnalysisTab } from "@/components/findings/analysis/analysis-tab"
 import { EvidenceTab } from "@/components/findings/detail/evidence-tab"
 import { OccurrencesTab } from "@/components/findings/detail/occurrences-tab"
 import { OverviewTab } from "@/components/findings/detail/overview-tab"
@@ -72,6 +73,7 @@ export function FindingPage({ id }: { id: string }) {
           overview: <OverviewTab finding={finding} />,
           occurrences: <OccurrencesTab finding={finding} />,
           evidence: <EvidenceTab finding={finding} page={page} />,
+          analysis: <AnalysisTab finding={finding} />,
         }}
       />
     </DetailPage>
@@ -93,5 +95,6 @@ const pageOf = (finding: Finding): NavItem => ({
     { id: "overview", label: "Overview", icon: Gauge },
     { id: "occurrences", label: "Occurrences", icon: ListTree },
     { id: "evidence", label: "Evidence", icon: FileSearch },
+    { id: "analysis", label: "AI analysis", icon: Sparkles },
   ],
 })

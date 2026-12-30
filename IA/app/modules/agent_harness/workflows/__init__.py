@@ -1,8 +1,14 @@
 from app.core.config import Settings
 from app.modules.agent_harness.workflow import Workflow
 from app.modules.agent_harness.workflows.document_review import DOCUMENT_REVIEW
+from app.modules.validation.agent import FINDING_VALIDATION
 
-_WORKFLOWS = {workflow.name.value: workflow for workflow in (DOCUMENT_REVIEW,)}
+_WORKFLOWS = {workflow.name.value: workflow for workflow in (DOCUMENT_REVIEW, FINDING_VALIDATION)}
+
+
+def longest_run(settings: Settings) -> int:
+    """In seconds. Each workflow stops by itself before."""
+    return max(workflow.limits_in(settings).seconds for workflow in _WORKFLOWS.values())
 
 
 def find_workflow(name: str, settings: Settings) -> Workflow | None:
