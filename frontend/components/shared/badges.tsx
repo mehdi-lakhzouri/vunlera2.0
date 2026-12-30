@@ -8,6 +8,7 @@ import type {
   EngagementStatus,
   EvidenceAvailability,
   FindingReviewState,
+  FindingVerdict,
   GlobalRole,
   InvitationStatus,
   NotificationSeverity,
@@ -236,9 +237,21 @@ export const ConfidenceBadge = badgeFor<ScanAlertConfidence>(
 
 /** What a person decided about a finding. ZAP and the scans never change it. */
 export const ReviewStateBadge = badgeFor<FindingReviewState>(
-  { UNREVIEWED: "muted" },
+  {
+    UNREVIEWED: "muted",
+    TRUE_POSITIVE: "red",
+    FALSE_POSITIVE: "sky",
+    INCONCLUSIVE: "yellow",
+  },
   { UNREVIEWED: "Not reviewed" },
 )
+
+/** What the AI proposes. One tone for all: it must not look like a decision. */
+export const ProposedVerdictBadge = badgeFor<FindingVerdict>({
+  TRUE_POSITIVE: "purple",
+  FALSE_POSITIVE: "purple",
+  INCONCLUSIVE: "purple",
+})
 
 /** What was kept, which is not whether the finding is true: never green nor red. */
 export const EvidenceBadge = badgeFor<EvidenceAvailability>(

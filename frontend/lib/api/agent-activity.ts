@@ -9,6 +9,9 @@ type ActivityQuery = QueryOf<"AgentActivityController_list_v1">;
 const POLL_MS = 5_000;
 const MOVING: ReadonlySet<AgentRunStatus> = new Set(["QUEUED", "RUNNING"]);
 
+/** A worker has something to do. One that waits for a person does not change alone. */
+export const isMoving = ({ status }: { status: AgentRunStatus }) => MOVING.has(status);
+
 /* ADMIN only, and to read only. */
 
 export const useAgentActivity = (query: ActivityQuery) =>
@@ -18,7 +21,7 @@ export const useAgentActivity = (query: ActivityQuery) =>
       call(() => http.GET("/api/v1/agent-activity", { params: { query }, signal })),
     placeholderData: keepPreviousData,
     refetchInterval: ({ state }) =>
-      state.data?.data.some(({ status }) => MOVING.has(status)) && POLL_MS,
+      state.data?.data.some(isMoving) && POLL_MS,
   });
 
 export const useAgentRun = (id: string) =>
@@ -29,7 +32,7 @@ export const useAgentRun = (id: string) =>
         http.GET("/api/v1/agent-activity/{id}", { params: { path: { id } }, signal }),
       ),
     refetchInterval: ({ state }) =>
-      !!state.data && MOVING.has(state.data.activity.status) && POLL_MS,
+      !!state.data && isMoving(state.data.activity) && POLL_MS,
   });
 
 export const useAgentTracing = () =>
