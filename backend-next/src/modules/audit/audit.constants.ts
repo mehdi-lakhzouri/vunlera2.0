@@ -102,6 +102,10 @@ export const AuditAction = {
   SCAN_STARTED: 'SCAN_STARTED',
   SCAN_CANCELLED: 'SCAN_CANCELLED',
   SCAN_IMPORTED: 'SCAN_IMPORTED',
+
+  FINDING_ANALYSIS_STARTED: 'FINDING_ANALYSIS_STARTED',
+  FINDING_ANALYSIS_CANCELLED: 'FINDING_ANALYSIS_CANCELLED',
+  FINDING_REVIEWED: 'FINDING_REVIEWED',
 } as const;
 
 export type AuditAction = (typeof AuditAction)[keyof typeof AuditAction];
@@ -125,6 +129,7 @@ export const AUDIT_RESOURCES = [
   'zap_policies',
   'auth_profile',
   'scan',
+  'finding',
 ] as const;
 
 export type AuditResource = (typeof AUDIT_RESOURCES)[number];

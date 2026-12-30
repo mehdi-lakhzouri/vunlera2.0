@@ -36,6 +36,8 @@ const EVERYONE = [
   'GET /api/v1/findings/{id}/evidence',
   'GET /api/v1/findings/{id}/guidance',
   'GET /api/v1/findings/{id}/occurrences',
+  'GET /api/v1/findings/{findingId}/analyses',
+  'GET /api/v1/findings/{findingId}/analyses/{id}',
   'GET /api/v1/notifications',
   'GET /api/v1/notifications/unread-count',
   'POST /api/v1/notifications/read-all',
@@ -74,8 +76,11 @@ const EVERYONE = [
 ];
 const AUTH_PROFILES =
   '/api/v1/projects/{projectId}/targets/{targetId}/auth-profiles';
-/** The project decides the rest: see targets, auth-profiles and scans.e2e-spec.ts. */
+/** The project decides the rest: see targets, auth-profiles, scans and finding-analyses. */
 const NOT_VIEWER = [
+  'POST /api/v1/findings/{findingId}/analyses',
+  'POST /api/v1/findings/{findingId}/analyses/{id}/cancel',
+  'POST /api/v1/findings/{findingId}/analyses/{id}/review',
   'POST /api/v1/projects/{projectId}/targets',
   'PATCH /api/v1/projects/{projectId}/targets/{id}',
   'POST /api/v1/projects/{projectId}/targets/{id}/scope/approve',
