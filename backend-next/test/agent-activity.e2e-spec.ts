@@ -38,7 +38,7 @@ describe('Agent activity (e2e)', () => {
       .expect(200);
     expect(dataOf(res.body)).toEqual([{ id: RUN }]);
     expect(res.body).toMatchObject({
-      meta: { page: 2, limit: 20, total: 41, totalPages: 3 },
+      meta: { pagination: { page: 2, limit: 20, total: 41, totalPages: 3 } },
     });
     expect(stub.calls[0]).toMatchObject({
       method: 'GET',
