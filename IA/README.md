@@ -867,7 +867,7 @@ It runs nothing and grants nothing.
 | Skill                  | For                                                      | Used by           |
 | ---------------------- | -------------------------------------------------------- | ----------------- |
 | `document-review`      | Find what is missing or contradictory, then summarise    | `DOCUMENT_REVIEW` |
-| `security-headers-review`, `cookie-security-review`, `information-disclosure-review`, `mixed-content-review`, `cors-configuration-review` | Read the evidence of one family of findings | `FINDING_VALIDATION`, one per run |
+| `security-headers-review`, `cookie-security-review`, `information-disclosure-review`, `mixed-content-review`, `cors-configuration-review`, `sql-injection-review`, `cross-site-scripting-review`, `access-control-review`, `ssrf-review` | Read the evidence of one family of findings | `FINDING_VALIDATION`, one per run |
 | `evidence-quality`     | Judge how complete and traceable records are             | Nothing yet       |
 | `remediation-writing`  | Explain the fix of an approved issue                     | Nothing yet       |
 | `report-summarization` | Shorten a report for a technical or an executive reader  | Nothing yet       |
@@ -1448,7 +1448,7 @@ document to it**. It needs a service key, not the export. LangSmith keeps them u
 
 `app/modules/validation/` assesses one finding from what is already stored, and proposes
 `TRUE_POSITIVE`, `FALSE_POSITIVE` or `INCONCLUSIVE` with its evidence. It sends nothing to the
-application, starts no scan, and changes neither the finding nor a decision of a person.
+application, starts no scan, and changes nothing in the finding: only the decision of a person does.
 
 ```text
 prepare ──> assess ──> decide ─┬─> consult ──> assess …   the model wants to read more
@@ -1472,8 +1472,8 @@ code: it follows the decision, refuses it with a reason, or ends the run.
 
 ### What the code decides
 
-- **What is supported.** Security headers, cookies, information disclosure, mixed content and CORS, by
-  the number of the rule: `rules.py`. Another finding ends as `UNSUPPORTED_CATEGORY`, and no model is asked.
+- **What is supported.** By the number of the rule: [see below](#what-is-supported). Another finding
+  ends as `UNSUPPORTED_CATEGORY`, and no model is asked.
 - **What can be answered.** The format of each answer only offers the sources that were not read and the
   references that exist. It offers a verdict when the evidence read so far can prove one, and then all
   three: a model that cannot write the verdict it thinks of writes the opposite. Everything is checked
@@ -1484,28 +1484,94 @@ code: it follows the decision, refuses it with a reason, or ends the run.
   never makes a false positive.**
 - **When to stop.** 8 decisions, 3 refused ones, 12 calls, 60,000 tokens or 240 seconds. The proposal is
   then `INCONCLUSIVE`, with the reason. It is not a failure of the run.
-- **When a person is needed.** Always for `FALSE_POSITIVE` and `INCONCLUSIVE`, and when an evidence
-  contradicts the verdict. `ESCALATE` makes the run wait for `POST /agent-runs/{id}/resume`.
+- **When a person is needed.** Always for `FALSE_POSITIVE`, for `INCONCLUSIVE` and for an attack, and
+  when an evidence contradicts the verdict. `ESCALATE` makes the run wait for that person.
 - **What the reader has to know.** `limitations` tells that no exchange is stored, that the finding has
-  more alerts, that the context was too small, or that a `FALSE_POSITIVE` is proposed although the answer
-  holds what ZAP quoted.
+  more alerts, that the context was too small, that a `FALSE_POSITIVE` is proposed although the answer
+  holds what ZAP quoted, that ZAP quoted nothing, or that the text names something that was not read.
 
-What the code cannot check is whether the text of the model says the truth about the evidence that it
-cites. There is no confidence score, since none would be calibrated.
+### Does the text match the evidence?
+
+`grounding.py` compares words, right after the answer, with the very blocks that the model had. Only the
+result stays in the state.
+
+| Check                                            | When it fails                                      |
+| ------------------------------------------------ | -------------------------------------------------- |
+| A verdict comes with `excerpts`, copied from the evidence that it cites. What is absent cannot be copied: a `TRUE_POSITIVE` about it needs none | The decision is refused |
+| Each excerpt is there, word for word             | The decision is refused. For an absence that the code saw by itself in the headers, the excerpt is only left out |
+| For an attack, one of them comes from the *answer* of the application, or from the quote of ZAP when no answer is kept. What ZAP sent or concluded shows nothing, and neither does a status line | The decision is refused |
+| The whole headers of a cited answer do not say the opposite of the verdict: a header or an attribute that is reported as absent, and is there | Refused, or listed under `contradicting` when another alert agrees with the verdict |
+| The text names no other verdict than its own     | The decision is refused                            |
+| The headers, versions, statuses and quoted values of the text exist in what was read | Refused once, then told in `limitations` |
+
+A small model corrects the markup that it copies. It may write `E1` for the whole quote of E1, and a copy
+with the same letters and digits is replaced by the quote: a person always reads the evidence, never the
+version of the model. When it copies words and forgets to cite the evidence that holds them, that evidence
+is cited for it.
+
+It cannot tell whether the model *understood* what it copied: a person still has to read it. There is no
+confidence score, since none would be calibrated.
+
+### Missing or contradictory evidence
+
+- No exchange stored: a verdict may rely on what ZAP quoted, but not on an absence, and `FALSE_POSITIVE`
+  is refused. The model may only write `INCONCLUSIVE` with a question, or ask a person.
+- Two alerts that disagree: the one against the verdict is listed, whether the model cited it or not, and
+  a person has to look. When every cited answer whose headers can be read says the opposite, the decision
+  is refused: citing other alerts next to them does not hide it.
+- A model that changes its verdict after a refusal may only be giving in: a person has to look.
+- An evidence that disappears during the run, or between a crash and its recovery, no longer counts. The
+  proposal is not kept when it cites an alert that is gone.
+
+### Cancelling, and starting again after a crash
+
+A cancelled run keeps nothing, even a proposal that waited for a person. It is `CANCELLED` at once, and
+its worker stops before its next step. A worker that dies is replaced from the last step written, three
+times: then the run is `FAILED` with `WORKER_LOST`. A call to the model may be paid twice; a decision of
+a person is applied once. What was read is read again, never taken from the state.
+
+### What is supported
+
+| Kind                          | Rules of ZAP                                                    |
+| ----------------------------- | --------------------------------------------------------------- |
+| Security headers              | 10015, 10019, 10020, 10021, 10035, 10038, 10055, 10063, 90004   |
+| Cookies                       | 10010, 10011, 10054, 90033                                      |
+| Information disclosure        | 2, 10009, 10023 to 10025, 10027, 10036, 10037, 10039, 10052, 10056, 10057, 10061, 10062, 10096, 10097, 10099, 90022 |
+| Mixed content                 | 10040                                                           |
+| CORS                          | 10098, 40040                                                    |
+| SQL injection                 | 40018 to 40022, 40024, 40027                                    |
+| Cross-site scripting          | 40012, 40014, 40026, 40031                                      |
+| Broken access control         | 0, 6, 10028, 10033, 10101, 10102, 10202, 20019, 40035, 40038    |
+| Server-side request forgery   | 40046, of the beta add-on, with the service that its callbacks need |
+
+The agent does not attack again. An injection found by comparing pages or by measuring a time is quoted
+nowhere: `FALSE_POSITIVE` is refused, `TRUE_POSITIVE` too when no exchange is stored, and `NOTHING_QUOTED`
+warns the person. Broken access control is about what these rules see: ZAP does not know who *should*
+open a page.
 
 ### What is kept
 
 `finding_analyses` has one row for each run: the proposal with its references, what is not known, the
 versions of the agent, of the prompt and of the skill, the models, and apart from them the decision of
 the person. Nothing is overwritten by a later run, and it goes away with its finding.
-`GET /findings/{id}/analyses` lists the 20 latest. The identifiers are checked again when the row is
-written. The state of the graph only holds references: neither an exchange nor what the model thought.
+The identifiers are checked again when the row is written. The state of the graph only holds references:
+neither an exchange nor what the model thought.
 
 ### Using it
 
-It uses the models of the `REASONING` profile, chosen in **AI settings**, local or not. A finding is
-confidential, so that a provider outside is [only asked when it is
-allowed](#who-may-read-confidential-data). No screen starts a run yet:
+From the page of a finding, tab **AI analysis**. It uses the models of the `REASONING` profile, chosen in
+**AI settings**, local or not. A finding is confidential, so that a provider outside is [only asked when
+it is allowed](#who-may-read-confidential-data).
+
+| Route, under `/findings/{id}/analyses` | Does                                                       |
+| -------------------------------------- | ---------------------------------------------------------- |
+| `GET /`                | The 20 latest, and `blocker`: why another one cannot start                 |
+| `POST /`               | Starts one with the `id` of the caller, 202. One at a time for each finding |
+| `GET /{run}`           | Its status, then its proposal                                               |
+| `POST /{run}/cancel`   | Stops it, or discards a proposal that waits for a person                     |
+| `POST /{run}/review`   | The decision of a person, once. It becomes the `reviewState` of the finding  |
+
+`backend-next` decides who may call them. From a terminal:
 
 ```bash
 uv run python -m app.modules.validation --rule 10038 10021 --limit 3
@@ -1517,17 +1583,27 @@ To add a kind of finding, add its rules to `rules.py`, with its skill, and raise
 
 ### What was measured
 
-On 2026-12-30, on 30 findings of two laboratory applications, with `qwen3.5:4b`, a temperature of 0 and
-no thinking. The expected answers were written before the first run, from the stored evidence.
+On 2026-12-30, on 56 findings of two laboratory applications, with `qwen3.5:4b`, a context of 16,384
+tokens, a temperature of 0 and no thinking. The expected answers were written before the first run of each
+set, from the stored evidence.
 
-| Context of the model | As expected | Left open, although the evidence settles it | Wrong | Debatable |
-| -------------------- | ----------- | ------------------------------------------- | ----- | --------- |
-| 4,096 tokens         | 22          | 5                                           | 2     | 1         |
-| 16,384 tokens        | 28          | 1                                           | 0     | 1         |
+| Findings                        | As expected | Left open, although the evidence settles it | Wrong | Debatable |
+| ------------------------------- | ----------- | ------------------------------------------- | ----- | --------- |
+| 27 attacks: SQL injection, cross-site scripting, access control | 22 | 2                 | 0     | 3         |
+| 29 others: headers, cookies, information disclosure, CORS       | 25 | 1                 | 2     | 1         |
 
-It takes 16 to 18 seconds and 4 decisions on average, from 2 to 8. One run failed with an error 500 of
-Ollama, and was started again. This is not a benchmark: the agent was corrected with the same findings,
-they are few, and a small model answers differently from one run to the next. Even with a right verdict, its text may state something that the evidence does not say.
+- Both wrong ones are suspicious comments (10027), proposed as `TRUE_POSITIVE` although the comment tells
+  nothing. A person had to review them.
+- It takes 17 to 20 seconds and 4 decisions on average, from 2 to 8, and 43 seconds at most.
+- With a context of 4,096 tokens, an earlier version answered 22 of 30 as expected, and 2 wrongly.
+- **Never measured**: server-side request forgery, since the ZAP of the laboratory does not have the rule.
+  Only the tests cover it, with made-up alerts.
+- Most injections were found by comparing pages, and were stored before the exchanges were kept: the right
+  answer is then `INCONCLUSIVE`.
+
+This is not a benchmark: the agent was corrected with the same findings, they are few, and a small model
+answers differently from one run to the next. Even with a right verdict, its text may state something that
+the evidence does not say.
 
 ## Service authentication
 
