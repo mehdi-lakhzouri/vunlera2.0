@@ -5,7 +5,7 @@ Qdrant only answers with identifiers. A passage that PostgreSQL does not have do
 
 import asyncio
 from collections import Counter
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from uuid import UUID
 
 from sqlalchemy import ColumnElement, select
@@ -298,12 +298,19 @@ async def _answer(
     )
 
 
-def as_blocks(found: ToolResult[KnowledgeFound]) -> tuple[Block, ...]:
-    """One each, so that the least useful ones go first. The workflow quotes them by their URL."""
+def as_blocks(
+    found: ToolResult[KnowledgeFound], references: Mapping[UUID, str] | None = None
+) -> tuple[Block, ...]:
+    """One each, so that the least useful ones go first. The workflow quotes them by their URL.
+
+    `references`: how the model names them, when it has to.
+    """
+    named = references or {}
     return tuple(
         Block(
             BlockKind.DOCUMENT,
-            {
+            ({"reference": named[item.id]} if item.id in named else {})
+            | {
                 "source": item.source.value,
                 "title": item.title,
                 "section": item.section,
