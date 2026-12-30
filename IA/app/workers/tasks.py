@@ -12,6 +12,7 @@ from app.core.logging import get_logger
 from app.core.resources import Resources
 from app.modules.agent_harness import lifecycle as agent_lifecycle
 from app.modules.agent_harness import runtime as agent_runtime
+from app.modules.agent_harness.workflows import longest_run
 from app.modules.auth_profiles.runner import LOST_AFTER_SECONDS, RUN_SECONDS, run_test
 from app.modules.knowledge import sync as knowledge
 from app.modules.scans import recovery
@@ -23,7 +24,7 @@ from app.workers.config import DEFAULT_QUEUE, LONGEST_TASK_SECONDS, TELEMETRY_QU
 
 logger = get_logger(__name__)
 
-_AGENT_SECONDS = get_settings().agent_timeout_seconds
+_AGENT_SECONDS = longest_run(get_settings())
 # PostgreSQL has freed the lock of a dead worker by then.
 _AGENT_RECOVERY_SECONDS = 15
 

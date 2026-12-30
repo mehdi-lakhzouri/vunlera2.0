@@ -13,6 +13,7 @@ from app.modules.knowledge.router import router as knowledge_router
 from app.modules.scans.execution_router import router as scan_execution_router
 from app.modules.scans.router import router as scans_router
 from app.modules.tracing.router import router as agent_activity_router
+from app.modules.validation.router import router as validation_router
 
 # Closed by default: a router added here needs a service token, whatever it declares.
 protected = APIRouter(dependencies=[Depends(require_service)])
@@ -28,6 +29,7 @@ protected.include_router(findings_router)
 protected.include_router(agent_runs_router)
 protected.include_router(knowledge_router)
 protected.include_router(agent_activity_router)
+protected.include_router(validation_router)
 
 api_router = APIRouter(prefix="/api/v1")
 api_router.include_router(health.router)
