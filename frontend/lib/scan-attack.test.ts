@@ -28,6 +28,20 @@ it("follows the policy, then the scan, then the exception of a rule", () => {
   })
 })
 
+it("leaves a Beta rule of the policy out until somebody chooses it", () => {
+  const beta = { ...injection, maturity: "beta" }
+  expect(levelsOf(beta, activeScan)).toMatchObject({ alertThreshold: "OFF", changed: false })
+  const own = {
+    pluginId: beta.pluginId,
+    attackStrength: "LOW" as const,
+    alertThreshold: "MEDIUM" as const,
+  }
+  expect(levelsOf(beta, { ...activeScan, rules: [own] })).toMatchObject({
+    alertThreshold: "MEDIUM",
+    changed: true,
+  })
+})
+
 it("writes the level that ZAP hides as the API does", () => {
   expect(
     exceptionOf(1, { attackStrength: "INSANE", alertThreshold: "DEFAULT" }),

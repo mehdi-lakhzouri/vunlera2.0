@@ -27,6 +27,8 @@ import { ScrollArea } from "@/components/ui/scroll-area"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Toggle } from "@/components/ui/toggle"
 import type { ZapRisk } from "@/lib/api/models"
+import { isExperimental } from "@/lib/scan-attack"
+import { humanize } from "@/lib/utils"
 
 export interface ListedRule {
   pluginId: number
@@ -34,6 +36,8 @@ export interface ListedRule {
   /** The most serious of its alerts. */
   risk: ZapRisk | null
   documentationUrl?: string | null
+  /** Told when it is not a proven rule. */
+  maturity?: string | null
 }
 
 /** The rules of ZAP that a scan runs, to search and to change one by one. */
@@ -145,6 +149,9 @@ export function RuleList<Rule extends ListedRule>({
                     <p className="text-sm font-medium break-words">{rule.name}</p>
                     <p className="flex items-center gap-2 text-xs text-muted-foreground">
                       <span className="font-mono">{rule.pluginId}</span>
+                      {rule.maturity && isExperimental(rule.maturity) ? (
+                        <Badge variant="outline">{humanize(rule.maturity)}</Badge>
+                      ) : null}
                       {rule.documentationUrl ? (
                         <ExternalLink href={rule.documentationUrl}>
                           <span className="text-xs">Documentation</span>

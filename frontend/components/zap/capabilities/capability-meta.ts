@@ -85,6 +85,8 @@ export interface CapabilityMeta {
   browser: boolean;
   /** Without it, ZAP counts as degraded. */
   essential: boolean;
+  /** ZAP can do it, and no scan of Vunlera asks for it yet. */
+  notInScans?: true;
   /** Those that the AI engine looks for, in `zap/capabilities.py`. */
   addOns: string[];
   documentationUrl: string;
@@ -135,6 +137,7 @@ export const CAPABILITIES: Record<ZapCapabilityName, CapabilityMeta> = {
     traffic: "REQUESTS",
     browser: false,
     essential: false,
+    notInScans: true,
     addOns: ["openapi"],
     documentationUrl: `${DOCS}/addons/openapi-support/`,
   },
@@ -149,6 +152,7 @@ export const CAPABILITIES: Record<ZapCapabilityName, CapabilityMeta> = {
     traffic: "REQUESTS",
     browser: false,
     essential: false,
+    notInScans: true,
     addOns: ["graphql"],
     documentationUrl: `${DOCS}/addons/graphql-support/`,
   },
@@ -163,6 +167,7 @@ export const CAPABILITIES: Record<ZapCapabilityName, CapabilityMeta> = {
     traffic: "REQUESTS",
     browser: false,
     essential: false,
+    notInScans: true,
     addOns: ["soap"],
     documentationUrl: `${DOCS}/addons/soap-support/`,
   },
@@ -191,6 +196,7 @@ export const CAPABILITIES: Record<ZapCapabilityName, CapabilityMeta> = {
     traffic: "REQUESTS",
     browser: true,
     essential: false,
+    notInScans: true,
     addOns: ["spiderAjax", "selenium"],
     documentationUrl: `${DOCS}/addons/ajax-spider/`,
   },

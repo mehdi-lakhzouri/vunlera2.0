@@ -111,7 +111,7 @@ export function ZapOverview({ children }: { children?: React.ReactNode }) {
           loading={loading}
           description={
             capabilities.length > 0
-              ? `Of ${capabilities.length} that Vunlera uses`
+              ? `Of ${capabilities.length} that Vunlera knows`
               : "Not read yet"
           }
           icon={Blocks}
