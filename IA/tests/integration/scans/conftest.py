@@ -317,6 +317,7 @@ def untouched(lab: ScanStub) -> bool:
         and not any(name.startswith("vunlera-") for name in lab.policies)
         and lab.excluded == before.excluded
         and lab.callbacks == before.callbacks
+        and lab.always_allowed == before.always_allowed
         and not lab.rate_limits
         and not lab.scripts
         and not lab.users

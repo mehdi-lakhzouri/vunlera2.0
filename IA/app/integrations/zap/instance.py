@@ -20,6 +20,7 @@ from app.integrations.zap.additions import remove_additions
 from app.integrations.zap.borrowing import Borrowed, give_back
 from app.integrations.zap.client import ZapCallError, ZapError
 from app.integrations.zap.session import ZapSession
+from app.integrations.zap.spiders import AjaxSpider
 from app.integrations.zap.tables import ZapSettings
 
 logger = get_logger(__name__)
@@ -125,6 +126,10 @@ async def _stop(zap: ZapSession, borrowed: Borrowed) -> None:
     await zap.action("spider", "stopAllScans")
     if borrowed.client_scan is not None:
         await _stop_client_spider(zap, borrowed.client_scan)
+    if borrowed.uses(AjaxSpider.component):
+        ajax = AjaxSpider(zap)
+        await ajax.stop()
+        await _until(lambda: _ajax_spider_ended(ajax))
     await _until(lambda: _traditional_spiders_ended(zap))
     if borrowed.attacks:
         await _until(ActiveScanner(zap).all_ended)
@@ -140,6 +145,10 @@ async def _until(ended: Callable[[], Awaitable[bool]]) -> None:
 async def _traditional_spiders_ended(zap: ZapSession) -> bool:
     scans = await zap.items("spider", "scans")
     return all(str(scan.get("state")) == "FINISHED" for scan in scans)
+
+
+async def _ajax_spider_ended(spider: AjaxSpider) -> bool:
+    return not await spider.is_running()
 
 
 async def _client_spider_ended(zap: ZapSession, scan: str) -> bool:

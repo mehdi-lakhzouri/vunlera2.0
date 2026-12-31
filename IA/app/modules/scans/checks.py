@@ -69,8 +69,6 @@ def engine_issues(
         for name, needed in used.items()
         if needed and name not in available
     ]
-    if used[ZapCapabilityName.AJAX_SPIDER]:
-        issues.append(("ajaxSpider", "The AJAX spider is not available yet."))
     if not configuration.explores:
         issues.append(("traditionalSpider", "Nothing would explore the application: turn it on."))
     active = configuration.active_scan
@@ -217,11 +215,13 @@ def find_notices(
 ) -> Issues:
     """What the user did not ask for, and should know. It prevents nothing."""
     notices: Issues = []
-    client, active = configuration.client_spider, configuration.active_scan
-    if client and chosen.client_spider.enabled and not client.enabled:
-        notices.append(
-            ("clientSpider", "It is off: ZAP cannot sign in its browsers with this profile.")
-        )
+    active = configuration.active_scan
+    for field, asked, used in (
+        ("clientSpider", chosen.client_spider, configuration.client_spider),
+        ("ajaxSpider", chosen.ajax_spider, configuration.ajax_spider),
+    ):
+        if used and asked.enabled and not used.enabled:
+            notices.append((field, "It is off: ZAP cannot sign in its browsers with this profile."))
     if profile and not profile.verification.get("logoutUrl"):
         notices.append(
             ("authProfileId", "This profile has no logout address: its session outlives the scan.")

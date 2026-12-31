@@ -54,7 +54,7 @@ class ClientSpider(ApiModel):
 
 
 class AjaxSpider(ApiModel):
-    """The older browser spider, kept for compatibility."""
+    """The other browser spider: it clicks on what each page shows."""
 
     enabled: bool = False
     browser: ScanBrowser = ScanBrowser.FIREFOX_HEADLESS
@@ -147,7 +147,7 @@ class Safeguards(ApiModel):
     """Always applied. No request can hold them, so none can change them."""
 
     only_in_scope: Literal[True] = True
-    # By default the client spider lets the browser load what is out of the scope.
+    # Of the browsers: by default, the client spider lets them load what is out of the scope.
     scope_check: Literal["STRICT"] = "STRICT"
     # Of the traditional spider. A browser may still submit one.
     submit_forms: Literal[False] = False
@@ -198,7 +198,7 @@ class EffectiveConfiguration(ApiModel):
     scope: ScanScope
     traditional_spider: TraditionalSpider
     client_spider: ClientSpider | None = Field(description="Null: an older active scan.")
-    ajax_spider: AjaxSpider | None = Field(description="Null: not for this type.")
+    ajax_spider: AjaxSpider | None = Field(description="Null: an older active scan.")
     passive_scan: PassiveScan | None = Field(description="Null: not for this type.")
     active_policy: PolicyReference | None
     active_scan: ActiveScan | None = Field(default=None, description="Null: not for this type.")
@@ -210,9 +210,12 @@ class EffectiveConfiguration(ApiModel):
     zap_version: str | None = Field(description="Of the ZAP it was checked against.")
 
     @property
+    def explores_with_browsers(self) -> bool:
+        return any(spider and spider.enabled for spider in (self.client_spider, self.ajax_spider))
+
+    @property
     def explores(self) -> bool:
-        browsers = (self.client_spider, self.ajax_spider)
-        return self.traditional_spider.enabled or any(s and s.enabled for s in browsers)
+        return self.traditional_spider.enabled or self.explores_with_browsers
 
     @property
     def raises_alerts(self) -> bool:

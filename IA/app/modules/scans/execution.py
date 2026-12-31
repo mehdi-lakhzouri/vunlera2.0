@@ -70,6 +70,8 @@ class Execution:
     # Who the spiders and the attacks are, once the context is open.
     visitor: Visitor | None = None
     traditional_scan: str | None = None
+    # It has no number: ZAP keeps the results of the last one.
+    ajax_started: bool = False
     # The passive rule that finds the session runs for that alone: nobody asked for its alerts.
     only_finds_session: bool = False
     # The site tree when the browsers stopped: an attack adds its own addresses to it.

@@ -1,6 +1,6 @@
 # ruff: noqa: ARG002, N802, N803 -- the names and the parameters are those of the ZAP API.
 """What ZAP does during a scan, as its source tells it: zaproxy, and the add-ons
-client 0.36.0 and spider 0.20.0 of zap-extensions.
+client 0.36.0, spider 0.20.0 and spiderAjax 23.33.0 of zap-extensions.
 
 It checks its callers as ZAP does. It does not prove that ZAP behaves so.
 """
@@ -19,6 +19,9 @@ from tests.support.user_stub import UserStub
 
 APP = "http://app.lab:3000"
 SECRET = "hunter2-session-0123456789abcdef"
+SCRIPTS = r"^http.*\.js(?:\?.*)?$"
+STYLES = r"^http.*\.css(?:\?.*)?$"
+FONTS = r"^http.*\.woff$"
 
 OPTIONS = {
     "spider.MaxDepth": "5",
@@ -30,6 +33,13 @@ OPTIONS = {
     "spider.LogoutAvoidance": "false",
     "clientSpider.MaxDuration": "0",
     "clientSpider.MaxChildren": "0",
+    "ajaxSpider.MaxDuration": "60",
+    "ajaxSpider.MaxCrawlDepth": "10",
+    "ajaxSpider.MaxCrawlStates": "0",
+    "ajaxSpider.NumberOfBrowsers": "4",
+    "ajaxSpider.BrowserId": "firefox-headless",
+    "ajaxSpider.ScopeCheck": "Flexible",
+    "ajaxSpider.LogoutAvoidance": "false",
     "pscan.scanOnlyInScope": "false",
     "pscan.maxAlertsPerRule": "0",
     "pscan.maxBodySizeInBytes": "0",
@@ -64,6 +74,7 @@ class ScanStub(AttackStub, UserStub):
         default_factory=lambda: [f"{APP}/", f"{APP}/about", f"{APP}/api/items"]
     )
     browser_pages: list[str] = field(default_factory=lambda: [f"{APP}/#/login", f"{APP}/profile"])
+    clicked_pages: list[str] = field(default_factory=lambda: [f"{APP}/", f"{APP}/cart"])
     application_answers: bool = True
 
     # ZAP
@@ -96,6 +107,13 @@ class ScanStub(AttackStub, UserStub):
     browser_starts: bool = True
     # What its browsers already showed: the client spider only follows what is new.
     client_map: set[str] = field(default_factory=set[str])
+    # What the AJAX spider loads whatever the context, and whether it does.
+    always_allowed: dict[str, bool] = field(
+        default_factory=lambda: {SCRIPTS: True, STYLES: True, FONTS: False}
+    )
+    # Its pages, once it started. And whether somebody else uses it.
+    ajax_scan: str | None = None
+    ajax_busy: bool = False
     scans: dict[str, dict[str, Any]] = field(default_factory=dict[str, dict[str, Any]])
     ended: list[str] = field(default_factory=list[str])
 
@@ -195,6 +213,7 @@ class ScanStub(AttackStub, UserStub):
         self.contexts = {"Default Context": {}}
         self.messages.clear()
         self.client_map.clear()
+        self.ajax_scan = None
         self.raised.clear()
         self.queue = 0
         return {"Result": "OK"}
@@ -324,6 +343,57 @@ class ScanStub(AttackStub, UserStub):
 
     def _clientSpider_stop(self, scanId: str) -> Any:
         return self._stop(scanId)
+
+    def _ajax_runs(self) -> bool:
+        if self.ajax_scan is None:
+            return self.ajax_busy
+        return self._status("ajaxSpider", self.ajax_scan)["status"] != "100"
+
+    def _ajaxSpider_scan(self, url: str = "", contextName: str = "", **_: str) -> Any:
+        # ZAP checks this before what it was asked.
+        if self._ajax_runs():
+            raise ApiError("scan_in_progress")
+        if not url:
+            raise ApiError("missing_parameter")
+        assert not any(self.always_allowed.values())
+        assert self.options["ajaxSpider.ScopeCheck"].upper() == "STRICT"
+        pages = self.clicked_pages if self.browser_starts else []
+        self.ajax_scan = self._start("ajaxSpider", url, contextName, pages)
+        return {"Result": "OK"}
+
+    def _ajaxSpider_scanAsUser(self, url: str, contextName: str, userName: str, **_: str) -> Any:
+        assert self.browser_signs_in(userName)
+        return self._ajaxSpider_scan(url, contextName)
+
+    def _ajaxSpider_stop(self) -> Any:
+        if self.ajax_scan is not None:
+            self._stop(self.ajax_scan)
+        return {"Result": "OK"}
+
+    def _ajax_pages(self) -> list[str]:
+        return [] if self.ajax_scan is None else self.scans[self.ajax_scan]["pages"]
+
+    def _ajaxSpider_numberOfResults(self) -> Any:
+        return {"numberOfResults": str(len(self._ajax_pages()))}
+
+    def _ajaxSpider_fullResults(self) -> Any:
+        found = [{"method": "GET", "url": url, "statusCode": "200"} for url in self._ajax_pages()]
+        blocked = {"method": "GET", "url": "http://elsewhere.example/x.js", "statusCode": "403"}
+        return {"fullResults": {"inScope": found, "outOfScope": [blocked], "errors": []}}
+
+    def _ajaxSpider_allowedResources(self) -> Any:
+        return {
+            "allowedResources": [
+                {"regex": regex, "enabled": str(enabled).lower()}
+                for regex, enabled in self.always_allowed.items()
+            ]
+        }
+
+    def _ajaxSpider_setEnabledAllowedResource(self, regex: str, enabled: str) -> Any:
+        if regex not in self.always_allowed:
+            raise ApiError("does_not_exist")
+        self.always_allowed[regex] = enabled == "true"
+        return {"Result": "OK"}
 
     # The passive scanner
 

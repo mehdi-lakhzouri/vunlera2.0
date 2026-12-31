@@ -13,6 +13,7 @@ from collections.abc import Mapping
 from pydantic import BaseModel, ConfigDict
 
 from app.integrations.zap.session import ZapSession, unreadable
+from app.integrations.zap.spiders import AjaxSpider
 
 # Component and name of an option, as its view calls it. A setter takes a parameter
 # named after its type.
@@ -26,6 +27,15 @@ _SPIDER = {
     "LogoutAvoidance": "Boolean",
 }
 _CLIENT_SPIDER = {"MaxDuration": "Integer", "MaxChildren": "Integer"}
+_AJAX_SPIDER = {
+    "MaxDuration": "Integer",
+    "MaxCrawlDepth": "Integer",
+    "MaxCrawlStates": "Integer",
+    "NumberOfBrowsers": "Integer",
+    "BrowserId": "String",
+    "ScopeCheck": "String",
+    "LogoutAvoidance": "Boolean",
+}
 _ACTIVE_SCAN = {
     "MaxScanDurationInMins": "Integer",
     "MaxRuleDurationInMins": "Integer",
@@ -42,7 +52,12 @@ _ACTIVE_SCAN = {
     "EncodeCookieValues": "Boolean",
     "InjectPluginIdInHeader": "Boolean",
 }
-_OPTIONS = {"spider": _SPIDER, "clientSpider": _CLIENT_SPIDER, "ascan": _ACTIVE_SCAN}
+_OPTIONS = {
+    "spider": _SPIDER,
+    "clientSpider": _CLIENT_SPIDER,
+    "ajaxSpider": _AJAX_SPIDER,
+    "ascan": _ACTIVE_SCAN,
+}
 # The passive scanner names its views, its actions and their parameters otherwise.
 _PASSIVE = {
     "scanOnlyInScope": ("setScanOnlyInScope", "onlyInScope"),
@@ -74,6 +89,8 @@ class Borrowed(BaseModel):
     options: dict[str, str]
     rules: dict[int, RuleState]
     excluded_parameters: list[ExcludedParameter] = []
+    # What the AJAX spider loads whatever the context. Off during a scan.
+    always_allowed: list[str] = []
 
     # A client spider that may still run: unlike the other ones, ZAP cannot stop them all.
     client_scan: str | None = None
@@ -115,10 +132,20 @@ async def excluded_parameters(zap: ZapSession) -> list[ExcludedParameter]:
 
 
 async def read(
-    zap: ZapSession, *, client_spider: bool, active_scan: bool = False, callbacks: bool = False
+    zap: ZapSession,
+    *,
+    client_spider: bool,
+    ajax_spider: bool = False,
+    active_scan: bool = False,
+    callbacks: bool = False,
 ) -> Borrowed:
     """What a scan will change. Without its add-on, a component has no options."""
-    components = {"spider": True, "clientSpider": client_spider, "ascan": active_scan}
+    components = {
+        "spider": True,
+        "clientSpider": client_spider,
+        "ajaxSpider": ajax_spider,
+        "ascan": active_scan,
+    }
     options = {
         f"{component}.{name}": await zap.text(component, f"option{name}")
         for component, wanted in components.items()
@@ -133,6 +160,7 @@ async def read(
         options=options,
         rules=await _rules(zap),
         excluded_parameters=await excluded_parameters(zap) if active_scan else [],
+        always_allowed=await AjaxSpider(zap).always_allowed() if ajax_spider else [],
     )
 
 
@@ -175,14 +203,16 @@ async def set_rules(zap: ZapSession, wanted: Mapping[int, RuleState]) -> None:
 async def give_back(zap: ZapSession, borrowed: Borrowed) -> bool:
     """False: ZAP accepted everything, and still does not have its values again."""
     await set_options(zap, borrowed.options)
+    await AjaxSpider(zap).allow(borrowed.always_allowed, enabled=True)
     await set_rules(zap, borrowed.rules)
     await zap.action("pscan", "setEnabled", enabled="true")
     await set_mode(zap, borrowed.mode)
     now = await read(
         zap,
         client_spider=borrowed.uses("clientSpider"),
+        ajax_spider=borrowed.uses("ajaxSpider"),
         active_scan=borrowed.attacks,
         callbacks=borrowed.uses("oast"),
     )
-    kept = {"mode", "options", "rules", "excluded_parameters"}
+    kept = {"mode", "options", "rules", "excluded_parameters", "always_allowed"}
     return now.model_dump(include=kept) == borrowed.model_dump(include=kept)

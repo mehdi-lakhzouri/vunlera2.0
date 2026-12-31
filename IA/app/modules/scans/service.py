@@ -259,10 +259,11 @@ async def preview(
     zap = await session.get(ZapSettings, 1)
     stages = STAGES[choices.type]
     attack = chosen.active_scan if stages.active_scan else None
-    client = chosen.client_spider
+    client, ajax = chosen.client_spider, chosen.ajax_spider
     if profile and profile.method not in IN_BROWSER:
         # ZAP would let its browsers explore as anybody, without a word.
         client = client.model_copy(update={"enabled": False})
+        ajax = ajax.model_copy(update={"enabled": False})
     rules = configured_rules(policy.row) if policy else []
     experimental = await experimental_rules(session) if attack else set[int]()
 
@@ -272,7 +273,7 @@ async def preview(
         scope=scope,
         traditional_spider=chosen.traditional_spider,
         client_spider=client,
-        ajax_spider=chosen.ajax_spider,
+        ajax_spider=ajax,
         passive_scan=chosen.passive_scan if stages.passive_scan else None,
         active_policy=policy
         and PolicyReference(
