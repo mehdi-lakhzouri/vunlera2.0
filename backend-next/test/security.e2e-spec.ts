@@ -189,6 +189,7 @@ const ADMIN_ONLY = [
   'GET /api/v1/zap/version',
   'GET /api/v1/zap/add-ons',
   'POST /api/v1/zap/add-ons/refresh',
+  'POST /api/v1/zap/add-ons/install',
   'GET /api/v1/zap/capabilities',
   'POST /api/v1/zap/rules/sync',
   'POST /api/v1/zap/policies/sync',
