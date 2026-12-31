@@ -16,9 +16,16 @@ from app.modules.agent_harness.enums import RunError, RunStatus
 from app.modules.agent_harness.router import dispatch
 from app.modules.validation import requests
 from app.modules.validation.rules import category_of
-from app.modules.validation.schemas import AnalysesOut, AnalysisIn, AnalysisRunOut, HumanVerdict
+from app.modules.validation.schemas import (
+    AnalysesOut,
+    AnalysisIn,
+    AnalysisRunOut,
+    HumanVerdict,
+    ReviewsOut,
+)
 
 router = APIRouter(prefix="/findings/{finding_id}/analyses", tags=["Findings"])
+reviews = APIRouter(prefix="/findings/{finding_id}/reviews", tags=["Findings"])
 
 
 @router.get("", summary="Its analyses, and whether another one can start.")
@@ -47,7 +54,7 @@ async def start_analysis(
         finding = await requests.finding_of(session, project_id, finding_id)
         blocker = await requests.blocker_of(resources, finding)
         run = await requests.start(session, caller, finding, body.id, blocker, resources.settings)
-    await dispatch(resources, run, RunStatus.FAILED, error_code=RunError.NOT_QUEUED)
+    await dispatch(resources, run, RunStatus.FAILED, last=body.last, error_code=RunError.NOT_QUEUED)
     return await _read(resources, project_id, finding_id, body.id)
 
 
@@ -86,6 +93,29 @@ async def review_analysis(
         # It waited for this answer: the worker writes the decision and ends the run.
         await dispatch(resources, run, RunStatus.WAITING_FOR_REVIEW, answer=None, answered_by=None)
     return await _read(resources, project_id, finding_id, run_id)
+
+
+@reviews.get("", summary="What people decided about a finding.")
+async def list_reviews(
+    finding_id: UUID, session: SessionDep, project_id: ProjectDep
+) -> ApiResponse[ReviewsOut]:
+    await requests.finding_of(session, project_id, finding_id)
+    return success(ReviewsOut(items=await requests.reviews_of(session, finding_id)))
+
+
+@reviews.post("", summary="Decide without the agent, whatever the kind of finding.")
+async def review_finding(
+    finding_id: UUID,
+    body: HumanVerdict,
+    resources: ResourcesDep,
+    caller: CallerDep,
+    project_id: ProjectDep,
+) -> ApiResponse[ReviewsOut]:
+    async with resources.database.sessions.begin() as session:
+        finding = await requests.finding_of(session, project_id, finding_id)
+        await requests.review_alone(session, caller, finding, body)
+    async with resources.database.sessions() as session:
+        return success(ReviewsOut(items=await requests.reviews_of(session, finding_id)))
 
 
 async def _read(

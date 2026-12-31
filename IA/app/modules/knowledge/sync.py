@@ -18,7 +18,7 @@ from sqlalchemy.dialects.postgresql import insert as upsert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.ai.enums import ProfileName
-from app.ai.errors import LlmError, LlmErrorCode
+from app.ai.errors import BUSY, LlmError, LlmErrorCode
 from app.ai.service import LlmService, Origin
 from app.ai.tables import AiModelProfile
 from app.core.credentials import CredentialCipher
@@ -50,7 +50,6 @@ _KEPT_AT_LEAST = 0.5
 _ENOUGH_CITATIONS = 8
 
 # The policy counts the requests of everybody: this one can wait.
-_BUSY = frozenset({LlmErrorCode.TOO_MANY_REQUESTS, LlmErrorCode.TOO_MANY_CONCURRENT_REQUESTS})
 _TOO_MUCH = frozenset({LlmErrorCode.TOO_MANY_TOKENS, LlmErrorCode.TIMEOUT})
 
 
@@ -261,7 +260,7 @@ async def _fill(
         try:
             embedded = await llm.embed([passage.text for passage in batch], origin)
         except LlmError as error:
-            if error.code in _BUSY:
+            if error.code in BUSY:
                 await sync.mark()
                 await asyncio.sleep(_WAIT_SECONDS)
                 continue

@@ -18,7 +18,14 @@ from sqlalchemy.orm import joinedload
 
 from app.ai.enums import ModelType, ProfileName, ProviderType, ThinkingMode, UsageStatus
 from app.ai.errors import FALLBACK, RETRYABLE, LlmError, LlmErrorCode
-from app.ai.guardrails.limits import read_policy, reserve, run_usage, settle
+from app.ai.guardrails.limits import (
+    over_budget,
+    read_policy,
+    reserve,
+    run_usage,
+    settle,
+    spent_usd,
+)
 from app.ai.providers import client
 from app.ai.providers.thinking import thinking_problem
 from app.ai.schemas.llm import (
@@ -170,7 +177,13 @@ class LlmService:
             plan = await self._plan(profile, profile.model_type, structured=True)
         except LlmError as error:
             return error.code
-        return None if plan.policy.enabled else LlmErrorCode.AI_DISABLED
+        if not plan.policy.enabled:
+            return LlmErrorCode.AI_DISABLED
+        async with self._database.sessions() as session:
+            spent = await spent_usd(session)
+        # The least that a request costs.
+        least = cost_usd(plan.models[0], TokenUsage(1, 1))
+        return LlmErrorCode.BUDGET_EXCEEDED if over_budget(plan.policy, spent, least) else None
 
     async def spent(self, run_id: UUID) -> RunUsage:
         async with self._database.sessions() as session:

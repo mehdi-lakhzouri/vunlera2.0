@@ -33,7 +33,7 @@ from pydantic import BaseModel, ConfigDict, Field, TypeAdapter
 from sqlalchemy.exc import DBAPIError
 
 from app.ai.enums import ProfileName
-from app.ai.errors import LlmError, LlmErrorCode
+from app.ai.errors import BUSY, LlmError, LlmErrorCode
 from app.ai.service import LlmService
 from app.core.config import ConfigurationError, load_settings
 from app.core.credentials import CredentialCipher
@@ -68,8 +68,6 @@ _PROFILES = [profile.value for profile in ProfileName if profile is not ProfileN
 # A clarification and a decision, at most.
 _QUESTIONS = 2
 _WAIT_SECONDS = 5
-# The policy counts the requests of everybody: this one can wait.
-_BUSY = frozenset({LlmErrorCode.TOO_MANY_REQUESTS, LlmErrorCode.TOO_MANY_CONCURRENT_REQUESTS})
 # They say nothing about the model, and every other run would fail too.
 _NOT_THE_MODEL = frozenset(
     {
@@ -229,7 +227,7 @@ async def _converse(
                 async with asyncio.timeout(seconds):
                     return await advance(entry)
             except LlmError as failure:
-                if failure.code not in _BUSY:
+                if failure.code not in BUSY:
                     raise
             # From the step that was refused.
             entry = None

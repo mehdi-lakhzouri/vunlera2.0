@@ -125,8 +125,24 @@ class Blocker(StrEnum):
     # The profile of the agent has no model that can answer.
     NO_MODEL = "NO_MODEL"
     AI_DISABLED = "AI_DISABLED"
+    BUDGET_EXCEEDED = "BUDGET_EXCEEDED"
     # The agent is not open in this environment.
     UNAVAILABLE = "UNAVAILABLE"
+
+
+class AnalysisState(StrEnum):
+    """Where a finding is with the agent: its latest run that nobody stopped. Stored nowhere."""
+
+    # The agent does not know this kind of finding. A person still decides.
+    NOT_SUPPORTED = "NOT_SUPPORTED"
+    NOT_ANALYSED = "NOT_ANALYSED"
+    # It waits for a worker, or a worker is busy with it.
+    IN_PROGRESS = "IN_PROGRESS"
+    # The agent asks a person before it ends.
+    WAITING_FOR_REVIEW = "WAITING_FOR_REVIEW"
+    ANALYSED = "ANALYSED"
+    # The latest run proposed nothing. An earlier verdict may be there.
+    FAILED = "FAILED"
 
 
 class ReviewStatus(StrEnum):

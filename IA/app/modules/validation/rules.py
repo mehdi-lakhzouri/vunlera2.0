@@ -34,6 +34,7 @@ _CATEGORIES: dict[Category, frozenset[int]] = {
     # Of the add-on Active scanner rules (beta), with the service that the callbacks need.
     Category.SERVER_SIDE_REQUEST_FORGERY: frozenset({40046}),
 }
+SUPPORTED = frozenset[int]().union(*_CATEGORIES.values())
 # What the scanner reports comes from what it sent, or from what somebody may do with it. A person
 # always looks at the verdict.
 ATTACKS = frozenset(
