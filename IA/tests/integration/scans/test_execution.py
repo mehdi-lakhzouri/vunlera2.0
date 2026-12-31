@@ -5,7 +5,10 @@ from uuid import UUID, uuid4
 
 import pytest
 
+from app.integrations.zap.instance import Lease, ZapLostError
 from app.modules.scans import runner, stages
+from app.modules.scans.enums import ScanStatus, ScanStep
+from app.modules.scans.execution import Execution
 from tests.integration.scans.conftest import (
     LAB_SCOPE,
     borrowed,
@@ -289,7 +292,7 @@ async def test_the_last_requests_of_the_browsers_are_forgotten(run_scan, lab):
 async def test_a_cancellation_that_zap_ignores_is_not_a_success(
     zap, data, api, ready, queue, app, lab, db, monkeypatch
 ):
-    monkeypatch.setattr("app.integrations.zap.instance._STOP_SECONDS", 0.2)
+    monkeypatch.setattr("app.integrations.zap.instance.STOP_SECONDS", 0.2)
     lab.polls, lab.ignores_stop = None, True
     scan = await ready(preset="FAST")
     await data("POST", f"/{scan}/start", start_body())
@@ -447,6 +450,55 @@ async def test_a_lost_lease_leaves_zap_to_its_new_user(zap, data, ready, queue, 
     assert (ended["status"], ended["error"]) == ("FAILED", "ZAP_ERROR")
     assert "ZAP_NOT_CLEANED" in ended["summary"]["warnings"]
     assert "spider/stopAllScans" not in lab.called
+    assert await borrowed(db)
+
+
+async def test_a_silent_redis_does_not_leave_zap_running(run_scan, lab, db, monkeypatch):
+    """The lease cannot be renewed, and is still ours: nobody else can stop ZAP."""
+    lab.polls = None
+    renew = Lease.renew
+
+    async def silent(lease: Lease) -> None:
+        if "spider/scan" in lab.called:
+            raise ZapLostError
+        await renew(lease)
+
+    monkeypatch.setattr(Lease, "renew", silent)
+    scan = await run_scan(preset="FAST")
+    assert (scan["status"], scan["error"]) == ("FAILED", "ZAP_ERROR")
+    assert scan["summary"]["partial"] is True
+    assert "ZAP_NOT_CLEANED" in scan["summary"]["warnings"]
+    assert "spider/stopAllScans" in lab.called
+    assert await borrowed(db)
+
+
+@pytest.mark.parametrize(
+    ("failure", "error", "stopped"),
+    [
+        # PostgreSQL. ZAP is still ours.
+        (OSError, "INTERNAL_ERROR", True),
+        # Somebody else has it, and may use it.
+        (ZapLostError, "STOP_NOT_CONFIRMED", False),
+    ],
+)
+async def test_a_failure_just_before_the_stop_is_never_a_success(
+    run_scan, data, lab, db, monkeypatch, failure, error, stopped
+):
+    show = Execution.show
+
+    async def fails(run: Execution, progress: int | None = None) -> ScanStatus | None:
+        if run.step is ScanStep.COLLECTING:
+            if failure is ZapLostError:
+                monkeypatch.setattr(run.lease, "_ends_at", 0)
+            raise failure
+        return await show(run, progress)
+
+    monkeypatch.setattr(Execution, "show", fails)
+    scan = await run_scan(preset="FAST")
+    assert (scan["status"], scan["error"]) == ("FAILED", error)
+    assert scan["summary"]["partial"] is True
+    assert "ZAP_NOT_CLEANED" in scan["summary"]["warnings"]
+    assert ("spider/stopAllScans" in lab.called) is stopped
     assert await borrowed(db)
 
 

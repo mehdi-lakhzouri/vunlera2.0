@@ -14,9 +14,11 @@ from app.core.credentials import CredentialCipher
 from app.core.logging import get_logger
 from app.core.resources import Resources
 from app.integrations.zap.authentication import ZapAuthentication
+from app.integrations.zap.borrowing import Borrowed
 from app.integrations.zap.client import ZapError
 from app.integrations.zap.connection import open_zap
 from app.integrations.zap.instance import (
+    STOP_SECONDS,
     Lease,
     ZapBusyError,
     ZapLostError,
@@ -54,7 +56,7 @@ _CALL_SECONDS = 30
 class _Outcome:
     status: ScanStatus = ScanStatus.COMPLETED
     error: ScanError | None = None
-    # ZAP confirmed that nothing runs any more.
+    # Nothing runs in ZAP. Once the scan has changed ZAP, only ZAP can confirm it.
     stopped: bool = True
     summary: ScanSummary = field(default_factory=ScanSummary)
     found: Found = field(default_factory=Found)
@@ -131,6 +133,12 @@ async def _claim(resources: Resources, scan_id: UUID, lease: Lease) -> Execution
         if configuration.authentication is not None:
             profile = await session.get(AuthProfile, configuration.authentication.id)
     if row is None or issues or scan.authorized_until is None:
+        logger.warning(
+            "The scan is no longer allowed",
+            event_type="scan.refused",
+            scan_id=str(scan_id),
+            why=[message for _, message in issues],
+        )
         raise StopScanError(ScanError.NOT_ALLOWED)
     cipher = CredentialCipher(settings.credential_encryption_key)
     try:
@@ -156,7 +164,7 @@ async def _claim(resources: Resources, scan_id: UUID, lease: Lease) -> Execution
 
 
 async def _execute(run: Execution, outcome: _Outcome) -> None:
-    lost = False
+    end = _close
     async with run.client:
         try:
             await prepare(run)
@@ -173,31 +181,35 @@ async def _execute(run: Execution, outcome: _Outcome) -> None:
             logger.warning("ZAP failed during a scan", event_type="scan.zap_error", why=str(error))
             outcome.fail(ScanError.ZAP_ERROR)
         except ZapLostError:
-            lost = True
             outcome.fail(ScanError.ZAP_ERROR)
+            end = _leave
         except Exception as error:
             _log_failure(error)
             outcome.fail(ScanError.INTERNAL_ERROR)
-
-        if lost:
-            # Somebody else may use ZAP by now, after cleaning what this scan left.
+        if run.borrowed is not None:
             outcome.stopped = False
-            run.warn(ScanWarning.ZAP_NOT_CLEANED)
-        elif run.borrowed is not None:
-            await _close(run, outcome)
+            await end(run, outcome, run.borrowed)
     if outcome.status is ScanStatus.COMPLETED:
         run.counted(partial=False)
     outcome.summary, outcome.attack_rules = run.summary, run.attack_rules
 
 
-async def _close(run: Execution, outcome: _Outcome) -> None:
+async def _leave(run: Execution, outcome: _Outcome, borrowed: Borrowed) -> None:
+    """The lease cannot be renewed. Somebody else may use ZAP by now, after cleaning what
+    this scan left. When it is only Redis that does not answer, ZAP is still ours for a
+    while: long enough to stop it.
+    """
+    run.warn(ScanWarning.ZAP_NOT_CLEANED)
+    if not outcome.stopped and run.lease.lasts(STOP_SECONDS):
+        outcome.stopped = await stop_everything(run.zap, borrowed)
+
+
+async def _close(run: Execution, outcome: _Outcome, borrowed: Borrowed) -> None:
     """Stops ZAP, keeps what it found, then leaves it as it was."""
-    if run.borrowed is None:
-        return
     try:
         run.step = ScanStep.COLLECTING
         await run.show()
-        outcome.stopped = await stop_everything(run.zap, run.borrowed)
+        outcome.stopped = await stop_everything(run.zap, borrowed)
         if outcome.stopped and run.explored:
             await _collect(run, outcome)
             # The last moment: ZAP forgets everything right after.
@@ -207,11 +219,16 @@ async def _close(run: Execution, outcome: _Outcome) -> None:
         if outcome.stopped:
             await signed_in.sign_out(run)
             await run.show()
-        clean = await tidy(run.resources, run.row, run.zap, run.borrowed)
+        clean = await tidy(run.resources, run.row, run.zap, borrowed)
     except Exception as error:
         # Redis or PostgreSQL. `borrowed` is still stored: the next use of ZAP cleans it.
         _log_failure(error)
         clean = False
+        if run.step is ScanStep.COLLECTING and outcome.status is ScanStatus.COMPLETED:
+            # Some results may be missing.
+            lost = isinstance(error, ZapLostError)
+            outcome.fail(ScanError.ZAP_ERROR if lost else ScanError.INTERNAL_ERROR)
+        await _leave(run, outcome, borrowed)
     if not clean:
         run.warn(ScanWarning.ZAP_NOT_CLEANED)
     if not outcome.stopped:

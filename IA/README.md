@@ -608,15 +608,14 @@ An active scan attacks: only the approved scope and the testing period protect t
 application. The spiders run first, with a browser except in `FAST`, then ZAP attacks what they found with the rules of one
 policy.
 
-- **The policies of ZAP are never written.** Without a change to its rules, a scan uses the
-  policy as it is, once checked that it is the one of the validation (`POLICY_CHANGED`). It
-  reads a policy that differs up to four times: once, a ZAP that had just started gave another
-  content for a while. The cause is unknown, so the log says which rules and settings differ
-  (`scan.policy_differs`). With
-  a change, it writes a temporary policy `vunlera-scan-<id>`, reads it again before the
-  attack, and removes it.
-- In a temporary policy, a rule set to `DEFAULT` gets `MEDIUM`: ZAP does not tell the default
-  of a policy. A notice says how many.
+- **The policies of ZAP are never changed.** A scan checks that the policy is still the one of
+  the validation (`POLICY_CHANGED`), then attacks with a temporary copy, `vunlera-scan-<id>`,
+  that it reads again before the attack (`POLICY_NOT_WRITTEN` when ZAP kept something else) and
+  removes at the end. It reads a policy that differs up to four times: once, a ZAP that had just
+  started gave another content for a while. The cause is unknown, so the log says which rules and
+  settings differ (`scan.policy_differs`).
+- In the copy, a rule set to `DEFAULT` gets `MEDIUM`: ZAP does not tell the default of a
+  policy, which can be `INSANE`. A notice says how many rules.
 - **Settings**: duration, duration of a rule, threads, alerts, requests per second, where to
   attack, body formats, excluded parameters, anti-CSRF tokens, and the strength and threshold
   of all rules or of each one. See `app/modules/scans/active_settings.py`.

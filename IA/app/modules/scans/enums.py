@@ -88,6 +88,8 @@ class ScanError(StrEnum):
     TARGET_UNREACHABLE = "TARGET_UNREACHABLE"
     # The policy of ZAP is no longer the one that was validated.
     POLICY_CHANGED = "POLICY_CHANGED"
+    # ZAP did not take the rules of the scan as they were asked.
+    POLICY_NOT_WRITTEN = "POLICY_NOT_WRITTEN"
     # The summary tells why.
     SIGN_IN_FAILED = "SIGN_IN_FAILED"
 

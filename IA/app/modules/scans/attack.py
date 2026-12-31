@@ -27,6 +27,7 @@ from app.modules.scans.enums import ScanError, ScanRuleState, ScanStep, ScanWarn
 from app.modules.scans.execution import Execution, StopScanError
 from app.modules.scans.schemas import ScanAttack, ScanAttackRule
 from app.modules.scans.stages import GRACE_SECONDS, count, follow
+from app.modules.scans.tuning import known
 
 logger = get_logger(__name__)
 
@@ -112,23 +113,22 @@ async def prepare(run: Execution) -> None:
         origins = run.configuration.scope.allowed_origins
         hosts = [urlsplit(origin).hostname or "" for origin in origins]
         await limit_rate(run.zap, run.own_name, hosts, settings.requests_per_second)
-    if settings.changes_rules:
-        await _write_policy(run, run.configuration.active_rules)
+    await _write_policy(run, run.configuration.active_rules)
 
 
 async def _write_policy(run: Execution, rules: list[EffectiveRule]) -> None:
-    wanted = {r.plugin_id: (r.attack_strength.value, r.alert_threshold.value) for r in rules}
+    # A scan validated before the strengths were all explicit may still hold a DEFAULT.
+    wanted = {r.plugin_id: (known(r.attack_strength), known(r.alert_threshold)) for r in rules}
     await add_policy(run.zap, run.own_name, [(rule, *values) for rule, values in wanted.items()])
     # Read again: a rule that kept its own strength would attack more than asked.
     written = await run.client.policy_rules(run.own_name)
     if {rule.plugin_id: _values(rule) for rule in written if rule.enabled} != wanted:
-        raise StopScanError(ScanError.POLICY_CHANGED)
+        raise StopScanError(ScanError.POLICY_NOT_WRITTEN)
 
 
 def _values(rule: PolicyRule) -> tuple[str, str]:
-    """The default of the policy, which is ours, is MEDIUM."""
-    strength, threshold = rule.attack_strength.value, rule.alert_threshold.value
-    return strength.replace("DEFAULT", "MEDIUM"), threshold.replace("DEFAULT", "MEDIUM")
+    """The default of this policy, which is ours, is MEDIUM."""
+    return known(rule.attack_strength), known(rule.alert_threshold)
 
 
 # Execution
@@ -154,14 +154,12 @@ def _told(rule: AttackRule) -> ScanAttackRule:
 
 
 async def attack(run: Execution, settings: ActiveScan) -> None:
-    policy = run.configuration.active_policy
-    if policy is None or run.visitor is None:
+    if run.visitor is None:
         raise StopScanError(ScanError.NOT_ALLOWED)
     await run.enter(ScanStep.ACTIVE_SCAN)
     scanner = ActiveScanner(run.zap)
-    name = run.own_name if settings.changes_rules else policy.name
     try:
-        scan = await scanner.start(run.visitor, name)
+        scan = await scanner.start(run.visitor, run.own_name)
     except ZapCallError as error:
         if error.code != "missing_parameter":
             raise

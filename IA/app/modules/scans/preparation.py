@@ -61,7 +61,7 @@ async def _borrow(run: Execution) -> None:
             update={
                 "uses_browsers": explores_with_browsers
                 or (session is not None and session.account.uses_browser),
-                "policy": run.own_name if active and active.changes_rules else None,
+                "policy": run.own_name if active else None,
                 "rate_limit": run.own_name if limited else None,
                 "script": session and session.account.script,
             }
