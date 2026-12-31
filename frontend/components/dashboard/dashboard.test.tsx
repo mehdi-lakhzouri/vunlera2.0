@@ -4,6 +4,9 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { afterEach, beforeEach, expect, it, vi } from "vitest"
 
 import { Dashboard } from "@/components/dashboard/dashboard"
+// The dashboard loads its charts later: here first, so that no test waits for them.
+import "@/components/dashboard/risk-trend"
+import "@/components/findings/list/severity-chart"
 import { meQuery } from "@/lib/api/account"
 import { http } from "@/lib/api/http"
 import type { CurrentUser, GlobalRole } from "@/lib/api/models"
@@ -134,8 +137,12 @@ it("shows the findings of the API, as ZAP rated them", async () => {
   open("ADMIN")
   const high = screen.getByRole("link", { name: "High Severity" })
   expect(high.getAttribute("href")).toBe("/findings?severity=HIGH")
-  // In the figure. The badge of the project says the worst.
-  expect(await screen.findByText("11")).toBeTruthy()
+  // The ring, with the share of each severity: 7 and 4 of 11.
+  expect(await screen.findByText("63.6%")).toBeTruthy()
+  expect(screen.getByText("36.4%")).toBeTruthy()
+  // The total: in the figure "To Review", and in the ring.
+  expect(screen.getAllByText("11")).toHaveLength(2)
+  // The badge of the project says the worst.
   expect(await screen.findByText("Audit")).toBeTruthy()
   expect((await screen.findAllByText("High")).length).toBeGreaterThan(0)
   expect(screen.queryByText(/critical/i)).toBeNull()
