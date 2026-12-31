@@ -367,13 +367,18 @@ one: its `reviewState`. A finding groups the alerts about the same thing: see
 | `POST /:id/analyses`   | Starts one: 202, then `GET /:id/analyses/:analysis` follows it |
 | `POST /:id/analyses/:analysis/cancel` | Stops it                                         |
 | `POST /:id/analyses/:analysis/review` | `{ verdict, comment }`, once for each analysis   |
+| `GET /:id/reviews`     | What people decided, with or without an analysis, newest first  |
+| `POST /:id/reviews`    | `{ verdict, comment }`, without the agent and for any kind of finding. 409 while a proposal waits |
+| `POST /analyses/preview` | `{ findingIds }`, 100 at most: which ones can be analysed, and why not the others. Starts nothing |
+| `POST /analyses`       | Starts them: 202 with those that started and those left out. 409 when the AI is stopped or its budget is used up |
+| `POST /analyses/cancel` | Stops those that are not over                                  |
 
 - **Who.** Every role, for the projects that one can open, as for the scans. A filter on another
   project or target gives an empty list and zeros; a finding of another project answers the
   same 404 as an unknown one.
 - **Filters.** `projectId`, `targetId`, `scanId`, `severity` and `confidence` (repeated: any of
   them), `cweId`, `source`, `search`, `tracking`, `evidence`, `firstSeenFrom`, `firstSeenTo`,
-  `lastSeenFrom`, `lastSeenTo`. Sorted by `severity`, `title`, `firstSeenAt` or `lastSeenAt`.
+  `lastSeenFrom`, `lastSeenTo`, `aiVerdict`, `analysisState`, `ids`. Sorted by `severity`, `title`, `firstSeenAt` or `lastSeenAt`.
 - **Evidence.** Same access as the finding, of all the scans, of one (`scanId`) or of one
   occurrence (`alertId`). The texts are short and masked by the Python service,
   and come from the application that was tested: show them as text, never as HTML.
@@ -381,6 +386,8 @@ one: its `reviewState`. A finding groups the alerts about the same thing: see
   project or one of its PENTESTER members, as for a scan (`aiAgent: execute`, `finding: validate`), and a
   target that is not archived, except to stop. The permissions are checked here; the Python service runs the agent.
   The person who decides comes from the session, never from the body.
+- **Several at once.** Nothing groups them: each finding keeps its analysis, its check of the project
+  and its audit entry. They wait behind the scans and the single analyses, and never start a scan.
 - **Audit.** Reading is not recorded, as for the scans. `FINDING_ANALYSIS_STARTED`,
   `FINDING_ANALYSIS_CANCELLED` and `FINDING_REVIEWED`, with the verdict and without the comment.
 
