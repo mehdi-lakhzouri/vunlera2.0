@@ -22,7 +22,7 @@ import type {
 } from "@/lib/api/models"
 import { cn } from "@/lib/utils"
 
-export const PROVIDER_TYPES = [
+export const CLOUD_PROVIDERS = [
   "OPENAI",
   "ANTHROPIC",
   "GEMINI",
@@ -68,6 +68,13 @@ export const PROVIDERS: Record<
     console: "console.x.ai",
     example: "grok-4",
   },
+  OLLAMA: {
+    label: "Ollama",
+    logo: "/branding/providers/ollama.png",
+    keyHint: "",
+    console: "",
+    example: "qwen3.5:4b",
+  },
 }
 
 export function ProviderMark({
@@ -91,7 +98,11 @@ export function ProviderMark({
         width={32}
         height={32}
         unoptimized
-        className={cn("size-3/5 object-contain", type === "OPENAI" && "size-full")}
+        className={cn(
+          "size-3/5 object-contain",
+          type === "OPENAI" && "size-full",
+          type === "OLLAMA" && "size-4/5",
+        )}
       />
     </span>
   )

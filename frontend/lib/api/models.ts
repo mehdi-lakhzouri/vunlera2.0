@@ -140,6 +140,41 @@ export type FindingEvidence = Schemas["FindingEvidenceDto"];
 export type FindingExchange = Schemas["FindingExchangeDto"];
 export type EvidenceAvailability = Schemas["EvidenceAvailability"];
 
+/** Of the agent or of a person, never of ZAP. */
+export type FindingVerdict = Schemas["FindingVerdict"];
+export type Analyses = Schemas["AnalysesDto"];
+export type Analysis = Schemas["AnalysisDto"];
+export type AnalysisProposal = Schemas["AnalysisProposalDto"];
+export type AnalysisEvidence = Schemas["AnalysisEvidenceDto"];
+export type AnalysisReading = Schemas["AnalysisReadingDto"];
+export type AnalysisBlocker = Schemas["AnalysisBlocker"];
+export type AnalysisCategory = Schemas["AnalysisCategory"];
+export type AnalysisLimitation = Schemas["AnalysisLimitation"];
+export type AnalysisSource = Schemas["AnalysisSource"];
+export type AnalysisTermination = Schemas["AnalysisTermination"];
+export type AnalysisState = Schemas["AnalysisState"];
+export type AnalysisSkipReason = Schemas["AnalysisSkipReason"];
+export type AnalysisPreview = Schemas["AnalysisPreviewDto"];
+export type StartedAnalyses = Schemas["StartedAnalysesDto"];
+export type FindingReview = Schemas["FindingReviewDto"];
+
+export type Knowledge = Schemas["KnowledgeDto"];
+export type KnowledgeSource = Schemas["KnowledgeSourceDto"];
+export type KnowledgePassage = Schemas["KnowledgePassageDto"];
+export type KnowledgeMatch = Schemas["KnowledgeMatch"];
+export type Guidance = Schemas["GuidanceDto"];
+
+export type AgentRunStatus = Schemas["AgentRunStatus"];
+export type AgentTraceStatus = Schemas["AgentTraceStatus"];
+export type AgentSpanKind = Schemas["AgentSpanKind"];
+export type AgentActivity = Schemas["AgentActivityDto"];
+export type AgentActivityDetail = Schemas["AgentActivityDetailDto"];
+export type AgentExecution = Schemas["AgentExecutionDto"];
+export type AgentSpan = Schemas["AgentSpanDto"];
+export type AgentCall = Schemas["AgentCallDto"];
+export type AgentTracing = Schemas["AgentTracingDto"];
+export type TraceExportError = Schemas["TraceExportError"];
+
 /** Query string of an operation, by its Swagger id. */
 export type QueryOf<Id extends keyof operations> = NonNullable<
   operations[Id]["parameters"]["query"]

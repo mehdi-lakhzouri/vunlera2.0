@@ -1,11 +1,16 @@
+import { ANALYSIS_STATES } from "@/components/findings/finding-meta"
 import { Badge } from "@/components/ui/badge"
 import type {
+  AgentRunStatus,
+  AgentTraceStatus,
+  AnalysisState,
   AuditOutcome,
   AuthProfileStatus,
   AuthScriptStatus,
   EngagementStatus,
   EvidenceAvailability,
   FindingReviewState,
+  FindingVerdict,
   GlobalRole,
   InvitationStatus,
   NotificationSeverity,
@@ -234,8 +239,33 @@ export const ConfidenceBadge = badgeFor<ScanAlertConfidence>(
 
 /** What a person decided about a finding. ZAP and the scans never change it. */
 export const ReviewStateBadge = badgeFor<FindingReviewState>(
-  { UNREVIEWED: "muted" },
+  {
+    UNREVIEWED: "muted",
+    TRUE_POSITIVE: "red",
+    FALSE_POSITIVE: "sky",
+    INCONCLUSIVE: "yellow",
+  },
   { UNREVIEWED: "Not reviewed" },
+)
+
+/** What the AI proposes. One tone for all: it must not look like a decision. */
+export const ProposedVerdictBadge = badgeFor<FindingVerdict>({
+  TRUE_POSITIVE: "purple",
+  FALSE_POSITIVE: "purple",
+  INCONCLUSIVE: "purple",
+})
+
+/** Where the agent is with a finding. It says nothing about whether it is true. */
+export const AnalysisStateBadge = badgeFor<AnalysisState>(
+  {
+    NOT_SUPPORTED: "muted",
+    NOT_ANALYSED: "muted",
+    IN_PROGRESS: "blue",
+    WAITING_FOR_REVIEW: "yellow",
+    ANALYSED: "muted",
+    FAILED: "orange",
+  },
+  ANALYSIS_STATES,
 )
 
 /** What was kept, which is not whether the finding is true: never green nor red. */
@@ -246,6 +276,31 @@ export const EvidenceBadge = badgeFor<EvidenceAvailability>(
     PARTIAL: "Partial evidence",
     NONE: "No evidence",
   },
+)
+
+export const AgentRunStatusBadge = badgeFor<AgentRunStatus>(
+  {
+    QUEUED: "blue",
+    RUNNING: "blue",
+    WAITING_FOR_REVIEW: "yellow",
+    COMPLETED: "green",
+    FAILED: "red",
+    CANCELLED: "muted",
+    TIMEOUT: "orange",
+  },
+  { WAITING_FOR_REVIEW: "Waits for a person", TIMEOUT: "Out of time" },
+)
+
+/** Of an execution of a run, and of what it did. */
+export const AgentTraceStatusBadge = badgeFor<AgentTraceStatus>(
+  {
+    RUNNING: "blue",
+    SUCCEEDED: "green",
+    INTERRUPTED: "yellow",
+    FAILED: "red",
+    CANCELLED: "muted",
+  },
+  { INTERRUPTED: "Stopped to ask" },
 )
 
 export const AuditOutcomeBadge = badgeFor<AuditOutcome>({

@@ -319,6 +319,7 @@ def untouched(lab: ScanStub) -> bool:
         and lab.callbacks == before.callbacks
         and not lab.rate_limits
         and not lab.scripts
+        and not lab.users
         and set(lab.files.values()) <= {"{}"}
         and not lab.signed_in
     )

@@ -3,6 +3,7 @@ export const AiProviderType = {
   ANTHROPIC: 'ANTHROPIC',
   GEMINI: 'GEMINI',
   XAI: 'XAI',
+  OLLAMA: 'OLLAMA',
 } as const;
 export type AiProviderType = keyof typeof AiProviderType;
 
@@ -33,7 +34,7 @@ export const AiThinkingMode = {
 } as const;
 export type AiThinkingMode = keyof typeof AiThinkingMode;
 
-/** Why an LLM call failed. The last seven: refused before calling the provider. */
+/** Why an LLM call failed. The last eight: refused before calling the provider. */
 export const AiCallError = {
   AUTHENTICATION: 'AUTHENTICATION',
   MODEL_NOT_FOUND: 'MODEL_NOT_FOUND',

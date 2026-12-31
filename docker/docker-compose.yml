@@ -95,6 +95,37 @@ services:
       start_period: 30s
       retries: 3
 
+  # `--profile telemetry`: sends the traces of the agents to LangSmith, when IA/.env turns the
+  # export on. On its own, so that a slow LangSmith never takes the place of an agent.
+  telemetry-worker:
+    profiles: [telemetry]
+    build: ../IA
+    image: vunlera-ai
+    container_name: vunlera_telemetry_worker
+    restart: unless-stopped
+    init: true
+    env_file: ../IA/.env
+    environment:
+      DATABASE_MIGRATION_URL: ""
+    entrypoint: ["sh", "/worker.sh"]
+    command: ["celery", "-A", "app.workers.celery_app", "worker", "-Q", "vunlera-ai.telemetry", "--concurrency", "1"]
+    volumes:
+      - ./worker.sh:/worker.sh:ro
+    networks:
+      - vunlera
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    stop_grace_period: 30s
+    healthcheck:
+      test: ["CMD-SHELL", "sh /worker.sh celery -A app.workers.celery_app inspect ping -d celery@$$HOSTNAME"]
+      interval: 60s
+      timeout: 20s
+      start_period: 30s
+      retries: 3
+
   # `--profile ollama`: lets the worker use the Ollama of this machine at the address that
   # the API uses, http://127.0.0.1:11434/v1. The relay listens inside the worker only, and
   # Ollama keeps listening on the machine only. Needs Docker Desktop.

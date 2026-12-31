@@ -37,6 +37,8 @@ class UserStub:
 
     # ZAP
     user: dict[str, Any] = field(default_factory=dict[str, Any])
+    # Every user of the context: a new session forgets the context, and keeps them.
+    users: list[dict[str, Any]] = field(default_factory=list[dict[str, Any]])
     scripts: dict[str, str] = field(default_factory=dict[str, str])
     files: dict[str, str] = field(default_factory=dict[str, str])
     file_transfer: bool = True
@@ -47,6 +49,7 @@ class UserStub:
     messages: list[str] = field(default_factory=list[str])
     browser_pages: list[str] = field(default_factory=list[str])
     client_map: set[str] = field(default_factory=set[str])
+    contexts: dict[str, dict[str, Any]] = field(default_factory=dict[str, dict[str, Any]])
 
     def finds_tokens(self) -> bool:
         raise NotImplementedError
@@ -82,6 +85,8 @@ class UserStub:
     def _authentication_setAuthenticationMethod(self, **method: str) -> Any:
         self.user["method"] = method["authMethodName"]
         self.user["config"] = dict(parse_qsl(method["authMethodConfigParams"]))
+        for user in self.users:
+            user["password"] = None
         return OK
 
     def _authentication_setLoggedInIndicator(self, **indicator: str) -> Any:
@@ -95,10 +100,23 @@ class UserStub:
 
     def _users_newUser(self, contextId: str, name: str) -> Any:
         self.user["name"] = name
+        self.users.append({"name": name, "id": "7", "contextId": contextId, "password": None})
         return {"userId": "7"}
+
+    def _users_usersList(self) -> Any:
+        return {"usersList": list(self.users) if len(self.contexts) > 1 else []}
+
+    def _users_removeUser(self, contextId: str, userId: str) -> Any:
+        self.users.pop(0)
+        return OK
+
+    def browser_signs_in(self, name: str) -> bool:
+        """The browsers take the first user of that name."""
+        return next(user for user in self.users if user["name"] == name)["password"] is not None
 
     def _users_setAuthenticationCredentials(self, **params: str) -> Any:
         self.user |= dict(parse_qsl(params["authCredentialsConfigParams"]))
+        self.users[-1]["password"] = self.user["password"]
         return OK
 
     def _users_setUserEnabled(self, **_: str) -> Any:

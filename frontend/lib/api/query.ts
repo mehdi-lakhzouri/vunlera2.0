@@ -28,6 +28,8 @@ export const keys = {
   auditLogs: ["audit-logs"],
   health: ["health"],
   ai: ["ai"],
+  knowledge: ["knowledge"],
+  agentActivity: ["agent-activity"],
   zap: ["zap"],
   scans: ["scans"],
   findings: ["findings"],

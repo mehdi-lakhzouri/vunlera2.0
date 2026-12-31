@@ -308,9 +308,13 @@ class ScanStub(AttackStub, UserStub):
             ]
         }
 
-    def _clientSpider_scan(self, url: str, contextName: str, scopeCheck: str, **_: str) -> Any:
+    def _clientSpider_scan(
+        self, url: str, contextName: str, scopeCheck: str, userName: str | None = None, **_: str
+    ) -> Any:
         assert scopeCheck == "STRICT"
         pages = self.browser_pages if self.browser_starts else []
+        if userName and not self.browser_signs_in(userName):
+            pages = []
         pages = [page for page in pages if page not in self.client_map]
         self.client_map.update(pages)
         return {"scan": self._start("clientSpider", url, contextName, pages)}

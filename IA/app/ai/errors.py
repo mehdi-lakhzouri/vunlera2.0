@@ -38,6 +38,8 @@ RETRYABLE = frozenset(
         LlmErrorCode.INVALID_OUTPUT,
     }
 )
+# The policy counts the requests of everybody: a background job waits for its turn.
+BUSY = frozenset({LlmErrorCode.TOO_MANY_REQUESTS, LlmErrorCode.TOO_MANY_CONCURRENT_REQUESTS})
 # Another model may succeed. The other failures come from the request itself.
 FALLBACK = RETRYABLE | {LlmErrorCode.AUTHENTICATION, LlmErrorCode.MODEL_NOT_FOUND}
 

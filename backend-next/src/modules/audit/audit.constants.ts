@@ -70,6 +70,7 @@ export const AuditAction = {
   AI_MODEL_UPDATED: 'AI_MODEL_UPDATED',
   AI_PROFILE_UPDATED: 'AI_PROFILE_UPDATED',
   AI_POLICY_UPDATED: 'AI_POLICY_UPDATED',
+  KNOWLEDGE_UPDATE_STARTED: 'KNOWLEDGE_UPDATE_STARTED',
 
   ZAP_SETTINGS_UPDATED: 'ZAP_SETTINGS_UPDATED',
   ZAP_API_KEY_REPLACED: 'ZAP_API_KEY_REPLACED',
@@ -101,6 +102,10 @@ export const AuditAction = {
   SCAN_STARTED: 'SCAN_STARTED',
   SCAN_CANCELLED: 'SCAN_CANCELLED',
   SCAN_IMPORTED: 'SCAN_IMPORTED',
+
+  FINDING_ANALYSIS_STARTED: 'FINDING_ANALYSIS_STARTED',
+  FINDING_ANALYSIS_CANCELLED: 'FINDING_ANALYSIS_CANCELLED',
+  FINDING_REVIEWED: 'FINDING_REVIEWED',
 } as const;
 
 export type AuditAction = (typeof AuditAction)[keyof typeof AuditAction];
@@ -118,11 +123,13 @@ export const AUDIT_RESOURCES = [
   'ai_model',
   'ai_profile',
   'ai_policy',
+  'knowledge',
   'zap_settings',
   'zap_rules',
   'zap_policies',
   'auth_profile',
   'scan',
+  'finding',
 ] as const;
 
 export type AuditResource = (typeof AUDIT_RESOURCES)[number];

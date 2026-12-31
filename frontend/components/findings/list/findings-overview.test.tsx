@@ -140,10 +140,26 @@ it("says it when the findings cannot be read", async () => {
   expect(await screen.findByRole("button", { name: /Try again|Retry/ })).toBeTruthy()
 })
 
-it("never claims a verdict", async () => {
+it("never mixes the AI verdict with ZAP nor with a person", async () => {
+  findings = [
+    listed({ analysisState: "ANALYSED", analysisId: "r1", aiVerdict: "FALSE_POSITIVE" }),
+  ]
+  show(<FindingsOverview />)
+  const [head, row] = within(await table()).getAllByRole("row")
+  const names = within(head).getAllByRole("columnheader").map(({ textContent }) => textContent)
+  const cell = (name: string) => within(row).getAllByRole("cell")[names.indexOf(name)].textContent
+  expect(cell("ZAP severity")).toBe("High")
+  expect(cell("ZAP confidence")).toBe("Medium")
+  expect(cell("AI verdict")).toBe("False positive")
+  expect(cell("Human decision")).toBe("Not reviewed")
+})
+
+it("filters by the AI verdict and by the analysis", async () => {
+  address.query = "verdict=TRUE_POSITIVE&analysis=WAITING_FOR_REVIEW"
   show(<FindingsOverview />)
   await table()
-  expect(document.body.textContent).not.toMatch(
-    /true positive|true negative|false negative|AI analysis/i,
-  )
+  const wanted = { aiVerdict: "TRUE_POSITIVE", analysisState: "WAITING_FOR_REVIEW" }
+  expect(listAsked()).toMatchObject(wanted)
+  expect(statsAsked()).toMatchObject(wanted)
+  expect(window.location.search).toBe("?verdict=TRUE_POSITIVE&analysis=WAITING_FOR_REVIEW")
 })

@@ -16,6 +16,20 @@ const ID = { format: 'uuid' } as const;
 const INTEGER = { type: 'integer' } as const;
 const NULLABLE_TEXT = { type: String, nullable: true } as const;
 
+export class OllamaModelDto {
+  @ApiProperty() identifier!: string;
+  @ApiProperty({ ...INTEGER, nullable: true }) contextWindow!: number | null;
+}
+
+export class OllamaDiscoveryDto {
+  @ApiProperty({ type: [OllamaModelDto] }) models!: OllamaModelDto[];
+}
+
+export class OllamaConnectionDto {
+  @ApiProperty(ID) providerId!: string;
+  @ApiProperty(ID) modelId!: string;
+}
+
 export class AiProviderDto {
   @ApiProperty(ID) id!: string;
   @ApiProperty() name!: string;

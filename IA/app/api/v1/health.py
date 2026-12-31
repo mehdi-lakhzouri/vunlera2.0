@@ -32,7 +32,7 @@ async def live() -> ApiResponse[Liveness]:
 
 @router.get("/ready", summary="PostgreSQL and Redis are reachable.")
 async def ready(resources: ResourcesDep) -> ApiResponse[Readiness]:
-    """Qdrant is reported when configured, but does not block: nothing uses it yet."""
+    """Qdrant is reported when configured, but does not block: findings are read without it."""
     statuses = await resources.check()
     details = {name: DependencyHealth(status=status) for name, status in statuses.items()}
     if not is_ready(statuses):

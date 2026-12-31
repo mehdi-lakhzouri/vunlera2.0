@@ -1,7 +1,12 @@
+import { FindingVerdict } from './analysis.enums';
+
 export const FindingSource = { ZAP: 'ZAP' } as const;
 export type FindingSource = keyof typeof FindingSource;
 
-export const FindingReviewState = { UNREVIEWED: 'UNREVIEWED' } as const;
+export const FindingReviewState = {
+  UNREVIEWED: 'UNREVIEWED',
+  ...FindingVerdict,
+} as const;
 export type FindingReviewState = keyof typeof FindingReviewState;
 
 export const FindingTracking = {

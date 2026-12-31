@@ -1,4 +1,6 @@
 import type {
+  Analysis,
+  AnalysisProposal,
   Finding,
   FindingEvidence,
   FindingExchange,
@@ -32,6 +34,9 @@ const item: FindingItem = {
   resourceCount: 4,
   projectName: "Audit",
   targetName: "Shop",
+  analysisState: "NOT_ANALYSED",
+  analysisId: null,
+  aiVerdict: null,
 }
 
 export const listed = (values: Partial<FindingItem> = {}): FindingItem => ({
@@ -84,5 +89,45 @@ export const evidence = (values: Partial<FindingEvidence> = {}): FindingEvidence
   evidence: "needle",
   details: null,
   exchanges: [exchange],
+  ...values,
+})
+
+export const proposal = (values: Partial<AnalysisProposal> = {}): AnalysisProposal => ({
+  category: "SECURITY_HEADERS",
+  proposedVerdict: "TRUE_POSITIVE",
+  termination: "CONCLUDED",
+  justification: "The answer of E1 has no such header.",
+  excerpts: ["HTTP/1.1 200 OK"],
+  supporting: [{ reference: "E1", alertId: "a1", exchangeRead: true }],
+  contradicting: [],
+  knowledge: [],
+  openQuestions: [],
+  consulted: [{ source: "EVIDENCE", reference: null, found: 3, total: 12, failed: false }],
+  limitations: [],
+  versions: {
+    workflowVersion: 1,
+    promptVersion: 1,
+    skill: { name: "security-headers-review", version: "1.0.0" },
+    models: ["OLLAMA/test-model"],
+  },
+  reviewStatus: "PENDING",
+  reviewedVerdict: null,
+  reviewComment: null,
+  reviewedBy: null,
+  reviewedAt: null,
+  createdAt: "2026-12-26T10:01:00.000Z",
+  ...values,
+})
+
+export const analysis = (values: Partial<Analysis> = {}): Analysis => ({
+  id: "r1",
+  findingId: "f1",
+  status: "WAITING_FOR_REVIEW",
+  errorCode: null,
+  requestedBy: { id: "u1", name: "Ada", email: "ada@shop.test" },
+  createdAt: "2026-12-26T10:00:00.000Z",
+  startedAt: "2026-12-26T10:00:01.000Z",
+  finishedAt: null,
+  analysis: proposal(),
   ...values,
 })

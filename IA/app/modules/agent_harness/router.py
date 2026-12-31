@@ -38,10 +38,20 @@ def _enqueue(run_id: UUID) -> None:
     run_agent.apply_async(args=(str(run_id),), ignore_result=True, retry=False)
 
 
-async def _dispatch(resources: Resources, run: AgentRun, undo: RunStatus, **values: Any) -> None:
+def _enqueue_last(run_id: UUID) -> None:
+    """Behind everything else that waits: many runs must not hold back a scan."""
+    from app.workers.tasks import run_agent  # noqa: PLC0415
+
+    # For Redis, 0 comes first and is what the other tasks have.
+    run_agent.apply_async(args=(str(run_id),), ignore_result=True, retry=False, priority=9)
+
+
+async def dispatch(
+    resources: Resources, run: AgentRun, undo: RunStatus, *, last: bool = False, **values: Any
+) -> None:
     """After the commit: the worker may be faster than the end of this request."""
     try:
-        await asyncio.to_thread(_enqueue, run.id)
+        await asyncio.to_thread(_enqueue_last if last else _enqueue, run.id)
     except Exception as error:
         logger.warning(
             "Agent run not queued",
@@ -65,7 +75,7 @@ async def create_run(
 ) -> ApiResponse[RunOut]:
     async with resources.database.sessions.begin() as session:
         run = await service.create(session, caller, body, resources.settings)
-    await _dispatch(resources, run, RunStatus.FAILED, error_code=RunError.NOT_QUEUED)
+    await dispatch(resources, run, RunStatus.FAILED, error_code=RunError.NOT_QUEUED)
     return _out(run)
 
 
@@ -95,6 +105,6 @@ async def resume_run(
 ) -> ApiResponse[RunOut]:
     async with resources.database.sessions.begin() as session:
         run = await service.find(session, caller, run_id)
-        run = await service.answer(session, run, body, resources.settings)
-    await _dispatch(resources, run, RunStatus.WAITING_FOR_REVIEW, answer=None)
+        run = await service.answer(session, caller, run, body, resources.settings)
+    await dispatch(resources, run, RunStatus.WAITING_FOR_REVIEW, answer=None, answered_by=None)
     return _out(run)

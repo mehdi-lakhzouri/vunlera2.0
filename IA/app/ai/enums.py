@@ -4,12 +4,17 @@ from enum import StrEnum
 
 
 class ProviderType(StrEnum):
-    """The value in lower case is LiteLLM's name for the provider."""
+    """The provider shown to users. Ollama speaks the OpenAI protocol."""
 
     OPENAI = "OPENAI"
     ANTHROPIC = "ANTHROPIC"
     GEMINI = "GEMINI"
     XAI = "XAI"
+    OLLAMA = "OLLAMA"
+
+    @property
+    def protocol(self) -> str:
+        return "openai" if self is ProviderType.OLLAMA else self.lower()
 
 
 class ProviderStatus(StrEnum):

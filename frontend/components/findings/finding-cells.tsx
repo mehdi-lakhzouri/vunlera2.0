@@ -1,4 +1,5 @@
 import { count, TRACKINGS } from "@/components/findings/finding-meta"
+import { AnalysisStateBadge, ProposedVerdictBadge } from "@/components/shared/badges"
 import { Badge } from "@/components/ui/badge"
 import type { FindingItem, FindingTracking } from "@/lib/api/models"
 
@@ -12,6 +13,22 @@ export function TrackingBadge({ value }: { value: FindingTracking }) {
   )
 }
 
+/** What the agent proposed last, and where it is when that is not the whole story. */
+export function AiVerdict({
+  finding: { aiVerdict, analysisState },
+}: {
+  finding: Pick<FindingItem, "aiVerdict" | "analysisState">
+}) {
+  return (
+    <div className="flex flex-col items-start gap-1">
+      {aiVerdict ? <ProposedVerdictBadge value={aiVerdict} /> : null}
+      {aiVerdict && analysisState === "ANALYSED" ? null : (
+        <AnalysisStateBadge value={analysisState} />
+      )}
+    </div>
+  )
+}
+
 /** The page, without the site: the target already says it. The rest is on hover. */
 export function WhereCell({
   finding: { url, method, param, siteWide },
@@ -22,7 +39,7 @@ export function WhereCell({
     .filter(Boolean)
     .join(" · ")
   return (
-    <div className="max-w-48">
+    <div className="max-w-36">
       <p className="truncate font-mono text-xs" title={url}>
         {method ? <span className="text-muted-foreground">{method} </span> : null}
         {pathOf(url)}

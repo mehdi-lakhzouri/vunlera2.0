@@ -1,6 +1,7 @@
 import Link from "next/link"
 
 import { count, EVIDENCE, TRACKINGS } from "@/components/findings/finding-meta"
+import { GuidancePanel } from "@/components/knowledge/guidance-panel"
 import { ConfidenceBadge, EvidenceBadge, ReviewStateBadge, ZapRiskBadge } from "@/components/shared/badges"
 import { DetailField, DetailSection } from "@/components/shared/detail-sheet"
 import { Panel } from "@/components/shared/panel"
@@ -26,6 +27,7 @@ export const OverviewTab = ({ finding }: { finding: Finding }) => (
           {finding.remediation}
         </Prose>
       </Panel>
+      <GuidancePanel findingId={finding.id} />
       <Where finding={finding} />
       {finding.referenceUrls.length > 0 ? (
         <Panel title="Read more" description="The sources that ZAP refers to.">
@@ -51,7 +53,7 @@ export const OverviewTab = ({ finding }: { finding: Finding }) => (
 const Judgement = ({ finding }: { finding: Finding }) => (
   <DetailSection
     title="Who says what"
-    description="ZAP rates what it observed. Only a person can confirm it."
+    description="ZAP rates what it observed, and the AI only proposes. A person decides."
   >
     <DetailField label="ZAP severity" wide>
       <ZapRiskBadge value={finding.severity} />
@@ -63,7 +65,11 @@ const Judgement = ({ finding }: { finding: Finding }) => (
     </DetailField>
     <DetailField label="Human review" wide>
       <ReviewStateBadge value={finding.reviewState} />
-      <Note>Nobody has said yet whether it is true.</Note>
+      <Note>
+        {finding.reviewState === "UNREVIEWED"
+          ? "Nobody has said yet whether it is true."
+          : "A person decided it. The AI analysis tab says who, and why."}
+      </Note>
     </DetailField>
   </DetailSection>
 )

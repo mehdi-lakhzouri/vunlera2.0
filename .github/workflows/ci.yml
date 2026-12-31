@@ -34,6 +34,10 @@ jobs:
         image: redis:7.4-alpine
         ports: ["56379:6379"]
         options: --health-cmd "redis-cli ping" --health-interval 2s --health-retries 20
+      # The version of docker/docker-compose.yml. The image has no client for a health check.
+      qdrant:
+        image: qdrant/qdrant:v1.18.3
+        ports: ["56333:6333"]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

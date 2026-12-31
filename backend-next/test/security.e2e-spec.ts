@@ -34,7 +34,11 @@ const EVERYONE = [
   'GET /api/v1/findings/stats',
   'GET /api/v1/findings/{id}',
   'GET /api/v1/findings/{id}/evidence',
+  'GET /api/v1/findings/{id}/guidance',
   'GET /api/v1/findings/{id}/occurrences',
+  'GET /api/v1/findings/{findingId}/analyses',
+  'GET /api/v1/findings/{findingId}/analyses/{id}',
+  'GET /api/v1/findings/{findingId}/reviews',
   'GET /api/v1/notifications',
   'GET /api/v1/notifications/unread-count',
   'POST /api/v1/notifications/read-all',
@@ -73,8 +77,15 @@ const EVERYONE = [
 ];
 const AUTH_PROFILES =
   '/api/v1/projects/{projectId}/targets/{targetId}/auth-profiles';
-/** The project decides the rest: see targets, auth-profiles and scans.e2e-spec.ts. */
+/** The project decides the rest: see targets, auth-profiles, scans and finding-analyses. */
 const NOT_VIEWER = [
+  'POST /api/v1/findings/{findingId}/analyses',
+  'POST /api/v1/findings/{findingId}/analyses/{id}/cancel',
+  'POST /api/v1/findings/{findingId}/analyses/{id}/review',
+  'POST /api/v1/findings/{findingId}/reviews',
+  'POST /api/v1/findings/analyses',
+  'POST /api/v1/findings/analyses/preview',
+  'POST /api/v1/findings/analyses/cancel',
   'POST /api/v1/projects/{projectId}/targets',
   'PATCH /api/v1/projects/{projectId}/targets/{id}',
   'POST /api/v1/projects/{projectId}/targets/{id}/scope/approve',
@@ -113,6 +124,8 @@ const ADMIN_ONLY = [
   'POST /api/v1/ai/providers',
   'PATCH /api/v1/ai/providers/{id}',
   'POST /api/v1/ai/providers/{id}/test',
+  'POST /api/v1/ai/ollama',
+  'POST /api/v1/ai/ollama/discover',
   'GET /api/v1/ai/models',
   'POST /api/v1/ai/models',
   'PATCH /api/v1/ai/models/{id}',
@@ -121,6 +134,11 @@ const ADMIN_ONLY = [
   'GET /api/v1/ai/policy',
   'PATCH /api/v1/ai/policy',
   'GET /api/v1/ai/usage',
+  'GET /api/v1/knowledge',
+  'POST /api/v1/knowledge/sync',
+  'GET /api/v1/agent-activity',
+  'GET /api/v1/agent-activity/tracing',
+  'GET /api/v1/agent-activity/{id}',
   'GET /api/v1/audit-logs',
   'GET /api/v1/audit-logs/{id}',
   'GET /api/v1/invitations',
@@ -179,6 +197,8 @@ const ADMIN_ONLY = [
 const RECENT_SIGN_IN = [
   'POST /api/v1/ai/providers',
   'PATCH /api/v1/ai/providers/{id}',
+  'POST /api/v1/ai/ollama',
+  'POST /api/v1/ai/ollama/discover',
   'PATCH /api/v1/ai/policy',
   'DELETE /api/v1/projects/{id}/permanent',
   'DELETE /api/v1/projects/{projectId}/targets/{id}/permanent',

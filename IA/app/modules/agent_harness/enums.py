@@ -6,6 +6,8 @@ class WorkflowName(StrEnum):
 
     # On sample documents, to prove the harness. Refused in production.
     DOCUMENT_REVIEW = "DOCUMENT_REVIEW"
+    # The Validation Agent: one finding, from what is already stored.
+    FINDING_VALIDATION = "FINDING_VALIDATION"
 
 
 class RunStatus(StrEnum):
@@ -20,7 +22,11 @@ class RunStatus(StrEnum):
 
 
 class RunError(StrEnum):
-    """Why a run is FAILED. A failure of the model is `LLM_` and its LlmErrorCode."""
+    """Why a run is FAILED.
+
+    A failure of the model is `LLM_` and its LlmErrorCode, that of a skill its SkillErrorCode,
+    that of a tool its ToolErrorCode.
+    """
 
     NOT_QUEUED = "NOT_QUEUED"
     # Its workers disappeared, each time that it started.

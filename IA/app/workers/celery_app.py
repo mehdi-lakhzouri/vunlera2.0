@@ -3,10 +3,12 @@
 from celery import Celery, Task
 
 from app.core.config import get_settings
+from app.modules.mcp.addresses import server_urls
 from app.workers.config import celery_options
 from app.workers.lifecycle import connect_lifecycle
 
 settings = get_settings()
+server_urls(settings)  # Refuses to start with a wrong one, as the API does.
 
 
 class TransientTaskError(Exception):

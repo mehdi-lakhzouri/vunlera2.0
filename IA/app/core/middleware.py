@@ -5,7 +5,6 @@ from http import HTTPStatus
 from time import perf_counter
 
 from fastapi import FastAPI
-from fastapi.middleware.cors import CORSMiddleware
 from starlette.datastructures import Headers, MutableHeaders
 from starlette.exceptions import HTTPException
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
@@ -156,13 +155,4 @@ def register_middleware(app: FastAPI, settings: Settings) -> None:
         max_report_bytes=settings.scan_report_max_bytes,
         timeout_seconds=settings.request_timeout_seconds,
     )
-    if settings.trusted_origins:
-        app.add_middleware(
-            CORSMiddleware,
-            allow_origins=list(settings.trusted_origins),
-            allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"],
-            allow_headers=["Authorization", "Content-Type", "X-Correlation-Id"],
-            expose_headers=["X-Request-Id", "X-Correlation-Id"],
-            allow_credentials=False,
-        )
     app.add_middleware(RequestContextMiddleware)

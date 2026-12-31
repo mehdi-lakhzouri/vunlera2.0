@@ -56,6 +56,10 @@ const secret = process.env.TEST_AI_SERVICE_SECRET ?? '';
 
   it.each([
     ['response', 'AiProviderDto', 'ProviderOut'],
+    ['response', 'OllamaDiscoveryDto', 'OllamaDiscovery'],
+    ['response', 'OllamaConnectionDto', 'OllamaConnection'],
+    ['request', 'OllamaAddressDto', 'OllamaAddress'],
+    ['request', 'CreateOllamaDto', 'OllamaCreate'],
     ['response', 'AiProviderTestDto', 'ProviderTestResult'],
     ['response', 'AiModelDto', 'ModelOut'],
     ['response', 'AiProfileDto', 'ProfileOut'],
@@ -108,6 +112,11 @@ const secret = process.env.TEST_AI_SERVICE_SECRET ?? '';
     ['response', 'FindingStatsDto', 'FindingStatsOut'],
     ['response', 'FindingOccurrenceDto', 'OccurrenceOut'],
     ['response', 'FindingEvidenceDto', 'EvidenceOut'],
+    ['response', 'KnowledgeDto', 'KnowledgeOut'],
+    ['response', 'GuidanceDto', 'GuidanceOut'],
+    ['response', 'AgentActivityDto', 'ActivityOut'],
+    ['response', 'AgentActivityDetailDto', 'ActivityDetailOut'],
+    ['response', 'AgentTracingDto', 'TracingOut'],
     ['response', 'FindingExchangeDto', 'ExchangeOut'],
     ['request', 'CreateScanDto', 'ScanIn'],
     ['request', 'UpdateScanDto', 'ScanPatch'],
@@ -118,8 +127,15 @@ const secret = process.env.TEST_AI_SERVICE_SECRET ?? '';
     async (kind, dto, schema) => {
       const ours = await admin.get('/api/docs-json').expect(200);
       const theirs = await fetch(new URL('/api/openapi.json', url));
+      // Ollama is saved with its first model: backend-next chooses both ids.
+      const generated = dto === 'CreateOllamaDto' ? ['id', 'modelId'] : ['id'];
       expect(describeSchema(ours.body as OpenApi, dto, kind)).toEqual(
-        describeSchema((await theirs.json()) as OpenApi, schema, kind),
+        describeSchema(
+          (await theirs.json()) as OpenApi,
+          schema,
+          kind,
+          generated,
+        ),
       );
     },
   );
@@ -188,6 +204,87 @@ const secret = process.env.TEST_AI_SERVICE_SECRET ?? '';
     await admin.patch(`${AI}/policy`).send({ dailyBudgetUsd: 5 }).expect(200);
     await admin.get(`${AI}/usage`).expect(200);
     await admin.get(`${AI}/usage?days=x`).expect(400);
+  });
+
+  it('finds, adds, tests and moves a local Ollama', async () => {
+    const answers: Record<string, object> = {
+      '/api/tags': {
+        models: [
+          { name: 'chat:1b', capabilities: ['completion'] },
+          { name: 'embed:1b', capabilities: ['embedding'] },
+        ],
+      },
+      '/api/ps': { models: [{ name: 'chat:1b', context_length: 4096 }] },
+      '/api/show': { capabilities: ['completion'] },
+      '/v1/chat/completions': {
+        id: 'local',
+        object: 'chat.completion',
+        created: 1,
+        model: 'chat:1b',
+        choices: [
+          {
+            index: 0,
+            message: { role: 'assistant', content: 'OK' },
+            finish_reason: 'stop',
+          },
+        ],
+        usage: { prompt_tokens: 10, completion_tokens: 1, total_tokens: 11 },
+      },
+    };
+    const ollama = createServer((req, res) => {
+      const answer = answers[req.url ?? ''];
+      req.resume();
+      res.writeHead(answer ? 200 : 404, { 'content-type': 'application/json' });
+      res.end(JSON.stringify(answer ?? {}));
+    });
+    await new Promise<void>((resolve) =>
+      ollama.listen(0, '127.0.0.1', resolve),
+    );
+    try {
+      const { port } = ollama.address() as AddressInfo;
+      const server = { address: 'http://127.0.0.1', port };
+      const found = await admin
+        .post(`${AI}/ollama/discover`)
+        .send(server)
+        .expect(200);
+      expect(dataOf(found.body)).toEqual({
+        models: [{ identifier: 'chat:1b', contextWindow: 4096 }],
+      });
+
+      const added = await admin
+        .post(`${AI}/ollama`)
+        .send({
+          ...server,
+          name: `Ollama ${Date.now()}`,
+          modelIdentifier: 'chat:1b',
+          contextWindow: 4096,
+          maxOutputTokens: 2048,
+        })
+        .expect(201);
+      const { providerId, modelId } = dataOf<{
+        providerId: string;
+        modelId: string;
+      }>(added.body);
+      const tested = await admin
+        .post(`${AI}/providers/${providerId}/test`)
+        .send({ modelId })
+        .expect(200);
+      expect(dataOf(tested.body)).toMatchObject({ connected: true });
+
+      // Without a key: Ollama has none. Another server has not proved anything.
+      const moved = await admin
+        .patch(`${AI}/providers/${providerId}`)
+        .send({ baseUrl: `http://localhost:${port}` })
+        .expect(200);
+      expect(dataOf(moved.body)).toMatchObject({
+        providerType: 'OLLAMA',
+        baseUrl: `http://localhost:${port}/v1`,
+        status: 'UNTESTED',
+      });
+    } finally {
+      ollama.closeAllConnections();
+      ollama.close();
+    }
   });
 
   // A link-local address is always refused: the tests of the service cover the rest.

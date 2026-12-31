@@ -10,21 +10,20 @@ from pydantic import Field, StringConstraints
 from pydantic.alias_generators import to_camel
 from sqlalchemy import select
 
-from app.ai.enums import ModelType
+from app.ai.enums import ModelType, ProviderType
 from app.ai.providers import client
 from app.ai.schemas.llm import Capabilities
 from app.ai.tables import AiModel, AiProvider
 from app.core.database import SessionDep, save
 from app.core.exceptions import invalid
 from app.core.responses import ApiModel, ApiResponse, Patch, Record, success
-from app.modules.ai_settings.common import find_model, find_provider
+from app.modules.ai_settings.common import Identifier, Tokens, find_model, find_provider
+from app.modules.ai_settings.ollama import find_local_model
 
 router = APIRouter(prefix="/models", tags=["AI models"])
 
-Identifier = Annotated[str, Field(pattern=r"^[\w][\w.:/@-]{0,159}$", examples=["gpt-5-mini"])]
 DisplayName = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=120)]
 Description = Annotated[str, Field(max_length=500)]
-Tokens = Annotated[int, Field(ge=1, le=100_000_000)]
 Price = Annotated[Decimal, Field(ge=0, le=10_000, decimal_places=6)]
 
 
@@ -121,6 +120,8 @@ async def list_models(session: SessionDep) -> ApiResponse[list[ModelOut]]:
 @router.post("", status_code=201, summary="Register a model of a provider.")
 async def create_model(body: ModelCreate, session: SessionDep) -> ApiResponse[ModelOut]:
     provider = await find_provider(session, body.provider_id)
+    if provider.provider_type is ProviderType.OLLAMA and provider.base_url:
+        await find_local_model(provider.base_url.removesuffix("/v1"), body.model_identifier)
     values = await _specify(body, provider)
     model = AiModel(
         id=body.id,

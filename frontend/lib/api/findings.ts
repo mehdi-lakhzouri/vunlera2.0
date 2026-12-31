@@ -1,13 +1,17 @@
 import { keepPreviousData, queryOptions, useQueries, useQuery } from "@tanstack/react-query";
 
 import { call, callData, http } from "./http";
-import type { FindingStats, QueryOf } from "./models";
+import type { FindingItem, FindingStats, QueryOf } from "./models";
 import { keys } from "./query";
 
 export type FindingQuery = QueryOf<"FindingsController_list_v1">;
 export type FindingFilters = QueryOf<"FindingsController_stats_v1">;
 type OccurrenceQuery = QueryOf<"FindingsController_occurrences_v1">;
 type EvidenceQuery = QueryOf<"FindingsController_evidence_v1">;
+
+const POLL_MS = 5_000;
+const isAnalysed = ({ analysisState }: FindingItem) =>
+  analysisState === "IN_PROGRESS";
 
 /* To read only: the scans and the imports write the findings. */
 
@@ -17,6 +21,23 @@ export const useFindings = (query: FindingQuery) =>
     queryFn: ({ signal }) =>
       call(() => http.GET("/api/v1/findings", { params: { query }, signal })),
     placeholderData: keepPreviousData,
+    refetchInterval: ({ state }) => state.data?.data.some(isAnalysed) && POLL_MS,
+  });
+
+/** Those whose analyses were asked for together, until the last one ends. */
+export const useAnalysedFindings = (ids: string[]) =>
+  useQuery({
+    queryKey: [...keys.findings, "analysed", ids],
+    queryFn: ({ signal }) =>
+      callData(() =>
+        http.GET("/api/v1/findings", {
+          params: { query: { ids, limit: ids.length } },
+          signal,
+        }),
+      ),
+    enabled: ids.length > 0,
+    placeholderData: keepPreviousData,
+    refetchInterval: ({ state }) => state.data?.some(isAnalysed) && POLL_MS,
   });
 
 const statsQuery = (query: FindingFilters) =>
@@ -83,6 +104,16 @@ export const useFindingOccurrences = (id: string, query: OccurrenceQuery) =>
         }),
       ),
     placeholderData: keepPreviousData,
+  });
+
+/** Extracts of public documents about its weakness. They only change with an update. */
+export const useFindingGuidance = (id: string) =>
+  useQuery({
+    queryKey: [...keys.findings, "guidance", id],
+    queryFn: ({ signal }) =>
+      callData(() =>
+        http.GET("/api/v1/findings/{id}/guidance", { params: at(id), signal }),
+      ),
   });
 
 /** The most complete first. */

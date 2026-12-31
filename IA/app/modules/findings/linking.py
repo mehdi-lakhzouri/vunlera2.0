@@ -8,14 +8,19 @@ from dataclasses import dataclass
 from datetime import datetime
 from uuid import UUID, uuid4
 
-from sqlalchemy import ColumnElement, delete, exists, func, insert, select
+from sqlalchemy import ColumnElement, Text, cast, delete, exists, func, insert, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.logging import get_logger
 from app.integrations.zap.enums import ZapRisk
+from app.modules.agent_harness import lifecycle as agent_runs
+from app.modules.agent_harness.enums import RunStatus
+from app.modules.agent_harness.tables import AgentRun
 from app.modules.findings.enums import FindingSource
 from app.modules.findings.fingerprint import Identity, identify
 from app.modules.findings.tables import Finding, FindingOccurrence
+from app.modules.memory import service as memory
+from app.modules.memory.tables import AgentMemory
 from app.modules.scans.enums import ScanAlertConfidence
 from app.modules.scans.lifecycle import utc_now
 from app.modules.scans.tables import Scan, ScanAlert
@@ -110,6 +115,18 @@ async def erase_findings(session: AsyncSession, project_id: UUID, target_id: UUI
     which = Finding.project_id == project_id
     if target_id is not None:
         which &= Finding.target_id == target_id
+    # The checkpoints of a run that has not ended may quote its finding. The runs come before the
+    # findings, in the order of `memory/service.py`: they may be erased at the same moment.
+    read_by = AgentRun.parameters["finding_id"].astext
+    await agent_runs.move(
+        session,
+        RunStatus.CANCELLED,
+        AgentRun.project_id == project_id,
+        read_by.in_(select(cast(Finding.id, Text)).where(which)),
+    )
+    await session.execute(select(Finding.id).where(which).order_by(Finding.id).with_for_update())
+    about = AgentMemory.finding_id.in_(select(Finding.id).where(which))
+    await memory.erase(session, project_id, about)
     await session.execute(delete(Finding).where(which))
 
 

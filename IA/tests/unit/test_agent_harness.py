@@ -1,6 +1,6 @@
 """The rules of the harness and of its sample workflow, without any service."""
 
-from typing import Any
+from typing import Any, cast
 
 import pytest
 from langgraph.checkpoint.memory import InMemorySaver
@@ -10,9 +10,14 @@ from pydantic import ValidationError
 from app.core.config import ConfigurationError, Environment, load_settings
 from app.modules.agent_harness.enums import RunStatus
 from app.modules.agent_harness.lifecycle import FINISHED, sources
+from app.modules.agent_harness.workflow import AgentContext
 from app.modules.agent_harness.workflows import document_review as review
 from app.modules.agent_harness.workflows import find_workflow
 from app.modules.agent_harness.workflows.document_review import DocumentReviewState
+from app.modules.mcp.gateway import DocumentGateway
+from app.modules.skills.registry import get_registry
+from app.modules.skills.schemas import SkillRef
+from app.modules.tools.gateway import ToolGateway
 
 S = RunStatus
 
@@ -76,6 +81,9 @@ class _Model:
     def __init__(self, *answers: Any) -> None:
         self.answers = list(answers)
 
+    def select_skill(self, name: str) -> SkillRef:
+        return get_registry().get(name).ref
+
     async def ask(self, *_arguments: Any) -> Any:
         return self.answers.pop(0)
 
@@ -87,14 +95,16 @@ async def test_the_graph_asks_twice_when_it_has_to():
         review.Assessment(missing_information=["Date"]),
         review.Summary(summary="Fine", missing_information=[], requires_review=True),
     )
+    # It uses no tool.
+    context = AgentContext(model, cast("ToolGateway", None), cast("DocumentGateway", None))
     kinds: list[str] = []
     entry: Any = {"document": "INCOMPLETE"}
     for answer in ({"text": "Monday"}, {"approved": True}):
-        await graph.ainvoke(entry, config, context=model)
+        await graph.ainvoke(entry, config, context=context)
         (question,) = (await graph.aget_state(config)).interrupts
         kinds.append(question.value["kind"])
         entry = Command[Any](resume={question.id: answer})
-    ended = await graph.ainvoke(entry, config, context=model)
+    ended = await graph.ainvoke(entry, config, context=context)
     assert kinds == ["CLARIFICATION", "DECISION"]
     assert (ended["clarification"], ended["summary"], ended["approved"]) == ("Monday", "Fine", True)
 

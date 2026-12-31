@@ -188,7 +188,13 @@ class SignInStub:
         return {"method": {"scriptName": self.context["config"].get("scriptName")}}
 
     def _json_users_newUser(self, contextId: str, name: str) -> Any:
+        self.context["user"] = name
         return {"userId": "7"}
+
+    def _json_users_usersList(self) -> Any:
+        """A new session keeps them, but this stub has a single context."""
+        user = self.context.get("user")
+        return {"usersList": [{"name": user, "id": "7", "contextId": "2"}] if user else []}
 
     def _json_users_setAuthenticationCredentials(self, **params: str) -> Any:
         self.context["password"] = dict(parse_qsl(params["authCredentialsConfigParams"]))

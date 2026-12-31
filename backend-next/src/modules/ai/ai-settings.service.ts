@@ -14,6 +14,7 @@ import type {
   AiProfileDto,
   AiProviderDto,
   AiProviderTestDto,
+  OllamaDiscoveryDto,
 } from './dto/ai-settings.responses';
 import type { AiSummaryDto } from './dto/ai-summary.dto';
 
@@ -34,6 +35,13 @@ export class AiSettingsService {
 
   read<T>(path: string): Promise<T> {
     return this.ai.call('GET', `/ai${path}`);
+  }
+
+  discoverOllama(body: ForwardedBody): Promise<OllamaDiscoveryDto> {
+    return this.ai.call('POST', '/ai/ollama/discover', {
+      body,
+      timeoutMs: 10_000,
+    });
   }
 
   /** Builds each field by name, so nothing else of the settings can leak. */

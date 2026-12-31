@@ -9,6 +9,7 @@ from uuid import UUID
 from fastapi import APIRouter, Query
 
 from app.core.database import SessionDep
+from app.core.resources import ResourcesDep
 from app.core.responses import ApiResponse, success
 from app.core.security import ProjectDep
 from app.modules.findings import evidence, queries
@@ -16,11 +17,13 @@ from app.modules.findings.schemas import (
     EvidencePageOut,
     FindingDetailOut,
     FindingFilters,
-    FindingPageOut,
+    FindingRowPageOut,
     FindingsSearchIn,
     FindingStatsOut,
     OccurrencePageOut,
 )
+from app.modules.knowledge.retrieval import guidance
+from app.modules.knowledge.schemas import GuidanceOut
 
 router = APIRouter(prefix="/findings", tags=["Findings"])
 
@@ -28,7 +31,7 @@ router = APIRouter(prefix="/findings", tags=["Findings"])
 @router.post("/search", summary="Search the findings of several targets. Changes nothing.")
 async def search_findings(
     body: FindingsSearchIn, session: SessionDep
-) -> ApiResponse[FindingPageOut]:
+) -> ApiResponse[FindingRowPageOut]:
     return success(await queries.search(session, body))
 
 
@@ -68,3 +71,10 @@ async def list_evidence(
     return success(
         await evidence.search(session, project_id, finding_id, page, limit, scan_id, alert_id)
     )
+
+
+@router.get("/{finding_id}/guidance", summary="What OWASP and MITRE say about it.")
+async def get_guidance(
+    finding_id: UUID, session: SessionDep, project_id: ProjectDep, resources: ResourcesDep
+) -> ApiResponse[GuidanceOut]:
+    return success(await guidance(session, resources, project_id, finding_id))

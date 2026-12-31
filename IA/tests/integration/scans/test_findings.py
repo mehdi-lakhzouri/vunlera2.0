@@ -132,11 +132,16 @@ async def test_a_scan_gives_its_findings(run_scan, findings, lab, db):
         "occurrenceCount": 2,
         "scanCount": 1,
         "resourceCount": 2,
+        "analysisState": "NOT_ANALYSED",
+        "analysisId": None,
+        "aiVerdict": None,
     }
     assert of_the_site["firstSeenAt"] == of_the_site["lastSeenAt"] == scan["finishedAt"]
     # Nothing is invented for what ZAP and the catalog do not know.
     unknown = await findings(f"/{of_a_page['id']}")
-    assert unknown | of_a_page == unknown
+    # What the agent did is only in the list: the page of a finding has all of its analyses.
+    of_the_list = {"analysisState", "analysisId", "aiVerdict"}
+    assert unknown | of_a_page == unknown | {name: of_a_page[name] for name in of_the_list}
     assert (unknown["cweId"], unknown["description"], unknown["referenceUrls"]) == (None, None, [])
     assert unknown["url"] == f"{LAB}/about?token"
     known = await findings(f"/{of_the_site['id']}")

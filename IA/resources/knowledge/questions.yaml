@@ -1,0 +1,64 @@
+# Measures the search of the knowledge base: `python -m app.modules.knowledge.evaluate`.
+#
+# `expected`: the documents that answer, any of them, as the end of their address. They were
+# chosen by reading the titles, before any search. `held_out`: never look at them to tune.
+
+# Alerts of ZAP: what the page of a finding looks for.
+- { alert: "40018", expected: [SQL_Injection_Prevention, Query_Parameterization, Injection_Prevention] }
+- { alert: "40012", expected: [Cross_Site_Scripting_Prevention, DOM_based_XSS_Prevention] }
+- { alert: "40014-1", expected: [Cross_Site_Scripting_Prevention, DOM_based_XSS_Prevention], held_out: true }
+- { alert: "40026", expected: [DOM_based_XSS_Prevention, Cross_Site_Scripting_Prevention] }
+- { alert: "90020", expected: [OS_Command_Injection_Defense, Injection_Prevention] }
+- { alert: "6-1", expected: [Path_Traversal_Prevention, Input_Validation], held_out: true }
+- { alert: "7", expected: [Path_Traversal_Prevention, PHP_Configuration, Server_Side_Request_Forgery_Prevention, Input_Validation] }
+- { alert: "90021", expected: [XPath_Injection_Prevention, Injection_Prevention] }
+- { alert: "90023", expected: [XML_External_Entity_Prevention, XML_Security], held_out: true }
+- { alert: "90035", expected: [Server_Side_Template_Injection_Prevention] }
+- { alert: "90002", expected: [Deserialization] }
+- { alert: "40044", expected: [XML_Security, XML_External_Entity_Prevention, Denial_of_Service], held_out: true }
+- { alert: "10202", expected: [Cross-Site_Request_Forgery_Prevention] }
+- { alert: "20019-1", expected: [Unvalidated_Redirects_and_Forwards] }
+- { alert: "10010", expected: [Session_Management, Cookie_Theft_Mitigation, HTTP_Headers, Cross_Site_Scripting_Prevention], held_out: true }
+- { alert: "10011", expected: [Session_Management, Cookie_Theft_Mitigation, HTTP_Headers, Transport_Layer_Security] }
+- { alert: "10054-1", expected: [Cross-Site_Request_Forgery_Prevention, Session_Management, XS_Leaks] }
+- { alert: "10038-1", expected: [Content_Security_Policy, HTTP_Headers], held_out: true }
+- { alert: "10055-5", expected: [Content_Security_Policy] }
+- { alert: "10020-1", expected: [Clickjacking_Defense, HTTP_Headers] }
+- { alert: "10021", expected: [HTTP_Headers], held_out: true }
+- { alert: "10035-1", expected: [HTTP_Strict_Transport_Security, HTTP_Headers, Transport_Layer_Security] }
+- { alert: "10040", expected: [Transport_Layer_Security, Content_Security_Policy] }
+- { alert: "10098", expected: [CORS_Security, HTML5_Security, HTTP_Headers], held_out: true }
+- { alert: "10108", expected: [HTML5_Security] }
+- { alert: "90003", expected: [Third_Party_Javascript_Management, Web_Frontend_Security] }
+- { alert: "10003", expected: [Vulnerable_Dependency_Management, Software_Supply_Chain_Security, NPM_Security, Third_Party_Javascript_Management], held_out: true }
+- { alert: "90022", expected: [Error_Handling] }
+- { alert: "10037", expected: [HTTP_Headers] }
+- { alert: "10015", expected: [Session_Management, Web_Cache_Security], held_out: true }
+
+# Questions, as an agent would ask them. Every kind of document may answer.
+- { ask: How do I stop SQL injection in Java, expected: [SQL_Injection_Prevention, Query_Parameterization, Injection_Prevention_in_Java, Injection_Prevention, Java_Security] }
+- { ask: Which cost should bcrypt or Argon2 use to hash passwords, expected: [Password_Storage] }
+- { ask: The server fetches an address given by the user and reaches the internal network, expected: [Server_Side_Request_Forgery_Prevention, 0xa7-server-side-request-forgery, "918"], held_out: true }
+- { ask: A user reads the invoice of somebody else by changing the number in the address, expected: [Insecure_Direct_Object_Reference_Prevention, 0xa1-broken-object-level-authorization, A01_2025-Broken_Access_Control, Authorization, "639"] }
+- { ask: How to limit the number of attempts on a login form, expected: [Authentication, Credential_Stuffing_Prevention, 0xa2-broken-authentication, Bot_Management_and_Anti-Automation, "307"] }
+- { ask: Check the uploaded files of the users before storing them, expected: [File_Upload, "434"], held_out: true }
+- { ask: A token signed with the none algorithm is accepted, expected: [JSON_Web_Token, "347", REST_Security] }
+- { ask: Which events should a web application write in its security logs, expected: [Logging, Logging_Vocabulary, A09_2025-Security_Logging_and_Alerting_Failures] }
+- { ask: Reset a forgotten password without revealing whether the account exists, expected: [Forgot_Password, Authentication], held_out: true }
+- { ask: Where to keep the API keys and the passwords of an application, expected: [Secrets_Management, Cloud_Secrets_Management, "798", Cryptographic_Storage, Key_Management] }
+- { ask: An attacker sets the isAdmin field of an object through a JSON request, expected: [Mass_Assignment, 0xa3-broken-object-property-level-authorization, "915"] }
+- { ask: Prevent an attacker from merging properties into Object.prototype, expected: [Prototype_Pollution_Prevention, "1321"], held_out: true }
+- { ask: frame-ancestors directive, expected: [Clickjacking_Defense, Content_Security_Policy, HTTP_Headers] }
+- { ask: Double submit cookie pattern, expected: [Cross-Site_Request_Forgery_Prevention] }
+- { ask: Protect a GraphQL API against very deep queries, expected: [GraphQL, 0xa4-unrestricted-resource-consumption], held_out: true }
+- { ask: Old versions of an API are still reachable and nobody knows them, expected: [0xa9-improper-inventory-management] }
+- { ask: Text hidden in a document gives orders to the language model, expected: [LLM_Prompt_Injection_Prevention, RAG_Security, AI_Agent_Security, "1427"] }
+- { ask: Renew the session identifier after the user signs in, expected: [Session_Management, "384", Authentication], held_out: true }
+- { ask: Which TLS versions and ciphers should a server accept, expected: [Transport_Layer_Security] }
+- { ask: Attackers replace a dependency of the build with a malicious package, expected: [Software_Supply_Chain_Security, A03_2025-Software_Supply_Chain_Failures, NPM_Security, CI_CD_Security, Dependency_Graph_SBOM, "1357", "494", "829"] }
+- { ask: Errors that leave the application open instead of closed, expected: [A10_2025-Mishandling_of_Exceptional_Conditions, Error_Handling, "636"], held_out: true }
+# In French: the documents are in English only.
+- { ask: Comment empêcher une injection SQL avec des requêtes préparées, expected: [SQL_Injection_Prevention, Query_Parameterization, Injection_Prevention, Injection_Prevention_in_Java] }
+- { ask: Protéger un cookie de session contre le vol par un script, expected: [Session_Management, Cookie_Theft_Mitigation, Cross_Site_Scripting_Prevention, "1004", Browser_Extension_Vulnerabilities] }
+- { ask: Quelles informations ne jamais écrire dans les journaux, expected: [Logging, "532", A09_2025-Security_Logging_and_Alerting_Failures], held_out: true }
+- { ask: Configurer un conteneur Docker sans les droits administrateur, expected: [Docker_Security, NodeJS_Docker] }

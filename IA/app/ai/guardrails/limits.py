@@ -16,7 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.ai.enums import UsageStatus
 from app.ai.errors import LlmError, LlmErrorCode
-from app.ai.schemas.llm import RunLimits
+from app.ai.schemas.llm import RunLimits, RunUsage
 from app.ai.tables import AiPolicy, AiUsageLog
 
 _LOCK_ID = 7_310_442_002
@@ -44,6 +44,12 @@ async def spent_usd(session: AsyncSession) -> tuple[Decimal, Decimal]:
     return row[0], row[1]
 
 
+def over_budget(policy: AiPolicy, spent: tuple[Decimal, Decimal], cost: Decimal) -> bool:
+    """A model that costs nothing is still allowed once a budget is exactly used up."""
+    today, month = spent
+    return today + cost > policy.daily_budget_usd or month + cost > policy.monthly_budget_usd
+
+
 async def _check(session: AsyncSession, policy: AiPolicy, tokens: int, cost: Decimal) -> None:
     if not policy.enabled:
         raise LlmError(LlmErrorCode.AI_DISABLED, "The AI policy is disabled.")
@@ -66,17 +72,25 @@ async def _check(session: AsyncSession, policy: AiPolicy, tokens: int, cost: Dec
         )
     if last_minute >= policy.max_requests_per_minute:
         raise LlmError(LlmErrorCode.TOO_MANY_REQUESTS, "Too many AI requests in one minute.")
-    today, month = await spent_usd(session)
-    if today + cost > policy.daily_budget_usd or month + cost > policy.monthly_budget_usd:
+    if over_budget(policy, await spent_usd(session), cost):
         raise LlmError(LlmErrorCode.BUDGET_EXCEEDED, "The AI budget would be exceeded.")
 
 
-async def _check_run(session: AsyncSession, run: RunLimits) -> None:
+async def run_usage(session: AsyncSession, run_id: UUID) -> RunUsage:
     """Counts the attempts of dead processes too: a run that starts again pays no more."""
-    calls = await session.scalar(
-        select(func.count()).select_from(AiUsageLog).where(AiUsageLog.agent_run_id == run.run_id)
-    )
-    if (calls or 0) >= run.max_calls:
+    calls, tokens = (
+        await session.execute(
+            select(
+                func.count(),
+                func.coalesce(func.sum(AiUsageLog.input_tokens + AiUsageLog.output_tokens), 0),
+            ).where(AiUsageLog.agent_run_id == run_id)
+        )
+    ).one()
+    return RunUsage(calls, tokens)
+
+
+async def _check_run(session: AsyncSession, run: RunLimits) -> None:
+    if (await run_usage(session, run.run_id)).calls >= run.max_calls:
         raise LlmError(LlmErrorCode.CALL_LIMIT_REACHED, "The agent run made all its model calls.")
 
 

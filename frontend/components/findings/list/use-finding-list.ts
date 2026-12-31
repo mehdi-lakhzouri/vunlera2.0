@@ -1,16 +1,20 @@
 import { useListState, type Sort } from "@/components/data-table/use-list-state";
 import {
+  ANALYSIS_STATE_VALUES,
   CONFIDENCES,
   EVIDENCE_VALUES,
   SEVERITIES,
   TRACKING_VALUES,
+  VERDICT_VALUES,
 } from "@/components/findings/finding-meta";
 import { useAddressed, useKeepAddress } from "@/hooks/use-address";
 import { useDebounced } from "@/hooks/use-debounced";
 import type { FindingFilters, FindingQuery } from "@/lib/api/findings";
 import type {
+  AnalysisState,
   EvidenceAvailability,
   FindingTracking,
+  FindingVerdict,
   ScanAlertConfidence,
   ZapRisk,
 } from "@/lib/api/models";
@@ -26,6 +30,9 @@ export type FindingListFilters = {
   cwe: string | undefined;
   tracking: FindingTracking | undefined;
   evidence: EvidenceAvailability | undefined;
+  /** Of the AI. */
+  verdict: FindingVerdict | undefined;
+  analysis: AnalysisState | undefined;
 };
 export type FindingSort = NonNullable<FindingQuery["sortBy"]>;
 
@@ -61,6 +68,8 @@ export function useFindingList() {
       cwe: digits(asked.text("cwe")),
       tracking: asked.oneOf("tracking", TRACKING_VALUES),
       evidence: asked.oneOf("evidence", EVIDENCE_VALUES),
+      verdict: asked.oneOf("verdict", VERDICT_VALUES),
+      analysis: asked.oneOf("analysis", ANALYSIS_STATE_VALUES),
     },
   });
 
@@ -77,6 +86,8 @@ export function useFindingList() {
     cweId: Number(settledCwe) || undefined,
     tracking: filters.tracking,
     evidence: filters.evidence,
+    aiVerdict: filters.verdict,
+    analysisState: filters.analysis,
   };
 
   return {

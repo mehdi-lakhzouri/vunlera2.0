@@ -1,9 +1,11 @@
 import { Repeat, Sparkles, type LucideIcon } from "lucide-react"
 
 import type {
+  AnalysisState,
   EvidenceAvailability,
   FindingItem,
   FindingTracking,
+  FindingVerdict,
   ScanAlertConfidence,
   ZapRisk,
 } from "@/lib/api/models"
@@ -46,12 +48,33 @@ export const EVIDENCE: Record<EvidenceAvailability, { label: string; hint: strin
 }
 export const EVIDENCE_VALUES = Object.keys(EVIDENCE) as EvidenceAvailability[]
 
+/** Of the agent or of a person, never of ZAP. */
+export const VERDICT_VALUES: FindingVerdict[] = [
+  "TRUE_POSITIVE",
+  "FALSE_POSITIVE",
+  "INCONCLUSIVE",
+]
+
+export const ANALYSIS_STATES: Record<AnalysisState, string> = {
+  NOT_ANALYSED: "Not analysed",
+  IN_PROGRESS: "Analysing",
+  WAITING_FOR_REVIEW: "Waits for a person",
+  ANALYSED: "Analysed",
+  FAILED: "Analysis failed",
+  NOT_SUPPORTED: "Not supported",
+}
+export const ANALYSIS_STATE_VALUES = Object.keys(ANALYSIS_STATES) as AnalysisState[]
+
 export const findingHref = ({ id }: Pick<FindingItem, "id">) =>
   `${FINDINGS_PAGE.href}/${id}`
 
 /** The evidence of a finding, or of one of its occurrences. */
 export const evidenceHref = (finding: Pick<FindingItem, "id">, alertId?: string) =>
   `${findingHref(finding)}?tab=evidence${alertId ? `&alert=${alertId}` : ""}`
+
+/** What the AI proposes about a finding, and where a person decides. */
+export const analysisHref = (finding: Pick<FindingItem, "id">) =>
+  `${findingHref(finding)}?tab=analysis`
 
 /** The list, narrowed to one place. A target is only reached through its project. */
 export const findingsHref = (place: {

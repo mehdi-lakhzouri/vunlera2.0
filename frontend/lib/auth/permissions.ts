@@ -9,7 +9,8 @@ export type Permission =
   | "system-health:read"
   | "target:manage"
   | "ai-settings:manage"
-  | "zap:manage";
+  | "zap:manage"
+  | "finding:analyse";
 
 const ADMINISTRATION: readonly Permission[] = [
   "user:manage",
@@ -21,6 +22,7 @@ const ADMINISTRATION: readonly Permission[] = [
   "target:manage",
   "ai-settings:manage",
   "zap:manage",
+  "finding:analyse",
 ];
 
 /**
@@ -30,7 +32,7 @@ const ADMINISTRATION: readonly Permission[] = [
  */
 const ROLE_PERMISSIONS: Record<GlobalRole, readonly Permission[]> = {
   ADMIN: ADMINISTRATION,
-  PENTESTER: [],
+  PENTESTER: ["finding:analyse"],
   VIEWER: [],
 };
 

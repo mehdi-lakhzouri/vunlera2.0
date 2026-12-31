@@ -185,7 +185,7 @@ function Setup({ onOpen }: { onOpen: (tab: AiTab) => void }) {
     {
       done: providers.data.length > 0,
       title: "Connect a provider",
-      detail: "With a key of your organisation, stored encrypted.",
+      detail: "Use a cloud API key or connect a local Ollama server.",
       tab: "providers",
     },
     {

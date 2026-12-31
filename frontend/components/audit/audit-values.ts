@@ -25,12 +25,14 @@ export const AUDIT_RESOURCES = valuesOf<AuditResource>({
   ai_model: true,
   ai_profile: true,
   ai_policy: true,
+  knowledge: true,
   target: true,
   zap_settings: true,
   zap_rules: true,
   zap_policies: true,
   auth_profile: true,
   scan: true,
+  finding: true,
 });
 
 export const AUDIT_ACTIONS = valuesOf<AuditAction>({
@@ -89,6 +91,7 @@ export const AUDIT_ACTIONS = valuesOf<AuditAction>({
   AI_MODEL_UPDATED: true,
   AI_PROFILE_UPDATED: true,
   AI_POLICY_UPDATED: true,
+  KNOWLEDGE_UPDATE_STARTED: true,
   TARGET_CREATED: true,
   TARGET_UPDATED: true,
   TARGET_SCOPE_APPROVED: true,
@@ -125,4 +128,7 @@ export const AUDIT_ACTIONS = valuesOf<AuditAction>({
   SCAN_STARTED: true,
   SCAN_CANCELLED: true,
   SCAN_IMPORTED: true,
+  FINDING_ANALYSIS_STARTED: true,
+  FINDING_ANALYSIS_CANCELLED: true,
+  FINDING_REVIEWED: true,
 });

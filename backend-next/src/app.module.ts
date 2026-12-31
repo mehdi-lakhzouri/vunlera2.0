@@ -18,11 +18,13 @@ import { RedisModule } from './core/redis/redis.module';
 import { RedisService } from './core/redis/redis.service';
 import { StorageModule } from './core/storage/storage.module';
 import { AccountSecurityModule } from './modules/account-security/account-security.module';
+import { AgentActivityModule } from './modules/agent-activity/agent-activity.module';
 import { AiModule } from './modules/ai/ai.module';
 import { AuditModule } from './modules/audit/audit.module';
 import { AuthProfilesModule } from './modules/auth-profiles/auth-profiles.module';
 import { FindingsModule } from './modules/findings/findings.module';
 import { InvitationsModule } from './modules/invitations/invitations.module';
+import { KnowledgeModule } from './modules/knowledge/knowledge.module';
 import { ProjectsModule } from './modules/projects/projects.module';
 import { ScansModule } from './modules/scans/scans.module';
 import { SessionsModule } from './modules/sessions/sessions.module';
@@ -67,6 +69,8 @@ import { ZapModule } from './modules/zap/zap.module';
     AuthProfilesModule,
     ScansModule,
     FindingsModule,
+    KnowledgeModule,
+    AgentActivityModule,
   ],
   providers: [
     // Guards run in this order.

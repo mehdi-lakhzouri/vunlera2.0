@@ -83,6 +83,39 @@ describe('AI service (e2e)', () => {
         orderBy: { createdAt: 'asc' },
       });
 
+    it('checks Ollama as an administrator and audits the provider and model together', async () => {
+      const path = '/api/v1/ai/ollama';
+      const viewer = await app.signedInBrowser(await app.createUser('VIEWER'));
+      await viewer.post(`${path}/discover`).send({ port: 11434 }).expect(403);
+      await viewer.post(path).send({ port: 11434 }).expect(403);
+      stub.reply = ({ body, path: route }) => {
+        if (route.endsWith('/discover')) {
+          return { status: 200, data: { models: [] } };
+        }
+        const { id, modelId } = body as { id: string; modelId: string };
+        return { status: 201, data: { providerId: id, modelId } };
+      };
+      await admin.post(`${path}/discover`).send({ port: 11434 }).expect(200);
+      const body = {
+        name: 'Local',
+        port: 11434,
+        modelIdentifier: 'qwen3.5:4b',
+        contextWindow: 4096,
+        maxOutputTokens: 2048,
+      };
+      const response = await admin.post(path).send(body).expect(201);
+      const { providerId, modelId } = dataOf<{
+        providerId: string;
+        modelId: string;
+      }>(response.body);
+      const [entry] = await entries(providerId);
+      expect(entry).toMatchObject({
+        action: 'AI_PROVIDER_CREATED',
+        actorId: adminUser.id,
+        metadata: { changes: { ...body, id: providerId, modelId } },
+      });
+    });
+
     it('forwards a change and audits it without the API key', async () => {
       stub.reply = ({ body }) => ({
         status: 201,

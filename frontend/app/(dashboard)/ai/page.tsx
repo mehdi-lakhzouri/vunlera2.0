@@ -1,12 +1,14 @@
 "use client"
 
 
+import { ActivityPanel } from "@/components/agent-activity/activity-panel"
 import { ModelsPanel } from "@/components/ai/models-panel"
 import { PolicyPanel } from "@/components/ai/policy-panel"
 import { ProfilesPanel } from "@/components/ai/profiles-panel"
 import { ProvidersPanel } from "@/components/ai/providers-panel"
 import { SummaryPanel } from "@/components/ai/summary-panel"
 import { UsagePanel, type AiTab } from "@/components/ai/usage-panel"
+import { KnowledgePanel } from "@/components/knowledge/knowledge-panel"
 import { PageHeader } from "@/components/shared/page-header"
 import { PageTabs } from "@/components/shared/page-tabs"
 import { Badge } from "@/components/ui/badge"
@@ -50,6 +52,8 @@ function AiSettings() {
           models: <ModelsPanel />,
           profiles: <ProfilesPanel />,
           policy: <PolicyPanel />,
+          knowledge: <KnowledgePanel />,
+          activity: <ActivityPanel />,
         }}
       />
     </div>

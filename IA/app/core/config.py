@@ -6,6 +6,7 @@ from enum import StrEnum
 from functools import lru_cache
 from typing import Annotated, Any, Literal, Self
 from urllib.parse import unquote, urlsplit
+from uuid import UUID
 
 from pydantic import (
     Field,
@@ -98,9 +99,21 @@ class Settings(_EnvironmentSettings):
     agent_max_steps: int = Field(default=8, ge=1, le=100)
     # Requests sent to a provider, with the retries and the fallback.
     agent_max_llm_calls: int = Field(default=3, ge=1, le=50)
+    # Uses of a tool, each time that it runs.
+    agent_max_tool_calls: int = Field(default=10, ge=1, le=100)
     # Each time that it runs: the wait for a person does not count.
     agent_timeout_seconds: int = Field(default=120, ge=5, le=3_600)
     agent_max_output_tokens: int = Field(default=1_024, ge=16)
+    agent_trace_retention_days: int = Field(default=30, ge=1, le=365)
+
+    # LangSmith. Nothing leaves for it unless the export is on. The names LANGSMITH_TRACING and
+    # LANGSMITH_ENDPOINT belong to its SDK, which would send the states: they are not used.
+    langsmith_export: bool = False
+    langsmith_api_key: SecretStr | None = None
+    langsmith_region: Literal["us", "eu"] = "us"
+    # Only for a key that belongs to an organization.
+    langsmith_workspace_id: UUID | None = None
+    langsmith_project: str = Field(default="agent-runs", pattern=r"^[\w][\w .-]{0,79}$")
 
     # Logging and documentation. The defaults depend on APP_ENV.
     log_level: LogLevel = "INFO"
@@ -113,7 +126,9 @@ class Settings(_EnvironmentSettings):
     service_auth_max_ttl_seconds: int = Field(default=60, ge=5, le=300)
     # Encrypts the API keys of the LLM providers and of ZAP. Losing it means entering them again.
     credential_encryption_key: SecretStr
-    trusted_origins: Annotated[tuple[str, ...], NoDecode] = ()
+    ollama_allowed_hosts: Annotated[tuple[str, ...], NoDecode] = ()
+    # Where the MCP servers approved in the code are. See `app/modules/mcp/addresses.py`.
+    mcp_server_urls: Annotated[dict[str, str], NoDecode] = Field(default_factory=dict[str, str])
     request_max_body_bytes: int = Field(default=1_048_576, ge=1_024)
     # Of an imported ZAP report. backend-next has the same limit.
     scan_report_max_bytes: int = Field(default=10_485_760, ge=1_024)
@@ -133,26 +148,25 @@ class Settings(_EnvironmentSettings):
         }
         return defaults | values
 
-    @field_validator("trusted_origins", mode="before")
+    @field_validator("ollama_allowed_hosts", mode="before")
     @classmethod
-    def _split_origins(cls, value: object) -> object:
+    def _split_hosts(cls, value: object) -> object:
         if isinstance(value, str):
-            return tuple(o.strip().rstrip("/") for o in value.split(",") if o.strip())
+            return tuple(host.strip().lower() for host in value.split(",") if host.strip())
         return value
 
-    @field_validator("trusted_origins")
+    @field_validator("mcp_server_urls", mode="before")
     @classmethod
-    def _check_origins(cls, origins: tuple[str, ...]) -> tuple[str, ...]:
-        for origin in origins:
-            parts = urlsplit(origin)
-            if (
-                parts.scheme not in {"http", "https"}
-                or not parts.hostname
-                or parts.path
-                or "@" in parts.netloc
-            ):
-                raise ValueError("must be http(s) origins without a path; '*' is refused")
-        return origins
+    def _split_servers(cls, value: object) -> object:
+        if not isinstance(value, str):
+            return value
+        servers: dict[str, str] = {}
+        for part in filter(None, (part.strip() for part in value.split(","))):
+            name, separator, url = part.partition("=")
+            if not separator or name.strip() in servers:
+                raise ValueError("must look like name=url,other=url, with each name once")
+            servers[name.strip()] = url.strip()
+        return servers
 
     @field_validator("service_auth_secret", "service_auth_previous_secret")
     @classmethod
@@ -179,6 +193,7 @@ class Settings(_EnvironmentSettings):
             problems.append(
                 "WORKER_SOFT_TIME_LIMIT_SECONDS must be lower than WORKER_TIME_LIMIT_SECONDS"
             )
+        problems.extend(_langsmith_problems(self))
         if self.is_production:
             problems.extend(_production_problems(self))
         if problems:
@@ -204,6 +219,16 @@ def _is_weak(password: str | None) -> bool:
     return not password or bool(_PLACEHOLDER.search(unquote(password)))
 
 
+def _langsmith_problems(settings: Settings) -> list[str]:
+    if not settings.langsmith_export:
+        return []
+    if settings.langsmith_api_key is None:
+        return ["LANGSMITH_EXPORT needs LANGSMITH_API_KEY"]
+    if settings.langsmith_api_key.get_secret_value().startswith("lsv2_pt_"):
+        return ["LANGSMITH_API_KEY is a personal token: use a service key or a tracing key"]
+    return []
+
+
 def _production_problems(settings: Settings) -> list[str]:
     problems: list[str] = []
     if any(_PLACEHOLDER.search(secret) for secret in settings.service_auth_secrets):
@@ -215,8 +240,6 @@ def _production_problems(settings: Settings) -> list[str]:
         problems.append("REDIS_URL needs a real password in production")
     if settings.qdrant_url and settings.qdrant_api_key is None:
         problems.append("QDRANT_API_KEY is required with QDRANT_URL in production")
-    if any(not origin.startswith("https://") for origin in settings.trusted_origins):
-        problems.append("TRUSTED_ORIGINS must all use https in production")
     if settings.log_format != "json":
         problems.append("LOG_FORMAT must be json in production")
     if settings.app_reload:
