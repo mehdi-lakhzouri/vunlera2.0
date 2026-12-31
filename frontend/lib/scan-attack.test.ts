@@ -1,7 +1,7 @@
 import { expect, it } from "vitest"
 
 import { options, policyRules } from "@/components/scans/scan-fixtures"
-import { attackChanges, changesRules, exceptionOf, levelsOf } from "@/lib/scan-attack"
+import { attackChanges, exceptionOf, levelsOf } from "@/lib/scan-attack"
 
 const { activeScan } = options.presets[1].settings
 const [injection, crossSite] = policyRules
@@ -32,13 +32,6 @@ it("writes the level that ZAP hides as the API does", () => {
   expect(
     exceptionOf(1, { attackStrength: "INSANE", alertThreshold: "DEFAULT" }),
   ).toEqual({ pluginId: 1, attackStrength: "HIGH", alertThreshold: "MEDIUM" })
-})
-
-it("knows when ZAP needs a temporary policy", () => {
-  expect(changesRules(activeScan)).toBe(false)
-  const faster = { ...activeScan, threadCount: 9 }
-  expect(changesRules(faster)).toBe(false)
-  expect(changesRules({ ...activeScan, alertThreshold: "LOW" })).toBe(true)
 })
 
 it("tells a person what an attack changes", () => {

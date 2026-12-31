@@ -67,7 +67,7 @@ export const STATUSES: Record<
 export const LIMITS = {
   defaults: {
     title: "“Policy default” hides a value",
-    text: "Each policy has its own default strength and threshold, and ZAP does not tell them. Two policies can look the same here and still attack differently.",
+    text: "Each policy has its own default strength and threshold, and ZAP does not tell them. In a scan, Vunlera runs those rules on Medium.",
   },
   source: {
     title: "The origin is deduced from the name",

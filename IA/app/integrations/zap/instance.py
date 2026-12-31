@@ -5,6 +5,7 @@ is left.
 import asyncio
 from collections.abc import AsyncGenerator, Awaitable, Callable
 from contextlib import asynccontextmanager, suppress
+from time import monotonic
 from typing import Any, cast
 
 from redis.asyncio.lock import Lock
@@ -25,7 +26,7 @@ logger = get_logger(__name__)
 
 _LOCK = "zap-session"
 # A busy ZAP takes long to obey. Its results are lost when it does not confirm in time.
-_STOP_SECONDS = 100
+STOP_SECONDS = 100
 _POLL_SECONDS = 1
 # How long the browsers of a stopped spider may still send requests, one after another.
 _QUIET_SECONDS = 5
@@ -42,14 +43,25 @@ class ZapLostError(Exception):
 
 
 class Lease:
-    def __init__(self, lock: Lock) -> None:
+    def __init__(self, lock: Lock, seconds: float) -> None:
         self._lock = lock
+        self._seconds = seconds
+        self._ends_at = monotonic() + seconds
 
     async def renew(self) -> None:
+        asked_at = monotonic()
         try:
             await self._lock.reacquire()
+        except LockError as error:
+            self._ends_at = 0
+            raise ZapLostError from error
         except RedisError as error:
             raise ZapLostError from error
+        self._ends_at = asked_at + self._seconds
+
+    def lasts(self, seconds: float) -> bool:
+        """Whether ZAP stays ours that long, even if Redis no longer answers."""
+        return monotonic() + seconds < self._ends_at
 
 
 @asynccontextmanager
@@ -63,7 +75,7 @@ async def zap_alone(
     if not await lock.acquire(blocking_timeout=patience_seconds):
         raise ZapBusyError
     try:
-        yield Lease(lock)
+        yield Lease(lock, lease_seconds)
     finally:
         with suppress(LockError, RedisError):
             await lock.release()
@@ -85,7 +97,7 @@ async def remember(resources: Resources, row: ZapSettings, borrowed: Borrowed | 
 async def stop_everything(zap: ZapSession, borrowed: Borrowed) -> bool:
     """Whether ZAP confirms that nothing sends requests any more."""
     try:
-        async with asyncio.timeout(_STOP_SECONDS):
+        async with asyncio.timeout(STOP_SECONDS):
             while True:
                 try:
                     await _stop(zap, borrowed)

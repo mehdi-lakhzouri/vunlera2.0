@@ -97,15 +97,7 @@ export const THRESHOLDS: Threshold[] = ["OFF", "LOW", "MEDIUM", "HIGH"]
 export const MAX_RULES = 300
 export const MAX_EXCLUDED_PARAMETERS = 50
 
-/** The policy as it is, or a copy of it with changes. */
-export const changesRules = ({
-  attackStrength,
-  alertThreshold,
-  rules,
-}: Pick<ActiveScanSettings, "attackStrength" | "alertThreshold" | "rules">) =>
-  rules.length > 0 || attackStrength !== null || alertThreshold !== null
-
-/** DEFAULT: that of the policy, which ZAP does not tell. */
+/** DEFAULT: that of the policy, which ZAP does not tell. A scan runs it on MEDIUM. */
 export interface RuleLevels {
   attackStrength: ZapPolicyRule["attackStrength"]
   alertThreshold: ZapPolicyRule["alertThreshold"]

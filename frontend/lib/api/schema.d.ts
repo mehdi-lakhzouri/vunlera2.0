@@ -6209,7 +6209,7 @@ export interface components {
          * @description Why it failed, or did not end in time.
          * @enum {string}
          */
-        ScanError: "CONFIGURATION_ALTERED" | "NOT_ALLOWED" | "ZAP_BUSY" | "ZAP_IN_USE" | "ZAP_NOT_CLEAN" | "TARGET_UNREACHABLE" | "POLICY_CHANGED" | "SIGN_IN_FAILED" | "SESSION_LOST" | "AUTHORIZATION_EXPIRED" | "BROWSER_UNAVAILABLE" | "OUT_OF_SCOPE" | "ANALYSIS_UNFINISHED" | "STOP_NOT_CONFIRMED" | "ZAP_ERROR" | "WORKER_LOST" | "INTERNAL_ERROR";
+        ScanError: "CONFIGURATION_ALTERED" | "NOT_ALLOWED" | "ZAP_BUSY" | "ZAP_IN_USE" | "ZAP_NOT_CLEAN" | "TARGET_UNREACHABLE" | "POLICY_CHANGED" | "POLICY_NOT_WRITTEN" | "SIGN_IN_FAILED" | "SESSION_LOST" | "AUTHORIZATION_EXPIRED" | "BROWSER_UNAVAILABLE" | "OUT_OF_SCOPE" | "ANALYSIS_UNFINISHED" | "STOP_NOT_CONFIRMED" | "ZAP_ERROR" | "WORKER_LOST" | "INTERNAL_ERROR";
         ScanAlertCountsDto: {
             high: number;
             medium: number;

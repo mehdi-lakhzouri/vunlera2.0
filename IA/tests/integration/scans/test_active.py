@@ -61,10 +61,14 @@ async def test_an_active_scan_explores_then_attacks(run_scan, data, lab, policy,
     ]
 
     (attack,) = lab.attacks
-    # The policy of the user, as it is: no copy, and nobody signed in.
-    assert (attack["policy"], attack["user"]) == ("Default Policy", None)
+    # A copy with every strength written out, and nobody signed in.
+    assert (attack["policy"], attack["user"]) == (f"vunlera-scan-{scan['id']}", None)
+    assert strengths(attack) == {str(ACTIVE_RULE): "MEDIUM"}
     assert attack["options"] == {"callbacks": "", "mode": "protect"}
-    assert not any("ScanPolicy" in call or "setScanner" in call for call in lab.called)
+    # That of the user is read, and never written.
+    assert set(lab.policies) == {"Default Policy"}
+    written = [body["scanPolicyName"] for name, body in lab.calls if "setScanner" in name]
+    assert set(written) == {attack["policy"]}
     assert during["ascan.MaxScanDurationInMins"] == "30"
     assert during["ascan.HostPerScan"] == "1"
     assert during["ascan.TargetParamsInjectable"] == str(1 + 2 + 32)
@@ -126,16 +130,28 @@ async def test_a_changed_rule_uses_a_temporary_policy(run_scan, data, lab, polic
 
     kept = scan["effectiveConfiguration"]["activeRules"]
     assert [(rule["pluginId"], rule["changed"]) for rule in kept] == [
-        (ACTIVE_RULE, True),
+        (ACTIVE_RULE, False),
         (OTHER_RULE, False),
         (SCRIPT_RULE, True),
     ]
 
 
+async def test_the_hidden_default_of_a_policy_never_attacks(run_scan, lab, policy):
+    """ZAP answers DEFAULT, and does not tell that this default is INSANE."""
+    chosen = await policy(policy_rule(ACTIVE_RULE), name="St-Ins-Th-Med")
+    scan = await run_scan(**attacking(chosen))
+    assert (scan["status"], scan["error"]) == ("COMPLETED", None)
+    (rule,) = scan["effectiveConfiguration"]["activeRules"]
+    assert (rule["attackStrength"], rule["alertThreshold"]) == ("MEDIUM", "MEDIUM")
+    (attack,) = lab.attacks
+    assert attack["policy"] != "St-Ins-Th-Med"
+    assert strengths(attack) == {str(ACTIVE_RULE): "MEDIUM"}
+
+
 async def test_a_rule_that_zap_does_not_change_attacks_nobody(run_scan, lab, policy):
     lab.stubborn = True
     scan = await run_scan(**attacking(await policy(), attackStrength="LOW"))
-    assert (scan["status"], scan["error"]) == ("FAILED", "POLICY_CHANGED")
+    assert (scan["status"], scan["error"]) == ("FAILED", "POLICY_NOT_WRITTEN")
     assert lab.attacks == []
     assert untouched(lab)
 
@@ -279,7 +295,7 @@ async def test_a_question_that_zap_fails_to_answer_does_not_end_the_attack(run_s
 async def test_an_attack_that_does_not_stop_is_never_a_success(
     zap, data, ready, queue, app, lab, policy, db, monkeypatch
 ):
-    monkeypatch.setattr("app.integrations.zap.instance._STOP_SECONDS", 0.2)
+    monkeypatch.setattr("app.integrations.zap.instance.STOP_SECONDS", 0.2)
     lab.attack_polls, lab.ignores_attack_stop = None, True
     chosen = attacking(await policy(), attackStrength="LOW")
     scan, job = await start(data, ready, queue, app, chosen)
