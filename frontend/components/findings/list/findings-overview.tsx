@@ -4,6 +4,8 @@ import * as React from "react"
 
 import { AiLoadError } from "@/components/ai/ai-load-error"
 import { ViewToggle } from "@/components/data-table/view-toggle"
+import { AnalysisProgress } from "@/components/findings/batch/analysis-progress"
+import { useAnalysed } from "@/components/findings/batch/use-analysed"
 import { FindingsFigures } from "@/components/findings/list/findings-figures"
 import { FindingsList } from "@/components/findings/list/findings-list"
 import {
@@ -26,6 +28,7 @@ export function FindingsOverview() {
   useKeepFindingList({ view: view === "table" ? undefined : view, ...address })
   const findings = useFindings(query)
   const stats = useFindingStats(statsQuery)
+  const analysed = useAnalysed()
   // Every part of the page would say the same.
   const isDown = !findings.data && isAiUnavailable(findings.error)
   const isEmpty = stats.data?.total === 0 && !list.isFiltered
@@ -34,7 +37,7 @@ export function FindingsOverview() {
     <div className="flex flex-col gap-6">
       <PageHeader
         title="Findings"
-        description="What ZAP observed in your targets, grouped. Nobody has confirmed any of it yet."
+        description="What ZAP observed in your targets, grouped. The AI proposes a verdict, and a person decides."
       >
         <ViewToggle value={view} onChange={setView} />
       </PageHeader>
@@ -51,7 +54,19 @@ export function FindingsOverview() {
           {isEmpty ? null : (
             <FindingsFigures stats={stats.data} loading={stats.isPending} list={list} />
           )}
-          <FindingsList list={list} query={findings} view={view} />
+          <AnalysisProgress
+            analysed={analysed}
+            onShowWaiting={() => {
+              list.reset()
+              list.setFilter("analysis", "WAITING_FOR_REVIEW")
+            }}
+          />
+          <FindingsList
+            list={list}
+            query={findings}
+            view={view}
+            onAnalysed={analysed.follow}
+          />
           <Learn
             title="Understand the findings"
             description="The words of this page, in short."
@@ -78,6 +93,16 @@ const LESSONS: Lesson[] = [
     question: "Severity or confidence?",
     answer:
       "The severity says how serious it would be if it were true. The confidence says how sure ZAP is. Both come from ZAP: neither is a verdict.",
+  },
+  {
+    question: "AI verdict or human decision?",
+    answer:
+      "The AI verdict is what the agent proposes after it read the evidence that was kept. It can be wrong. Only the decision of a person changes the state of the finding.",
+  },
+  {
+    question: "Why does the AI not support a finding?",
+    answer:
+      "It only knows some kinds of weaknesses, and does not guess about the others. You can still read the evidence and decide yourself.",
   },
   {
     question: "A finding was not seen again. Is it fixed?",

@@ -51,3 +51,21 @@ class FindingAnalysis(Base):
     reviewed_by: Mapped[UUID | None]
     reviewed_at: Mapped[datetime | None] = mapped_column(_TIMESTAMP)
     created_at: Mapped[datetime] = mapped_column(_TIMESTAMP, server_default=func.now())
+
+
+class FindingReview(Base):
+    """What a person decided about a finding without any proposal of the agent.
+
+    A new decision adds a row and changes none: the last one holds, see `findings.review_state`.
+    What a person decided about a proposal is beside it, in `finding_analyses`.
+    """
+
+    __tablename__ = "finding_reviews"
+    __table_args__ = (Index("ix_finding_reviews_finding_id", "finding_id"),)
+
+    id: Mapped[UUID] = mapped_column(primary_key=True, server_default=func.gen_random_uuid())
+    finding_id: Mapped[UUID] = mapped_column(ForeignKey("findings.id", ondelete="CASCADE"))
+    verdict: Mapped[Verdict] = mapped_column(_VERDICT)
+    comment: Mapped[str | None] = mapped_column(String(MAX_COMMENT))
+    reviewed_by: Mapped[UUID]
+    reviewed_at: Mapped[datetime] = mapped_column(_TIMESTAMP)

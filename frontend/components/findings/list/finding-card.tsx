@@ -1,10 +1,10 @@
 import Link from "next/link"
 import { ArrowRight, Bug } from "lucide-react"
 
-import { seenIn, TrackingBadge, WhereCell } from "@/components/findings/finding-cells"
+import { AiVerdict, seenIn, TrackingBadge, WhereCell } from "@/components/findings/finding-cells"
 import { findingHref } from "@/components/findings/finding-meta"
 import { ActionsMenu, type Action } from "@/components/shared/actions-menu"
-import { ConfidenceBadge, ZapRiskBadge } from "@/components/shared/badges"
+import { ConfidenceBadge, ReviewStateBadge, ZapRiskBadge } from "@/components/shared/badges"
 import { ListCard } from "@/components/shared/list-card"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -45,6 +45,12 @@ export function FindingCard({
       <WhereCell finding={finding} />
       <p className="flex items-center gap-2 text-xs text-muted-foreground">
         ZAP confidence <ConfidenceBadge value={finding.confidence} />
+      </p>
+      <div className="flex items-start gap-2 text-xs text-muted-foreground">
+        AI verdict <AiVerdict finding={finding} />
+      </div>
+      <p className="flex items-center gap-2 text-xs text-muted-foreground">
+        Human decision <ReviewStateBadge value={finding.reviewState} />
       </p>
     </ListCard>
   )

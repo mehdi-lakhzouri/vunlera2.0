@@ -1563,12 +1563,36 @@ From the page of a finding, tab **AI analysis**. It uses the models of the `REAS
 | Route, under `/findings/{id}/analyses` | Does                                                       |
 | -------------------------------------- | ---------------------------------------------------------- |
 | `GET /`                | The 20 latest, and `blocker`: why another one cannot start                 |
-| `POST /`               | Starts one with the `id` of the caller, 202. One at a time for each finding |
+| `POST /`               | Starts one with the `id` of the caller, 202. One at a time for each finding. `last`: behind everything else that waits |
 | `GET /{run}`           | Its status, then its proposal                                               |
 | `POST /{run}/cancel`   | Stops it, or discards a proposal that waits for a person                     |
 | `POST /{run}/review`   | The decision of a person, once. It becomes the `reviewState` of the finding  |
 
-`backend-next` decides who may call them. From a terminal:
+`backend-next` decides who may call them.
+
+From the list of the findings, many can be analysed at once: `backend-next` starts one run for each. They
+have the lowest priority in the queue, so that neither a scan nor a single analysis waits behind all of
+them. The policy counts the requests of all the runs together: a run that comes over the rate waits up to
+90 seconds for its turn, and one that comes over the budget is `FAILED` with `LLM_BUDGET_EXCEEDED`.
+
+`POST /findings/search` tells for each finding, from its runs:
+
+| `analysisState`      | Meaning                                                                    |
+| -------------------- | -------------------------------------------------------------------------- |
+| `NOT_SUPPORTED`      | No model would be asked                                                    |
+| `NOT_ANALYSED`       | Supported, and never analysed                                              |
+| `IN_PROGRESS`        | Queued or running                                                          |
+| `WAITING_FOR_REVIEW` | The agent asks a person                                                    |
+| `ANALYSED`           | It proposed a verdict, `aiVerdict`                                         |
+| `FAILED`             | The latest run proposed nothing. `aiVerdict` may be there, from an earlier one |
+
+A run that somebody stopped does not count. Nothing of it is stored, and the tools of the agents do not
+get it: an agent must not read its own verdict as a fact.
+
+A person can also decide **without the agent**, whatever the kind of finding: `GET` and `POST
+/findings/{id}/reviews`. The decision becomes the `reviewState`, and `finding_reviews` keeps all of them.
+
+From a terminal:
 
 ```bash
 uv run python -m app.modules.validation --rule 10038 10021 --limit 3

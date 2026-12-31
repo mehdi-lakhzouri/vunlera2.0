@@ -64,7 +64,8 @@ interface DataTableProps<Row, Field extends string> {
   onRowClick?: (row: Row) => void
   canOpenRow?: (row: Row) => boolean
   canSelect?: (row: Row) => boolean
-  bulkActions?: (rows: Row[]) => React.ReactNode
+  /** `clear` forgets the selection, once something was done with it. */
+  bulkActions?: (rows: Row[], clear: () => void) => React.ReactNode
 }
 
 const INTERACTIVE = "a, button, input, label, [role='checkbox']"
@@ -138,7 +139,7 @@ export function DataTable<Row, Field extends string = never>({
   return (
     <div className="space-y-3">
       <ListToolbar list={list} searchLabel={searchLabel} filters={filters}>
-        {selected.length > 0 ? bulkActions?.(selected) : null}
+        {selected.length > 0 ? bulkActions?.(selected, () => setRowSelection({})) : null}
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button variant="outline" size="sm" className="h-9">

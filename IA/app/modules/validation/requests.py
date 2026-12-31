@@ -2,7 +2,7 @@
 
 from uuid import UUID
 
-from sqlalchemy import ColumnElement, delete, select
+from sqlalchemy import ColumnElement, Uuid, delete, desc, null, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.ai.errors import LlmErrorCode
@@ -22,17 +22,26 @@ from app.modules.findings.tables import Finding
 from app.modules.validation.definition import AGENT
 from app.modules.validation.enums import Blocker
 from app.modules.validation.rules import category_of
-from app.modules.validation.schemas import AnalysisRunOut, HumanVerdict, ValidationParameters
-from app.modules.validation.service import as_out, decide
-from app.modules.validation.tables import FindingAnalysis
+from app.modules.validation.schemas import (
+    AnalysisRunOut,
+    HumanVerdict,
+    ReviewOut,
+    ValidationParameters,
+)
+from app.modules.validation.service import as_out, decide, decide_alone
+from app.modules.validation.tables import FindingAnalysis, FindingReview
 
 _WORKFLOW = WorkflowName.FINDING_VALIDATION
 _MOST = 20
-_BLOCKERS = {LlmErrorCode.AI_DISABLED: Blocker.AI_DISABLED}
+_BLOCKERS = {
+    LlmErrorCode.AI_DISABLED: Blocker.AI_DISABLED,
+    LlmErrorCode.BUDGET_EXCEEDED: Blocker.BUDGET_EXCEEDED,
+}
 _WHY = {
     Blocker.NOT_SUPPORTED: "The Validation Agent does not support this kind of finding.",
     Blocker.NO_MODEL: f"No model can serve the {AGENT.profile} profile.",
     Blocker.AI_DISABLED: "The AI policy is disabled.",
+    Blocker.BUDGET_EXCEEDED: "The AI budget is used up.",
     Blocker.UNAVAILABLE: "The Validation Agent is not available here.",
 }
 
@@ -140,6 +149,46 @@ async def review(
         )
     await decide(session, run, body, caller.actor_id)
     return None
+
+
+async def review_alone(
+    session: AsyncSession, caller: ServiceCaller, finding: Finding, body: HumanVerdict
+) -> None:
+    if caller.actor_id is None:
+        raise invalid("actorId", "is needed: only a person decides")
+    waiting = await session.scalar(
+        select(AgentRun.id)
+        .where(
+            *_about(finding.project_id, finding.id),
+            AgentRun.status == RunStatus.WAITING_FOR_REVIEW,
+        )
+        .limit(1)
+    )
+    if waiting:
+        raise conflict("An analysis of this finding waits for your decision: answer it.")
+    await decide_alone(session, finding, body, caller.actor_id)
+
+
+async def reviews_of(session: AsyncSession, finding_id: UUID) -> list[ReviewOut]:
+    """With and without a proposal of the agent. Newest first."""
+    alone = select(
+        FindingReview.verdict,
+        FindingReview.comment,
+        FindingReview.reviewed_by,
+        FindingReview.reviewed_at.label("reviewed_at"),
+        null().cast(Uuid).label("analysis_id"),
+    ).where(FindingReview.finding_id == finding_id)
+    proposed = select(
+        FindingAnalysis.reviewed_verdict,
+        FindingAnalysis.review_comment,
+        FindingAnalysis.reviewed_by,
+        FindingAnalysis.reviewed_at,
+        FindingAnalysis.run_id,
+    ).where(FindingAnalysis.finding_id == finding_id, FindingAnalysis.reviewed_verdict.is_not(None))
+    every = alone.union_all(proposed).order_by(desc("reviewed_at")).limit(_MOST)
+    return [
+        ReviewOut.model_validate(dict(row)) for row in (await session.execute(every)).mappings()
+    ]
 
 
 def _about(project_id: UUID, finding_id: UUID) -> tuple[ColumnElement[bool], ...]:

@@ -36,15 +36,15 @@ export function useFindingAnalyses(findingId: string) {
 }
 
 /** A worker does the work: the answer only says that it is asked for. */
-export const useStartAnalysis = (findingId: string) =>
+export const useStartAnalysis = () =>
   useApiMutation(
-    () =>
+    (findingId: string) =>
       callData(() =>
         http.POST("/api/v1/findings/{findingId}/analyses", {
           params: { path: { findingId } },
         }),
       ),
-    { invalidates: [[...keys.findings, "analyses", findingId]] },
+    { invalidates: [keys.findings], success: "Analysis started." },
   );
 
 export const useCancelAnalysis = (findingId: string) =>
@@ -55,7 +55,7 @@ export const useCancelAnalysis = (findingId: string) =>
           params: { path: { findingId, id } },
         }),
       ),
-    { invalidates: [[...keys.findings, "analyses", findingId]], success: "Stopped." },
+    { invalidates: [keys.findings], success: "Stopped." },
   );
 
 export const useReviewAnalysis = (findingId: string) =>
@@ -64,6 +64,67 @@ export const useReviewAnalysis = (findingId: string) =>
       callData(() =>
         http.POST("/api/v1/findings/{findingId}/analyses/{id}/review", {
           params: { path: { findingId, id } },
+          body,
+        }),
+      ),
+    {
+      invalidates: [keys.findings],
+      success: "Your decision is saved.",
+      inlineError: true,
+    },
+  );
+
+/* Several findings at once. Each one has its own analysis: nothing groups them. */
+
+/** Which ones can start, and why not the others. It starts nothing. */
+export const useAnalysisPreview = (findingIds: string[]) =>
+  useQuery({
+    queryKey: [...keys.findings, "analysis-preview", findingIds],
+    queryFn: ({ signal }) =>
+      callData(() =>
+        http.POST("/api/v1/findings/analyses/preview", { body: { findingIds }, signal }),
+      ),
+    // The queue and the budget change all the time.
+    staleTime: 0,
+    gcTime: 0,
+  });
+
+export const useStartAnalyses = () =>
+  useApiMutation(
+    (findingIds: string[]) =>
+      callData(() => http.POST("/api/v1/findings/analyses", { body: { findingIds } })),
+    { invalidates: [keys.findings] },
+  );
+
+export const useStopAnalyses = () =>
+  useApiMutation(
+    (findingIds: string[]) =>
+      callData(() =>
+        http.POST("/api/v1/findings/analyses/cancel", { body: { findingIds } }),
+      ),
+    { invalidates: [keys.findings] },
+  );
+
+/** What people decided, with or without a proposal of the agent. Newest first. */
+export const useFindingReviews = (findingId: string) =>
+  useQuery({
+    queryKey: [...keys.findings, "reviews", findingId],
+    queryFn: ({ signal }) =>
+      callData(() =>
+        http.GET("/api/v1/findings/{findingId}/reviews", {
+          params: { path: { findingId } },
+          signal,
+        }),
+      ),
+  });
+
+/** Without the agent: it may not support the finding, or be stopped. */
+export const useDecide = (findingId: string) =>
+  useApiMutation(
+    (body: ReviewInput) =>
+      callData(() =>
+        http.POST("/api/v1/findings/{findingId}/reviews", {
+          params: { path: { findingId } },
           body,
         }),
       ),

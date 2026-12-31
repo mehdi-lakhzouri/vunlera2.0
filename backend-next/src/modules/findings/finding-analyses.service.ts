@@ -18,6 +18,8 @@ import type {
   AnalysesDto,
   AnalysisDto,
   AnalysisProposalDto,
+  FindingReviewDto,
+  FindingReviewsDto,
 } from './dto/analysis.responses';
 import type { FindingDto } from './dto/finding.responses';
 import { FindingsService } from './findings.service';
@@ -36,6 +38,10 @@ interface StoredAnalysis extends Omit<AnalysisDto, Named> {
 type StoredAnalyses = Pick<AnalysesDto, 'category' | 'blocker'> & {
   items: StoredAnalysis[];
 };
+
+interface StoredReviews {
+  items: (Omit<FindingReviewDto, 'reviewedBy'> & { reviewedBy: string })[];
+}
 
 const addressOf = (findingId: string, path = ''): string =>
   `/findings/${findingId}/analyses${path}`;
@@ -82,28 +88,64 @@ export class FindingAnalysesService {
     return this.one(found);
   }
 
-  start(actor: Principal, findingId: string): Promise<AnalysisDto> {
+  /** `last`: one of many, that everything else goes before. */
+  async start(
+    actor: Principal,
+    findingId: string,
+    { last }: { last?: true } = {},
+  ): Promise<AnalysisDto> {
     const id = randomUUID();
-    return this.change(actor, findingId, id, {
+    const begun = await this.change<StoredAnalysis>(actor, findingId, {
       action: AuditAction.FINDING_ANALYSIS_STARTED,
-      path: '',
-      body: { id },
+      path: addressOf(findingId),
+      body: { id, last },
+      details: { analysisId: id },
     });
+    return this.one(begun);
   }
 
   /** What the person wrote stays with the finding: the audit trail only has the verdict. */
-  review(
+  async review(
     actor: Principal,
     findingId: string,
     id: string,
     { verdict, comment }: ReviewAnalysisDto,
   ): Promise<AnalysisDto> {
-    return this.change(actor, findingId, id, {
+    const reviewed = await this.change<StoredAnalysis>(actor, findingId, {
       action: AuditAction.FINDING_REVIEWED,
-      path: `/${id}/review`,
+      path: addressOf(findingId, `/${id}/review`),
       body: { verdict, comment },
-      details: { verdict },
+      details: { analysisId: id, verdict },
     });
+    return this.one(reviewed);
+  }
+
+  async reviews(
+    principal: Principal,
+    findingId: string,
+  ): Promise<FindingReviewsDto> {
+    const { projectId } = await this.findings.get(principal, findingId);
+    return this.signed(
+      await this.ai.call('GET', `/findings/${findingId}/reviews`, {
+        projectId,
+      }),
+    );
+  }
+
+  /** Whatever the kind of finding, and even when the AI is stopped. */
+  async decide(
+    actor: Principal,
+    findingId: string,
+    { verdict, comment }: ReviewAnalysisDto,
+  ): Promise<FindingReviewsDto> {
+    return this.signed(
+      await this.change(actor, findingId, {
+        action: AuditAction.FINDING_REVIEWED,
+        path: `/findings/${findingId}/reviews`,
+        body: { verdict, comment },
+        details: { verdict },
+      }),
+    );
   }
 
   /** Stopping needs no open target, as for a scan. */
@@ -116,7 +158,9 @@ export class FindingAnalysesService {
     const { projectId } = finding;
     await this.access.assertCanWrite(actor, projectId);
     const stopped = await this.calls.audited(
-      this.event(finding, AuditAction.FINDING_ANALYSIS_CANCELLED, id),
+      this.event(finding, AuditAction.FINDING_ANALYSIS_CANCELLED, {
+        analysisId: id,
+      }),
       () =>
         this.ai.call<StoredAnalysis>(
           'POST',
@@ -127,10 +171,9 @@ export class FindingAnalysesService {
     return this.one(stopped);
   }
 
-  private async change(
+  private async change<T>(
     actor: Principal,
     findingId: string,
-    id: string,
     {
       action,
       path,
@@ -140,40 +183,47 @@ export class FindingAnalysesService {
       action: AuditAction;
       path: string;
       body: ForwardedBody;
-      details?: ForwardedBody;
+      details: ForwardedBody;
     },
-  ): Promise<AnalysisDto> {
+  ): Promise<T> {
     const finding = await this.findings.get(actor, findingId);
     const { projectId, targetId } = finding;
     await this.access.assertCanWrite(actor, projectId);
-    const changed = await this.calls.audited(
-      this.event(finding, action, id, details),
+    return this.calls.audited(
+      this.event(finding, action, details),
       async (tx) => {
         await lockOpenTarget(tx, { projectId, targetId });
-        return this.ai.call<StoredAnalysis>(
-          'POST',
-          addressOf(findingId, path),
-          { projectId, body, timeoutMs: TIMEOUT_MS },
-        );
+        return this.ai.call<T>('POST', path, {
+          projectId,
+          body,
+          timeoutMs: TIMEOUT_MS,
+        });
       },
     );
-    return this.one(changed);
   }
 
   /** For the buttons of the screen. Each change checks it again. */
   private async canEdit(
     principal: Principal,
-    { projectId, targetId }: FindingDto,
+    { targetId }: FindingDto,
   ): Promise<boolean> {
+    return (await this.editable(principal, [targetId])).has(targetId);
+  }
+
+  /** The targets whose findings the user may analyse and review now. */
+  async editable(
+    principal: Principal,
+    targetIds: string[],
+  ): Promise<Set<string>> {
     const allowed = hasPermission(principal.role, {
       aiAgent: ['execute'],
       finding: ['validate'],
     });
-    if (!allowed) return false;
-    const target = await this.prisma.db.target.findUnique({
-      where: { id: targetId, projectId },
+    if (!allowed) return new Set();
+    const targets = await this.prisma.db.target.findMany({
+      where: { id: { in: targetIds }, archivedAt: null },
       select: {
-        archivedAt: true,
+        id: true,
         project: {
           include: {
             members: {
@@ -184,9 +234,13 @@ export class FindingAnalysesService {
         },
       },
     });
-    if (!target || target.archivedAt) return false;
-    const { project } = target;
-    return this.access.canWrite(principal, project, project.members[0]?.role);
+    return new Set(
+      targets
+        .filter(({ project }) =>
+          this.access.canWrite(principal, project, project.members[0]?.role),
+        )
+        .map(({ id }) => id),
+    );
   }
 
   private async one(stored: StoredAnalysis): Promise<AnalysisDto> {
@@ -198,12 +252,7 @@ export class FindingAnalysesService {
     const ids = stored.flatMap(({ requestedBy, analysis }) =>
       [requestedBy, analysis?.reviewedBy].filter((id) => id != null),
     );
-    const users = await this.prisma.db.user.findMany({
-      where: { id: { in: ids } },
-      select: USER_REF,
-    });
-    const byId = new Map<string, UserRef>(users.map((user) => [user.id, user]));
-    const userOf = (id: string | null) => byId.get(id ?? '') ?? null;
+    const userOf = await this.people(ids);
     return stored.map(({ requestedBy, analysis, ...run }) => ({
       ...run,
       requestedBy: userOf(requestedBy),
@@ -214,18 +263,39 @@ export class FindingAnalysesService {
     }));
   }
 
+  private async signed({ items }: StoredReviews): Promise<FindingReviewsDto> {
+    const userOf = await this.people(items.map((one) => one.reviewedBy));
+    return {
+      items: items.map((one) => ({
+        ...one,
+        reviewedBy: userOf(one.reviewedBy),
+      })),
+    };
+  }
+
+  /** Null for an account that no longer exists. */
+  private async people(
+    ids: string[],
+  ): Promise<(id: string | null) => UserRef | null> {
+    const users = await this.prisma.db.user.findMany({
+      where: { id: { in: ids } },
+      select: USER_REF,
+    });
+    const byId = new Map<string, UserRef>(users.map((user) => [user.id, user]));
+    return (id) => byId.get(id ?? '') ?? null;
+  }
+
   private event(
     { id, projectId, targetId }: FindingDto,
     action: AuditAction,
-    analysisId: string,
-    details?: ForwardedBody,
+    details: ForwardedBody,
   ): AuditEvent {
     return {
       action,
       resourceType: 'finding',
       resourceId: id,
       projectId,
-      metadata: { targetId, analysisId, ...details },
+      metadata: { targetId, ...details },
     };
   }
 }

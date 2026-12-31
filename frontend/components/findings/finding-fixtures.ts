@@ -34,6 +34,9 @@ const item: FindingItem = {
   resourceCount: 4,
   projectName: "Audit",
   targetName: "Shop",
+  analysisState: "NOT_ANALYSED",
+  analysisId: null,
+  aiVerdict: null,
 }
 
 export const listed = (values: Partial<FindingItem> = {}): FindingItem => ({

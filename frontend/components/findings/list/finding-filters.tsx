@@ -1,12 +1,15 @@
 import { FilterSelect } from "@/components/data-table/filter-select"
 import type { useListState } from "@/components/data-table/use-list-state"
 import {
+  ANALYSIS_STATE_VALUES,
+  ANALYSIS_STATES,
   CONFIDENCES,
   EVIDENCE,
   EVIDENCE_VALUES,
   SEVERITIES,
   TRACKING_VALUES,
   TRACKINGS,
+  VERDICT_VALUES,
 } from "@/components/findings/finding-meta"
 import {
   digits,
@@ -63,6 +66,22 @@ export function FindingFilters({ list }: { list: FindingList }) {
         format={(value) =>
           value === "NONE" ? "No evidence" : `${EVIDENCE[value].label} evidence`
         }
+      />
+      <FilterSelect
+        label="AI verdict"
+        all="Any AI verdict"
+        options={VERDICT_VALUES}
+        value={filters.verdict}
+        onChange={(value) => setFilter("verdict", value)}
+        format={(value) => `AI: ${humanize(value).toLowerCase()}`}
+      />
+      <FilterSelect
+        label="Analysis"
+        all="Any analysis"
+        options={ANALYSIS_STATE_VALUES}
+        value={filters.analysis}
+        onChange={(value) => setFilter("analysis", value)}
+        format={(value) => ANALYSIS_STATES[value]}
       />
       <Input
         aria-label="CWE number"

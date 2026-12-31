@@ -44,6 +44,12 @@ async def spent_usd(session: AsyncSession) -> tuple[Decimal, Decimal]:
     return row[0], row[1]
 
 
+def over_budget(policy: AiPolicy, spent: tuple[Decimal, Decimal], cost: Decimal) -> bool:
+    """A model that costs nothing is still allowed once a budget is exactly used up."""
+    today, month = spent
+    return today + cost > policy.daily_budget_usd or month + cost > policy.monthly_budget_usd
+
+
 async def _check(session: AsyncSession, policy: AiPolicy, tokens: int, cost: Decimal) -> None:
     if not policy.enabled:
         raise LlmError(LlmErrorCode.AI_DISABLED, "The AI policy is disabled.")
@@ -66,8 +72,7 @@ async def _check(session: AsyncSession, policy: AiPolicy, tokens: int, cost: Dec
         )
     if last_minute >= policy.max_requests_per_minute:
         raise LlmError(LlmErrorCode.TOO_MANY_REQUESTS, "Too many AI requests in one minute.")
-    today, month = await spent_usd(session)
-    if today + cost > policy.daily_budget_usd or month + cost > policy.monthly_budget_usd:
+    if over_budget(policy, await spent_usd(session), cost):
         raise LlmError(LlmErrorCode.BUDGET_EXCEEDED, "The AI budget would be exceeded.")
 
 

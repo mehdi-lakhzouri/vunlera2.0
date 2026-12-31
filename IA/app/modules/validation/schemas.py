@@ -241,6 +241,9 @@ class AnalysisOut(Record):
 
 class AnalysisIn(ApiModel):
     id: UUID = Field(description="Of the run. Chosen by backend-next, which audits it first.")
+    last: bool = Field(
+        default=False, description="One of many: whatever else waits for a worker goes first."
+    )
 
 
 class AnalysisRunOut(Record):
@@ -255,6 +258,20 @@ class AnalysisRunOut(Record):
     started_at: datetime | None
     finished_at: datetime | None
     analysis: AnalysisOut | None = Field(description="Null: nothing was proposed.")
+
+
+class ReviewOut(ApiModel):
+    """What a person decided. The first one of a list is the state of the finding."""
+
+    verdict: Verdict
+    comment: str | None
+    reviewed_by: UUID
+    reviewed_at: datetime
+    analysis_id: UUID | None = Field(description="Null: without any proposal of the agent.")
+
+
+class ReviewsOut(ApiModel):
+    items: list[ReviewOut] = Field(description="Newest first. The oldest ones are left out.")
 
 
 class AnalysesOut(ApiModel):

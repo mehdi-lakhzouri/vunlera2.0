@@ -1,12 +1,14 @@
 """The only way for a workflow to reach a language model."""
 
+import asyncio
 from dataclasses import dataclass, replace
 from typing import Self
 
 from pydantic import BaseModel
 
 from app.ai.enums import ProfileName
-from app.ai.schemas.llm import RunLimits, RunUsage
+from app.ai.errors import BUSY, LlmError
+from app.ai.schemas.llm import LlmResult, RunLimits, RunUsage
 from app.ai.service import LlmService, Origin
 from app.core.logging import get_logger
 from app.modules.agent_harness.tables import AgentRun
@@ -18,6 +20,10 @@ from app.modules.tracing.enums import SpanKind
 from app.modules.tracing.recorder import span
 
 logger = get_logger(__name__)
+
+# For its turn, when the policy allows no other request now. A minute is what it counts.
+_WAIT_SECONDS = 5
+_WAIT_AT_MOST = 90
 
 
 @dataclass(frozen=True, slots=True)
@@ -69,13 +75,8 @@ class ModelGateway:
         ) as call:
             skill = self._activate(context.skill) if context.skill else None
             builder = ContextBuilder(context, skill)
-            result = await self.llm.complete_structured(
-                profile,
-                builder,
-                schema,
-                replace(self.origin, span_id=call.reference),
-                self.limits,
-            )
+            origin = replace(self.origin, span_id=call.reference)
+            result = await self._in_turn(profile, builder, schema, origin)
         logger.info(
             "The model answered",
             event_type="agent.model_answered",
@@ -86,6 +87,22 @@ class ModelGateway:
             fallback_used=result.fallback_used,
         )
         return Answer(result.output, builder.left_out)
+
+    async def _in_turn[T: BaseModel](
+        self, profile: ProfileName, builder: ContextBuilder, schema: type[T], origin: Origin
+    ) -> LlmResult[T]:
+        """Several runs share the rate of the policy: to be refused by it is not a failure yet."""
+        waited = 0
+        while True:
+            try:
+                return await self.llm.complete_structured(
+                    profile, builder, schema, origin, self.limits
+                )
+            except LlmError as error:
+                if error.code not in BUSY or waited >= _WAIT_AT_MOST:
+                    raise
+            await asyncio.sleep(_WAIT_SECONDS)
+            waited += _WAIT_SECONDS
 
     async def spent(self) -> RunUsage:
         """By the run so far, whatever the crashes and the answers."""

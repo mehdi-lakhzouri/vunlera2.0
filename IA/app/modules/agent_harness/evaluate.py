@@ -33,8 +33,9 @@ from pydantic import BaseModel, ConfigDict, Field, TypeAdapter
 from sqlalchemy.exc import DBAPIError
 
 from app.ai.enums import ProfileName
-from app.ai.errors import LlmError, LlmErrorCode
-from app.ai.service import LlmService
+from app.ai.errors import BUSY, LlmError, LlmErrorCode
+from app.ai.schemas.llm import LlmResult
+from app.ai.service import LlmService, Origin
 from app.core.config import ConfigurationError, load_settings
 from app.core.credentials import CredentialCipher
 from app.core.logging import configure_logging
@@ -44,6 +45,7 @@ from app.modules.agent_harness.runtime import trace_step
 from app.modules.agent_harness.tables import AgentRun
 from app.modules.agent_harness.workflow import AgentContext, Workflow
 from app.modules.agent_harness.workflows import find_workflow
+from app.modules.context.builder import ContextBuilder
 from app.modules.context.contracts import Context
 from app.modules.mcp.gateway import DocumentGateway
 from app.modules.skills.registry import get_registry
@@ -68,8 +70,6 @@ _PROFILES = [profile.value for profile in ProfileName if profile is not ProfileN
 # A clarification and a decision, at most.
 _QUESTIONS = 2
 _WAIT_SECONDS = 5
-# The policy counts the requests of everybody: this one can wait.
-_BUSY = frozenset({LlmErrorCode.TOO_MANY_REQUESTS, LlmErrorCode.TOO_MANY_CONCURRENT_REQUESTS})
 # They say nothing about the model, and every other run would fail too.
 _NOT_THE_MODEL = frozenset(
     {
@@ -163,6 +163,12 @@ class _OneProfile(ModelGateway):
     ) -> T:
         return await ModelGateway.ask(self, self.profile, context, schema)
 
+    async def _in_turn[T: BaseModel](
+        self, profile: ProfileName, builder: ContextBuilder, schema: type[T], origin: Origin
+    ) -> LlmResult[T]:
+        """`_converse` waits instead: outside the time that a step may take."""
+        return await self.llm.complete_structured(profile, builder, schema, origin, self.limits)
+
 
 def load_cases(path: Path = CASES) -> list[Case]:
     return TypeAdapter(list[Case]).validate_python(yaml.safe_load(path.read_text("utf-8")))
@@ -229,7 +235,7 @@ async def _converse(
                 async with asyncio.timeout(seconds):
                     return await advance(entry)
             except LlmError as failure:
-                if failure.code not in _BUSY:
+                if failure.code not in BUSY:
                     raise
             # From the step that was refused.
             entry = None

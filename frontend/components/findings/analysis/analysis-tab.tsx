@@ -1,14 +1,15 @@
 "use client"
 
 import * as React from "react"
-import Link from "next/link"
-import { CircleAlert, CirclePause, CircleSlash, Sparkles } from "lucide-react"
+import { CirclePause, CircleSlash, Sparkles } from "lucide-react"
 
 import { AiLoadError } from "@/components/ai/ai-load-error"
+import { AnalysisBlocked } from "@/components/findings/analysis/analysis-blocked"
 import { AnalysisHistory } from "@/components/findings/analysis/analysis-history"
-import { CATEGORIES, whyNothing } from "@/components/findings/analysis/analysis-meta"
+import { canBeReviewed, CATEGORIES, whyNothing } from "@/components/findings/analysis/analysis-meta"
 import { AnalysisResult, HowItWasMade } from "@/components/findings/analysis/analysis-result"
 import { AnalysisReview } from "@/components/findings/analysis/analysis-review"
+import { ManualReview } from "@/components/findings/analysis/manual-review"
 import { useConfirm } from "@/components/shared/confirm-dialog"
 import { EmptyState } from "@/components/shared/empty-state"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
@@ -28,9 +29,7 @@ import {
   useFindingAnalyses,
   useStartAnalysis,
 } from "@/lib/api/analyses"
-import type { Analyses, Analysis, AnalysisBlocker, Finding } from "@/lib/api/models"
-import { useSession } from "@/lib/auth/session"
-import { AI_PAGE, tabHref } from "@/lib/navigation"
+import type { Analyses, Analysis, Finding } from "@/lib/api/models"
 
 /** What the agent proposes about a finding, and what a person decides. */
 export function AnalysisTab({ finding }: { finding: Finding }) {
@@ -50,18 +49,24 @@ export function AnalysisTab({ finding }: { finding: Finding }) {
 function Content({ finding, analyses }: { finding: Finding; analyses: Analyses }) {
   const { items, blocker, canEdit, category } = analyses
   const [chosen, setChosen] = React.useState<string>()
-  const start = useStartAnalysis(finding.id)
+  const start = useStartAnalysis()
   const latest = items.at(0)
   const shown = items.find(({ id }) => id === chosen) ?? latest
   const unfinished = items.some(
     (item) => isMoving(item) || item.status === "WAITING_FOR_REVIEW",
+  )
+  const manual = (
+    <ManualReview
+      findingId={finding.id}
+      canDecide={canEdit && !unfinished && !(latest && canBeReviewed(latest))}
+    />
   )
 
   const button =
     canEdit && !blocker ? (
       <Button
         disabled={unfinished || start.isPending}
-        onClick={() => start.mutate(undefined, { onSuccess: ({ id }) => setChosen(id) })}
+        onClick={() => start.mutate(finding.id, { onSuccess: ({ id }) => setChosen(id) })}
       >
         {start.isPending ? (
           <Spinner data-icon="inline-start" />
@@ -75,25 +80,28 @@ function Content({ finding, analyses }: { finding: Finding; analyses: Analyses }
   if (!latest || !shown) {
     return (
       <>
-        {blocker ? <Blocked blocker={blocker} /> : null}
-        <EmptyState
-          icon={Sparkles}
-          title="No analysis yet"
-          description={
-            canEdit
-              ? "The agent reads what the scans kept of this finding, and proposes a verdict. It sends nothing to the application. You decide."
-              : "Nobody asked the agent to assess this finding."
-          }
-        >
-          {button}
-        </EmptyState>
+        {blocker ? <AnalysisBlocked blocker={blocker} /> : null}
+        {blocker === "NOT_SUPPORTED" ? null : (
+          <EmptyState
+            icon={Sparkles}
+            title="No analysis yet"
+            description={
+              canEdit
+                ? "The agent reads what the scans kept of this finding, and proposes a verdict. It sends nothing to the application. You decide."
+                : "Nobody asked the agent to assess this finding."
+            }
+          >
+            {button}
+          </EmptyState>
+        )}
+        {manual}
       </>
     )
   }
 
   return (
     <>
-      {blocker ? <Blocked blocker={blocker} /> : null}
+      {blocker ? <AnalysisBlocked blocker={blocker} /> : null}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="max-w-prose text-sm text-muted-foreground">
           {category ? `${CATEGORIES[category]}. ` : null}
@@ -105,6 +113,7 @@ function Content({ finding, analyses }: { finding: Finding; analyses: Analyses }
         {/* Another analysis is another decision: nothing typed goes from one to the other. */}
         <div key={shown.id} className="flex min-w-0 flex-col gap-5 lg:col-span-2">
           <One finding={finding} item={shown} canEdit={canEdit} />
+          {manual}
         </div>
         <div className="flex min-w-0 flex-col gap-5">
           {items.length > 1 ? (
@@ -199,54 +208,5 @@ function One({
         canEdit={canEdit}
       />
     </AnalysisResult>
-  )
-}
-
-const BLOCKERS: Record<
-  AnalysisBlocker,
-  { title: string; description: string; tab?: string; action?: string }
-> = {
-  NOT_SUPPORTED: {
-    title: "The agent does not support this kind of finding",
-    description: `It knows: ${Object.values(CATEGORIES).join(", ")}. Its evidence stays there for you to read.`,
-  },
-  NO_MODEL: {
-    title: "No model is ready to analyse",
-    description: "The Reasoning profile of the AI settings needs a model that works.",
-    tab: "profiles",
-    action: "Choose a model",
-  },
-  AI_DISABLED: {
-    title: "AI calls are stopped",
-    description: "An administrator stopped them for the whole platform.",
-    tab: "policy",
-    action: "Open the AI policy",
-  },
-  UNAVAILABLE: {
-    title: "The agent is not open on this server",
-    description: "It is not allowed to run in this environment yet.",
-  },
-}
-
-/** What to do before an analysis can start, for who can do it. */
-function Blocked({ blocker }: { blocker: AnalysisBlocker }) {
-  const { can } = useSession()
-  const { title, description, tab, action } = BLOCKERS[blocker]
-  const allowed = can("ai-settings:manage")
-  return (
-    <Alert>
-      <CircleAlert />
-      <AlertTitle>{title}</AlertTitle>
-      <AlertDescription>
-        {description}{" "}
-        {tab ? (
-          allowed ? (
-            <Link href={tabHref(AI_PAGE, tab)}>{action}</Link>
-          ) : (
-            "Ask an administrator."
-          )
-        ) : null}
-      </AlertDescription>
-    </Alert>
   )
 }

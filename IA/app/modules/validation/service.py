@@ -30,7 +30,7 @@ from app.modules.validation.schemas import (
     Proposal,
     ValidationState,
 )
-from app.modules.validation.tables import FindingAnalysis
+from app.modules.validation.tables import FindingAnalysis, FindingReview
 
 logger = get_logger(__name__)
 
@@ -133,6 +133,26 @@ async def decide(session: AsyncSession, run: AgentRun, review: HumanVerdict, per
     said = decided(analysis.finding_id, analysis.proposed_verdict, proposal, review)
     await memory.keep(session, run, [said])
     logger.info("Analysis reviewed", event_type="validation.reviewed", run_id=str(run.id))
+
+
+async def decide_alone(
+    session: AsyncSession, finding: Finding, review: HumanVerdict, person: UUID
+) -> None:
+    """Without a proposal: the agent may not support the finding, or be stopped."""
+    # Two people at once: the state of the finding is what the last row says.
+    await session.execute(select(Finding.id).where(Finding.id == finding.id).with_for_update())
+    signed = _signed(review, person)
+    session.add(
+        FindingReview(
+            finding_id=finding.id,
+            verdict=review.verdict,
+            comment=signed["review_comment"],
+            reviewed_by=person,
+            reviewed_at=signed["reviewed_at"],
+        )
+    )
+    await _set_state(session, finding.id, review.verdict)
+    logger.info("Finding reviewed", event_type="finding.reviewed", finding_id=str(finding.id))
 
 
 def _signed(review: HumanVerdict, person: UUID) -> dict[str, object]:

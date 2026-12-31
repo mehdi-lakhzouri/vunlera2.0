@@ -2,6 +2,7 @@ import { applyDecorators } from '@nestjs/common';
 import { ApiPropertyOptional, IntersectionType } from '@nestjs/swagger';
 import { Transform, Type } from 'class-transformer';
 import {
+  ArrayMaxSize,
   IsDate,
   IsEnum,
   IsIn,
@@ -16,6 +17,8 @@ import {
 import { PaginationQueryDto } from '../../../common/http/pagination';
 import { ScanAlertConfidence } from '../../scans/dto/scan.enums';
 import { ZapRisk } from '../../zap/dto/zap.enums';
+import { AnalysisState, FindingVerdict } from './analysis.enums';
+import { MAX_SELECTED } from './analysis.requests';
 import {
   EvidenceAvailability,
   FindingSource,
@@ -108,6 +111,20 @@ export class FindingFiltersDto {
   @IsEnum(EvidenceAvailability)
   evidence?: EvidenceAvailability;
 
+  @ApiPropertyOptional({
+    enum: FindingVerdict,
+    enumName: 'FindingVerdict',
+    description: 'What the agent proposed last. Nobody confirmed it.',
+  })
+  @IsOptional()
+  @IsEnum(FindingVerdict)
+  aiVerdict?: FindingVerdict;
+
+  @ApiPropertyOptional({ enum: AnalysisState, enumName: 'AnalysisState' })
+  @IsOptional()
+  @IsEnum(AnalysisState)
+  analysisState?: AnalysisState;
+
   @Moment() firstSeenFrom?: Date;
   @Moment() firstSeenTo?: Date;
   @Moment() lastSeenFrom?: Date;
@@ -118,6 +135,20 @@ export class ListFindingsQueryDto extends IntersectionType(
   FindingFiltersDto,
   PaginationQueryDto,
 ) {
+  @ApiPropertyOptional({
+    type: [String],
+    format: 'uuid',
+    maxItems: MAX_SELECTED,
+    description: 'Only these findings.',
+  })
+  @IsOptional()
+  @Transform(({ value }: { value: unknown }) =>
+    typeof value === 'string' ? [value] : value,
+  )
+  @ArrayMaxSize(MAX_SELECTED)
+  @IsUUID(undefined, { each: true })
+  ids?: string[];
+
   @ApiPropertyOptional({ enum: SORT_FIELDS, default: 'severity' })
   @IsOptional()
   @IsIn(SORT_FIELDS)

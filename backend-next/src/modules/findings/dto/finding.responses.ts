@@ -6,6 +6,7 @@ import {
 } from '../../scans/dto/scan.enums';
 import { ScanAlertCountsDto } from '../../scans/dto/scan.results';
 import { ZapRisk } from '../../zap/dto/zap.enums';
+import { AnalysisState, FindingVerdict } from './analysis.enums';
 import {
   EvidenceCompleteness,
   FindingExchangeKind,
@@ -90,13 +91,35 @@ export class FindingRecordDto {
   resourceCount!: number;
 }
 
+/** As a list has it. */
+export class FindingRowDto extends FindingRecordDto {
+  @ApiProperty({ enum: AnalysisState, enumName: 'AnalysisState' })
+  analysisState!: AnalysisState;
+  @ApiProperty({
+    ...NULLABLE_TEXT,
+    ...ID,
+    description: 'The latest one that nobody stopped.',
+  })
+  analysisId!: string | null;
+  @ApiProperty({
+    enum: FindingVerdict,
+    enumName: 'FindingVerdict',
+    nullable: true,
+    description:
+      'What the agent proposed last. It is neither the confidence of the scanner nor the decision of a person.',
+  })
+  aiVerdict!: FindingVerdict | null;
+}
+
 /** Observed by a scanner. Nobody confirmed that it is a vulnerability. */
-export class FindingListItemDto extends FindingRecordDto {
+export class FindingListItemDto extends FindingRowDto {
   @ApiProperty() projectName!: string;
   @ApiProperty() targetName!: string;
 }
 
-export class FindingDto extends FindingListItemDto {
+export class FindingDto extends FindingRecordDto {
+  @ApiProperty() projectName!: string;
+  @ApiProperty() targetName!: string;
   @ApiProperty({
     ...NULLABLE_TEXT,
     description: 'Of the rule. Null: the catalog has no documentation.',

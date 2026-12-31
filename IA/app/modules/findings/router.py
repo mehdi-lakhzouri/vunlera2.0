@@ -17,7 +17,7 @@ from app.modules.findings.schemas import (
     EvidencePageOut,
     FindingDetailOut,
     FindingFilters,
-    FindingPageOut,
+    FindingRowPageOut,
     FindingsSearchIn,
     FindingStatsOut,
     OccurrencePageOut,
@@ -31,7 +31,7 @@ router = APIRouter(prefix="/findings", tags=["Findings"])
 @router.post("/search", summary="Search the findings of several targets. Changes nothing.")
 async def search_findings(
     body: FindingsSearchIn, session: SessionDep
-) -> ApiResponse[FindingPageOut]:
+) -> ApiResponse[FindingRowPageOut]:
     return success(await queries.search(session, body))
 
 

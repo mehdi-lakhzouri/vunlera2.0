@@ -16,6 +16,7 @@ from app.modules.findings.enums import (
 )
 from app.modules.scans.enums import ScanAlertConfidence, ScanStatus, ScanType
 from app.modules.scans.schemas import ScanAlertCounts
+from app.modules.validation.enums import AnalysisState, Verdict
 
 
 class FindingFilters(ApiModel):
@@ -23,6 +24,9 @@ class FindingFilters(ApiModel):
 
     target_ids: list[UUID] = Field(
         max_length=20_000, description="Those of the user, says backend-next."
+    )
+    ids: list[UUID] = Field(
+        default_factory=list[UUID], max_length=100, description="One of them. Empty: any."
     )
     scan_id: UUID | None = Field(default=None, description="Seen by this scan.")
     search: str | None = Field(
@@ -40,6 +44,10 @@ class FindingFilters(ApiModel):
     evidence: EvidenceAvailability | None = Field(
         default=None, description="The best of its alerts, whatever the scan."
     )
+    ai_verdict: Verdict | None = Field(
+        default=None, description="What the agent proposed last. Nobody confirmed it."
+    )
+    analysis_state: AnalysisState | None = None
     first_seen_from: AwareDatetime | None = None
     first_seen_to: AwareDatetime | None = None
     last_seen_from: AwareDatetime | None = None
@@ -78,6 +86,21 @@ class FindingOut(Record):
     occurrence_count: int = Field(description="Alerts of the scanner.")
     scan_count: int
     resource_count: int = Field(description="Different addresses.")
+
+
+class FindingRowOut(FindingOut):
+    """In a list for a person. The tools of the agents do not have what it proposed."""
+
+    analysis_state: AnalysisState
+    analysis_id: UUID | None = Field(description="Of its latest run that nobody stopped.")
+    ai_verdict: Verdict | None = Field(
+        description="What the agent proposed last, maybe before that run. Nobody confirmed it."
+    )
+
+
+class FindingRowPageOut(ApiModel):
+    items: list[FindingRowOut]
+    total: int
 
 
 class FindingDetailOut(FindingOut):

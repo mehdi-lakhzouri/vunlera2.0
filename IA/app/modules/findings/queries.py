@@ -1,6 +1,7 @@
 """Reads the findings. What can be counted is counted here, and stored nowhere."""
 
 from collections import Counter
+from collections.abc import Iterator
 from typing import Any
 from uuid import UUID
 
@@ -17,6 +18,8 @@ from app.modules.findings.schemas import (
     FindingFilters,
     FindingOut,
     FindingPageOut,
+    FindingRowOut,
+    FindingRowPageOut,
     FindingsSearchIn,
     FindingStatsOut,
     OccurrenceOut,
@@ -26,6 +29,7 @@ from app.modules.findings.schemas import (
 from app.modules.findings.tables import Finding, FindingEvidence, FindingOccurrence
 from app.modules.scans.schemas import ScanAlertCounts
 from app.modules.scans.tables import Scan, ScanAlert
+from app.modules.validation import overview
 
 _SORTS: dict[str, Any] = {
     "severity": Finding.severity,
@@ -73,6 +77,8 @@ def _tracked(tracking: FindingTracking) -> ColumnElement[bool]:
 
 def _matching(filters: FindingFilters) -> list[ColumnElement[bool]]:
     where: list[ColumnElement[bool]] = [Finding.target_id.in_(filters.target_ids)]
+    if filters.ids:
+        where.append(Finding.id.in_(filters.ids))
     if filters.scan_id is not None:
         where.append(_with_alert(ScanAlert.scan_id == filters.scan_id))
     if filters.search and (words := filters.search.strip()):
@@ -90,15 +96,25 @@ def _matching(filters: FindingFilters) -> list[ColumnElement[bool]]:
         where.append(_tracked(filters.tracking))
     if filters.evidence is not None:
         where.append(_available(filters.evidence))
+    return [*where, *_judged(filters), *_seen(filters)]
+
+
+def _judged(filters: FindingFilters) -> Iterator[ColumnElement[bool]]:
+    if filters.ai_verdict is not None:
+        yield overview.proposed(filters.ai_verdict)
+    if filters.analysis_state is not None:
+        yield overview.is_in(filters.analysis_state)
+
+
+def _seen(filters: FindingFilters) -> Iterator[ColumnElement[bool]]:
     if filters.first_seen_from is not None:
-        where.append(Finding.first_seen_at >= filters.first_seen_from)
+        yield Finding.first_seen_at >= filters.first_seen_from
     if filters.first_seen_to is not None:
-        where.append(Finding.first_seen_at <= filters.first_seen_to)
+        yield Finding.first_seen_at <= filters.first_seen_to
     if filters.last_seen_from is not None:
-        where.append(Finding.last_seen_at >= filters.last_seen_from)
+        yield Finding.last_seen_at >= filters.last_seen_from
     if filters.last_seen_to is not None:
-        where.append(Finding.last_seen_at <= filters.last_seen_to)
-    return where
+        yield Finding.last_seen_at <= filters.last_seen_to
 
 
 def _counts(*where: ColumnElement[bool]) -> Subquery:
@@ -118,12 +134,20 @@ def _counts(*where: ColumnElement[bool]) -> Subquery:
     )
 
 
-async def search(session: AsyncSession, query: FindingsSearchIn) -> FindingPageOut:
+async def search(session: AsyncSession, query: FindingsSearchIn) -> FindingRowPageOut:
     column = _SORTS[query.sort_by]
     # The type lists the most serious first.
     downwards = (query.sort_order == "desc") is not (query.sort_by == "severity")
     order = column.desc() if downwards else column.asc()
-    return await _page(session, _matching(query), order, query.page, query.limit)
+    page = await _page(session, _matching(query), order, query.page, query.limit)
+    analyses = await overview.of(session, [item.id for item in page.items])
+    items = [
+        FindingRowOut(**item.model_dump(), **analyses[item.id])
+        for item in page.items
+        # Deleted since the page was read.
+        if item.id in analyses
+    ]
+    return FindingRowPageOut(items=items, total=page.total)
 
 
 async def project_findings(

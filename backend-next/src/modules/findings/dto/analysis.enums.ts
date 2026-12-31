@@ -24,9 +24,32 @@ export const AnalysisBlocker = {
   NOT_SUPPORTED: 'NOT_SUPPORTED',
   NO_MODEL: 'NO_MODEL',
   AI_DISABLED: 'AI_DISABLED',
+  BUDGET_EXCEEDED: 'BUDGET_EXCEEDED',
   UNAVAILABLE: 'UNAVAILABLE',
 } as const;
 export type AnalysisBlocker = keyof typeof AnalysisBlocker;
+
+/** Where a finding is with the agent: its latest analysis that nobody stopped. */
+export const AnalysisState = {
+  NOT_SUPPORTED: 'NOT_SUPPORTED',
+  NOT_ANALYSED: 'NOT_ANALYSED',
+  IN_PROGRESS: 'IN_PROGRESS',
+  WAITING_FOR_REVIEW: 'WAITING_FOR_REVIEW',
+  ANALYSED: 'ANALYSED',
+  FAILED: 'FAILED',
+} as const;
+export type AnalysisState = keyof typeof AnalysisState;
+
+/** Why a selected finding is left out. */
+export const AnalysisSkipReason = {
+  NOT_SUPPORTED: 'NOT_SUPPORTED',
+  IN_PROGRESS: 'IN_PROGRESS',
+  WAITING_FOR_REVIEW: 'WAITING_FOR_REVIEW',
+  READ_ONLY: 'READ_ONLY',
+  NOT_FOUND: 'NOT_FOUND',
+  REFUSED: 'REFUSED',
+} as const;
+export type AnalysisSkipReason = keyof typeof AnalysisSkipReason;
 
 /** Only the first two were decided by the model. */
 export const AnalysisTermination = {
