@@ -6,6 +6,7 @@ import {
   Globe,
   KeyRound,
   MousePointerClick,
+  PhoneIncoming,
   Sparkles,
   Spline,
   Waypoints,
@@ -241,6 +242,21 @@ export const CAPABILITIES: Record<ZapCapabilityName, CapabilityMeta> = {
     essential: true,
     addOns: ["ascanrules"],
     documentationUrl: `${DOCS}/start/features/ascan/`,
+  },
+  CALLBACKS: {
+    label: "Callbacks",
+    icon: PhoneIncoming,
+    stage: "ATTACK",
+    description: "Finds the weaknesses that only show when the application calls a server.",
+    how: "Some attacks ask the application to call a server that ZAP listens to. A call that arrives reveals the weakness, even when the answer of the application shows nothing.",
+    bestFor: "Server-side request forgery, external XML entities and Log4Shell.",
+    limit:
+      "The application must be able to reach the server. When no call arrives, nothing is proven. Log4Shell needs a public server.",
+    traffic: "ATTACKS",
+    browser: false,
+    essential: false,
+    addOns: ["oast"],
+    documentationUrl: `${DOCS}/addons/oast-support/`,
   },
 };
 

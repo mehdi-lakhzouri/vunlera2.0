@@ -1,5 +1,5 @@
 import { Badge } from "@/components/ui/badge"
-import type { ZapRisk, ZapStatusCode } from "@/lib/api/models"
+import type { ZapCallbackService, ZapRisk, ZapStatusCode } from "@/lib/api/models"
 import { cn } from "@/lib/utils"
 
 type Tone = "good" | "warning" | "bad" | "idle"
@@ -16,6 +16,13 @@ const BADGES: Record<Tone, string> = {
     "border-yellow-500/40 bg-yellow-500/10 text-yellow-700 dark:text-yellow-400",
   bad: "border-destructive/30 bg-destructive/10 text-destructive",
   idle: "text-muted-foreground",
+}
+
+/** Where a tested application calls, when an attack asks it to. */
+export const CALLBACK_SERVICES: Record<ZapCallbackService, string> = {
+  OFF: "Off",
+  PRIVATE: "ZAP itself",
+  PUBLIC: "A public server",
 }
 
 /**

@@ -12,7 +12,7 @@ import {
 } from "lucide-react"
 
 import { PolicyName } from "@/components/scans/attack-view"
-import { AttackProgress } from "@/components/scans/detail/attack-progress"
+import { AttackProgress, CallbackCounts } from "@/components/scans/detail/attack-progress"
 import { AutoAnalysis } from "@/components/scans/detail/auto-analysis"
 import { SignInState } from "@/components/scans/detail/sign-in-state"
 import { usePeople } from "@/components/scans/detail/use-people"
@@ -140,7 +140,12 @@ export function OverviewTab({
                 title="The attack"
                 description="The rules that ZAP ran to their end, and those that it gave up."
               >
-                <AttackProgress live={false} attack={summary.attack} />
+                <div className="flex flex-col gap-4">
+                  <AttackProgress live={false} attack={summary.attack} />
+                  {summary.callbacks ? (
+                    <CallbackCounts callbacks={summary.callbacks} />
+                  ) : null}
+                </div>
               </Panel>
             ) : null}
             {scan.status === "COMPLETED" && scan.autoAnalysis ? (

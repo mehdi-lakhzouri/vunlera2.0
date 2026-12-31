@@ -106,6 +106,7 @@ export const AUDIT_ACTIONS = valuesOf<AuditAction>({
   ZAP_DISABLED: true,
   ZAP_CONNECTION_TESTED: true,
   ZAP_ADD_ONS_INSTALLED: true,
+  ZAP_CALLBACKS_UPDATED: true,
   ZAP_RULES_SYNCED: true,
   ZAP_POLICIES_SYNCED: true,
   AUTH_PROFILE_CREATED: true,

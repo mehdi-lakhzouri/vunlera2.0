@@ -10,6 +10,7 @@ import {
   formatDuration,
   hasEnded,
   newScanHref,
+  skippedAdvice,
   statusOf,
   stepsOf,
 } from "@/components/scans/scan-meta"
@@ -74,4 +75,34 @@ it("writes durations and addresses", () => {
   expect(newScanHref({ projectId: "p1", targetId: "t1", from: "s1" })).toBe(
     "/scans/new?project=p1&target=t1&from=s1",
   )
+})
+
+it("gives the reasons of ZAP for the rules that it gave up", () => {
+  const rule = {
+    pluginId: 40043,
+    name: "Log4Shell",
+    host: "https://shop.example.com",
+    state: "SKIPPED",
+    reason: "Skipped, no Active Scan OAST service is selected.",
+    requests: 0,
+    alerts: 0,
+    seconds: 0,
+  } as const
+  const slow = (name: string) => ({ ...rule, name, reason: "Skipped, by the user." })
+  expect(
+    skippedAdvice([
+      rule,
+      // The same rule, on another origin.
+      { ...rule, host: "https://api.example.com" },
+      ...["A", "B", "C", "D", "E"].map(slow),
+      { ...rule, name: "SQL Injection", state: "COMPLETED", reason: null },
+    ]),
+  ).toBe(
+    "Need a public callback service, that an administrator can choose: Log4Shell. By the user: A, B, C and 2 more. The application may still have what they look for.",
+  )
+})
+
+it("invents no reason for a scan that did not record any", () => {
+  expect(skippedAdvice(null)).toBeUndefined()
+  expect(skippedAdvice([])).toBeUndefined()
 })

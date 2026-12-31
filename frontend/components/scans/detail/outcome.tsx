@@ -8,7 +8,13 @@ import {
   WifiOff,
 } from "lucide-react"
 
-import { ERRORS, hasEnded, isPartial, WARNINGS } from "@/components/scans/scan-meta"
+import {
+  ERRORS,
+  hasEnded,
+  isPartial,
+  skippedAdvice,
+  WARNINGS,
+} from "@/components/scans/scan-meta"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { errorMessage } from "@/lib/api/errors"
 import type { Scan } from "@/lib/api/models"
@@ -17,7 +23,13 @@ import { formatDate, formatDateTime } from "@/lib/utils"
 /** What must be known before reading the results: what is missing, and why. */
 export function Outcome({ scan, canEdit }: { scan: Scan; canEdit: boolean }) {
   const { status, error, summary, archivedAt } = scan
-  const missing = summary?.warnings.map((warning) => WARNINGS[warning]) ?? []
+  const missing =
+    summary?.warnings.map((warning) => {
+      const known = WARNINGS[warning]
+      const advice =
+        warning === "ACTIVE_RULES_SKIPPED" ? skippedAdvice(scan.attackRules) : undefined
+      return advice ? { ...known, advice } : known
+    }) ?? []
   if (hasEnded(scan) && summary?.pendingAnalysis) {
     missing.push(notAnalysed(summary.pendingAnalysis))
   }

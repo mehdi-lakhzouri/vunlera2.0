@@ -342,6 +342,35 @@ export const originOf = ({
 }: Pick<ScanItem, "preset" | "importedAt">): string =>
   importedAt ? "Imported" : PRESETS[preset].label
 
+/** The words of ZAP that say too little on their own. */
+const SKIPPED: Record<string, string> = {
+  "no Active Scan OAST service is selected":
+    "Need a public callback service, that an administrator can choose",
+  "reached max alerts per rule": "Found enough already",
+  "no scripts enabled": "Have no script to run",
+}
+const NAMED = 3
+
+/** Why ZAP gave up some rules, when the scan recorded it. */
+export const skippedAdvice = (rules: Scan["attackRules"]): string | undefined => {
+  const byReason = new Map<string, Set<string>>()
+  for (const { name, state, reason } of rules ?? []) {
+    if (state !== "SKIPPED" || !reason) continue
+    const said = reason.replace(/^skipped,?\s*/i, "").replace(/\.$/, "")
+    // Each origin of the scope has its own line for the same rule.
+    byReason.set(said, (byReason.get(said) ?? new Set()).add(name))
+  }
+  if (byReason.size === 0) return undefined
+  const lines = [...byReason].map(([said, names]) => {
+    const more = names.size - NAMED
+    const why = SKIPPED[said] ?? (said ? sentence(said) : "Without a reason")
+    return `${why}: ${[...names].slice(0, NAMED).join(", ")}${more > 0 ? ` and ${more} more` : ""}.`
+  })
+  return `${lines.join(" ")} The application may still have what they look for.`
+}
+
+const sentence = (text: string) => text[0].toUpperCase() + text.slice(1)
+
 /** What the agent does once the scan is over. */
 export const analysisText = (asked: Scan["autoAnalysis"]): string => {
   if (!asked) return "Off"

@@ -276,6 +276,7 @@ export const summary = {
   pendingAnalysis: 0,
   signIn: null,
   attack: null,
+  callbacks: null,
   analysis: null,
   retries: 0,
   partial: false,

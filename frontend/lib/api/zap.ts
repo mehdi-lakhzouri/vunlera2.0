@@ -17,6 +17,7 @@ const zap = {
   status: [...keys.zap, "status"],
   capabilities: [...keys.zap, "capabilities"],
   addOns: [...keys.zap, "add-ons"],
+  callbacks: [...keys.zap, "callbacks"],
 } as const;
 
 /** What every role may know: no address, key or error. */
@@ -57,6 +58,13 @@ export const useZapAddOns = (enabled = true) =>
       state.data?.change?.status === "RUNNING" && INSTALLING_POLL_MS,
   });
 
+/** Only for administrators, once ZAP is configured. */
+export const useZapCallbacks = () =>
+  useQuery({
+    queryKey: zap.callbacks,
+    queryFn: () => callData(() => http.GET("/api/v1/zap/callbacks")),
+  });
+
 /** The status of ZAP is also in the AI engine's, on System Health. */
 export const onZap = { invalidates: [keys.zap, keys.ai, ...scanReadiness] };
 
@@ -81,6 +89,14 @@ export const useSetZapEnabled = () =>
         ? callData(() => http.POST("/api/v1/zap/enable"))
         : callData(() => http.POST("/api/v1/zap/disable")),
     onZap,
+  );
+
+/** ZAP learns it at the next active scan. */
+export const useSaveZapCallbacks = () =>
+  useApiMutation(
+    (body: BodyOf<"ZapController_putCallbacks_v1">) =>
+      callData(() => http.PUT("/api/v1/zap/callbacks", { body })),
+    { ...onZap, success: "Callbacks saved.", inlineError: true },
   );
 
 /** Calls ZAP, for up to 20 seconds. A failed connection is an answer, not an error. */

@@ -319,6 +319,14 @@ it("tells which rules of the attack were not tested", async () => {
   expect(names()).toHaveLength(2)
 })
 
+it("tells the calls that the attack asked for, without a conclusion from none", async () => {
+  const callbacks = { service: "PRIVATE", sent: 12, received: 0 } as const
+  scan = { ...completed, type: "FULL", summary: { ...summary, attack, callbacks } }
+  open()
+  expect(await screen.findByText(/12 attacks asked for a call, and none arrived/)).toBeTruthy()
+  expect(screen.getByText(/It proves nothing/)).toBeTruthy()
+})
+
 it("does not invent the rules of a scan that did not record them", async () => {
   address.query = "tab=rules"
   scan = { ...completed, type: "FULL", attackRules: null, summary: { ...summary, attack } }
@@ -363,6 +371,7 @@ it("shows no empty figure when a scan failed before anything", async () => {
       pendingAnalysis: null,
       signIn: null,
       attack: null,
+      callbacks: null,
       analysis: null,
       retries: 0,
       partial: false,
