@@ -43,7 +43,9 @@ export class ClientSpiderDto {
 }
 
 export class AjaxSpiderDto {
-  @ApiProperty({ description: 'Kept for compatibility: off by default.' })
+  @ApiProperty({
+    description: 'Off, except in a CUSTOM scan that asks for it.',
+  })
   enabled!: boolean;
   @ApiProperty(BROWSER) browser!: string;
   @ApiProperty(MINUTES) maxDurationMinutes!: number;
