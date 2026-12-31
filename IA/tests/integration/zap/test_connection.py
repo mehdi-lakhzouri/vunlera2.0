@@ -11,6 +11,7 @@ from tests.support.zap_stub import ESSENTIAL, ZAP_KEY, add_on
 
 VERSION = "/JSON/core/view/version/"
 ADD_ONS = "/JSON/autoupdate/view/installedAddons/"
+MARKETPLACE = "/JSON/autoupdate/view/marketplaceAddons/"
 OTHER_ENCRYPTION_KEY = "b3RoZXItdGVzdC1rZXktb2YtdGhpcnR5LXR3by1ieXQ="
 
 
@@ -38,7 +39,14 @@ async def test_connected(configure, data):
 async def test_only_views_are_called(configure, data, zap):
     await configure()
     await data("POST", "check")
-    assert zap.requests == [("/", None), (VERSION, ZAP_KEY), (VERSION, None), (ADD_ONS, ZAP_KEY)]
+    assert zap.requests == [
+        ("/", None),
+        (VERSION, ZAP_KEY),
+        (VERSION, None),
+        (ADD_ONS, ZAP_KEY),
+        (MARKETPLACE, ZAP_KEY),
+        (MARKETPLACE.replace("marketplace", "updated"), ZAP_KEY),
+    ]
 
 
 async def test_a_wrong_key_is_not_an_outage(configure, data, zap):

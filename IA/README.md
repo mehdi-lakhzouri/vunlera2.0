@@ -344,6 +344,22 @@ ZAP obeys callers without a key.
 When a check fails, the last version and add-ons stay, marked `stale`. A new address
 forgets them and needs the key again, so the stored key never goes to another server.
 
+### Add-ons
+
+`POST /zap/add-ons/install` asks ZAP to install or update add-ons, in a worker. ZAP downloads
+them from its own marketplace, so its machine needs the internet.
+
+- Only the add-ons of `MANAGED` in `app/integrations/zap/capabilities.py`, and only when ZAP
+  offers a version. `network` is not one of them: it restarts the server of the API.
+- One installation at a time, never during a scan or a test, and no scan starts meanwhile.
+- The end is judged on the versions that ZAP then has, not on what it answered. The rules and
+  the policies are read again right after, so that no catalog stays out of date.
+- ZAP reads its marketplace once, and keeps the answer until it restarts. A ZAP that runs for
+  weeks may not know the last versions.
+- **Beta and Alpha rules never run by themselves**, although the policies of ZAP turn them on as
+  soon as they are installed. A scan runs one only when a user chose it, in `CUSTOM`. The passive
+  rule 10112 still runs in a scan signed in with a browser, which needs it to find the session.
+
 ### Rules
 
 `POST /zap/rules/sync` makes `ai.zap_rules` match the active and passive rules installed

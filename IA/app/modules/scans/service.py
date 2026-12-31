@@ -23,6 +23,7 @@ from app.modules.scans.checks import (
     Issues,
     available_engines,
     execution_issues,
+    experimental_rules,
     find_issues,
     find_notices,
     frozen_configuration,
@@ -263,6 +264,7 @@ async def preview(
         # ZAP would let its browsers explore as anybody, without a word.
         client = client.model_copy(update={"enabled": False})
     rules = configured_rules(policy.row) if policy else []
+    experimental = await experimental_rules(session) if attack else set[int]()
 
     configuration = EffectiveConfiguration(
         type=choices.type,
@@ -279,7 +281,7 @@ async def preview(
             configuration_hash=policy.row.configuration_hash,
         ),
         active_scan=attack,
-        active_rules=effective_rules(rules, attack) if attack else [],
+        active_rules=effective_rules(rules, attack, experimental) if attack else [],
         authentication=profile
         and ProfileReference(
             id=profile.id,
@@ -291,7 +293,7 @@ async def preview(
         zap_version=zap and zap.version,
     )
     issues = await find_issues(session, configuration, (policy, profile), settings)
-    notices = find_notices(chosen, configuration, rules, profile)
+    notices = find_notices(chosen, configuration, rules, profile, experimental)
     return ScanPreviewOut(configuration=configuration, issues=_told(issues), notices=_told(notices))
 
 

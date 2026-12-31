@@ -81,6 +81,10 @@ async def zap_alone(
             await lock.release()
 
 
+async def is_in_use(resources: Resources) -> bool:
+    return bool(await resources.redis.exists(f"{resources.settings.redis_key_prefix}{_LOCK}"))
+
+
 async def remember(resources: Resources, row: ZapSettings, borrowed: Borrowed | None) -> None:
     """Before ZAP changes, and once it is clean again."""
     value = null() if borrowed is None else borrowed.model_dump(mode="json")

@@ -6,6 +6,7 @@ apart.
 """
 
 import json
+from collections.abc import Collection
 from types import TracebackType
 from typing import Annotated, Any, Self, cast
 from urllib.parse import urlencode
@@ -124,6 +125,14 @@ class _InstalledAddOns(BaseModel):
     installed: list[AddOn] = Field(alias="installedAddons")
 
 
+class _Marketplace(BaseModel):
+    add_ons: list[AddOn] = Field(alias="marketplaceAddons")
+
+
+class _Updates(BaseModel):
+    add_ons: list[AddOn] = Field(alias="updatedAddons")
+
+
 def _unexpected(what: str) -> ZapError:
     return ZapError(ZapCheckStatus.UNKNOWN_ERROR, what)
 
@@ -202,6 +211,30 @@ class ZapClient:
         except ValidationError:
             raise _unexpected("The list of add-ons cannot be read.") from None
         return sorted(add_ons, key=lambda add_on: add_on.id)
+
+    async def offered_add_ons(
+        self, wanted: Collection[str], installed: Collection[str]
+    ) -> list[AddOn]:
+        """Those that ZAP can install, or replace by a newer version. It reads its marketplace
+        on the internet the first time, and then keeps the answer until it restarts.
+        """
+        try:
+            body = await self._view("autoupdate", "marketplaceAddons")
+            known = _Marketplace.model_validate_json(body).add_ons
+            body = await self._view("autoupdate", "updatedAddons")
+            newer = {add_on.id for add_on in _Updates.model_validate_json(body).add_ons}
+        except ValidationError:
+            raise _unexpected("The marketplace of ZAP cannot be read.") from None
+        if not known:
+            raise _unexpected("ZAP could not read its marketplace.")
+        return sorted(
+            (
+                add_on
+                for add_on in known
+                if add_on.id in wanted and (add_on.id in newer or add_on.id not in installed)
+            ),
+            key=lambda add_on: add_on.id,
+        )
 
     async def installed_rules(self, rule_type: ZapRuleType) -> list[InstalledRule]:
         """Fails without any rule: ZAP is then missing an add-on, or still starting."""

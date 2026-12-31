@@ -1,6 +1,8 @@
 """Administration of the ZAP connection. backend-next only lets an ADMIN in."""
 
+import asyncio
 from datetime import UTC, datetime
+from http import HTTPStatus
 from typing import Annotated
 from uuid import UUID
 
@@ -10,16 +12,20 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.credentials import CipherDep
 from app.core.database import SessionDep
-from app.core.exceptions import invalid, not_found
+from app.core.exceptions import AppError, ErrorCode, conflict, invalid, not_found
+from app.core.logging import get_logger
 from app.core.resources import ResourcesDep
 from app.core.responses import ApiResponse, success
 from app.core.security import CallerDep
+from app.integrations.zap import add_ons
 from app.integrations.zap.address import check_base_url
 from app.integrations.zap.connection import check_and_store
+from app.integrations.zap.instance import is_in_use
 from app.integrations.zap.schemas import (
     ZapAddOnsOut,
     ZapApiKeyIn,
     ZapCapabilitiesOut,
+    ZapInstallAddOnsIn,
     ZapSettingsIn,
     ZapSettingsOut,
     ZapStatusOut,
@@ -27,7 +33,11 @@ from app.integrations.zap.schemas import (
 )
 from app.integrations.zap.tables import ZapSettings
 
+logger = get_logger(__name__)
+
 router = APIRouter(prefix="/zap", tags=["OWASP ZAP"])
+
+_NOT_QUEUED = "The installation could not be queued."
 
 
 async def _read(session: SessionDep) -> ZapSettings | None:
@@ -141,6 +151,43 @@ async def list_add_ons(row: CurrentDep) -> ApiResponse[ZapAddOnsOut]:
 @router.post("/add-ons/refresh", summary="Read the add-ons again. Also a connection check.")
 async def refresh_add_ons(row: CheckedDep) -> ApiResponse[ZapAddOnsOut]:
     return success(ZapAddOnsOut.of(row))
+
+
+def _enqueue(change_id: UUID) -> None:
+    # Loaded on the first use: it reads the environment of the worker.
+    from app.workers.tasks import install_zap_add_ons  # noqa: PLC0415
+
+    # Nothing keeps the result: the row does.
+    install_zap_add_ons.apply_async(args=(str(change_id),), ignore_result=True, retry=False)
+
+
+@router.post(
+    "/add-ons/install",
+    summary="Install or update add-ons that Vunlera uses, in a worker.",
+    status_code=HTTPStatus.ACCEPTED,
+)
+async def install_add_ons(
+    body: ZapInstallAddOnsIn, resources: ResourcesDep
+) -> ApiResponse[ZapAddOnsOut]:
+    if await is_in_use(resources):
+        raise conflict("A scan or a test uses ZAP. Wait for its end.")
+    async with resources.database.sessions.begin() as session:
+        change_id = await add_ons.request(session, body.add_ons)
+    # After the commit: the worker may be faster than the end of this request.
+    try:
+        await asyncio.to_thread(_enqueue, change_id)
+    except Exception as error:
+        logger.warning(
+            "ZAP add-ons not queued",
+            event_type="zap.add_ons_not_queued",
+            error_type=type(error).__name__,
+        )
+        await add_ons.finish(resources, change_id, _NOT_QUEUED)
+        raise AppError(
+            ErrorCode.SERVICE_UNAVAILABLE, _NOT_QUEUED, HTTPStatus.SERVICE_UNAVAILABLE
+        ) from None
+    async with resources.database.sessions() as session:
+        return success(ZapAddOnsOut.of(await session.get(ZapSettings, 1)))
 
 
 @router.get("/capabilities", summary="What the installed add-ons allow.")

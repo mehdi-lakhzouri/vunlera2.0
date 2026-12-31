@@ -1,6 +1,7 @@
 """The connection check: can ZAP be reached, does it accept the key, what can it do."""
 
 import asyncio
+from contextlib import suppress
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from time import perf_counter
@@ -13,12 +14,15 @@ from app.core.database import Database
 from app.core.exceptions import AppError
 from app.core.logging import get_logger
 from app.integrations.zap.address import check_base_url
-from app.integrations.zap.capabilities import missing_essentials
+from app.integrations.zap.capabilities import MANAGED, missing_essentials
 from app.integrations.zap.client import AddOn, ZapClient, ZapError
 from app.integrations.zap.enums import ZapCheckStatus
 from app.integrations.zap.tables import ZapSettings
 
 logger = get_logger(__name__)
+
+# backend-next waits 25 seconds for a check.
+_MARKETPLACE_SECONDS = 4
 
 
 @dataclass(slots=True)
@@ -29,10 +33,14 @@ class CheckResult:
     api_key_required: bool | None = None
     version: str | None = None
     add_ons: list[AddOn] | None = None
+    # None: ZAP could not tell.
+    add_on_updates: list[AddOn] | None = None
 
 
 async def check(base_url: str, api_key: SecretStr, timeout_seconds: float) -> CheckResult:
-    """At most twice the timeout: once to connect, once to read the add-ons."""
+    """At most twice the timeout: once to connect, once to read the add-ons. Then a few
+    seconds for what ZAP offers: a ZAP without the internet is not a failure.
+    """
     async with ZapClient(base_url, api_key, timeout_seconds) as zap:
         try:
             async with asyncio.timeout(timeout_seconds):
@@ -62,8 +70,12 @@ async def check(base_url: str, api_key: SecretStr, timeout_seconds: float) -> Ch
             result.status = ZapCheckStatus.DEGRADED
             result.message = "The list of add-ons did not arrive in time."
             return result
+        installed = [add_on.id for add_on in result.add_ons]
+        with suppress(ZapError, TimeoutError):
+            async with asyncio.timeout(_MARKETPLACE_SECONDS):
+                result.add_on_updates = await zap.offered_add_ons(MANAGED, installed)
 
-    if missing := missing_essentials(add_on.id for add_on in result.add_ons):
+    if missing := missing_essentials(installed):
         result.status = ZapCheckStatus.DEGRADED
         result.message = f"Essential add-ons are missing: {', '.join(missing)}."
     return result
@@ -84,6 +96,10 @@ def _apply(row: ZapSettings, result: CheckResult) -> None:
     if result.add_ons is not None:
         row.add_ons = [add_on.model_dump() for add_on in result.add_ons]
         row.inventory_at = now
+        offered = result.add_on_updates
+        row.add_on_updates = (
+            None if offered is None else [add_on.model_dump() for add_on in offered]
+        )
 
 
 def api_key_of(row: ZapSettings, cipher: CredentialCipher, settings: Settings) -> SecretStr:

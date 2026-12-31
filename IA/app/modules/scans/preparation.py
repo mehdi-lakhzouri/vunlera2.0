@@ -5,7 +5,9 @@ the scope.
 from app.integrations.zap import passive
 from app.integrations.zap.active import ActiveScanner
 from app.integrations.zap.borrowing import OFF, RuleState, read, set_mode, set_options, set_rules
+from app.integrations.zap.capabilities import EXPERIMENTAL_MATURITIES
 from app.integrations.zap.client import ZapCallError
+from app.integrations.zap.enums import ZapRuleType
 from app.integrations.zap.instance import recover
 from app.integrations.zap.session import Visitor, quoted
 from app.integrations.zap.spiders import TraditionalSpider
@@ -119,9 +121,14 @@ async def _set_passive_rules(run: Execution) -> None:
     if not exceptions.keys() <= thresholds.keys():
         # ZAP lost a rule since the validation.
         raise StopScanError(ScanError.NOT_ALLOWED)
+    # The rules of ZAP that are not proven yet only run when a user chose them.
+    for rule in await run.client.installed_rules(ZapRuleType.PASSIVE):
+        if rule.status in EXPERIMENTAL_MATURITIES and rule.id in thresholds:
+            thresholds[rule.id] = OFF
     thresholds |= exceptions
     if finds_session and thresholds.get(passive.SESSION_RULE) == OFF:
         thresholds[passive.SESSION_RULE] = "MEDIUM"
+        run.only_finds_session = True
     wanted = {
         rule: RuleState(threshold=threshold, enabled=threshold != OFF)
         for rule, threshold in thresholds.items()

@@ -18,6 +18,17 @@ _ADD_ONS: dict[Name, tuple[str, ...]] = {
     Name.GRAPHQL_IMPORT: ("graphql",),
     Name.SOAP_IMPORT: ("soap",),
 }
+# Their rules are not proven yet: they only run when a user chooses them in a scan.
+EXPERIMENTAL = ("ascanrulesBeta", "ascanrulesAlpha", "pscanrulesBeta", "pscanrulesAlpha")
+# The same, said of one rule.
+EXPERIMENTAL_MATURITIES = ("beta", "alpha", "example")
+# What an ADMIN installs or updates from Vunlera. Not `network`: it restarts the server that
+# answers us, and ZAP always has it.
+MANAGED = tuple(
+    dict.fromkeys(
+        [*(add_on for needed in _ADD_ONS.values() for add_on in needed), "oast", *EXPERIMENTAL]
+    )
+)
 # Without one of these, ZAP is DEGRADED.
 ESSENTIAL = frozenset({Name.TRADITIONAL_SPIDER, Name.PASSIVE_SCAN, Name.ACTIVE_SCAN})
 
@@ -38,6 +49,10 @@ def detect(installed: Iterable[str]) -> list[Capability]:
         Capability(name, [add_on for add_on in needed if add_on not in present])
         for name, needed in _ADD_ONS.items()
     ]
+
+
+def users_of(add_on: str) -> list[Name]:
+    return [name for name, needed in _ADD_ONS.items() if add_on in needed]
 
 
 def missing_essentials(installed: Iterable[str]) -> list[str]:
