@@ -574,6 +574,11 @@ Any type can run signed in: `authProfileId` is an option, not another type. See
   `firefox-headless`; ZAP cannot tell whether it is installed.
 - The AJAX spider is off in `FAST` and `BALANCED`: a `CUSTOM` scan turns it on.
 
+- **Automatic analysis.** `autoAnalysis` is null by default: nothing is analysed without being asked
+  for. `{"maxFindings": 20}` or `{"maxFindings": null}`, for all, makes the
+  [Validation Agent](#validation-agent) analyse what the scan found. It changes nothing for ZAP, so it
+  is not in the frozen configuration. `DISCOVERY` reports no alert, and refuses it.
+
 ### Running a scan
 
 `POST /scans/{id}/start` queues a `READY` scan, once: prepare another one to run it again.
@@ -1596,6 +1601,12 @@ From the list of the findings, many can be analysed at once: `backend-next` star
 have the lowest priority in the queue, so that neither a scan nor a single analysis waits behind all of
 them. The policy counts the requests of all the runs together: a run that comes over the rate waits up to
 90 seconds for its turn, and one that comes over the budget is `FAILED` with `LLM_BUDGET_EXCEEDED`.
+
+A scan can start them too, with its `autoAnalysis`: see `app/modules/validation/automatic.py`. Only after a
+`COMPLETED` scan, in the name of the person who started it, the most serious findings first, and as the
+last ones of the queue. The findings that already have a proposal, or that a person decided about, are left
+out. `summary.analysis` of the scan says how many started, how many are left, and the `blocker` when the
+agent could not start. None of this changes the end of the scan.
 
 `POST /findings/search` tells for each finding, from its runs:
 

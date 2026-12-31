@@ -88,6 +88,9 @@ class Scan(Base):
         ForeignKey("auth_profiles.id", ondelete="SET NULL")
     )
 
+    # What follows the scan. It changes nothing for ZAP. See AutoAnalysis.
+    auto_analysis: Mapped[dict[str, Any] | None] = mapped_column(JSONB(none_as_null=True))
+
     # Written once, by the validation. See EffectiveConfiguration.
     effective_configuration: Mapped[dict[str, Any] | None] = mapped_column(JSONB(none_as_null=True))
     configuration_hash: Mapped[str | None] = mapped_column(String(64))

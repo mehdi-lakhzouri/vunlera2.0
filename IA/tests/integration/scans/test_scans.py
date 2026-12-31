@@ -5,6 +5,7 @@ from uuid import UUID, uuid4
 import asyncpg
 import pytest
 
+from app.modules.validation.enums import Blocker
 from tests.integration.scans.conftest import (
     ACTIVE_RULE,
     ACTOR,
@@ -65,6 +66,55 @@ async def test_a_draft_becomes_ready_and_no_longer_changes(api, data, db):
     again = await data("GET", path)
     assert again["effectiveConfiguration"] == configuration
     assert again["configurationHash"] == ready["configurationHash"]
+
+
+async def test_no_analysis_follows_a_scan_unless_it_is_asked_for(data):
+    options = await data("GET", "/options")
+    assert {"field": "autoAnalysis.maxFindings", "minimum": 1, "maximum": 500} in options["limits"]
+    draft = await data("POST", "", scan_body())
+    path = f"/{draft['id']}"
+    assert draft["autoAnalysis"] is None
+
+    for asked in ({"maxFindings": 20}, {"maxFindings": None}):
+        assert (await data("PATCH", path, {"autoAnalysis": asked}))["autoAnalysis"] == asked
+        # Another change keeps it.
+        assert (await data("PATCH", path, {"name": "Other"}))["autoAnalysis"] == asked
+    ready = await data("POST", f"{path}/validate", {"scope": SCOPE})
+    assert ready["autoAnalysis"] == {"maxFindings": None}
+
+    other = await data("POST", "", scan_body(autoAnalysis={"maxFindings": 1}))
+    cleared = await data("PATCH", f"/{other['id']}", {"autoAnalysis": None})
+    assert cleared["autoAnalysis"] is None
+
+
+@pytest.mark.parametrize(
+    ("changes", "field"),
+    [
+        ({"autoAnalysis": {"maxFindings": 0}}, "autoAnalysis.maxFindings"),
+        ({"autoAnalysis": {"maxFindings": 501}}, "autoAnalysis.maxFindings"),
+        # "All of them" has to be said.
+        ({"autoAnalysis": {}}, "autoAnalysis.maxFindings"),
+        ({"type": "DISCOVERY", "autoAnalysis": {"maxFindings": 5}}, "autoAnalysis"),
+    ],
+)
+async def test_an_analysis_that_makes_no_sense_is_refused(api, changes, field):
+    refused = await api("POST", "", scan_body(**changes))
+    assert refused.status_code in {400, 422}
+    assert [one["field"] for one in refused.json()["error"]["details"]] == [field]
+
+
+async def test_the_preview_says_that_the_agent_cannot_start(data, monkeypatch):
+    async def disabled(_resources: object) -> Blocker:
+        return Blocker.AI_DISABLED
+
+    monkeypatch.setattr("app.modules.scans.router.agent_blocker", disabled)
+    body = {"type": "BASELINE", "scope": SCOPE}
+    assert (await data("POST", "/preview", body))["notices"] == []
+    preview = await data("POST", "/preview", body | {"autoAnalysis": {"maxFindings": 5}})
+    assert [notice["field"] for notice in preview["notices"]] == ["autoAnalysis"]
+    assert "The AI policy is disabled." in preview["notices"][0]["message"]
+    # It may be fixed before the end of the scan.
+    assert preview["issues"] == []
 
 
 async def test_the_same_choices_give_the_same_hash(data):

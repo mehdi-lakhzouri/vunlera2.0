@@ -52,11 +52,11 @@ _STATE: ColumnElement[str] = case(
 )
 
 
-def is_in(state: AnalysisState) -> ColumnElement[bool]:
+def is_in(*states: AnalysisState) -> ColumnElement[bool]:
     return Finding.id.in_(
         select(Finding.id)
         .outerjoin(_LATEST, _LATEST.c.finding_id == Finding.id)
-        .where(_STATE.in_([state]))
+        .where(_STATE.in_(states))
         # Not the one of the query around it.
         .correlate(None)
     )

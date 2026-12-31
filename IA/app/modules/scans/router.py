@@ -21,6 +21,7 @@ from app.modules.scans.imports import ImportIn, import_report
 from app.modules.scans.schemas import (
     PreviewIn,
     ScanIn,
+    ScanIssueOut,
     ScanListItemOut,
     ScanOptionsOut,
     ScanOut,
@@ -33,6 +34,7 @@ from app.modules.scans.schemas import (
 )
 from app.modules.scans.service import Place
 from app.modules.scans.tables import Scan
+from app.modules.validation.requests import WHY, agent_blocker
 
 router = APIRouter(prefix="/scans", tags=["Scans"])
 
@@ -61,7 +63,12 @@ async def get_options(session: SessionDep, resources: ResourcesDep) -> ApiRespon
 async def preview(
     body: PreviewIn, session: SessionDep, place: PlaceDep, resources: ResourcesDep
 ) -> ApiResponse[ScanPreviewOut]:
-    return success(await service.preview(session, place, body, body.scope, resources.settings))
+    result = await service.preview(session, place, body, body.scope, resources.settings)
+    if body.auto_analysis and (blocker := await agent_blocker(resources)):
+        # It may be fixed before the end of the scan, so it prevents nothing.
+        message = f"No analysis would start after the scan. {WHY[blocker]}"
+        result.notices.append(ScanIssueOut(field="autoAnalysis", message=message))
+    return success(result)
 
 
 @router.delete("", summary="Erase the scans, before a permanent deletion.")

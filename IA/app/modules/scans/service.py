@@ -42,6 +42,8 @@ from app.modules.scans.configuration import (
 )
 from app.modules.scans.enums import ScanPreset, ScanStatus
 from app.modules.scans.schemas import (
+    MOST_ANALYSED,
+    AutoAnalysis,
     ScanChoices,
     ScanEngineOut,
     ScanIssueOut,
@@ -91,7 +93,10 @@ async def options(session: AsyncSession, settings: Settings) -> ScanOptionsOut:
             for scan_type, stages in STAGES.items()
         ],
         presets=[ScanPresetOut(preset=name, settings=held) for name, held in PRESETS.items()],
-        limits=[ScanLimitOut(field=f, minimum=low, maximum=high) for f, low, high in limits()],
+        limits=[
+            ScanLimitOut(field=field, minimum=low, maximum=high)
+            for field, low, high in [*limits(), ("autoAnalysis.maxFindings", 1, MOST_ANALYSED)]
+        ],
         engines=[ScanEngineOut(engine=name, available=name in available) for name in _ENGINES],
     )
 
@@ -180,19 +185,21 @@ async def _page(
 
 
 def choices_of(scan: Scan) -> ScanChoices:
-    sent = scan.customization
+    sent, analysis = scan.customization, scan.auto_analysis
     return ScanChoices(
         type=scan.type,
         preset=scan.preset,
         customization=None if sent is None else ScanSettings.model_validate(sent),
         policy_id=scan.policy_id,
         auth_profile_id=scan.auth_profile_id,
+        auto_analysis=None if analysis is None else AutoAnalysis.model_validate(analysis),
     )
 
 
 async def write(session: AsyncSession, place: Place, scan: Scan, choices: ScanChoices) -> None:
     """Refuses what no validation could ever accept. The rest is told by `preview`."""
     resolve(choices.type, choices.preset, choices.customization)
+    _check_analysis(choices)
     await _policy(session, choices)
     await _profile(session, place, choices)
     scan.type, scan.preset = choices.type, choices.preset
@@ -201,6 +208,7 @@ async def write(session: AsyncSession, place: Place, scan: Scan, choices: ScanCh
         mode="json", by_alias=True, exclude_unset=True
     )
     scan.policy_id, scan.auth_profile_id = choices.policy_id, choices.auth_profile_id
+    scan.auto_analysis = choices.auto_analysis and choices.auto_analysis.model_dump(mode="json")
 
 
 async def update(session: AsyncSession, place: Place, scan: Scan, body: ScanPatch) -> None:
@@ -216,6 +224,12 @@ async def update(session: AsyncSession, place: Place, scan: Scan, body: ScanPatc
 def touch(scan: Scan, place: Place) -> None:
     scan.updated_by = place.actor_id
     scan.updated_at = lifecycle.utc_now()
+
+
+def _check_analysis(choices: ScanChoices) -> None:
+    stages = STAGES[choices.type]
+    if choices.auto_analysis and not (stages.passive_scan or stages.active_scan):
+        raise invalid("autoAnalysis", f"is not for a scan of type {choices.type}: no alert")
 
 
 async def _policy(session: AsyncSession, choices: ScanChoices) -> EvaluatedPolicy | None:
@@ -254,6 +268,7 @@ async def preview(
     settings: Settings,
 ) -> ScanPreviewOut:
     chosen = resolve(choices.type, choices.preset, choices.customization)
+    _check_analysis(choices)
     policy = await _policy(session, choices)
     profile = await _profile(session, place, choices)
     zap = await session.get(ZapSettings, 1)

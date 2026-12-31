@@ -18,8 +18,19 @@ from app.modules.scans.enums import (
     ScanType,
     ScanWarning,
 )
+from app.modules.validation.enums import Blocker
 
 Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=120)]
+
+MOST_ANALYSED = 500
+
+
+class AutoAnalysis(ApiModel):
+    """What the Validation Agent does with the findings, once the scan is COMPLETED."""
+
+    max_findings: int | None = Field(
+        ge=1, le=MOST_ANALYSED, description="The most serious first. Null: all of them."
+    )
 
 
 class ScanChoices(ApiModel):
@@ -32,6 +43,9 @@ class ScanChoices(ApiModel):
     auth_profile_id: UUID | None = Field(
         default=None, description="Of the same target. Null: anonymous."
     )
+    auto_analysis: AutoAnalysis | None = Field(
+        default=None, description="Not for DISCOVERY. Null: no analysis starts by itself."
+    )
 
 
 class ScanIn(ScanChoices):
@@ -41,7 +55,7 @@ class ScanIn(ScanChoices):
 
 class ScanPatch(Patch):
     nullable: ClassVar[frozenset[str]] = frozenset(
-        {"customization", "policy_id", "auth_profile_id"}
+        {"customization", "policy_id", "auth_profile_id", "auto_analysis"}
     )
 
     name: Name | None = None
@@ -52,6 +66,7 @@ class ScanPatch(Patch):
     customization: ScanSettings | None = Field(default=None, description="Replaced whole.")
     policy_id: UUID | None = None
     auth_profile_id: UUID | None = None
+    auto_analysis: AutoAnalysis | None = None
 
 
 class PreviewIn(ScanChoices):
@@ -135,6 +150,16 @@ class ScanAttackRule(Record):
     seconds: int
 
 
+class ScanAnalysis(Record):
+    """The analyses that started by themselves. What they propose is with each finding."""
+
+    started: int
+    left: int = Field(
+        description="Findings that could be analysed too, and wait for somebody to ask."
+    )
+    blocker: Blocker | None = Field(description="Why they are left. Null: the chosen maximum.")
+
+
 class ScanSummary(Record):
     """Counts of ZAP while the scan runs, then of what is stored."""
 
@@ -150,6 +175,9 @@ class ScanSummary(Record):
     )
     sign_in: ScanSignIn | None = Field(default=None, description="Null: anonymous.")
     attack: ScanAttack | None = Field(default=None, description="Null: nothing was attacked.")
+    analysis: ScanAnalysis | None = Field(
+        default=None, description="Null: not asked for, or not started yet."
+    )
     retries: int = Field(
         default=0,
         description="Times that ZAP or the application did not answer, and was asked again.",
@@ -195,6 +223,7 @@ class ScanOut(ScanListItemOut):
         description="Null until the scan is over, or when nothing was attacked."
     )
     customization: ScanSettings | None
+    auto_analysis: AutoAnalysis | None
     effective_configuration: EffectiveConfiguration | None = Field(
         description="Null until the validation, and never changed after it."
     )
