@@ -124,8 +124,6 @@ class Blocker(StrEnum):
     NOT_SUPPORTED = "NOT_SUPPORTED"
     # The profile of the agent has no model that can answer.
     NO_MODEL = "NO_MODEL"
-    # Its models are outside, and may not read confidential data.
-    CONFIDENTIAL = "CONFIDENTIAL"
     AI_DISABLED = "AI_DISABLED"
     # The agent is not open in this environment.
     UNAVAILABLE = "UNAVAILABLE"

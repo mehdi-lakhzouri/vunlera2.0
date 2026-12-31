@@ -43,7 +43,7 @@ def recorder(max_spans: int = 100) -> Recorder:
         (SpanKind.SKILL, {"version": "1.0.0", "sha256": SECRET}),
         (
             SpanKind.MODEL,
-            {"profile": ProfileName.FAST, "answer_format": f"a {SECRET}", "local_only": True},
+            {"profile": ProfileName.FAST, "answer_format": f"a {SECRET}"},
         ),
         (SpanKind.REVIEW, {"answer": SECRET}),
         (SpanKind.DOCUMENT, {"classification": DataClassification.INTERNAL}),

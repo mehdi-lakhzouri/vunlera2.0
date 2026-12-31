@@ -82,7 +82,6 @@ const ERRORS: Record<string, string> = {
   LLM_TOO_MANY_TOKENS: "The AI policy does not allow a request of this size.",
   LLM_BUDGET_EXCEEDED: "The AI budget is used up.",
   LLM_AI_DISABLED: "AI calls were stopped by an administrator.",
-  LLM_DATA_NOT_ALLOWED: "This model may not read confidential evidence.",
 }
 
 /** Why a run that ended proposes nothing. */

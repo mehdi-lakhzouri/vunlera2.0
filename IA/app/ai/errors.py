@@ -21,8 +21,6 @@ class LlmErrorCode(StrEnum):
 
     # Vunlera refused before calling anyone.
     NOT_CONFIGURED = "NOT_CONFIGURED"
-    # Confidential data, and no local model to read them.
-    DATA_NOT_ALLOWED = "DATA_NOT_ALLOWED"
     AI_DISABLED = "AI_DISABLED"
     TOO_MANY_TOKENS = "TOO_MANY_TOKENS"
     BUDGET_EXCEEDED = "BUDGET_EXCEEDED"

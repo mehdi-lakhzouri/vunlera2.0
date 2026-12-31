@@ -236,7 +236,7 @@ async def test_the_limit_of_calls_counts_the_retries(
 
 
 async def test_the_limit_of_tools_ends_the_run(seen, plays, validate, limits, stub):
-    limits(agent_cloud_confidential_data=True, agent_max_tool_calls=2)
+    limits(agent_max_tool_calls=2)
     plays(read("EVIDENCE"), read("RULE"), conclude("INCONCLUSIVE"))
     run = await validate(await seen(plugin_id=NO_SNIFF))
     assert run["result"]["termination"] == "TOOL_CALL_LIMIT"

@@ -123,5 +123,13 @@ class ZapSession:
             raise unreadable() from None
 
     async def reset(self) -> None:
-        """Forgets the contexts, the users, the history, the alerts and the cookies."""
+        """Forgets the contexts, the users, the history, the alerts and the cookies.
+
+        A new session of ZAP 2.17 keeps the users, and gives the same numbers to the next
+        contexts. A browser would sign in as the user of before, who has no password left.
+        """
+        for user in await self.items("users", "usersList"):
+            await self.action(
+                "users", "removeUser", contextId=str(user["contextId"]), userId=str(user["id"])
+            )
         await self.action("core", "newSession", name="", overwrite="true")

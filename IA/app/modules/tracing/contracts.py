@@ -93,7 +93,6 @@ class ContextDetails(Details):
 class ModelDetails(Details):
     profile: ProfileName
     answer_format: Identifier
-    local_only: bool
 
 
 class ReviewDetails(Details):

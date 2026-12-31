@@ -171,17 +171,16 @@ async def test_the_finding_of_another_project_is_not_found(
     await ask("GET", str(uuid4()), status=404)
 
 
-async def test_nothing_goes_to_a_provider_outside_without_an_agreement(
+async def test_a_provider_outside_reads_a_finding_without_any_other_setting(
     seen, plays, validate, analyses, limits, stub
 ):
     limits()
     finding = await seen(plugin_id=NO_SNIFF)
     plays(conclude("INCONCLUSIVE"))
     run = await validate(finding)
-    assert run["status"] == "FAILED"
-    assert run["errorCode"].startswith("LLM_")
-    assert stub.requests == []
-    assert await analyses(finding) == []
+    assert run["status"] == "COMPLETED"
+    assert stub.requests
+    assert len(await analyses(finding)) == 1
 
 
 async def test_no_thought_is_written(recorded, plays, validate, db, caplog):
@@ -211,7 +210,7 @@ async def test_no_thought_is_written(recorded, plays, validate, db, caplog):
 async def test_nothing_of_the_finding_reaches_langsmith(
     recorded, plays, validate, exporting, limits, remote, place, traces
 ):
-    exporting(agent_cloud_confidential_data=True)
+    exporting()
     finding = await recorded(NO_SNIFF, "X-Marker: from-the-application")
     plays(*PROVEN)
     await validate(finding)
@@ -236,7 +235,7 @@ async def _export() -> None:
 async def test_an_absent_langsmith_changes_nothing(
     recorded, plays, validate, exporting, remote, analyses, db
 ):
-    exporting(agent_cloud_confidential_data=True)
+    exporting()
     remote.statuses = [500]
     finding = await recorded(NO_SNIFF, "Server: old")
     plays(*PROVEN)

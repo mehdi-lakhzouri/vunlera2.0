@@ -230,8 +230,6 @@ async def test_the_provenance_is_in_the_logs_and_not_in_the_request(caplog, caps
 def test_what_nobody_classified_is_confidential():
     read = ToolResult("docs.guide", DocumentText(sha256="", reviewed=False, text=""))
     assert read.as_block().classification is CONFIDENTIAL
-    assert Context("x", (block(), read.as_block())).is_confidential
-    assert not Context("x", (block(),)).is_confidential
 
 
 # Counted by Ollama 0.40.6 for qwen3.5:4b, with the 14 tokens or so of its frame.

@@ -48,7 +48,7 @@ async def test_a_run_is_told_as_a_tree(db, start, work, model, traces):
 
     details = {span["kind"]: span["details"] for span in trace["spans"]}
     assert details["STEP"] == {}
-    assert details["MODEL"] == {"profile": "FAST", "answer_format": "Summary", "local_only": False}
+    assert details["MODEL"] == {"profile": "FAST", "answer_format": "Summary"}
     assert set(details["SKILL"]) == {"version", "sha256"}
     (block,) = details["CONTEXT"].pop("blocks")
     assert set(details["CONTEXT"]) == {"max_tokens", "input_tokens", "duplicates", "sha256"}

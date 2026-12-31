@@ -125,13 +125,8 @@ class LlmService:
         schema: type[T],
         origin: Origin,
         run: RunLimits | None = None,
-        *,
-        local_only: bool = False,
     ) -> LlmResult[T]:
-        """`messages` may be a composer, which writes them for each model that is tried.
-
-        `local_only`: no provider outside may read them, not even as a fallback.
-        """
+        """`messages` may be a composer, which writes them for each model that is tried."""
 
         def read(reply: ProviderReply[str]) -> T:
             try:
@@ -141,9 +136,7 @@ class LlmService:
                     LlmErrorCode.INVALID_OUTPUT, "The answer does not match the expected format."
                 ) from None
 
-        plan = await self._plan(
-            profile, ModelType.CHAT, structured=True, run=run, local_only=local_only
-        )
+        plan = await self._plan(profile, ModelType.CHAT, structured=True, run=run)
         if isinstance(messages, Sequence):
             return await self._run(plan, _text_exchange(plan, messages, schema, read), origin)
 
@@ -166,22 +159,15 @@ class LlmService:
         taken = (target.max_output_tokens or 0) + FRAME_TOKENS + await count(_format(schema))
         return largest - taken, count
 
-    async def embed(
-        self, texts: Sequence[str], origin: Origin, *, local_only: bool = False
-    ) -> LlmResult[list[list[float]]]:
-        """`local_only`: no provider outside may read them."""
-        plan = await self._plan(ProfileName.EMBEDDING, ModelType.EMBEDDING, local_only=local_only)
+    async def embed(self, texts: Sequence[str], origin: Origin) -> LlmResult[list[list[float]]]:
+        plan = await self._plan(ProfileName.EMBEDDING, ModelType.EMBEDDING)
         exchange = _embedding_exchange([plan.clean(text) for text in texts])
         return await self._run(plan, exchange, origin)
 
-    async def refusal(
-        self, profile: ProfileName, *, local_only: bool = False
-    ) -> LlmErrorCode | None:
+    async def refusal(self, profile: ProfileName) -> LlmErrorCode | None:
         """Why a structured question would not be sent, as it is configured now. Sends nothing."""
         try:
-            plan = await self._plan(
-                profile, profile.model_type, structured=True, local_only=local_only
-            )
+            plan = await self._plan(profile, profile.model_type, structured=True)
         except LlmError as error:
             return error.code
         return None if plan.policy.enabled else LlmErrorCode.AI_DISABLED
@@ -220,7 +206,6 @@ class LlmService:
         *,
         structured: bool = False,
         run: RunLimits | None = None,
-        local_only: bool = False,
     ) -> _Plan:
         """Checks the configuration before anything is sent."""
         if name.model_type is not model_type:
@@ -247,13 +232,6 @@ class LlmService:
             raise LlmError(
                 LlmErrorCode.NOT_CONFIGURED, f"No approved model can serve the {name} profile."
             )
-        if local_only:
-            models = [m for m in models if m.provider.provider_type is ProviderType.OLLAMA]
-            if not models:
-                raise LlmError(
-                    LlmErrorCode.DATA_NOT_ALLOWED,
-                    f"The {name} profile has no local model for confidential data.",
-                )
         return _Plan(profile, policy, models, run)
 
     def _target(

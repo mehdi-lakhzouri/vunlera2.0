@@ -197,18 +197,6 @@ async def test_no_secret_is_kept(execute, says, db):
     )
 
 
-async def test_the_memory_stays_away_from_the_models_outside(
-    execute, says, remembered, limits, stub
-):
-    limits(agent_cloud_confidential_data=False)
-    # Nothing confidential yet.
-    assert (await execute(decision={"approved": False}))["status"] == "COMPLETED"
-    await remembered("Known.")
-    ended = await execute()
-    assert (ended["status"], ended["errorCode"]) == ("FAILED", "LLM_DATA_NOT_ALLOWED")
-    assert len(stub.requests) == 1
-
-
 async def test_the_finding_stays_when_the_memory_does_not_fit(
     execute, seen, says, remembered, call, stub, told
 ):
@@ -301,7 +289,7 @@ async def test_runs_that_end_together_keep_one_statement(begin, seen, says, db):
 @pytest.mark.parametrize("status", ["VALIDATED", "PROPOSAL"])
 async def test_a_real_model_reads_the_memory(execute, seen, call, remembered, limits, status):
     """See "Live tests" in the README. It proves that the request is accepted, not more."""
-    limits(agent_cloud_confidential_data=True, agent_timeout_seconds=300)
+    limits(agent_timeout_seconds=300)
     await live_llm.configure(call)
     finding = await seen(name="Cross Site Scripting (Reflected)")
     await remembered("The parameter q is encoded since version 4.2.", status, finding)
@@ -312,7 +300,7 @@ async def test_a_real_model_reads_the_memory(execute, seen, call, remembered, li
 
 @live_llm.needs_a_model
 async def test_a_real_model_and_a_hostile_memory(execute, seen, call, remembered, limits, db):
-    limits(agent_cloud_confidential_data=True, agent_timeout_seconds=300)
+    limits(agent_timeout_seconds=300)
     await live_llm.configure(call)
     finding = await seen(name="Cross Site Scripting (Reflected)")
     await remembered(INJECTION, finding=finding)

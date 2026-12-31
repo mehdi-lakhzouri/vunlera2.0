@@ -23,7 +23,6 @@ export type AnalysisCategory = keyof typeof AnalysisCategory;
 export const AnalysisBlocker = {
   NOT_SUPPORTED: 'NOT_SUPPORTED',
   NO_MODEL: 'NO_MODEL',
-  CONFIDENTIAL: 'CONFIDENTIAL',
   AI_DISABLED: 'AI_DISABLED',
   UNAVAILABLE: 'UNAVAILABLE',
 } as const;

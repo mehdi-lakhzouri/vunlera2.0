@@ -4740,7 +4740,7 @@ export interface components {
             enabled?: boolean;
         };
         /** @enum {string} */
-        AiCallError: "AUTHENTICATION" | "MODEL_NOT_FOUND" | "RATE_LIMITED" | "TIMEOUT" | "UNAVAILABLE" | "INVALID_REQUEST" | "CONTEXT_TOO_LONG" | "CONTENT_FILTERED" | "OUTPUT_TRUNCATED" | "INVALID_OUTPUT" | "THINKING_NOT_DISABLED" | "CANCELLED" | "UNKNOWN" | "NOT_CONFIGURED" | "DATA_NOT_ALLOWED" | "AI_DISABLED" | "TOO_MANY_TOKENS" | "BUDGET_EXCEEDED" | "TOO_MANY_REQUESTS" | "TOO_MANY_CONCURRENT_REQUESTS" | "CALL_LIMIT_REACHED";
+        AiCallError: "AUTHENTICATION" | "MODEL_NOT_FOUND" | "RATE_LIMITED" | "TIMEOUT" | "UNAVAILABLE" | "INVALID_REQUEST" | "CONTEXT_TOO_LONG" | "CONTENT_FILTERED" | "OUTPUT_TRUNCATED" | "INVALID_OUTPUT" | "THINKING_NOT_DISABLED" | "CANCELLED" | "UNKNOWN" | "NOT_CONFIGURED" | "AI_DISABLED" | "TOO_MANY_TOKENS" | "BUDGET_EXCEEDED" | "TOO_MANY_REQUESTS" | "TOO_MANY_CONCURRENT_REQUESTS" | "CALL_LIMIT_REACHED";
         AiProviderTestDto: {
             connected: boolean;
             latencyMs: number | null;
@@ -6940,7 +6940,7 @@ export interface components {
          * @description Why another analysis cannot start. Null: it can.
          * @enum {string}
          */
-        AnalysisBlocker: "NOT_SUPPORTED" | "NO_MODEL" | "CONFIDENTIAL" | "AI_DISABLED" | "UNAVAILABLE";
+        AnalysisBlocker: "NOT_SUPPORTED" | "NO_MODEL" | "AI_DISABLED" | "UNAVAILABLE";
         /**
          * @description WAITING_FOR_REVIEW: the agent asks a person.
          * @enum {string}

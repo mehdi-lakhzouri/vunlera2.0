@@ -153,16 +153,6 @@ async def test_the_same_weakness_comes_first(known, gateway):
     assert matches == ["SAME_CWE", "SAME_CWE", "RELATED", "RELATED"]
 
 
-async def test_a_question_stays_on_the_machine(known, gateway, settings, stub):
-    """The model of the test speaks as a provider outside."""
-    tools = await gateway(settings.model_copy(update={"agent_cloud_confidential_data": False}))
-    stub.requests.clear()
-    result = await tools.call(KNOWLEDGE_SEARCH, {"query": "prepared statements"})
-    assert stub.requests == []
-    assert result.data.search == "WORDS"
-    assert result.data.items[0].title == "SQL Injection Prevention Cheat Sheet"
-
-
 @pytest.mark.parametrize("reply", [{"status": 500}, {"status": 401}, {"delay": 1}])
 async def test_a_model_that_fails_leaves_the_words(known, gateway, stub, reply, monkeypatch):
     monkeypatch.setattr("app.modules.knowledge.retrieval._EMBEDDING_SECONDS", 0.5)

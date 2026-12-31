@@ -44,7 +44,7 @@ _TOLD: Mapping[SpanKind, tuple[str, ...]] = {
     SpanKind.TOOL: ("version", "classification", "output_bytes", "results"),
     SpanKind.DOCUMENT: ("classification", "fixed", "document_bytes"),
     SpanKind.CONTEXT: ("max_tokens", "input_tokens", "duplicates", "blocks"),
-    SpanKind.MODEL: ("profile", "answer_format", "local_only"),
+    SpanKind.MODEL: ("profile", "answer_format"),
     SpanKind.REVIEW: ("waited_seconds",),
 }
 

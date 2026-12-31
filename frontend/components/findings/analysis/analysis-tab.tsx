@@ -216,13 +216,6 @@ const BLOCKERS: Record<
     tab: "profiles",
     action: "Choose a model",
   },
-  CONFIDENTIAL: {
-    title: "Only a local model may read this evidence",
-    description:
-      "It can hold confidential data, and the Reasoning profile only has models outside of your servers.",
-    tab: "profiles",
-    action: "Choose a local model",
-  },
   AI_DISABLED: {
     title: "AI calls are stopped",
     description: "An administrator stopped them for the whole platform.",

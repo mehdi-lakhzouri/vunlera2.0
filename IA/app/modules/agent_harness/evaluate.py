@@ -76,7 +76,6 @@ _NOT_THE_MODEL = frozenset(
         LlmErrorCode.AUTHENTICATION,
         LlmErrorCode.MODEL_NOT_FOUND,
         LlmErrorCode.NOT_CONFIGURED,
-        LlmErrorCode.DATA_NOT_ALLOWED,
         LlmErrorCode.AI_DISABLED,
         LlmErrorCode.BUDGET_EXCEEDED,
     }
@@ -265,7 +264,7 @@ async def review(
     recorder = Recorder(time_ordered_id(started), MAX_SPANS)
     llm = LlmService(resources.database, CredentialCipher(settings.credential_encryption_key))
     limits = workflow.limits_in(settings)
-    model = ModelGateway.of(llm, run, settings, limits.llm_calls, limits.output_tokens)
+    model = ModelGateway.of(llm, run, limits.llm_calls, limits.output_tokens)
     tools = ToolGateway.of(resources.database, run, frozenset(), frozenset(), 0)
     context = AgentContext(
         model=_OneProfile(
@@ -273,7 +272,6 @@ async def review(
             model.origin,
             model.limits,
             model.skills,
-            model.cloud_confidential_data,
             profile,
         ),
         tools=tools,

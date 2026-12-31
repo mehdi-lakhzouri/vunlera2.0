@@ -70,7 +70,3 @@ class Context:
     task: str
     blocks: tuple[Block, ...]
     skill: SkillRef | None = None
-
-    @property
-    def is_confidential(self) -> bool:
-        return any(block.classification is not DataClassification.INTERNAL for block in self.blocks)

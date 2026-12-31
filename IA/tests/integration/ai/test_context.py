@@ -73,9 +73,9 @@ async def configure(call, stub, add_provider, add_model, monkeypatch):
 
 @pytest.fixture
 def ask(service):
-    async def of(*blocks: Block, cloud: bool = False, task: str = "Summarise.") -> str:
+    async def of(*blocks: Block, task: str = "Summarise.") -> str:
         limits = RunLimits(uuid4(), 10, 1_024)
-        gateway = ModelGateway(service, Origin(), limits, get_registry(), cloud)
+        gateway = ModelGateway(service, Origin(), limits, get_registry())
         return (await gateway.ask(ProfileName.FAST, Context(task, blocks), _Answer)).text
 
     return of
@@ -87,34 +87,20 @@ async def refused(answer) -> str:
     return caught.value.code.value
 
 
-async def test_confidential_data_never_leave(configure, ask, stub, db):
-    await configure(CLOUD)
-    assert await refused(ask(sample(), finding())) == "DATA_NOT_ALLOWED"
-    assert stub.requests == []
-    assert await db.fetchval("SELECT count(*) FROM ai_usage_logs") == 0
-    # The same model reads the rest, and everything once an administrator says so.
-    assert await ask(sample()) == "Fine."
-    assert await ask(finding(), cloud=True) == "Fine."
+@pytest.mark.parametrize("model", [LOCAL, CLOUD])
+async def test_any_model_of_the_profile_reads_a_finding(configure, ask, stub, model):
+    await configure(model)
+    assert await ask(sample(), finding()) == "Fine."
+    assert [request["model"] for request in stub.requests] == [model]
 
 
-async def test_a_local_model_that_fails_hands_nothing_over(configure, ask, stub):
+async def test_the_fallback_reads_a_finding_too(configure, ask, stub):
     await configure(LOCAL, fallback=CLOUD)
-
-    def down(request: dict[str, Any]) -> dict[str, Any]:
-        if request["model"] == LOCAL:
-            return {"status": 500}
-        return {"content": json.dumps({"text": "From outside."})}
-
-    stub.model = down
-    assert await refused(ask(finding())) == "UNAVAILABLE"
-    assert [request["model"] for request in stub.requests] == [LOCAL]
-    assert await ask(sample()) == "From outside."
-
-
-async def test_a_local_fallback_reads_what_the_primary_may_not(configure, ask, stub):
-    await configure(CLOUD, fallback=LOCAL)
+    stub.model = lambda request: (
+        {"status": 500} if request["model"] == LOCAL else {"content": json.dumps({"text": "Fine."})}
+    )
     assert await ask(finding()) == "Fine."
-    assert [request["model"] for request in stub.requests] == [LOCAL]
+    assert [request["model"] for request in stub.requests] == [LOCAL, CLOUD]
 
 
 async def test_each_model_gets_what_fits_in_it(configure, ask, stub):
