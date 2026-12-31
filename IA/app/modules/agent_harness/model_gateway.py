@@ -8,7 +8,6 @@ from pydantic import BaseModel
 from app.ai.enums import ProfileName
 from app.ai.schemas.llm import RunLimits, RunUsage
 from app.ai.service import LlmService, Origin
-from app.core.config import Settings
 from app.core.logging import get_logger
 from app.modules.agent_harness.tables import AgentRun
 from app.modules.context.builder import ContextBuilder
@@ -41,19 +40,14 @@ class ModelGateway:
     origin: Origin
     limits: RunLimits
     skills: SkillsRegistry
-    # Whether a provider outside may read confidential data.
-    cloud_confidential_data: bool
 
     @classmethod
-    def of(
-        cls, llm: LlmService, run: AgentRun, settings: Settings, calls: int, output_tokens: int
-    ) -> Self:
+    def of(cls, llm: LlmService, run: AgentRun, calls: int, output_tokens: int) -> Self:
         return cls(
             llm,
             Origin(project_id=run.project_id, user_id=run.requested_by),
             RunLimits(run.id, calls, output_tokens),
             get_registry(),
-            settings.agent_cloud_confidential_data,
         )
 
     def select_skill(self, name: str) -> SkillRef:
@@ -67,13 +61,11 @@ class ModelGateway:
         self, profile: ProfileName, context: Context, schema: type[T]
     ) -> Answer[T]:
         """The skill is read again for each call, and refused if it is not the one of `context`."""
-        local_only = context.is_confidential and not self.cloud_confidential_data
         with span(
             SpanKind.MODEL,
             profile.value,
             profile=profile,
             answer_format=schema.__name__,
-            local_only=local_only,
         ) as call:
             skill = self._activate(context.skill) if context.skill else None
             builder = ContextBuilder(context, skill)
@@ -83,7 +75,6 @@ class ModelGateway:
                 schema,
                 replace(self.origin, span_id=call.reference),
                 self.limits,
-                local_only=local_only,
             )
         logger.info(
             "The model answered",

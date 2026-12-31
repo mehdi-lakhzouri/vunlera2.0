@@ -95,7 +95,6 @@ async def test_the_word_of_a_person_is_the_last_to_go():
 
 async def test_the_rule_comes_with_the_memory():
     blocks = as_blocks(_found(S.PROPOSAL))
-    assert Context("Summarise.", blocks).is_confidential
     system, _ = await ContextBuilder(Context("Summarise.", blocks), None).compose(999, _words)
     assert system.content.endswith(f"{RULES}\n{MEMORY_RULE}")
     assert as_blocks(_found()) == ()

@@ -164,10 +164,8 @@ ANALYST = Workflow(
 
 
 @pytest.fixture
-def begin(monkeypatch, limits, data, queue, place) -> Callable[..., Awaitable[str]]:
+def begin(monkeypatch, data, queue, place) -> Callable[..., Awaitable[str]]:
     monkeypatch.setattr(workflows, "_WORKFLOWS", {"DOCUMENT_REVIEW": ANALYST})
-    # The stub speaks as a provider outside, and the memory is confidential.
-    limits(agent_cloud_confidential_data=True)
 
     async def start(
         finding: str | None = None, project: str = place["projectId"], review: bool = False

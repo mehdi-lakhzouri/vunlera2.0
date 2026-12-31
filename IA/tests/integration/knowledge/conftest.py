@@ -60,8 +60,8 @@ type Knowledge = Callable[..., Awaitable[dict[str, Any]]]
 
 @pytest.fixture
 def settings(monkeypatch) -> Settings:
-    """Of the API and of the worker. The stub speaks as a provider outside."""
-    settings = load_settings(qdrant_url=TEST_QDRANT_URL, agent_cloud_confidential_data=True)
+    """Of the API and of the worker."""
+    settings = load_settings(qdrant_url=TEST_QDRANT_URL)
     monkeypatch.setattr(tasks, "get_settings", lambda: settings)
     return settings
 

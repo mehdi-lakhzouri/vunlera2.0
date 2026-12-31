@@ -59,7 +59,6 @@ METADATA = {
     "blocks",
     "profile",
     "answer_format",
-    "local_only",
     "waited_seconds",
     # Of a request to a model.
     "ls_provider",

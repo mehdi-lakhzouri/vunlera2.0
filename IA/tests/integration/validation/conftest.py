@@ -106,11 +106,10 @@ def escalate(**fields: Any) -> dict[str, Any]:
 
 @pytest.fixture
 async def agent(call, add_provider, add_model, limits, stub: LlmStub) -> dict[str, Any]:
-    """The profile of the agent. The stub speaks as a provider outside, so it is allowed here."""
+    """The profile of the agent."""
     model = await add_model(await add_provider(), "gpt-4.1")
     profile = {"version": 0, "primaryModelId": model["id"], "maxOutputTokens": 4_000}
     await created(call("PUT", "profiles/REASONING", profile | {"maxRetries": 0}))
-    limits(agent_cloud_confidential_data=True)
     return model
 
 

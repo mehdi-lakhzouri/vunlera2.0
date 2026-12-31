@@ -211,7 +211,7 @@ async def test_no_thought_is_written(recorded, plays, validate, db, caplog):
 async def test_nothing_of_the_finding_reaches_langsmith(
     recorded, plays, validate, exporting, limits, remote, place, traces
 ):
-    exporting(agent_cloud_confidential_data=True)
+    exporting()
     finding = await recorded(NO_SNIFF, "X-Marker: from-the-application")
     plays(*PROVEN)
     await validate(finding)
@@ -236,7 +236,7 @@ async def _export() -> None:
 async def test_an_absent_langsmith_changes_nothing(
     recorded, plays, validate, exporting, remote, analyses, db
 ):
-    exporting(agent_cloud_confidential_data=True)
+    exporting()
     remote.statuses = [500]
     finding = await recorded(NO_SNIFF, "Server: old")
     plays(*PROVEN)

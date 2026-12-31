@@ -28,14 +28,10 @@ from app.modules.validation.tables import FindingAnalysis
 
 _WORKFLOW = WorkflowName.FINDING_VALIDATION
 _MOST = 20
-_BLOCKERS = {
-    LlmErrorCode.DATA_NOT_ALLOWED: Blocker.CONFIDENTIAL,
-    LlmErrorCode.AI_DISABLED: Blocker.AI_DISABLED,
-}
+_BLOCKERS = {LlmErrorCode.AI_DISABLED: Blocker.AI_DISABLED}
 _WHY = {
     Blocker.NOT_SUPPORTED: "The Validation Agent does not support this kind of finding.",
     Blocker.NO_MODEL: f"No model can serve the {AGENT.profile} profile.",
-    Blocker.CONFIDENTIAL: f"The {AGENT.profile} profile has no local model for confidential data.",
     Blocker.AI_DISABLED: "The AI policy is disabled.",
     Blocker.UNAVAILABLE: "The Validation Agent is not available here.",
 }
@@ -56,9 +52,7 @@ async def blocker_of(resources: Resources, finding: Finding) -> Blocker | None:
     if find_workflow(_WORKFLOW, settings) is None:
         return Blocker.UNAVAILABLE
     llm = LlmService(resources.database, CredentialCipher(settings.credential_encryption_key))
-    refusal = await llm.refusal(
-        AGENT.profile, local_only=not settings.agent_cloud_confidential_data
-    )
+    refusal = await llm.refusal(AGENT.profile)
     return _BLOCKERS.get(refusal, Blocker.NO_MODEL) if refusal else None
 
 

@@ -178,7 +178,7 @@ For every attempt the service:
 | `RATE_LIMITED`, `TIMEOUT`, `UNAVAILABLE`, `INVALID_OUTPUT`      | Yes     | Yes      |
 | `AUTHENTICATION`, `MODEL_NOT_FOUND`                             | No      | Yes      |
 | Invalid, filtered, truncated or too long; refused by the policy | No      | No       |
-| `THINKING_NOT_DISABLED`, `DATA_NOT_ALLOWED`                     | No      | No       |
+| `THINKING_NOT_DISABLED`                                         | No      | No       |
 
 Only this service retries: LiteLLM and its HTTP clients never repeat a call.
 
@@ -1128,11 +1128,11 @@ The sizes are estimates, on the high side. LiteLLM counts with the tokenizer of 
 models, which is up to 34% short for identifiers and fingerprints with `qwen3.5:4b`. So
 `count_at_most` counts each digit and adds 15%. The budgets keep the plain estimate.
 
-### Who may read confidential data
+### Who may read the data
 
-A block is `INTERNAL` or `CONFIDENTIAL`. With a confidential one, **only a model of an Ollama provider
-is asked**: neither the primary nor the fallback may be outside. Without a local model, the run ends
-with `LLM_DATA_NOT_ALLOWED`. `AGENT_CLOUD_CONFIDENTIAL_DATA=true` lifts this for the whole service.
+Any model that an administrator chose for the profile in **AI settings**, local or outside, and its
+fallback. With an outside one, the findings and their evidence are sent to that provider, with their
+secrets masked. A block is still marked `INTERNAL` or `CONFIDENTIAL`: the traces and the logs tell it.
 
 ### What protects the request
 
@@ -1208,8 +1208,7 @@ an empty one: the run ends, unless the workflow handles it.
 
 - Each memory is an optional block. When the room is short, the proposals go first, then the
   observations, then the decisions. What the workflow requires always stays.
-- They are all `CONFIDENTIAL`: [only a local model](#who-may-read-confidential-data) reads them by
-  default, also as a fallback.
+- They are all `CONFIDENTIAL`. [The models of the profile](#who-may-read-the-data) read them.
 - `outdated` tells that the finding was seen again since then. The model is told to follow the other
   data when they disagree, and to say so. It may not: the code should compare what it can compare.
 - A memory may lie, as [the result of a tool](#a-result-is-not-trusted). `agent.context_composed` logs
@@ -1294,10 +1293,9 @@ Context(TASK, (finding.as_block(), *as_blocks(found)))
 ```
 
 - The passages about the CWE take half of the places at most, then come those close in meaning.
-- **A question is confidential**: only a local model turns it into a vector, unless
-  `AGENT_CLOUD_CONFIDENTIAL_DATA=true`. It is never logged.
-- `search` tells how it went. `WORDS`: the model does not answer in 8 seconds, may not read the
-  question, or is not the one of the index, so Qdrant compared the words. `EXACT`: Qdrant does not
+- The model of the `EMBEDDING` profile turns a question into a vector. A question is never logged.
+- `search` tells how it went. `WORDS`: the model does not answer in 8 seconds, or is
+  not the one of the index, so Qdrant compared the words. `EXACT`: Qdrant does not
   answer either, so only the CWE counted.
 - A passage is the text of somebody else: [data, and not an order](#a-result-is-not-trusted). Quote it
   with its `url`.
@@ -1560,8 +1558,7 @@ neither an exchange nor what the model thought.
 ### Using it
 
 From the page of a finding, tab **AI analysis**. It uses the models of the `REASONING` profile, chosen in
-**AI settings**, local or not. A finding is confidential, so that a provider outside is [only asked when
-it is allowed](#who-may-read-confidential-data).
+**AI settings**, [local or not](#who-may-read-the-data).
 
 | Route, under `/findings/{id}/analyses` | Does                                                       |
 | -------------------------------------- | ---------------------------------------------------------- |

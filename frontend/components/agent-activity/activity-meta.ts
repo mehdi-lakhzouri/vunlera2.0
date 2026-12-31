@@ -113,7 +113,6 @@ export function spanFacts({ kind, status, details, calls }: AgentSpan): string[]
     const left = list("blocks").filter((block) => (block as { kept?: unknown }).kept === false)
     if (left.length) facts.push(`${plural(left.length, "block")} left out`)
   }
-  if (kind === "MODEL" && details.local_only === true) facts.push("Local models only")
   if (kind === "MODEL" && calls.length > 1) facts.push(plural(calls.length, "request"))
   if (kind === "REVIEW" && status === "INTERRUPTED") facts.push("Asked")
   if (kind === "REVIEW") {

@@ -103,10 +103,7 @@ class _NoParameters(ApiModel):
 
 
 @pytest.fixture
-def deploy(monkeypatch, limits):
-    # The stub speaks as a provider outside, and the findings are confidential.
-    limits(agent_cloud_confidential_data=True)
-
+def deploy(monkeypatch):
     def replace(
         tools=frozenset({"project.overview", "finding.list", "finding.get", "finding.evidence"}),
         permissions=frozenset(ToolPermission),

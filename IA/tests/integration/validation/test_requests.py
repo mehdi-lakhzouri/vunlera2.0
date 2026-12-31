@@ -1,7 +1,6 @@
 """The routes of the analyses: start, follow, cancel, decide. As backend-next calls them."""
 
 import asyncio
-from dataclasses import replace
 from typing import Any
 from uuid import uuid4
 
@@ -24,19 +23,7 @@ ESCALATED = (read("EVIDENCE"), read("EXCHANGE", "E1"), escalate(contradicting=["
 
 
 @pytest.fixture
-def allowed(app, agent):
-    """The API reads the settings of its own process. The model of the tests is outside."""
-
-    def change(**values: Any) -> None:
-        settings = app.state.resources.settings.model_copy(update=values)
-        app.state.resources = replace(app.state.resources, settings=settings)
-
-    change(agent_cloud_confidential_data=True)
-    return change
-
-
-@pytest.fixture
-def start(allowed, ask, queue):
+def start(agent, ask, queue):
     async def send(finding: str, status: int = 202, **claims: Any) -> Any:
         return await ask("POST", finding, body={"id": str(uuid4())}, status=status, **claims)
 
@@ -112,21 +99,11 @@ async def test_without_a_model_it_says_so(seen, ask, queue):
     assert queue == []
 
 
-@pytest.mark.parametrize(
-    ("values", "policy", "blocker"),
-    [
-        ({"agent_cloud_confidential_data": False}, True, "CONFIDENTIAL"),
-        ({}, False, "AI_DISABLED"),
-    ],
-)
-async def test_a_configuration_that_forbids_it_is_told(
-    seen, allowed, start, ask, db, queue, values, policy, blocker
-):
+async def test_a_stopped_ai_is_told(seen, start, ask, db, queue):
     finding = await seen(plugin_id=NO_SNIFF)
     assert (await ask("GET", finding))["blocker"] is None
-    allowed(**values)
-    await db.execute("UPDATE ai_policies SET enabled = $1", policy)
-    assert (await ask("GET", finding))["blocker"] == blocker
+    await db.execute("UPDATE ai_policies SET enabled = false")
+    assert (await ask("GET", finding))["blocker"] == "AI_DISABLED"
     await start(finding, status=409)
     assert queue == []
 

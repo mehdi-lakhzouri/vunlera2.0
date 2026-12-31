@@ -241,11 +241,9 @@ async def find(services: Services, question: str, limit: int) -> tuple[list[UUID
 
 
 async def _embedded(services: Services, question: str) -> list[float] | None:
-    """A question may describe a weakness of a project: it is confidential."""
-    cloud = services.resources.settings.agent_cloud_confidential_data
     try:
         async with asyncio.timeout(_EMBEDDING_SECONDS):
-            answer = await services.llm.embed([question], services.origin, local_only=not cloud)
+            answer = await services.llm.embed([question], services.origin)
         return answer.output[0]
     except (LlmError, TimeoutError) as error:
         logger.warning(

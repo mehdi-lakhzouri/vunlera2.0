@@ -241,7 +241,7 @@ async def _follow(
         entry,
         config,
         context=AgentContext(
-            model=ModelGateway.of(llm, run, settings, limits.llm_calls, limits.output_tokens),
+            model=ModelGateway.of(llm, run, limits.llm_calls, limits.output_tokens),
             tools=tools,
             documents=DocumentGateway.of(
                 resources.database, run, workflow.documents, settings, tools
