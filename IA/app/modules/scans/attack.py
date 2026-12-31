@@ -4,11 +4,15 @@ ZAP does it all. This only sets its limits, starts it, and stops it.
 """
 
 import asyncio
+from collections.abc import Awaitable, Callable
 from contextlib import suppress
+from time import monotonic
 from typing import Any
 from urllib.parse import urlsplit
 
+from app.core.credentials import CredentialCipher
 from app.core.logging import get_logger
+from app.integrations.zap import callbacks
 from app.integrations.zap.active import (
     BODY_FORMATS,
     INPUTS,
@@ -17,7 +21,7 @@ from app.integrations.zap.active import (
     AttackRule,
 )
 from app.integrations.zap.additions import add_policy, exclude_parameters, limit_rate
-from app.integrations.zap.borrowing import CALLBACKS, NO_CALLBACKS
+from app.integrations.zap.borrowing import CALLBACKS
 from app.integrations.zap.client import PolicyRule, ZapCallError, ZapError
 from app.integrations.zap.policies.discovery import configuration as policy_configuration
 from app.integrations.zap.tables import ZapScanPolicy
@@ -25,8 +29,8 @@ from app.modules.scans.active_settings import ActiveScan
 from app.modules.scans.configuration import EffectiveRule, PolicyReference
 from app.modules.scans.enums import ScanError, ScanRuleState, ScanStep, ScanWarning
 from app.modules.scans.execution import Execution, StopScanError
-from app.modules.scans.schemas import ScanAttack, ScanAttackRule
-from app.modules.scans.stages import GRACE_SECONDS, count, follow
+from app.modules.scans.schemas import ScanAttack, ScanAttackRule, ScanCallbacks
+from app.modules.scans.stages import GRACE_SECONDS, POLL_SECONDS, count, follow, patiently
 from app.modules.scans.tuning import known
 
 logger = get_logger(__name__)
@@ -99,8 +103,7 @@ def options(run: Execution) -> dict[str, str]:
     }
     found = {name: str(value).lower() for name, value in values.items()}
     if run.borrowed is not None and CALLBACKS in run.borrowed.options:
-        # They would make the application call a server on the internet.
-        found[CALLBACKS] = NO_CALLBACKS
+        found[CALLBACKS] = callbacks.name_for_rules(callbacks.ready_service(run.row))
     return found
 
 
@@ -113,6 +116,8 @@ async def prepare(run: Execution) -> None:
         origins = run.configuration.scope.allowed_origins
         hosts = [urlsplit(origin).hostname or "" for origin in origins]
         await limit_rate(run.zap, run.own_name, hosts, settings.requests_per_second)
+    cipher = CredentialCipher(run.resources.settings.credential_encryption_key)
+    await callbacks.set_up(run.zap, run.row, cipher)
     await _write_policy(run, run.configuration.active_rules)
 
 
@@ -158,6 +163,7 @@ async def attack(run: Execution, settings: ActiveScan) -> None:
         raise StopScanError(ScanError.NOT_ALLOWED)
     await run.enter(ScanStep.ACTIVE_SCAN)
     scanner = ActiveScanner(run.zap)
+    count_callbacks = await _callback_counter(run)
     try:
         scan = await scanner.start(run.visitor, run.own_name)
     except ZapCallError as error:
@@ -182,6 +188,7 @@ async def attack(run: Execution, settings: ActiveScan) -> None:
 
     async def tell(run: Execution) -> None:
         await read()
+        await count_callbacks()
         await count(run)
 
     limit = settings.max_duration_minutes * 60
@@ -192,9 +199,41 @@ async def attack(run: Execution, settings: ActiveScan) -> None:
         with suppress(ZapError):
             await read()
         raise
+    await _wait_for_callbacks(run, count_callbacks)
     if reached:
         run.warn(ScanWarning.ACTIVE_SCAN_TIME_LIMIT)
     elif (state := run.summary.attack) and state.rules_done < state.rules_total:
         run.warn(ScanWarning.ACTIVE_RULES_SKIPPED)
     if run.summary.attack is None or run.summary.attack.requests == 0:
         run.warn(ScanWarning.NOTHING_ATTACKED)
+
+
+# The callbacks
+
+
+async def _callback_counter(run: Execution) -> Callable[[], Awaitable[None]]:
+    """What ZAP counts from now on. It counts since it started."""
+    service = callbacks.ready_service(run.row)
+    before = await callbacks.count(run.zap, service) if service else None
+
+    async def read() -> None:
+        if service is None:
+            return
+        now = await callbacks.count(run.zap, service) if before else None
+        sent = now.sent - before.sent if now and before else None
+        received = now.received - before.received if now and before else None
+        run.counted(callbacks=ScanCallbacks(service=service, sent=sent, received=received))
+
+    return read
+
+
+async def _wait_for_callbacks(run: Execution, read: Callable[[], Awaitable[None]]) -> None:
+    """A call may arrive after the attack that asked for it. ZAP then raises its alert."""
+    found = run.summary.callbacks
+    if found is None or found.sent == 0:
+        return
+    ends_at = monotonic() + callbacks.WAIT_SECONDS[found.service]
+    while monotonic() < ends_at:
+        await run.go_on()
+        await asyncio.sleep(POLL_SECONDS)
+    await patiently(run, read)

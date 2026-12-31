@@ -11,10 +11,12 @@ from sqlalchemy import and_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings
+from app.integrations.zap.callbacks import CALLBACKS_ONLY, PUBLIC_ONLY
 from app.integrations.zap.capabilities import EXPERIMENTAL_MATURITIES, detect
 from app.integrations.zap.client import PolicyRule
 from app.integrations.zap.enums import (
     ZapAttackStrength,
+    ZapCallbackService,
     ZapCapabilityName,
     ZapPolicyStatus,
     ZapRuleType,
@@ -212,6 +214,7 @@ def find_notices(
     policy: list[PolicyRule],
     profile: AuthProfile | None,
     experimental: set[int],
+    callbacks: ZapCallbackService | None,
 ) -> Issues:
     """What the user did not ask for, and should know. It prevents nothing."""
     notices: Issues = []
@@ -232,7 +235,28 @@ def find_notices(
     if active and (count := left_out(policy, active, experimental)):
         text = f"{count} Beta or Alpha rules of the policy are left out."
         notices.append(("activeRules", f"{text} Choose them one by one to run them."))
+    if active:
+        runs = {rule.plugin_id for rule in configuration.active_rules}
+        notices += [("activeRules", text) for text in _callback_notices(runs, callbacks)]
     return notices
+
+
+def _callback_notices(runs: set[int], service: ZapCallbackService | None) -> list[str]:
+    """What becomes of the rules that ask the application to call a server."""
+    if service is ZapCallbackService.PUBLIC:
+        return ["Some rules make the application call a public server, which sees these calls."]
+    notices: list[str] = []
+    if names := [name for rule, name in PUBLIC_ONLY.items() if rule in runs]:
+        notices.append(
+            f"{_listed(names)} cannot run: ZAP needs a public callback service for that."
+        )
+    if service is None and (names := [n for rule, n in CALLBACKS_ONLY.items() if rule in runs]):
+        notices.append(f"{_listed(names)} may find nothing: no callback service is ready.")
+    return notices
+
+
+def _listed(names: list[str]) -> str:
+    return " and ".join(names)
 
 
 # Before an execution

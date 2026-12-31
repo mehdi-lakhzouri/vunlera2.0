@@ -18,12 +18,19 @@ from app.core.resources import ResourcesDep
 from app.core.responses import ApiResponse, success
 from app.core.security import CallerDep
 from app.integrations.zap import add_ons
-from app.integrations.zap.address import check_base_url
+from app.integrations.zap.address import (
+    check_base_url,
+    check_callback_address,
+    check_callback_server,
+)
 from app.integrations.zap.connection import check_and_store
+from app.integrations.zap.enums import ZapCallbackService
 from app.integrations.zap.instance import is_in_use
 from app.integrations.zap.schemas import (
     ZapAddOnsOut,
     ZapApiKeyIn,
+    ZapCallbacksIn,
+    ZapCallbacksOut,
     ZapCapabilitiesOut,
     ZapInstallAddOnsIn,
     ZapSettingsIn,
@@ -109,6 +116,41 @@ async def replace_api_key(
     row.forget_check()
     _changed(row, caller.actor_id)
     return success(ZapSettingsOut.of(row))
+
+
+@router.get("/callbacks", summary="The server that an attack may ask the application to call.")
+async def get_callbacks(row: CurrentDep) -> ApiResponse[ZapCallbacksOut]:
+    if row is None:
+        raise not_found("ZAP configuration")
+    return success(ZapCallbacksOut.of(row))
+
+
+@router.put("/callbacks", summary="Choose it. ZAP learns it at the next active scan.")
+async def put_callbacks(
+    body: ZapCallbacksIn, session: SessionDep, caller: CallerDep, cipher: CipherDep
+) -> ApiResponse[ZapCallbacksOut]:
+    row = await _find(session)
+    if body.address is not None:
+        row.callback_address = check_callback_address(body.address)
+        row.callback_port = body.port
+    if body.server is not None:
+        server = check_callback_server(body.server)
+        if server != row.callback_server:
+            # The stored token must not follow to another server.
+            row.callback_token_ciphertext = None
+        row.callback_server = server
+    if body.token is not None:
+        if row.callback_server is None:
+            raise invalid("server", "is required with a token")
+        row.callback_token_ciphertext = cipher.encrypt(body.token)
+    if body.service is ZapCallbackService.PRIVATE and row.callback_address is None:
+        raise invalid("address", "is required for the service of ZAP")
+    if body.service is ZapCallbackService.PUBLIC and row.callback_server is None:
+        raise invalid("server", "is required for a public service")
+    row.callback_service = body.service
+    _changed(row, caller.actor_id)
+    await session.flush()
+    return success(ZapCallbacksOut.of(row))
 
 
 async def _switch(session: AsyncSession, actor_id: UUID | None, *, enabled: bool) -> ZapSettings:

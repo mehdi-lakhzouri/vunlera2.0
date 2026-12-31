@@ -441,6 +441,8 @@ on the OWASP ZAP page. This API handles authorization, audit and forwarding.
   do. The address, the errors and the add-ons are for ADMIN, and nobody reads the key.
 - Changing the settings or the key needs a recent sign-in.
 - `POST /zap/check` answers 200 with a `status` even when ZAP fails, and is audited.
+- `/zap/callbacks` is the server that an attack may ask the application to call, for ADMIN.
+  Changing it needs a recent sign-in, and the audit trail never has its token.
 - `/zap/rules` is the catalog of scan rules, for every role. `POST /zap/rules/sync` is for
   ADMIN and works like the check. Its audit entry has the counts, or the reason.
 - `/zap/policies` does the same for the active scan policies. Nothing here changes one.

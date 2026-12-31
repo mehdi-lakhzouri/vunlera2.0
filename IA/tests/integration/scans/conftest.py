@@ -252,6 +252,7 @@ async def zap(
     monkeypatch.setattr(stages, "POLL_SECONDS", 0.01)
     monkeypatch.setattr(runner, "POLL_SECONDS", 0.01)
     monkeypatch.setattr(attack, "_POLICY_SECONDS", 0.01)
+    monkeypatch.setattr(attack, "POLL_SECONDS", 0.01)
     monkeypatch.setattr(signed_in, "_WAIT_SECONDS", 0.01)
     monkeypatch.setattr(instance, "_POLL_SECONDS", 0.01)
     monkeypatch.setattr(instance, "_QUIET_SECONDS", 0.01)
@@ -317,6 +318,7 @@ def untouched(lab: ScanStub) -> bool:
         and not any(name.startswith("vunlera-") for name in lab.policies)
         and lab.excluded == before.excluded
         and lab.callbacks == before.callbacks
+        and not lab.asks_public_server
         and lab.always_allowed == before.always_allowed
         and not lab.rate_limits
         and not lab.scripts

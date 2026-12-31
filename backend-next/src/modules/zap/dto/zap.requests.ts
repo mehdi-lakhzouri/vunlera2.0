@@ -1,4 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { ZapCallbackService } from './zap.enums';
 
 /**
  * Documentation only: the Python service validates these bodies, so they carry no
@@ -33,6 +34,39 @@ export class PutZapSettingsDto {
   })
   timeoutSeconds?: number;
   @ApiPropertyOptional({ default: true }) enabled?: boolean;
+}
+
+/** What is left out stays as it is, so that a service can be chosen again later. */
+export class PutZapCallbacksDto {
+  @ApiProperty({ enum: ZapCallbackService, enumName: 'ZapCallbackService' })
+  service!: ZapCallbackService;
+  @ApiPropertyOptional({
+    maxLength: 253,
+    example: 'zap.example.com',
+    description:
+      'Where the tested application reaches ZAP: a name or an IP address. PRIVATE needs it.',
+  })
+  address?: string;
+  @ApiPropertyOptional({
+    type: 'integer',
+    minimum: 1,
+    maximum: 65535,
+    description: 'Of ZAP, open to the application. With address.',
+  })
+  port?: number;
+  @ApiPropertyOptional({
+    maxLength: 300,
+    example: 'https://oast.example.com',
+    description: 'An Interactsh server, in HTTPS. PUBLIC needs it.',
+  })
+  server?: string;
+  @ApiPropertyOptional({
+    ...API_KEY,
+    example: 'the-token-of-the-server',
+    description:
+      'Only for a server that wants one. A new server forgets the previous one. Encrypted, and never returned.',
+  })
+  token?: string;
 }
 
 export class InstallZapAddOnsDto {

@@ -81,6 +81,19 @@ export const ZapAddOnsChangeStatus = {
 } as const;
 export type ZapAddOnsChangeStatus = keyof typeof ZapAddOnsChangeStatus;
 
+export const ZapCallbackService = {
+  OFF: 'OFF',
+  PRIVATE: 'PRIVATE',
+  PUBLIC: 'PUBLIC',
+} as const;
+export type ZapCallbackService = keyof typeof ZapCallbackService;
+
+export const ZapCallbackProblem = {
+  ADD_ON_MISSING: 'ADD_ON_MISSING',
+  ADDRESS_MISSING: 'ADDRESS_MISSING',
+} as const;
+export type ZapCallbackProblem = keyof typeof ZapCallbackProblem;
+
 export const ZapCapabilityName = {
   TRADITIONAL_SPIDER: 'TRADITIONAL_SPIDER',
   AJAX_SPIDER: 'AJAX_SPIDER',
@@ -92,5 +105,6 @@ export const ZapCapabilityName = {
   OPENAPI_IMPORT: 'OPENAPI_IMPORT',
   GRAPHQL_IMPORT: 'GRAPHQL_IMPORT',
   SOAP_IMPORT: 'SOAP_IMPORT',
+  CALLBACKS: 'CALLBACKS',
 } as const;
 export type ZapCapabilityName = keyof typeof ZapCapabilityName;

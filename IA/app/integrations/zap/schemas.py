@@ -2,13 +2,16 @@ from datetime import datetime
 from typing import Annotated, Self
 from uuid import UUID
 
-from pydantic import Field, SecretStr, field_validator
+from pydantic import Field, SecretStr, field_validator, model_validator
 
 from app.core.responses import ApiModel, Record
 from app.integrations.zap.add_ons import AddOnsChange
+from app.integrations.zap.callbacks import problem_of
 from app.integrations.zap.capabilities import EXPERIMENTAL, MANAGED, detect, users_of
 from app.integrations.zap.enums import (
     ZapAddOnsChangeStatus,
+    ZapCallbackProblem,
+    ZapCallbackService,
     ZapCapabilityName,
     ZapCheckStatus,
     ZapStatus,
@@ -89,6 +92,60 @@ class ZapSettingsOut(Record):
             updated_by=row.updated_by,
             created_at=row.created_at,
             updated_at=row.updated_at,
+        )
+
+
+class ZapCallbacksIn(ApiModel):
+    """What is left out stays as it is, so that a service can be chosen again later."""
+
+    service: ZapCallbackService
+    address: str | None = Field(
+        default=None,
+        max_length=253,
+        description="Where the tested application reaches ZAP: a name or an IP address."
+        " PRIVATE needs it.",
+    )
+    port: int | None = Field(
+        default=None, ge=1, le=65535, description="Of ZAP, open to the application. With address."
+    )
+    server: str | None = Field(
+        default=None, max_length=300, description="An Interactsh server, in HTTPS. PUBLIC needs it."
+    )
+    token: ApiKey | None = Field(
+        default=None,
+        description="Only for a server that wants one. A new server forgets the previous one.",
+    )
+
+    _check_token = field_validator("token")(_printable)
+
+    @model_validator(mode="after")
+    def _together(self) -> Self:
+        if (self.address is None) != (self.port is None):
+            raise ValueError("address and port go together")
+        return self
+
+
+class ZapCallbacksOut(ApiModel):
+    """Never the token, not even a part of it."""
+
+    service: ZapCallbackService
+    problem: ZapCallbackProblem | None = Field(
+        description="Why the scans cannot use it yet. Null: they do, unless it is OFF."
+    )
+    address: str | None
+    port: int | None
+    server: str | None
+    has_token: bool
+
+    @classmethod
+    def of(cls, row: ZapSettings) -> Self:
+        return cls(
+            service=row.callback_service,
+            problem=problem_of(row),
+            address=row.callback_address,
+            port=row.callback_port,
+            server=row.callback_server,
+            has_token=row.callback_token_ciphertext is not None,
         )
 
 

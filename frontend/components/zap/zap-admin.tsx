@@ -15,6 +15,7 @@ import { AiLoadError } from "@/components/ai/ai-load-error"
 import { ActionsMenu, type Action } from "@/components/shared/actions-menu"
 import { useConfirm } from "@/components/shared/confirm-dialog"
 import { EmptyState } from "@/components/shared/empty-state"
+import { CallbacksCard } from "@/components/zap/callbacks-card"
 import { ConnectionCard } from "@/components/zap/connection-card"
 import { ConnectionDialog, ReplaceKeyDialog } from "@/components/zap/zap-dialogs"
 import { Button } from "@/components/ui/button"
@@ -131,6 +132,7 @@ export function ZapAdmin() {
               </Button>
             )}
           </ConnectionCard>
+          <CallbacksCard />
         </>
       ) : (
         <EmptyState

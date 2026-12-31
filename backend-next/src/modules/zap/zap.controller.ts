@@ -9,11 +9,13 @@ import type { ForwardedBody } from '../ai/audited-calls.service';
 import { AuditAction } from '../audit/audit.constants';
 import {
   InstallZapAddOnsDto,
+  PutZapCallbacksDto,
   PutZapSettingsDto,
   ReplaceZapApiKeyDto,
 } from './dto/zap.requests';
 import {
   ZapAddOnsDto,
+  ZapCallbacksDto,
   ZapCapabilitiesDto,
   ZapSettingsDto,
   ZapStatusDto,
@@ -90,6 +92,43 @@ export class ZapController {
       AuditAction.ZAP_API_KEY_REPLACED,
       'PUT',
       '/settings/api-key',
+      body,
+    );
+  }
+
+  @Get('callbacks')
+  @RequirePermissions({ zap: ['manage'] })
+  @ApiOperation({
+    summary: 'The server that an attack may ask the application to call.',
+  })
+  @ApiEnvelope(ZapCallbacksDto)
+  @ApiErrors({ ...ERRORS, ...NOT_CONFIGURED })
+  callbacks(): Promise<ZapCallbacksDto> {
+    return this.zap.read('/callbacks');
+  }
+
+  @Put('callbacks')
+  @RequirePermissions({ zap: ['manage'] })
+  @RequireFreshSession()
+  @ApiOperation({
+    summary:
+      'Choose the server that an attack may ask the application to call.',
+    description:
+      'ZAP learns it at the next active scan. Whoever runs a public server sees the calls.',
+  })
+  @ApiBody({ type: PutZapCallbacksDto })
+  @ApiEnvelope(ZapCallbacksDto)
+  @ApiErrors({
+    400: 'VALIDATION_ERROR',
+    ...ERRORS,
+    ...FRESH,
+    ...NOT_CONFIGURED,
+  })
+  putCallbacks(@Body() body: ForwardedBody): Promise<ZapCallbacksDto> {
+    return this.zap.change(
+      AuditAction.ZAP_CALLBACKS_UPDATED,
+      'PUT',
+      '/callbacks',
       body,
     );
   }

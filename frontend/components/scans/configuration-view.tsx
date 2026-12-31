@@ -143,10 +143,6 @@ const ATTACK = [
     text: "ZAP explores and attacks the allowed addresses only.",
   },
   ...SAFEGUARDS,
-  {
-    title: "No call to an outside server",
-    text: "Some rules make the application call the internet to prove a weakness. Here they find nothing.",
-  },
 ]
 
 const CAUTIONS = {
@@ -157,6 +153,10 @@ const CAUTIONS = {
   attack: {
     title: "The attack sends forms, and may guess addresses",
     text: "Some rules, such as the search for hidden files, try addresses of their own on the allowed hosts, even on an excluded path. Turn them off when it matters.",
+  },
+  callbacks: {
+    title: "The attack may make the application call a server",
+    text: "Some rules look for a weakness that way. The server is ZAP itself, or a public one when an administrator chose it.",
   },
 }
 
@@ -170,7 +170,7 @@ export function SafeguardsPanel({
 }) {
   const cautions = [
     ...(withBrowser ? [CAUTIONS.browser] : []),
-    ...(withAttack ? [CAUTIONS.attack] : []),
+    ...(withAttack ? [CAUTIONS.attack, CAUTIONS.callbacks] : []),
   ]
   return (
     <Panel

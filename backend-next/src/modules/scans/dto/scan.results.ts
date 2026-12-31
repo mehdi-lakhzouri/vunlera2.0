@@ -1,7 +1,7 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { AuthTestReason } from '../../auth-profiles/dto/auth-profile.enums';
 import { AnalysisBlocker } from '../../findings/dto/analysis.enums';
-import { ZapRisk } from '../../zap/dto/zap.enums';
+import { ZapCallbackService, ZapRisk } from '../../zap/dto/zap.enums';
 import {
   ScanAlertConfidence,
   ScanResourceSource,
@@ -68,6 +68,24 @@ export class ScanAttackDto {
   @ApiProperty(NULLABLE_TEXT) currentRule!: string | null;
 }
 
+/** The calls that the attack asked the application to make, as ZAP counts them. */
+export class ScanCallbacksDto {
+  @ApiProperty({ enum: ZapCallbackService, enumName: 'ZapCallbackService' })
+  service!: ZapCallbackService;
+  @ApiProperty({
+    ...NULLABLE_INTEGER,
+    description:
+      'Attacks that asked for a call. Zero: no rule needed one, or ZAP could not use the service. Null: ZAP does not tell.',
+  })
+  sent!: number | null;
+  @ApiProperty({
+    ...NULLABLE_INTEGER,
+    description:
+      'Calls that arrived. None proves nothing: the application may be unable to reach the server.',
+  })
+  received!: number | null;
+}
+
 /** A rule of the attack, as ZAP left it. */
 export class ScanAttackRuleDto {
   @ApiProperty(INTEGER) pluginId!: number;
@@ -128,6 +146,12 @@ export class ScanSummaryDto {
     description: 'Null: nothing was attacked.',
   })
   attack!: ScanAttackDto | null;
+  @ApiProperty({
+    type: ScanCallbacksDto,
+    nullable: true,
+    description: 'Null: no service was ready, or nothing was attacked.',
+  })
+  callbacks!: ScanCallbacksDto | null;
   @ApiProperty({
     type: ScanAnalysisDto,
     nullable: true,
