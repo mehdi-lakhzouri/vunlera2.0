@@ -184,6 +184,8 @@ const ADMIN_ONLY = [
   'PUT /api/v1/zap/settings/api-key',
   'POST /api/v1/zap/enable',
   'POST /api/v1/zap/disable',
+  'GET /api/v1/zap/callbacks',
+  'PUT /api/v1/zap/callbacks',
   'GET /api/v1/zap/status',
   'POST /api/v1/zap/check',
   'GET /api/v1/zap/version',
@@ -210,6 +212,7 @@ const RECENT_SIGN_IN = [
   'POST /api/v1/users/{id}/mfa/reset',
   'PUT /api/v1/zap/settings',
   'PUT /api/v1/zap/settings/api-key',
+  'PUT /api/v1/zap/callbacks',
 ];
 /** Open to a session whose second factor is still missing. */
 const BEFORE_MFA = [

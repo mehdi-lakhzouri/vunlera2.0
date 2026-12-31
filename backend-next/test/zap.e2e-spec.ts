@@ -49,6 +49,12 @@ describe('OWASP ZAP (e2e)', () => {
       'ZAP_SETTINGS_UPDATED',
     ],
     ['put', '/settings/api-key', { apiKey: KEY }, 'ZAP_API_KEY_REPLACED'],
+    [
+      'put',
+      '/callbacks',
+      { service: 'PUBLIC', server: 'https://oast.example.com', token: KEY },
+      'ZAP_CALLBACKS_UPDATED',
+    ],
     ['post', '/enable', {}, 'ZAP_ENABLED'],
     ['post', '/disable', {}, 'ZAP_DISABLED'],
   ] as const)(

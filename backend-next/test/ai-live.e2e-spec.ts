@@ -76,6 +76,7 @@ const secret = process.env.TEST_AI_SERVICE_SECRET ?? '';
     ['response', 'ZapStatusDto', 'ZapStatusOut'],
     ['response', 'ZapVersionDto', 'ZapVersionOut'],
     ['response', 'ZapAddOnsDto', 'ZapAddOnsOut'],
+    ['response', 'ZapCallbacksDto', 'ZapCallbacksOut'],
     ['response', 'ZapCapabilitiesDto', 'ZapCapabilitiesOut'],
     ['response', 'ZapRuleListItemDto', 'ZapRuleListItemOut'],
     ['response', 'ZapRuleDto', 'ZapRuleOut'],
@@ -122,6 +123,7 @@ const secret = process.env.TEST_AI_SERVICE_SECRET ?? '';
     ['request', 'UpdateScanDto', 'ScanPatch'],
     ['request', 'PutZapSettingsDto', 'ZapSettingsIn'],
     ['request', 'ReplaceZapApiKeyDto', 'ZapApiKeyIn'],
+    ['request', 'PutZapCallbacksDto', 'ZapCallbacksIn'],
   ] as const)(
     'documents the %s %s as Python does',
     async (kind, dto, schema) => {

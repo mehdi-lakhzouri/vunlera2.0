@@ -1,6 +1,8 @@
 import { ApiProperty } from '@nestjs/swagger';
 import {
   ZapAddOnsChangeStatus,
+  ZapCallbackProblem,
+  ZapCallbackService,
   ZapCapabilityName,
   ZapStatus,
 } from './zap.enums';
@@ -36,6 +38,25 @@ export class ZapSettingsDto {
   @ApiProperty(NULLABLE_ID) updatedBy!: string | null;
   @ApiProperty(NULLABLE_DATE) createdAt!: string | null;
   @ApiProperty(NULLABLE_DATE) updatedAt!: string | null;
+}
+
+/** Never the token, not even a part of it. */
+export class ZapCallbacksDto {
+  @ApiProperty({ enum: ZapCallbackService, enumName: 'ZapCallbackService' })
+  service!: ZapCallbackService;
+  @ApiProperty({
+    enum: ZapCallbackProblem,
+    enumName: 'ZapCallbackProblem',
+    nullable: true,
+    description:
+      'Why the scans cannot use it yet. Null: they do, unless it is OFF.',
+  })
+  problem!: ZapCallbackProblem | null;
+  @ApiProperty({ ...NULLABLE_TEXT, example: 'zap.example.com' })
+  address!: string | null;
+  @ApiProperty({ ...NULLABLE_INTEGER, example: 9095 }) port!: number | null;
+  @ApiProperty({ ...NULLABLE_TEXT, example: null }) server!: string | null;
+  @ApiProperty() hasToken!: boolean;
 }
 
 export class ZapStatusDto {
