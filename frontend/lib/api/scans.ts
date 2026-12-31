@@ -2,7 +2,7 @@ import { keepPreviousData, useQuery } from "@tanstack/react-query";
 
 import type { TargetPlace } from "./auth-profiles";
 import { call, callData, http } from "./http";
-import type { BodyOf, QueryOf, ScanStatus } from "./models";
+import type { BodyOf, QueryOf, Scan, ScanStatus } from "./models";
 import { keys, useApiMutation } from "./query";
 
 export type ScanFilters = QueryOf<"ScanSearchController_search_v1">;
@@ -37,6 +37,21 @@ export const ACTIVE_STATUSES: readonly ScanStatus[] = [
 
 export const isActive = (scan: { status: ScanStatus } | undefined): boolean =>
   !!scan && ACTIVE_STATUSES.includes(scan.status);
+
+const ANALYSIS_STARTS_WITHIN_MS = 60_000;
+
+/** Its analyses start just after its end, and not with it. */
+export const awaitsAnalysis = ({
+  status,
+  autoAnalysis,
+  summary,
+  finishedAt,
+}: Pick<Scan, "status" | "autoAnalysis" | "summary" | "finishedAt">): boolean =>
+  status === "COMPLETED" &&
+  !!autoAnalysis &&
+  !summary?.analysis &&
+  !!finishedAt &&
+  Date.now() - Date.parse(finishedAt) < ANALYSIS_STARTS_WITHIN_MS;
 
 /** Somebody else may fix what blocks a type: whoever waits for it sees it change. */
 const BLOCKED_POLL_MS = 30_000;
@@ -84,7 +99,8 @@ export const useScan = (path: ScanPath, enabled = true) =>
     queryKey: [...keys.scans, "detail", path.id],
     queryFn: () => callData(() => http.GET(SCAN, at(path))),
     enabled,
-    refetchInterval: ({ state }) => isActive(state.data) && POLL_MS,
+    refetchInterval: ({ state: { data } }) =>
+      !!data && (isActive(data) || awaitsAnalysis(data)) && POLL_MS,
   });
 
 /** What a scan would do, and what prevents it. Saves nothing. */

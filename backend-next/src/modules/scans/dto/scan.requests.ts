@@ -10,6 +10,17 @@ import { ScanSettingsInput } from './scan.settings';
 /** Documentation only: see auth-profile.requests.ts. */
 const REFERENCE = { type: String, format: 'uuid', nullable: true } as const;
 
+export class AutoAnalysisDto {
+  @ApiProperty({
+    type: 'integer',
+    minimum: 1,
+    maximum: 500,
+    nullable: true,
+    description: 'The most serious first. Null: all of them.',
+  })
+  maxFindings!: number | null;
+}
+
 export class CreateScanDto {
   @ApiProperty({ minLength: 1, maxLength: 120, example: 'Weekly check' })
   name!: string;
@@ -42,6 +53,13 @@ export class CreateScanDto {
       'Of the same target, for a scan of any type that runs signed in. Null: anonymous.',
   })
   authProfileId?: string | null;
+  @ApiPropertyOptional({
+    type: AutoAnalysisDto,
+    nullable: true,
+    description:
+      'What the Validation Agent analyses once the scan is COMPLETED, for the person who started it. Not for DISCOVERY. Null: nothing.',
+  })
+  autoAnalysis?: AutoAnalysisDto | null;
 }
 
 export class PreviewScanDto extends OmitType(CreateScanDto, ['name']) {}

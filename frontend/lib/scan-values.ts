@@ -3,6 +3,7 @@ import { z } from "zod"
 import type { ScanBody } from "@/lib/api/scans"
 import type {
   Scan,
+  ScanLimit,
   ScanOptions,
   ScanPreset,
   ScanSettings,
@@ -13,6 +14,7 @@ import {
   customizationOf,
   formatSetting,
   limitOf,
+  reportsAlerts,
   sectionsOf,
   SETTINGS,
   settingValue,
@@ -41,11 +43,20 @@ export interface ScanValues {
   preset: ScanPreset
   /** Of CUSTOM. The other presets have their own, which nobody changes. */
   settings: ScanSettings
+  /** What the agent analyses once the scan is over. Off, unless somebody asks for it. */
+  autoAnalysis: "OFF" | "ALL" | "MAXIMUM"
+  /** Of MAXIMUM, the most serious first. */
+  maxFindings: number
   /** The user may test this application. Never sent: the API checks the scope. */
   authorised: boolean
 }
 
 const NAME_MAX = 120
+const FIRST_MAXIMUM = 20
+
+/** From the API, as the other bounds. */
+export const analysisLimit = (limits: readonly ScanLimit[]) =>
+  limits.find(({ field }) => field === "autoAnalysis.maxFindings")
 
 /** The bounds are those of the API, so that they cannot differ from it. */
 export const scanSchema = ({ limits }: Pick<ScanOptions, "limits">) =>
@@ -64,6 +75,14 @@ export const scanSchema = ({ limits }: Pick<ScanOptions, "limits">) =>
     }
     if (attacks(type) && !values.policyId) {
       refuse("policyId", "Choose a policy: it says what the attack tries.")
+    }
+    const bounds = analysisLimit(limits)
+    if (reportsAlerts(type) && values.autoAnalysis === "MAXIMUM" && bounds) {
+      const { minimum, maximum } = bounds
+      const most = values.maxFindings
+      if (!Number.isInteger(most) || most < minimum || most > maximum) {
+        refuse("maxFindings", `From ${minimum} to ${maximum} findings.`)
+      }
     }
     if (preset !== "CUSTOM") return
 
@@ -141,6 +160,12 @@ export function toScanValues(
     policyId: scan?.policyId ?? null,
     preset: scan?.preset ?? "BALANCED",
     settings: scan?.customization ?? startingSettings(options),
+    autoAnalysis: !scan?.autoAnalysis
+      ? "OFF"
+      : scan.autoAnalysis.maxFindings === null
+        ? "ALL"
+        : "MAXIMUM",
+    maxFindings: scan?.autoAnalysis?.maxFindings ?? FIRST_MAXIMUM,
     authorised: false,
   }
 }
@@ -148,11 +173,22 @@ export function toScanValues(
 export const suggestedName = (type: ScanType): string =>
   `${humanize(type)} scan, ${formatDate(new Date().toISOString())}`
 
+/** Null: nothing starts by itself. */
+export const toAutoAnalysis = ({
+  type,
+  autoAnalysis,
+  maxFindings,
+}: Pick<ScanValues, "type" | "autoAnalysis" | "maxFindings">): Scan["autoAnalysis"] =>
+  autoAnalysis === "OFF" || !reportsAlerts(type)
+    ? null
+    : { maxFindings: autoAnalysis === "ALL" ? null : maxFindings }
+
 /** What the preview and the save have in common. */
 export function toChoices(
-  { type, preset, settings, policyId, access, authProfileId }: ScanValues,
+  values: ScanValues,
   options: ScanOptions,
 ): Omit<ScanBody, "name"> {
+  const { type, preset, settings, policyId, access, authProfileId } = values
   return {
     type,
     preset,
@@ -163,6 +199,7 @@ export function toChoices(
       preset === "CUSTOM"
         ? customizationOf(settings, startingSettings(options), type)
         : null,
+    autoAnalysis: toAutoAnalysis(values),
   }
 }
 

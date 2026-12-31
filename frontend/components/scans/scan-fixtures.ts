@@ -188,6 +188,7 @@ export const options = {
     { preset: "CUSTOM", settings: balanced },
   ],
   limits: [
+    ["autoAnalysis.maxFindings", 1, 500],
     ["traditionalSpider.maxDurationMinutes", 1, 30],
     ["traditionalSpider.maxDepth", 1, 10],
     ["traditionalSpider.maxChildren", 1, 100],
@@ -259,6 +260,7 @@ export const scan: Scan = {
   updatedAt: NOW,
   attackRules: null,
   customization: null,
+  autoAnalysis: null,
   effectiveConfiguration: configuration,
   configurationHash: "a".repeat(64),
   validatedBy: "u1",
@@ -274,6 +276,7 @@ export const summary = {
   pendingAnalysis: 0,
   signIn: null,
   attack: null,
+  analysis: null,
   retries: 0,
   partial: false,
   warnings: [],

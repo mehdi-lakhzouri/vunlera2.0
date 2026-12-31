@@ -76,6 +76,7 @@ const RENAMED = Object.fromEntries(
     field,
   ]),
 )
+RENAMED["autoAnalysis.maxFindings"] = "maxFindings"
 
 /** A new scan, or a draft to finish: the steps of its type, and what they add up to. */
 export function ScanWizard({
@@ -105,7 +106,7 @@ export function ScanWizard({
       title: "General",
       icon: Settings2,
       question: "What do you want to scan?",
-      fields: ["project", "target", "type", "name", "authProfileId"],
+      fields: ["project", "target", "type", "name", "authProfileId", "maxFindings"],
       content: (
         <GeneralStep
           options={options}
@@ -179,7 +180,7 @@ export function ScanWizard({
       try {
         await save(values, goal)
       } catch (error) {
-        showErrors(error, form.setError, ["name", "type", "authProfileId"], RENAMED)
+        showErrors(error, form.setError, ["name", "type", "authProfileId", "autoAnalysis"], RENAMED)
         goToMistake()
       }
     }, goToMistake)()

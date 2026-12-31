@@ -6317,6 +6317,18 @@ export interface components {
             rulesSkipped: number;
             currentRule: string | null;
         };
+        /**
+         * @description Why they are left. Null: the chosen maximum.
+         * @enum {string}
+         */
+        AnalysisBlocker: "NOT_SUPPORTED" | "NO_MODEL" | "AI_DISABLED" | "BUDGET_EXCEEDED" | "UNAVAILABLE";
+        ScanAnalysisDto: {
+            started: number;
+            /** @description Could be analysed too, and wait for somebody to ask. */
+            left: number;
+            /** @description Why they are left. Null: the chosen maximum. */
+            blocker: components["schemas"]["AnalysisBlocker"] | null;
+        };
         /** @enum {string} */
         ScanWarning: "TRADITIONAL_SPIDER_TIME_LIMIT" | "CLIENT_SPIDER_TIME_LIMIT" | "AJAX_SPIDER_TIME_LIMIT" | "ACTIVE_SCAN_TIME_LIMIT" | "ACTIVE_RULES_SKIPPED" | "NOTHING_ATTACKED" | "SIGNED_IN_AGAIN" | "OUT_OF_SCOPE_IGNORED" | "EXCLUDED_PATH_REACHED" | "RESULTS_TRUNCATED" | "RESULTS_NOT_COLLECTED" | "ZAP_NOT_CLEANED";
         ScanSummaryDto: {
@@ -6332,6 +6344,8 @@ export interface components {
             signIn: components["schemas"]["ScanSignInDto"] | null;
             /** @description Null: nothing was attacked. */
             attack: components["schemas"]["ScanAttackDto"] | null;
+            /** @description Null: not asked for, or not started yet. */
+            analysis: components["schemas"]["ScanAnalysisDto"] | null;
             /** @description Times that ZAP or the application did not answer, and was asked again. */
             retries: number;
             /** @description False: every step ended. It does not prove that the application was fully covered. */
@@ -6459,6 +6473,10 @@ export interface components {
             alerts: number;
             seconds: number;
         };
+        AutoAnalysisDto: {
+            /** @description The most serious first. Null: all of them. */
+            maxFindings: number | null;
+        };
         ScanScopeDto: {
             revision: number;
             baseUrl: string;
@@ -6573,6 +6591,8 @@ export interface components {
             /** @description Null until the scan is over, or when nothing was attacked or recorded. */
             attackRules: components["schemas"]["ScanAttackRuleDto"][] | null;
             customization: components["schemas"]["ScanSettingsDto"] | null;
+            /** @description Null: no analysis starts by itself. */
+            autoAnalysis: components["schemas"]["AutoAnalysisDto"] | null;
             /** @description Null until the validation, and never changed after it. */
             effectiveConfiguration: components["schemas"]["EffectiveScanConfigurationDto"] | null;
             /** @description SHA-256 of the effective configuration. */
@@ -6695,6 +6715,8 @@ export interface components {
              * @description Of the same target, for a scan of any type that runs signed in. Null: anonymous.
              */
             authProfileId?: string | null;
+            /** @description What the Validation Agent analyses once the scan is COMPLETED, for the person who started it. Not for DISCOVERY. Null: nothing. */
+            autoAnalysis?: components["schemas"]["AutoAnalysisDto"] | null;
         };
         ScanIssueDto: {
             field: string;
@@ -6724,6 +6746,8 @@ export interface components {
              * @description Of the same target, for a scan of any type that runs signed in. Null: anonymous.
              */
             authProfileId?: string | null;
+            /** @description What the Validation Agent analyses once the scan is COMPLETED, for the person who started it. Not for DISCOVERY. Null: nothing. */
+            autoAnalysis?: components["schemas"]["AutoAnalysisDto"] | null;
         };
         ImportScanDto: {
             /** @example Nightly build */
@@ -6753,6 +6777,8 @@ export interface components {
              * @description Of the same target, for a scan of any type that runs signed in. Null: anonymous.
              */
             authProfileId?: string | null;
+            /** @description What the Validation Agent analyses once the scan is COMPLETED, for the person who started it. Not for DISCOVERY. Null: nothing. */
+            autoAnalysis?: components["schemas"]["AutoAnalysisDto"] | null;
         };
         /**
          * @description The spider that found it first.
@@ -6813,11 +6839,6 @@ export interface components {
             referenceUrls: string[];
             documentationUrl: string | null;
         };
-        /**
-         * @description Why none of them can start now. Null: they can.
-         * @enum {string}
-         */
-        AnalysisBlocker: "NOT_SUPPORTED" | "NO_MODEL" | "AI_DISABLED" | "BUDGET_EXCEEDED" | "UNAVAILABLE";
         /**
          * @description READ_ONLY: the user may not change its project, or its target is archived.
          * @enum {string}

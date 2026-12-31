@@ -18,6 +18,7 @@ import {
 } from "lucide-react"
 
 import type {
+  Scan,
   ScanError,
   ScanItem,
   ScanPreset,
@@ -340,6 +341,13 @@ export const originOf = ({
   importedAt,
 }: Pick<ScanItem, "preset" | "importedAt">): string =>
   importedAt ? "Imported" : PRESETS[preset].label
+
+/** What the agent does once the scan is over. */
+export const analysisText = (asked: Scan["autoAnalysis"]): string => {
+  if (!asked) return "Off"
+  const most = asked.maxFindings
+  return most === null ? "All findings" : `At most ${most} ${most === 1 ? "finding" : "findings"}`
+}
 
 /** Over, whatever the outcome. */
 export const hasEnded = ({ status }: Pick<ScanItem, "status">): boolean =>
