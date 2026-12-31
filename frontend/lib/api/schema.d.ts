@@ -6145,7 +6145,7 @@ export interface components {
             browserCount: number;
         };
         AjaxSpiderDto: {
-            /** @description Kept for compatibility: off by default. */
+            /** @description Off, except in a CUSTOM scan that asks for it. */
             enabled: boolean;
             /** @enum {string} */
             browser: "firefox-headless";
@@ -6284,7 +6284,7 @@ export interface components {
          * @description Null when the scan does not run.
          * @enum {string}
          */
-        ScanStep: "PREPARING" | "SIGNING_IN" | "TRADITIONAL_SPIDER" | "CLIENT_SPIDER" | "PASSIVE_SCAN" | "ACTIVE_SCAN" | "COLLECTING" | "CLEANING";
+        ScanStep: "PREPARING" | "SIGNING_IN" | "TRADITIONAL_SPIDER" | "CLIENT_SPIDER" | "AJAX_SPIDER" | "PASSIVE_SCAN" | "ACTIVE_SCAN" | "COLLECTING" | "CLEANING";
         /**
          * @description Why it failed, or did not end in time.
          * @enum {string}
@@ -6318,7 +6318,7 @@ export interface components {
             currentRule: string | null;
         };
         /** @enum {string} */
-        ScanWarning: "TRADITIONAL_SPIDER_TIME_LIMIT" | "CLIENT_SPIDER_TIME_LIMIT" | "ACTIVE_SCAN_TIME_LIMIT" | "ACTIVE_RULES_SKIPPED" | "NOTHING_ATTACKED" | "SIGNED_IN_AGAIN" | "OUT_OF_SCOPE_IGNORED" | "EXCLUDED_PATH_REACHED" | "RESULTS_TRUNCATED" | "RESULTS_NOT_COLLECTED" | "ZAP_NOT_CLEANED";
+        ScanWarning: "TRADITIONAL_SPIDER_TIME_LIMIT" | "CLIENT_SPIDER_TIME_LIMIT" | "AJAX_SPIDER_TIME_LIMIT" | "ACTIVE_SCAN_TIME_LIMIT" | "ACTIVE_RULES_SKIPPED" | "NOTHING_ATTACKED" | "SIGNED_IN_AGAIN" | "OUT_OF_SCOPE_IGNORED" | "EXCLUDED_PATH_REACHED" | "RESULTS_TRUNCATED" | "RESULTS_NOT_COLLECTED" | "ZAP_NOT_CLEANED";
         ScanSummaryDto: {
             /** @description Different addresses kept. Null until the end. */
             resources: number | null;
@@ -6508,7 +6508,7 @@ export interface components {
             traditionalSpider: components["schemas"]["TraditionalSpiderDto"];
             /** @description Null: an older active scan. */
             clientSpider: components["schemas"]["ClientSpiderDto"] | null;
-            /** @description Null: not for this type. */
+            /** @description Null: an older active scan. */
             ajaxSpider: components["schemas"]["AjaxSpiderDto"] | null;
             /** @description Null: not for this type. */
             passiveScan: components["schemas"]["PassiveScanDto"] | null;
@@ -6608,7 +6608,7 @@ export interface components {
             browserCount?: number;
         };
         AjaxSpiderInput: {
-            /** @description Kept for compatibility: off by default. */
+            /** @description Off, except in a CUSTOM scan that asks for it. */
             enabled?: boolean;
             /** @enum {string} */
             browser?: "firefox-headless";
@@ -6758,7 +6758,7 @@ export interface components {
          * @description The spider that found it first.
          * @enum {string}
          */
-        ScanResourceSource: "TRADITIONAL_SPIDER" | "CLIENT_SPIDER";
+        ScanResourceSource: "TRADITIONAL_SPIDER" | "CLIENT_SPIDER" | "AJAX_SPIDER";
         ScanResourceDto: {
             /** Format: uuid */
             id: string;

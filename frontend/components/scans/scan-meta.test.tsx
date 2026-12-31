@@ -56,6 +56,12 @@ it("lists the steps that a configuration goes through", () => {
     "COLLECTING",
     "CLEANING",
   ])
+  const clicking = { ...configuration, ajaxSpider: { enabled: true } }
+  expect(stepsOf(clicking).slice(1, 4)).toEqual([
+    "CLIENT_SPIDER",
+    "AJAX_SPIDER",
+    "TRADITIONAL_SPIDER",
+  ])
 })
 
 it("writes durations and addresses", () => {

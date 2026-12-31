@@ -41,6 +41,10 @@ export function ScanAside({
       configuration?.clientSpider?.enabled === false
         ? configuration.clientSpider
         : parts.clientSpider,
+    ajaxSpider:
+      configuration?.ajaxSpider?.enabled === false
+        ? configuration.ajaxSpider
+        : parts.ajaxSpider,
   }
   const minutes = longestMinutes(plan)
 

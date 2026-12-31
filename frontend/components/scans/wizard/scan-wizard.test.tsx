@@ -35,6 +35,7 @@ const patch = vi.spyOn(http, "PATCH")
 let shown: { project: Project; target: Target }
 let issues: ScanIssue[]
 let notices: ScanIssue[]
+let effective = configuration
 let refused: Record<string, never>
 
 /** The calls that change something, by the end of their path. */
@@ -48,6 +49,7 @@ beforeEach(() => {
   shown = { project, target }
   issues = []
   notices = []
+  effective = configuration
   refused = {}
   router.push.mockClear()
   post.mockReset()
@@ -64,7 +66,7 @@ beforeEach(() => {
   post.mockImplementation((async (path: string) => {
     const end = path.split("/").at(-1)!
     if (refused[end]) return refused[end]
-    return answer(end === "preview" ? { configuration, issues, notices } : scan)
+    return answer(end === "preview" ? { configuration: effective, issues, notices } : scan)
   }) as never)
   patch.mockResolvedValue(answer(scan))
 })
@@ -306,6 +308,24 @@ it("checks a value against the limit of the API before the next step", async () 
     preset: "CUSTOM",
     customization: { traditionalSpider: { maxDepth: 8 } },
   })
+})
+
+it("runs the AJAX spider once it is turned on", async () => {
+  // What the API answers once it is on.
+  effective = {
+    ...configuration,
+    ajaxSpider: { ...options.presets[1].settings.ajaxSpider, enabled: true },
+  }
+  open()
+  press(/^Next/)
+  await heading("How should ZAP find the pages?")
+  fireEvent.click(screen.getAllByRole("button", { name: "Customise" })[0])
+  const toggle = await screen.findByRole("switch", { name: "AJAX spider" })
+  expect(toggle.getAttribute("aria-checked")).toBe("false")
+  expect(screen.queryByText("Click through")).toBeNull()
+  fireEvent.click(toggle)
+  expect(await screen.findByRole("spinbutton", { name: /^Different pages/ })).toBeTruthy()
+  expect(screen.getByText("Click through")).toBeTruthy()
 })
 
 it("saves a draft again on its target", async () => {

@@ -92,13 +92,18 @@ it("customizes an attack, whatever the order of its lists", () => {
 })
 
 it("says what each type of scan does", () => {
-  expect(sectionsOf("DISCOVERY")).toEqual(["traditionalSpider", "clientSpider"])
+  expect(sectionsOf("DISCOVERY")).toEqual([
+    "traditionalSpider",
+    "clientSpider",
+    "ajaxSpider",
+  ])
   expect(sectionsOf("ACTIVE")).toEqual([
     "traditionalSpider",
     "clientSpider",
+    "ajaxSpider",
     "activeScan",
   ])
-  expect(sectionsOf("FULL")).toHaveLength(4)
+  expect(sectionsOf("FULL")).toHaveLength(5)
   const rate = SETTINGS.find(({ key }) => key === "requestsPerSecond")!
   expect(settingText(balanced, rate)).toBe("No limit")
   expect(settingText(partsOf(balanced, "BASELINE"), rate)).toBeUndefined()

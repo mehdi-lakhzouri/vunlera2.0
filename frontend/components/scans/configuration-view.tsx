@@ -23,19 +23,23 @@ import {
   TableRow,
 } from "@/components/ui/table"
 import type { ScanConfiguration, ScanSettings } from "@/lib/api/models"
-import type { SettingChange } from "@/lib/scan-settings"
+import { SECTION_LABELS, type SettingChange } from "@/lib/scan-settings"
 import { readAddress } from "@/lib/target-scope"
 import { humanize } from "@/lib/utils"
 
 /* The parts of an effective configuration: the review of the wizard and the page of
    a scan show the same ones. */
 
-type Exploration = Pick<ScanConfiguration, "traditionalSpider" | "clientSpider">
+type Exploration = Pick<
+  ScanConfiguration,
+  "traditionalSpider" | "clientSpider" | "ajaxSpider"
+>
 
 export function ExplorationPanel({ settings }: { settings: Exploration }) {
   const spiders = [
     ["TRADITIONAL_SPIDER", "traditionalSpider", settings.traditionalSpider],
     ["CLIENT_SPIDER", "clientSpider", settings.clientSpider],
+    ["AJAX_SPIDER", "ajaxSpider", settings.ajaxSpider],
   ] as const
   return (
     <Panel title="Exploration" description="How ZAP looks for the pages.">
@@ -48,7 +52,7 @@ export function ExplorationPanel({ settings }: { settings: Exploration }) {
             <section key={step} className="flex flex-col gap-3">
               <h3 className="flex items-center gap-2 text-sm font-medium">
                 <Icon className="size-4 text-muted-foreground" aria-hidden="true" />
-                {step === "CLIENT_SPIDER" ? "Client spider" : "Traditional spider"}
+                {SECTION_LABELS[section]}
                 <Badge variant={spider.enabled ? "secondary" : "outline"}>
                   {spider.enabled ? "On" : "Off"}
                 </Badge>
@@ -148,7 +152,7 @@ const ATTACK = [
 const CAUTIONS = {
   browser: {
     title: "The browser may still send a form",
-    text: "ZAP cannot prevent it in the client spider. Leave out the paths that create orders, messages or accounts.",
+    text: "ZAP cannot prevent it in the spiders that use a browser. Leave out the paths that create orders, messages or accounts.",
   },
   attack: {
     title: "The attack sends forms, and may guess addresses",

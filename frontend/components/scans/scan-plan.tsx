@@ -8,6 +8,7 @@ type Plan = Parameters<typeof stepsOf>[0]
 const SECTIONS = {
   TRADITIONAL_SPIDER: "traditionalSpider",
   CLIENT_SPIDER: "clientSpider",
+  AJAX_SPIDER: "ajaxSpider",
   PASSIVE_SCAN: "passiveScan",
   ACTIVE_SCAN: "activeScan",
 } as const

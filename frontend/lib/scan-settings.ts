@@ -14,7 +14,11 @@ import { humanize } from "@/lib/utils"
 
 /** The parts of the settings that this platform runs. */
 export type SettingSection =
-  "traditionalSpider" | "clientSpider" | "passiveScan" | "activeScan"
+  | "traditionalSpider"
+  | "clientSpider"
+  | "ajaxSpider"
+  | "passiveScan"
+  | "activeScan"
 
 /** Settings, or an effective configuration. Null: not part of this scan. */
 export type SectionValues = { [Section in SettingSection]?: object | null }
@@ -80,6 +84,22 @@ export const SETTINGS: readonly SettingInfo[] = [
     ["maxDurationMinutes", "Time limit", "min", TIME_LIMIT],
     ["maxDepth", "Depth", "links", DEPTH],
     ["maxChildren", "Pages below a page", "pages", CHILDREN],
+    [
+      "browserCount",
+      "Browser windows",
+      "windows",
+      "How many windows explore together. More is faster, and uses more memory on the ZAP machine.",
+    ],
+  ]),
+  ...inSection("ajaxSpider", [
+    ["maxDurationMinutes", "Time limit", "min", TIME_LIMIT],
+    ["maxDepth", "Depth", "clicks", "How many clicks in a row it makes from the first page."],
+    [
+      "maxStates",
+      "Different pages",
+      "pages",
+      "It stops after it has seen this many different pages. A page that a click changes counts as another one.",
+    ],
     [
       "browserCount",
       "Browser windows",
@@ -161,6 +181,7 @@ export function settingValue(
 const NUMBER = new Intl.NumberFormat("en-GB", { maximumFractionDigits: 1 })
 const ONE: Record<string, string> = {
   links: "link",
+  clicks: "click",
   pages: "page",
   requests: "request",
   windows: "window",
@@ -190,7 +211,7 @@ export function limitOf(limits: readonly ScanLimit[], setting: SettingInfo) {
   return limits.find(({ field }) => field === path)
 }
 
-const SPIDERS = ["traditionalSpider", "clientSpider"] as const
+const SPIDERS = ["traditionalSpider", "clientSpider", "ajaxSpider"] as const
 
 /** What each type of scan does: the API refuses the settings of the other parts. */
 const SECTIONS: Record<ScanType, readonly SettingSection[]> = {
@@ -218,14 +239,23 @@ type Part = {
 
 /** The settings of the parts that a type of scan runs: the others are null. */
 export function partsOf(settings: Whole, type: ScanType): Part {
-  const { traditionalSpider, clientSpider, passiveScan, activeScan } = settings
+  const { traditionalSpider, clientSpider, ajaxSpider, passiveScan, activeScan } =
+    settings
   return {
     traditionalSpider,
     clientSpider,
+    ajaxSpider,
     passiveScan: analyses(type) ? passiveScan : null,
     activeScan: attacks(type) ? activeScan : null,
   }
 }
+
+/** Whether one of the two spiders that open a browser is on. */
+export const usesBrowser = ({
+  clientSpider,
+  ajaxSpider,
+}: Pick<Part, "clientSpider" | "ajaxSpider">) =>
+  !!clientSpider?.enabled || !!ajaxSpider?.enabled
 
 const asText = (value: unknown) =>
   JSON.stringify(value instanceof Object ? Object.entries(value).sort() : value)
@@ -264,9 +294,10 @@ export interface SettingChange {
   to: string
 }
 
-const SECTION_LABELS: Record<SettingSection, string> = {
+export const SECTION_LABELS: Record<SettingSection, string> = {
   traditionalSpider: "Traditional spider",
   clientSpider: "Client spider",
+  ajaxSpider: "AJAX spider",
   passiveScan: "Passive analysis",
   activeScan: "Attack",
 }
