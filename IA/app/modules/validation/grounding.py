@@ -63,6 +63,8 @@ def tidied(answer: Decision, blocks: Sequence[Block], left_out: Collection[str])
     """What a small model means, when it does not write it as it was asked.
 
     - It copies the right words, and forgets to cite the evidence that holds them.
+    - It writes that an evidence contradicts, when it contradicts the finding: for a false
+      positive, that supports the verdict.
     - It writes `E1` for what the scanner quoted in E1.
     - It corrects the markup that it copies: with the same letters and digits, the quote takes the
       place of its copy. What a person reads is always the evidence.
@@ -74,17 +76,21 @@ def tidied(answer: Decision, blocks: Sequence[Block], left_out: Collection[str])
         if (label := _label(block)).startswith(_QUOTE_OF)
         for content in _contents([block])
     }
+    against = answer.contradicting
     supporting = answer.supporting or [
-        name
-        for name in told
-        if name not in answer.contradicting and _holds(name, answer.excerpts, seen)
+        name for name in told if name not in against and _holds(name, answer.excerpts, seen)
     ]
+    if answer.verdict is Verdict.FALSE_POSITIVE and not supporting:
+        supporting = [name for name in against if _holds(name, answer.excerpts, seen)]
+        against = [name for name in against if name not in supporting]
     quotes = {name: str(told[name])[:MAX_EXCERPT] for name in supporting if told.get(name)}
     same = {_letters(quote): quote for quote in quotes.values() if not _too_short(quote)}
     excerpts = [
         quotes.get(text.strip()) or same.get(_letters(text)) or text for text in answer.excerpts
     ]
-    return answer.model_copy(update={"excerpts": excerpts, "supporting": supporting})
+    return answer.model_copy(
+        update={"excerpts": excerpts, "supporting": supporting, "contradicting": against}
+    )
 
 
 def _holds(name: str, excerpts: Sequence[str], seen: Sequence[Block]) -> bool:

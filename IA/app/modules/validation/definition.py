@@ -51,7 +51,7 @@ AGENT = AgentDefinition(
         "Assesses one finding from what is already stored, and proposes a verdict with its"
         " evidence. It sends nothing to the application."
     ),
-    workflow_version=1,
+    workflow_version=2,
     prompt_version=1,
     profile=ProfileName.REASONING,
     skills={

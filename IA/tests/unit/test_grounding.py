@@ -163,6 +163,23 @@ def test_the_evidence_that_holds_the_words_is_the_one_that_is_cited(excerpts, co
     assert tidied(forgot, seen, ()).supporting == cited
 
 
+@pytest.mark.parametrize(
+    ("verdict", "copied", "cited", "expected"),
+    [
+        ("FALSE_POSITIVE", "an error in your SQL", {}, (["E1"], [])),
+        # It must hold the words, whatever the model says of it.
+        ("FALSE_POSITIVE", "Nobody wrote this", {}, ([], ["E1"])),
+        ("TRUE_POSITIVE", "an error in your SQL", {}, ([], ["E1"])),
+        ("FALSE_POSITIVE", "results", {"supporting": ["E2"]}, (["E2"], ["E1"])),
+    ],
+)
+def test_what_contradicts_the_finding_supports_a_false_positive(verdict, copied, cited, expected):
+    seen = (alert(), exchange(), alert("E2", evidence="results"))
+    cited = {"supporting": [], "contradicting": ["E1"]} | cited
+    kept = tidied(answered("It is an example.", copied, verdict=verdict, **cited), seen, ())
+    assert (kept.supporting, kept.contradicting) == expected
+
+
 def test_what_the_model_cites_is_left_as_it_is():
     assert tidied(answered("It shows it.", "E1"), (alert(), alert("E2")), ()).supporting == ["E1"]
 
