@@ -6,7 +6,7 @@ import { AnalysisTab } from "@/components/findings/analysis/analysis-tab"
 import { analysis, finding, proposal } from "@/components/findings/finding-fixtures"
 import { answer, completeDom, refusal, show } from "@/components/scans/scan-testing"
 import { http } from "@/lib/api/http"
-import type { Analyses } from "@/lib/api/models"
+import type { Analyses, FindingReview } from "@/lib/api/models"
 
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: vi.fn() }),
@@ -17,6 +17,7 @@ vi.mock("next/navigation", () => ({
 const get = vi.spyOn(http, "GET")
 const post = vi.spyOn(http, "POST")
 let analyses: Analyses
+let reviews: FindingReview[]
 
 const posted = () =>
   post.mock.calls as unknown as [string, { params: unknown; body?: unknown }][]
@@ -26,10 +27,12 @@ const button = (name: string | RegExp) => screen.getByRole<HTMLButtonElement>("b
 
 beforeAll(completeDom)
 beforeEach(() => {
+  reviews = []
   analyses = { category: "SECURITY_HEADERS", blocker: null, canEdit: true, items: [] }
   window.history.replaceState(null, "", "/findings/f1?tab=analysis")
   get.mockReset()
-  get.mockImplementation((async () => answer(analyses)) as never)
+  get.mockImplementation((async (path: string) =>
+    answer(path.endsWith("/reviews") ? { items: reviews } : analyses)) as never)
   post.mockReset()
   post.mockImplementation((async () => answer(analysis())) as never)
 })
@@ -211,4 +214,74 @@ it("only lets a reader read", async () => {
   expect(await screen.findByText("Nobody decided yet")).toBeTruthy()
   expect(screen.queryByRole("radio")).toBeNull()
   expect(screen.queryByRole("button", { name: /Analyse|Save|Discard|Stop/ })).toBeNull()
+})
+
+const decided = (values: Partial<FindingReview> = {}): FindingReview => ({
+  verdict: "FALSE_POSITIVE",
+  comment: "Checked by hand.",
+  reviewedBy: { id: "u2", name: "Grace", email: "grace@shop.test" },
+  reviewedAt: "2026-12-26T11:00:00.000Z",
+  analysisId: null,
+  ...values,
+})
+
+it("lets a person decide about a finding that the agent does not support", async () => {
+  analyses = { ...analyses, category: null, blocker: "NOT_SUPPORTED" }
+  post.mockImplementation((async () => {
+    reviews = [decided({ comment: null })]
+    return answer({ items: reviews })
+  }) as never)
+  tab()
+  fireEvent.click(await screen.findByRole("button", { name: "Decide myself" }))
+  expect(screen.getAllByRole("radio").every((one) => one.ariaChecked !== "true")).toBe(true)
+  fireEvent.click(screen.getByRole("radio", { name: "False positive" }))
+  fireEvent.click(button("Save my decision"))
+  const dialog = within(await screen.findByRole("alertdialog"))
+  fireEvent.click(dialog.getByRole("button", { name: "Save my decision" }))
+  expect(await screen.findByText("Decide again")).toBeTruthy()
+  expect(screen.getByText(/^Grace, .* without the AI$/)).toBeTruthy()
+  expect(posted()).toEqual([
+    [
+      "/api/v1/findings/{findingId}/reviews",
+      {
+        params: { path: { findingId: "f1" } },
+        body: { verdict: "FALSE_POSITIVE", comment: null },
+      },
+    ],
+  ])
+})
+
+it("keeps every decision, and offers one form at a time", async () => {
+  reviews = [decided(), decided({ analysisId: "r0", reviewedAt: "2026-12-25T11:00:00.000Z" })]
+  analyses.items = [analysis()]
+  tab()
+  expect(await screen.findByText(/after an AI analysis/)).toBeTruthy()
+  // The proposal waits for its own answer.
+  expect(screen.getByText("Your decision")).toBeTruthy()
+  expect(screen.queryByRole("button", { name: "Decide myself" })).toBeNull()
+})
+
+it("does not let a reader decide without the AI", async () => {
+  analyses = { ...analyses, canEdit: false, blocker: "NOT_SUPPORTED" }
+  reviews = [decided()]
+  tab("VIEWER")
+  expect(await screen.findByText("Checked by hand.")).toBeTruthy()
+  expect(screen.queryByRole("button", { name: "Decide myself" })).toBeNull()
+})
+
+it("still shows the analyses when the decisions cannot be read", async () => {
+  analyses.items = [analysis()]
+  get.mockImplementation((async (path: string) =>
+    path.endsWith("/reviews")
+      ? refusal(500, "INTERNAL_ERROR", "Something failed")
+      : answer(analyses)) as never)
+  tab()
+  expect(await screen.findByText("What the AI proposes")).toBeTruthy()
+  expect(await screen.findByText("Could not load this content")).toBeTruthy()
+})
+
+it("says that the budget is used up", async () => {
+  analyses.blocker = "BUDGET_EXCEEDED"
+  tab()
+  expect(await screen.findByText("The AI budget is used up")).toBeTruthy()
 })

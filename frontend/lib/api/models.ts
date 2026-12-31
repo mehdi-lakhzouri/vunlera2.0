@@ -152,6 +152,11 @@ export type AnalysisCategory = Schemas["AnalysisCategory"];
 export type AnalysisLimitation = Schemas["AnalysisLimitation"];
 export type AnalysisSource = Schemas["AnalysisSource"];
 export type AnalysisTermination = Schemas["AnalysisTermination"];
+export type AnalysisState = Schemas["AnalysisState"];
+export type AnalysisSkipReason = Schemas["AnalysisSkipReason"];
+export type AnalysisPreview = Schemas["AnalysisPreviewDto"];
+export type StartedAnalyses = Schemas["StartedAnalysesDto"];
+export type FindingReview = Schemas["FindingReviewDto"];
 
 export type Knowledge = Schemas["KnowledgeDto"];
 export type KnowledgeSource = Schemas["KnowledgeSourceDto"];

@@ -1,7 +1,9 @@
+import { ANALYSIS_STATES } from "@/components/findings/finding-meta"
 import { Badge } from "@/components/ui/badge"
 import type {
   AgentRunStatus,
   AgentTraceStatus,
+  AnalysisState,
   AuditOutcome,
   AuthProfileStatus,
   AuthScriptStatus,
@@ -252,6 +254,19 @@ export const ProposedVerdictBadge = badgeFor<FindingVerdict>({
   FALSE_POSITIVE: "purple",
   INCONCLUSIVE: "purple",
 })
+
+/** Where the agent is with a finding. It says nothing about whether it is true. */
+export const AnalysisStateBadge = badgeFor<AnalysisState>(
+  {
+    NOT_SUPPORTED: "muted",
+    NOT_ANALYSED: "muted",
+    IN_PROGRESS: "blue",
+    WAITING_FOR_REVIEW: "yellow",
+    ANALYSED: "muted",
+    FAILED: "orange",
+  },
+  ANALYSIS_STATES,
+)
 
 /** What was kept, which is not whether the finding is true: never green nor red. */
 export const EvidenceBadge = badgeFor<EvidenceAvailability>(

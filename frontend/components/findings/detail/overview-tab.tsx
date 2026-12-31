@@ -68,7 +68,7 @@ const Judgement = ({ finding }: { finding: Finding }) => (
       <Note>
         {finding.reviewState === "UNREVIEWED"
           ? "Nobody has said yet whether it is true."
-          : "A person decided it, from an AI analysis."}
+          : "A person decided it. The AI analysis tab says who, and why."}
       </Note>
     </DetailField>
   </DetailSection>
