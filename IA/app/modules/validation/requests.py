@@ -37,7 +37,7 @@ _BLOCKERS = {
     LlmErrorCode.AI_DISABLED: Blocker.AI_DISABLED,
     LlmErrorCode.BUDGET_EXCEEDED: Blocker.BUDGET_EXCEEDED,
 }
-_WHY = {
+WHY = {
     Blocker.NOT_SUPPORTED: "The Validation Agent does not support this kind of finding.",
     Blocker.NO_MODEL: f"No model can serve the {AGENT.profile} profile.",
     Blocker.AI_DISABLED: "The AI policy is disabled.",
@@ -55,9 +55,14 @@ async def finding_of(session: AsyncSession, project_id: UUID, finding_id: UUID) 
 
 async def blocker_of(resources: Resources, finding: Finding) -> Blocker | None:
     """As things are now. A run checks them again: they may change before it starts."""
-    settings = resources.settings
     if category_of(finding.plugin_id) is None:
         return Blocker.NOT_SUPPORTED
+    return await agent_blocker(resources)
+
+
+async def agent_blocker(resources: Resources) -> Blocker | None:
+    """Whatever the finding."""
+    settings = resources.settings
     if find_workflow(_WORKFLOW, settings) is None:
         return Blocker.UNAVAILABLE
     llm = LlmService(resources.database, CredentialCipher(settings.credential_encryption_key))
@@ -98,7 +103,7 @@ async def start(
     settings: Settings,
 ) -> AgentRun:
     if blocker:
-        raise conflict(_WHY[blocker])
+        raise conflict(WHY[blocker])
     # Two requests at once: the second one waits here, then sees the run of the first one.
     await session.execute(
         select(Finding.id).where(Finding.id == finding.id).with_for_update(key_share=True)

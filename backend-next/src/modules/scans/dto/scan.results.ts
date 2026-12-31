@@ -1,5 +1,6 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { AuthTestReason } from '../../auth-profiles/dto/auth-profile.enums';
+import { AnalysisBlocker } from '../../findings/dto/analysis.enums';
 import { ZapRisk } from '../../zap/dto/zap.enums';
 import {
   ScanAlertConfidence,
@@ -19,6 +20,23 @@ export class ScanAlertCountsDto {
   @ApiProperty(INTEGER) medium!: number;
   @ApiProperty(INTEGER) low!: number;
   @ApiProperty(INTEGER) informational!: number;
+}
+
+/** What started by itself after the scan. What it proposes is with each finding. */
+export class ScanAnalysisDto {
+  @ApiProperty(INTEGER) started!: number;
+  @ApiProperty({
+    ...INTEGER,
+    description: 'Could be analysed too, and wait for somebody to ask.',
+  })
+  left!: number;
+  @ApiProperty({
+    enum: AnalysisBlocker,
+    enumName: 'AnalysisBlocker',
+    nullable: true,
+    description: 'Why they are left. Null: the chosen maximum.',
+  })
+  blocker!: AnalysisBlocker | null;
 }
 
 /** The session of the scan in the application, for a scan with a profile. */
@@ -110,6 +128,12 @@ export class ScanSummaryDto {
     description: 'Null: nothing was attacked.',
   })
   attack!: ScanAttackDto | null;
+  @ApiProperty({
+    type: ScanAnalysisDto,
+    nullable: true,
+    description: 'Null: not asked for, or not started yet.',
+  })
+  analysis!: ScanAnalysisDto | null;
   @ApiProperty({
     ...INTEGER,
     description:

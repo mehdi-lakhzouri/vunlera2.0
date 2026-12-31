@@ -9,6 +9,7 @@ from app.integrations.zap.instance import Lease, ZapLostError
 from app.modules.scans import runner, stages
 from app.modules.scans.enums import ScanStatus, ScanStep
 from app.modules.scans.execution import Execution
+from app.modules.validation.enums import Blocker
 from tests.integration.scans.conftest import (
     LAB_SCOPE,
     PASSIVE_RULE,
@@ -39,6 +40,7 @@ async def test_a_baseline_explores_then_analyses(run_scan, data, lab, db):
         "pendingAnalysis": 0,
         "signIn": None,
         "attack": None,
+        "analysis": None,
         "retries": 0,
         "partial": False,
         "warnings": [],
@@ -73,6 +75,17 @@ async def test_a_baseline_explores_then_analyses(run_scan, data, lab, db):
     }
     assert by_url[f"{APP}/profile"]["source"] == "CLIENT_SPIDER"
     assert by_url[f"{APP}/profile"]["statusCode"] is None
+
+
+async def test_the_analyses_follow_the_scan_and_never_change_its_end(run_scan, monkeypatch):
+    async def none(_resources: object) -> Blocker:
+        return Blocker.NO_MODEL
+
+    monkeypatch.setattr("app.modules.validation.requests.agent_blocker", none)
+    scan = await run_scan(autoAnalysis={"maxFindings": None})
+    assert (scan["status"], scan["error"]) == ("COMPLETED", None)
+    assert scan["summary"]["analysis"] == {"started": 0, "left": 1, "blocker": "NO_MODEL"}
+    assert scan["summary"]["alerts"]["medium"] == 1
 
 
 async def test_a_discovery_analyses_nothing(run_scan, data, lab):

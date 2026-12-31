@@ -14,6 +14,7 @@ import {
   ScanStep,
   ScanType,
 } from './scan.enums';
+import { AutoAnalysisDto } from './scan.requests';
 import { ScanAttackRuleDto, ScanSummaryDto } from './scan.results';
 import {
   ActiveScanDto,
@@ -221,6 +222,12 @@ export class ScanDto extends ScanListItemDto {
   attackRules!: ScanAttackRuleDto[] | null;
   @ApiProperty({ type: ScanSettingsDto, nullable: true })
   customization!: ScanSettingsDto | null;
+  @ApiProperty({
+    type: AutoAnalysisDto,
+    nullable: true,
+    description: 'Null: no analysis starts by itself.',
+  })
+  autoAnalysis!: AutoAnalysisDto | null;
   @ApiProperty({
     type: EffectiveScanConfigurationDto,
     nullable: true,

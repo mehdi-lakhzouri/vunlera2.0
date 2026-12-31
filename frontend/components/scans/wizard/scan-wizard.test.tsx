@@ -234,6 +234,8 @@ it("saves, validates and starts, in that order, once it is confirmed", async () 
         customization: null,
         policyId: null,
         authProfileId: null,
+        // Never without being asked for.
+        autoAnalysis: null,
       },
     },
     { path: "/{id}/validate", body: undefined },
@@ -326,6 +328,35 @@ it("runs the AJAX spider once it is turned on", async () => {
   fireEvent.click(toggle)
   expect(await screen.findByRole("spinbutton", { name: /^Different pages/ })).toBeTruthy()
   expect(screen.getByText("Click through")).toBeTruthy()
+})
+
+it("asks for the analysis of the findings, up to a maximum or not", async () => {
+  open()
+  const off = screen.getByRole("radio", { name: /^Off/ })
+  expect(off.getAttribute("aria-checked")).toBe("true")
+  expect(screen.queryByRole("spinbutton", { name: /^Maximum for this scan/ })).toBeNull()
+
+  fireEvent.click(screen.getByRole("radio", { name: /^Up to a maximum/ }))
+  const most = await screen.findByRole("spinbutton", { name: /^Maximum for this scan/ })
+  fireEvent.change(most, { target: { value: "0" } })
+  press(/^Next/)
+  expect(await screen.findByText("From 1 to 500 findings.")).toBeTruthy()
+  fireEvent.change(most, { target: { value: "5" } })
+  await review()
+  expect(screen.getByText("At most 5 findings")).toBeTruthy()
+  press("Save as draft")
+  await waitFor(() => expect(router.push).toHaveBeenCalled())
+  expect(calls()[0].body).toMatchObject({ autoAnalysis: { maxFindings: 5 } })
+})
+
+it("offers no analysis for a scan that reports nothing", async () => {
+  open()
+  fireEvent.click(screen.getByRole("radio", { name: /^All findings/ }))
+  fireEvent.click(screen.getByRole("radio", { name: /^Discovery/ }))
+  await waitFor(() => expect(screen.queryByRole("radio", { name: /^All findings/ })).toBeNull())
+  press("Save as draft")
+  await waitFor(() => expect(router.push).toHaveBeenCalled())
+  expect(calls()[0].body).toMatchObject({ type: "DISCOVERY", autoAnalysis: null })
 })
 
 it("saves a draft again on its target", async () => {

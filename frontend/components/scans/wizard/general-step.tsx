@@ -9,6 +9,7 @@ import { FormField, TextField } from "@/components/forms/fields"
 import { ProjectPicker, TargetPicker } from "@/components/forms/search-select"
 import { TYPES } from "@/components/scans/scan-meta"
 import { AccessCard } from "@/components/scans/wizard/access-card"
+import { AnalysisCard } from "@/components/scans/wizard/analysis-card"
 import {
   BlockerBadge,
   TypeAvailability,
@@ -23,7 +24,7 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Card, CardContent } from "@/components/ui/card"
 import { FieldGroup } from "@/components/ui/field"
 import type { Project, ScanOptions, Target } from "@/lib/api/models"
-import { attacks } from "@/lib/scan-settings"
+import { attacks, reportsAlerts } from "@/lib/scan-settings"
 import { suggestedName, type ScanValues } from "@/lib/scan-values"
 
 export function GeneralStep({
@@ -124,6 +125,7 @@ export function GeneralStep({
         </CardContent>
       </Card>
       <AccessCard target={target} />
+      {reportsAlerts(type) ? <AnalysisCard limits={options.limits} /> : null}
     </div>
   )
 }

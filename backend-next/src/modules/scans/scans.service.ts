@@ -1,7 +1,7 @@
 import { createHash, randomUUID } from 'node:crypto';
-import { Injectable } from '@nestjs/common';
+import { HttpStatus, Injectable } from '@nestjs/common';
 import type { Principal } from '../../common/context/request-context';
-import { invalidField } from '../../common/errors/app-error';
+import { AppError, invalidField } from '../../common/errors/app-error';
 import { ErrorCode } from '../../common/errors/error-codes';
 import {
   Paginated,
@@ -270,11 +270,16 @@ export class ScansService {
   async start(actor: Principal, place: Place, id: string): Promise<ScanDto> {
     await this.access.assertCanWrite(actor, place.projectId);
     // The audit trail tells what was launched. A validated scan no longer changes.
-    const { type, policyId, authProfileId, configurationHash } = await this.get(
-      actor,
-      place,
-      id,
-    );
+    const { type, policyId, authProfileId, configurationHash, autoAnalysis } =
+      await this.get(actor, place, id);
+    // The analyses start in the name of this user.
+    if (autoAnalysis && !hasPermission(actor.role, { aiAgent: ['execute'] })) {
+      throw new AppError(
+        ErrorCode.FORBIDDEN,
+        'You cannot start the analyses that follow this scan.',
+        HttpStatus.FORBIDDEN,
+      );
+    }
     return this.change(
       actor,
       place,
@@ -289,7 +294,7 @@ export class ScansService {
           authorizedUntil: project.engagementEndsAt,
         };
       },
-      { type, policyId, authProfileId, configurationHash },
+      { type, policyId, authProfileId, configurationHash, autoAnalysis },
     );
   }
 

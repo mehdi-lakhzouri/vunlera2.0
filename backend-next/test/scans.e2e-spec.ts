@@ -445,6 +445,7 @@ describe('Scans (e2e)', () => {
         policyId: randomUUID(),
         authProfileId: randomUUID(),
         configurationHash: 'a'.repeat(64),
+        autoAnalysis: { maxFindings: 20 },
       };
       stub.reply = () => ({ status: 200, data: { ...launched, name: 'Any' } });
       const { engagementEndsAt } = dataOf<{ engagementEndsAt: string }>(

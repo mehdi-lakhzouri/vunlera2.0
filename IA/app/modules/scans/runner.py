@@ -44,6 +44,7 @@ from app.modules.scans.preparation import prepare
 from app.modules.scans.schemas import ScanAttackRule, ScanSummary
 from app.modules.scans.stages import POLL_SECONDS, analyse, explore
 from app.modules.scans.tables import Scan
+from app.modules.validation.automatic import analyse_findings
 
 logger = get_logger(__name__)
 
@@ -287,3 +288,4 @@ async def _finish(resources: Resources, scan_id: UUID, outcome: _Outcome) -> Non
         # Of its own: the results are already safe.
         async with resources.database.sessions.begin() as session:
             await link_results(session, scan_id)
+        await analyse_findings(resources, scan_id)

@@ -116,6 +116,52 @@ it("sums up a completed scan, with who did what", async () => {
   expect(screen.queryByRole("button", { name: /Stop scan/ })).toBeNull()
 })
 
+it("tells what the agent started by itself, and what is left", async () => {
+  const analysed = (analysis: NonNullable<Scan["summary"]>["analysis"]): Scan => ({
+    ...completed,
+    autoAnalysis: { maxFindings: 5 },
+    summary: { ...summary, analysis },
+  })
+  scan = analysed({ started: 5, left: 12, blocker: null })
+  open()
+  expect(
+    await screen.findByText("5 analyses started. 12 findings left to analyse."),
+  ).toBeTruthy()
+  expect(screen.getByText("At most 5 findings")).toBeTruthy()
+  cleanup()
+
+  scan = analysed({ started: 0, left: 2, blocker: "BUDGET_EXCEEDED" })
+  open()
+  expect(
+    await screen.findByText("No analysis started. 2 findings left to analyse."),
+  ).toBeTruthy()
+  expect(screen.getByText("The AI budget is used up")).toBeTruthy()
+  cleanup()
+
+  // Nothing was asked for: nothing is said.
+  scan = completed
+  open()
+  await screen.findByRole("heading", { name: "Nightly" })
+  expect(screen.queryByText("AI analysis")).toBeNull()
+})
+
+it("waits a moment for the analyses that follow a scan", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true })
+  scan = {
+    ...completed,
+    finishedAt: new Date().toISOString(),
+    autoAnalysis: { maxFindings: null },
+  }
+  open()
+  expect(await screen.findByText("Starting the analyses…")).toBeTruthy()
+  scan = { ...scan, summary: { ...summary, analysis: { started: 1, left: 0, blocker: null } } }
+  await act(() => vi.advanceTimersByTimeAsync(2_500))
+  expect(await screen.findByText("1 analysis started.")).toBeTruthy()
+  const asked = reads()
+  await act(() => vi.advanceTimersByTimeAsync(10_000))
+  expect(reads()).toBe(asked)
+})
+
 it("follows a scan until it ends, then stops asking", async () => {
   vi.useFakeTimers({ shouldAdvanceTime: true })
   scan = running({ step: "TRADITIONAL_SPIDER", progress: 42 })
@@ -317,6 +363,7 @@ it("shows no empty figure when a scan failed before anything", async () => {
       pendingAnalysis: null,
       signIn: null,
       attack: null,
+      analysis: null,
       retries: 0,
       partial: false,
       warnings: [],

@@ -10,14 +10,19 @@ import {
   ExplorationPanel,
 } from "@/components/scans/configuration-view"
 import { MissingAlert, NoticesAlert, type Check } from "@/components/scans/scan-checks"
-import { PRESETS, TYPES } from "@/components/scans/scan-meta"
+import { analysisText, PRESETS, TYPES } from "@/components/scans/scan-meta"
 import { DetailField, DetailSection } from "@/components/shared/detail-sheet"
 import { LoadError } from "@/components/shared/load-error"
 import { Card, CardContent } from "@/components/ui/card"
 import { Skeleton } from "@/components/ui/skeleton"
 import type { ScanOptions, ScanPreview } from "@/lib/api/models"
-import { changesOf } from "@/lib/scan-settings"
-import { startingSettings, suggestedName, type ScanValues } from "@/lib/scan-values"
+import { changesOf, reportsAlerts } from "@/lib/scan-settings"
+import {
+  startingSettings,
+  suggestedName,
+  toAutoAnalysis,
+  type ScanValues,
+} from "@/lib/scan-values"
 
 /** What the API would freeze, not what the form believes. */
 export function ReviewStep({
@@ -34,9 +39,9 @@ export function ReviewStep({
   checks: readonly Check[]
 }) {
   const { control } = useFormContext<ScanValues>()
-  const [name, project, target, type, preset] = useWatch({
+  const [name, project, target, type, preset, autoAnalysis, maxFindings] = useWatch({
     control,
-    name: ["name", "project", "target", "type", "preset"],
+    name: ["name", "project", "target", "type", "preset", "autoAnalysis", "maxFindings"],
   })
   const { configuration, notices = [] } = preview.data ?? {}
 
@@ -57,6 +62,11 @@ export function ReviewStep({
             ? `Signed in, with ${configuration.authentication.name}`
             : "Anonymously"}
         </DetailField>
+        {reportsAlerts(type) ? (
+          <DetailField label="AI analysis after it">
+            {analysisText(toAutoAnalysis({ type, autoAnalysis, maxFindings }))}
+          </DetailField>
+        ) : null}
         {configuration?.activePolicy ? (
           <DetailField label="Attack policy">
             {configuration.activePolicy.name}

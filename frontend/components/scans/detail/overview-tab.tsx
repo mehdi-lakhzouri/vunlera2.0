@@ -13,9 +13,10 @@ import {
 
 import { PolicyName } from "@/components/scans/attack-view"
 import { AttackProgress } from "@/components/scans/detail/attack-progress"
+import { AutoAnalysis } from "@/components/scans/detail/auto-analysis"
 import { SignInState } from "@/components/scans/detail/sign-in-state"
 import { usePeople } from "@/components/scans/detail/use-people"
-import { formatDuration, PRESETS, TYPES } from "@/components/scans/scan-meta"
+import { analysisText, formatDuration, PRESETS, TYPES } from "@/components/scans/scan-meta"
 import { ScanPlan } from "@/components/scans/scan-plan"
 import { DetailField, DetailSection } from "@/components/shared/detail-sheet"
 import { Kpi, KpiRow } from "@/components/shared/kpi"
@@ -142,6 +143,9 @@ export function OverviewTab({
                 <AttackProgress live={false} attack={summary.attack} />
               </Panel>
             ) : null}
+            {scan.status === "COMPLETED" && scan.autoAnalysis ? (
+              <AutoAnalysis scan={scan} />
+            ) : null}
             {ended && summary?.signIn ? (
               <SignInState
                 live={false}
@@ -181,6 +185,11 @@ export function OverviewTab({
                   "Anonymously"
                 )}
               </DetailField>
+              {alerting ? (
+                <DetailField label="AI analysis after it">
+                  {analysisText(scan.autoAnalysis)}
+                </DetailField>
+              ) : null}
             </>
           )}
           {attacks(scan.type) && !scan.importedAt ? (
