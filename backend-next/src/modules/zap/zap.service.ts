@@ -40,13 +40,13 @@ export class ZapService {
     return this.ai.call('GET', `/zap${path}`);
   }
 
-  change(
+  change<T = ZapSettingsDto>(
     action: AuditAction,
     method: 'POST' | 'PUT',
     path: string,
     body: ForwardedBody = {},
-  ): Promise<ZapSettingsDto> {
-    return this.calls.change(method, `/zap${path}`, body, {
+  ): Promise<T> {
+    return this.calls.change<T>(method, `/zap${path}`, body, {
       action,
       ...RESOURCE,
     });

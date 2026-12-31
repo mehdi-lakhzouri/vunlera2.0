@@ -74,6 +74,13 @@ export const ZapMissingReason = {
 } as const;
 export type ZapMissingReason = keyof typeof ZapMissingReason;
 
+export const ZapAddOnsChangeStatus = {
+  RUNNING: 'RUNNING',
+  SUCCEEDED: 'SUCCEEDED',
+  FAILED: 'FAILED',
+} as const;
+export type ZapAddOnsChangeStatus = keyof typeof ZapAddOnsChangeStatus;
+
 export const ZapCapabilityName = {
   TRADITIONAL_SPIDER: 'TRADITIONAL_SPIDER',
   AJAX_SPIDER: 'AJAX_SPIDER',

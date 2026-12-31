@@ -7,7 +7,11 @@ import {
 } from '../../core/auth/decorators';
 import type { ForwardedBody } from '../ai/audited-calls.service';
 import { AuditAction } from '../audit/audit.constants';
-import { PutZapSettingsDto, ReplaceZapApiKeyDto } from './dto/zap.requests';
+import {
+  InstallZapAddOnsDto,
+  PutZapSettingsDto,
+  ReplaceZapApiKeyDto,
+} from './dto/zap.requests';
 import {
   ZapAddOnsDto,
   ZapCapabilitiesDto,
@@ -162,6 +166,31 @@ export class ZapController {
   @ApiErrors(ERRORS)
   refreshAddOns(): Promise<ZapAddOnsDto> {
     return this.zap.check('/add-ons/refresh');
+  }
+
+  @Post('add-ons/install')
+  @HttpCode(202)
+  @RequirePermissions({ zap: ['manage'] })
+  @ApiOperation({
+    summary: 'Install or update add-ons that Vunlera uses, in a worker.',
+    description:
+      'ZAP downloads them from its marketplace. The rules and the policies are then read again. Never during a scan.',
+  })
+  @ApiBody({ type: InstallZapAddOnsDto })
+  @ApiEnvelope(ZapAddOnsDto, { status: 202 })
+  @ApiErrors({
+    400: 'VALIDATION_ERROR',
+    ...ERRORS,
+    ...NOT_CONFIGURED,
+    409: 'CONFLICT: ZAP is disabled, used by a scan or a test, or already installing',
+  })
+  installAddOns(@Body() body: ForwardedBody): Promise<ZapAddOnsDto> {
+    return this.zap.change(
+      AuditAction.ZAP_ADD_ONS_INSTALLED,
+      'POST',
+      '/add-ons/install',
+      body,
+    );
   }
 
   @Get('capabilities')

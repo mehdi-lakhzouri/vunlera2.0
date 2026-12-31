@@ -1,5 +1,9 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { ZapCapabilityName, ZapStatus } from './zap.enums';
+import {
+  ZapAddOnsChangeStatus,
+  ZapCapabilityName,
+  ZapStatus,
+} from './zap.enums';
 
 /**
  * Documentation of what the Python service answers, forwarded unchanged. The test
@@ -75,11 +79,75 @@ export class ZapAddOnDto {
   status!: string;
 }
 
+export class ZapManagedAddOnDto {
+  @ApiProperty({ example: 'oast' }) id!: string;
+  @ApiProperty({
+    example: 'OAST Support',
+    description: 'Its identifier, when ZAP tells no name.',
+  })
+  name!: string;
+  @ApiProperty({
+    ...NULLABLE_TEXT,
+    example: 'beta',
+    description: 'Maturity: release, beta or alpha.',
+  })
+  status!: string | null;
+  @ApiProperty({
+    ...NULLABLE_TEXT,
+    example: '0.26.0',
+    description: 'Null: not installed.',
+  })
+  installedVersion!: string | null;
+  @ApiProperty({
+    ...NULLABLE_TEXT,
+    example: '0.27.0',
+    description: 'Null: ZAP offers nothing newer.',
+  })
+  availableVersion!: string | null;
+  @ApiProperty({
+    enum: ZapCapabilityName,
+    enumName: 'ZapCapabilityName',
+    isArray: true,
+    description: 'Those that need it.',
+  })
+  capabilities!: ZapCapabilityName[];
+  @ApiProperty({
+    description:
+      'It only brings Beta or Alpha rules. They never run unless a scan asks.',
+  })
+  experimentalRules!: boolean;
+}
+
+export class ZapAddOnsChangeDto {
+  @ApiProperty({ type: [String], example: ['oast'] }) addOns!: string[];
+  @ApiProperty({
+    enum: ZapAddOnsChangeStatus,
+    enumName: 'ZapAddOnsChangeStatus',
+  })
+  status!: ZapAddOnsChangeStatus;
+  @ApiProperty({ ...NULLABLE_TEXT, example: null }) message!: string | null;
+  @ApiProperty() startedAt!: Date;
+  @ApiProperty(NULLABLE_DATE) endedAt!: string | null;
+}
+
 export class ZapAddOnsDto {
   @ApiProperty(STATUS) status!: ZapStatus | null;
   @ApiProperty({ type: [ZapAddOnDto] }) addOns!: ZapAddOnDto[];
   @ApiProperty(NULLABLE_DATE) retrievedAt!: string | null;
   @ApiProperty(STALE) stale!: boolean;
+  @ApiProperty({
+    type: [ZapManagedAddOnDto],
+    description: 'Those that Vunlera uses. Empty until the add-ons are known.',
+  })
+  managed!: ZapManagedAddOnDto[];
+  @ApiProperty({ description: 'False: ZAP could not read its marketplace.' })
+  updatesKnown!: boolean;
+  @ApiProperty({
+    type: ZapAddOnsChangeDto,
+    nullable: true,
+    description: 'The last installation.',
+  })
+  change!: ZapAddOnsChangeDto | null;
 }
 
 export class ZapCapabilityDto {
