@@ -20,7 +20,7 @@ import type {
   FindingEvidenceDto,
   FindingListItemDto,
   FindingOccurrenceDto,
-  FindingRecordDto,
+  FindingRowDto,
   FindingStatsDto,
 } from './dto/finding.responses';
 
@@ -64,7 +64,7 @@ export class FindingsService {
     const targets = await this.readable(principal, query);
     if (targets.length === 0) return new Paginated([], 0, query);
     const { items, total } = await this.ai.call<{
-      items: FindingRecordDto[];
+      items: FindingRowDto[];
       total: number;
     }>('POST', `${FINDINGS}/search`, { body: forwarded(query, targets) });
     const namesOf = new Map(targets.map(({ id, names }) => [id, names]));

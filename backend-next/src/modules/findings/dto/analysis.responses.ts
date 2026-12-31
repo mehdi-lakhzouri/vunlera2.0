@@ -6,6 +6,7 @@ import {
   AnalysisCategory,
   AnalysisLimitation,
   AnalysisReviewStatus,
+  AnalysisSkipReason,
   AnalysisSource,
   AnalysisTermination,
   FindingVerdict,
@@ -165,4 +166,60 @@ export class AnalysesDto {
     description: 'Newest first, 20 at most.',
   })
   items!: AnalysisDto[];
+}
+
+export class SkippedFindingDto {
+  @ApiProperty(ID) findingId!: string;
+  @ApiProperty({
+    enum: AnalysisSkipReason,
+    enumName: 'AnalysisSkipReason',
+    description:
+      'READ_ONLY: the user may not change its project, or its target is archived.',
+  })
+  reason!: AnalysisSkipReason;
+}
+
+export class AnalysisPreviewDto {
+  @ApiProperty({
+    enum: AnalysisBlocker,
+    enumName: 'AnalysisBlocker',
+    nullable: true,
+    description: 'Why none of them can start now. Null: they can.',
+  })
+  blocker!: AnalysisBlocker | null;
+  @ApiProperty({ type: [String], format: 'uuid' }) ready!: string[];
+  @ApiProperty({ type: [SkippedFindingDto] }) skipped!: SkippedFindingDto[];
+}
+
+export class StartedAnalysesDto {
+  @ApiProperty({ type: [String], format: 'uuid', description: 'Findings.' })
+  started!: string[];
+  @ApiProperty({ type: [SkippedFindingDto] }) skipped!: SkippedFindingDto[];
+}
+
+export class StoppedAnalysesDto {
+  @ApiProperty({ type: [String], format: 'uuid', description: 'Findings.' })
+  stopped!: string[];
+}
+
+/** What a person decided. It never replaces what the agent proposed. */
+export class FindingReviewDto {
+  @ApiProperty(VERDICT) verdict!: FindingVerdict;
+  @ApiProperty(NULLABLE_TEXT) comment!: string | null;
+  @ApiProperty(NULLABLE_USER) reviewedBy!: UserRef | null;
+  @ApiProperty({ type: Date }) reviewedAt!: string;
+  @ApiProperty({
+    ...NULLABLE_TEXT,
+    format: 'uuid',
+    description: 'Null: decided without any proposal of the agent.',
+  })
+  analysisId!: string | null;
+}
+
+export class FindingReviewsDto {
+  @ApiProperty({
+    type: [FindingReviewDto],
+    description: 'Newest first, 20 at most. The first one is the state.',
+  })
+  items!: FindingReviewDto[];
 }
