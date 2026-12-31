@@ -238,6 +238,7 @@ export function MissingAlert({ checks }: { checks: readonly Check[] }) {
 
 const NOTICES: Record<string, string> = {
   clientSpider: "Client spider",
+  ajaxSpider: "AJAX spider",
   authProfileId: "Sign-in",
   activeRules: "Rules of the attack",
 }

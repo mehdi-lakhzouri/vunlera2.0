@@ -572,7 +572,7 @@ Any type can run signed in: `authProfileId` is an option, not another type. See
 - **Notices** prevent nothing: they tell what the user did not ask for.
 - `max_wait_minutes` is a limit of Vunlera, not a setting of ZAP. The browser is always
   `firefox-headless`; ZAP cannot tell whether it is installed.
-- The AJAX spider is not run at all.
+- The AJAX spider is off in `FAST` and `BALANCED`: a `CUSTOM` scan turns it on.
 
 ### Running a scan
 
@@ -593,6 +593,9 @@ scope and the end of the engagement, and ZAP refuses what is outside its context
 
 - **One at a time.** Scans and sign-in tests share one lock on ZAP. A ZAP where somebody
   else has a context is left alone (`ZAP_IN_USE`). Its history is erased.
+- **Order.** Client spider, AJAX spider, traditional spider: the first to find a page is its
+  `source`. The AJAX spider stays in the context, avoids the logout links, and loses its two
+  default exceptions, which let it load any `.js` or `.css` file of any host.
 - **Cleaning.** The settings of ZAP that belong to the whole instance are written down in
   `ai.zap_settings` before they change, and put back after success, failure or cancellation.
   While that is not confirmed, the next use of ZAP cleans it first, or is refused.
@@ -607,8 +610,12 @@ scope and the end of the engagement, and ZAP refuses what is outside its context
 
 Known limits:
 
-- A client spider may submit forms: ZAP has no option against it. What it finds has neither
-  a method nor a status, and its time limit does not count the pages already open.
+- The browser spiders may submit forms: ZAP has no option that prevents it. What the client
+  spider finds has neither a method nor a status, and its time limit does not count the pages
+  already open.
+- The AJAX spider tells no percentage. ZAP says that it is `stopped` as soon as it is asked to
+  stop, while its browsers still work: Vunlera asks ZAP to start one without an address, which
+  starts nothing and is refused with `scan_in_progress` until the previous one has ended.
 - A lost worker leaves the counts, not the lists. The scan becomes `FAILED` (`WORKER_LOST`)
   after three minutes without news, and is never started again by itself. As soon as a worker
   is there, the task `zap.recover` stops ZAP and puts it back in order. Without any worker,
@@ -662,7 +669,7 @@ policy.
   answers 5xx, has not lost the session: the scan waits for it for about three minutes. When it cannot: `SESSION_LOST`, and the partial
   results are kept.
 - ZAP can only sign in its browsers with the methods `BROWSER` and `AI_ASSISTED`. With any
-  other one, the client spider is off, because it would explore as anybody.
+  other one, the client and AJAX spiders are off, because they could explore as anybody.
 - `AI_ASSISTED` only uses the approved script. No scan calls a language model. The script needs
   the file transfer of ZAP, like the tests of the profile.
 - At the end the scan signs out, when the profile has a logout address, and erases the context,

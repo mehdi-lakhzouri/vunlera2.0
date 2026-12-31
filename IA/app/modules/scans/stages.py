@@ -10,8 +10,15 @@ from app.integrations.zap import passive
 from app.integrations.zap.client import ZapError
 from app.integrations.zap.instance import stop_everything
 from app.integrations.zap.session import Visitor
-from app.integrations.zap.spiders import ClientSpider, TraditionalSpider, Work
+from app.integrations.zap.spiders import (
+    UNKNOWN,
+    AjaxSpider,
+    ClientSpider,
+    TraditionalSpider,
+    Work,
+)
 from app.modules.scans import signed_in
+from app.modules.scans.configuration import AjaxSpider as AjaxSpiderSettings
 from app.modules.scans.configuration import ClientSpider as ClientSpiderSettings
 from app.modules.scans.configuration import PassiveScan
 from app.modules.scans.enums import ScanError, ScanStatus, ScanStep, ScanWarning
@@ -70,7 +77,7 @@ async def follow(
             break
         if turn % _COUNT_EVERY == 0:
             await patiently(run, lambda: tell(run))
-        await run.go_on(progress)
+        await run.go_on(None if progress == UNKNOWN else progress)
         await signed_in.check(run)
         turn += 1
         await asyncio.sleep(POLL_SECONDS)
@@ -84,11 +91,15 @@ async def follow(
 async def explore(run: Execution) -> None:
     configuration = run.configuration
     run.explored = True
-    client = configuration.client_spider
+    client, ajax = configuration.client_spider, configuration.ajax_spider
     if client is not None and client.enabled:
         # First: it only follows what is new to ZAP, and what it finds helps the other one.
         await run.enter(ScanStep.CLIENT_SPIDER)
         await _crawl_with_browser(run, client)
+    if ajax is not None and ajax.enabled:
+        await run.enter(ScanStep.AJAX_SPIDER)
+        await _crawl_by_clicking(run, ajax)
+    if configuration.explores_with_browsers:
         await signed_in.sign_in_after_browsers(run)
     if configuration.traditional_spider.enabled:
         await run.enter(ScanStep.TRADITIONAL_SPIDER)
@@ -131,6 +142,18 @@ async def _crawl_with_browser(run: Execution, settings: ClientSpiderSettings) ->
         raise StopScanError(ScanError.BROWSER_UNAVAILABLE)
     found = await patiently(run, lambda: run.zap.items("core", "urls", baseurl=""))
     run.browsed = [str(url) for url in found]
+
+
+async def _crawl_by_clicking(run: Execution, settings: AjaxSpiderSettings) -> None:
+    spider = AjaxSpider(run.zap)
+    run.ajax_started = True
+    await spider.start(run.configuration.scope.base_url, _visitor(run))
+    limit = settings.max_duration_minutes * 60
+    if await follow(run, spider, "", limit, limit + GRACE_SECONDS):
+        run.warn(ScanWarning.AJAX_SPIDER_TIME_LIMIT)
+    if await patiently(run, spider.count) == 0:
+        # As with the other one, ZAP does not say that its browser did not start.
+        raise StopScanError(ScanError.BROWSER_UNAVAILABLE)
 
 
 # Analysis

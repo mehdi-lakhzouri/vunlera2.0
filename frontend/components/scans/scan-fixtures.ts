@@ -62,7 +62,14 @@ const balanced = {
     maxChildren: 50,
     browserCount: 2,
   },
-  ajaxSpider: { enabled: false },
+  ajaxSpider: {
+    enabled: false,
+    browser: "firefox-headless",
+    maxDurationMinutes: 5,
+    maxDepth: 5,
+    maxStates: 50,
+    browserCount: 1,
+  },
   passiveScan: {
     alertThreshold: "MEDIUM",
     maxAlertsPerRule: 25,
@@ -190,6 +197,10 @@ export const options = {
     ["clientSpider.maxDepth", 1, 10],
     ["clientSpider.maxChildren", 1, 100],
     ["clientSpider.browserCount", 1, 4],
+    ["ajaxSpider.maxDurationMinutes", 1, 30],
+    ["ajaxSpider.maxDepth", 1, 10],
+    ["ajaxSpider.maxStates", 1, 500],
+    ["ajaxSpider.browserCount", 1, 4],
     ["passiveScan.maxAlertsPerRule", 1, 100],
     ["passiveScan.maxBodySizeBytes", 64 * KB, 10_240 * KB],
     ["passiveScan.maxWaitMinutes", 1, 30],
@@ -202,6 +213,7 @@ export const options = {
   engines: [
     { engine: "TRADITIONAL_SPIDER", available: true },
     { engine: "CLIENT_SPIDER", available: true },
+    { engine: "AJAX_SPIDER", available: true },
   ],
 } as unknown as ScanOptions
 
@@ -212,7 +224,7 @@ export const configuration = {
   scope: { ...target.scope, revision: 3, baseUrl: target.baseUrl },
   traditionalSpider: balanced.traditionalSpider,
   clientSpider: balanced.clientSpider,
-  ajaxSpider: null,
+  ajaxSpider: balanced.ajaxSpider,
   passiveScan: balanced.passiveScan,
   activePolicy: null,
   activeScan: null,

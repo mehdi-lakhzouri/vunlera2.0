@@ -6,6 +6,7 @@ import {
   KeyRound,
   Link2,
   MonitorPlay,
+  MousePointerClick,
   Rabbit,
   ScanEye,
   ScanSearch,
@@ -106,6 +107,12 @@ export const STEPS: Record<ScanStep, StepMeaning> = {
     doing: "Exploring with a browser",
     hint: "The client spider opens the pages in a real browser, to find what JavaScript adds.",
   },
+  AJAX_SPIDER: {
+    label: "Click through",
+    icon: MousePointerClick,
+    doing: "Clicking through the pages",
+    hint: "The AJAX spider clicks on what each page shows, in a real browser of its own.",
+  },
   TRADITIONAL_SPIDER: {
     label: "Follow links",
     icon: Link2,
@@ -148,6 +155,7 @@ export const stepsOf = (plan: {
   authentication: unknown
   traditionalSpider: { enabled: boolean }
   clientSpider: { enabled: boolean } | null
+  ajaxSpider: { enabled: boolean } | null
   passiveScan: object | null
   activeScan: object | null
 }): ScanStep[] =>
@@ -155,6 +163,7 @@ export const stepsOf = (plan: {
     if (step === "SIGNING_IN") return !!plan.authentication
     if (step === "TRADITIONAL_SPIDER") return plan.traditionalSpider.enabled
     if (step === "CLIENT_SPIDER") return !!plan.clientSpider?.enabled
+    if (step === "AJAX_SPIDER") return !!plan.ajaxSpider?.enabled
     if (step === "PASSIVE_SCAN") return !!plan.passiveScan
     if (step === "ACTIVE_SCAN") return !!plan.activeScan
     return true
@@ -164,6 +173,7 @@ export const SOURCES: Record<ScanResourceSource, { label: string; icon: LucideIc
   {
     TRADITIONAL_SPIDER: { label: "Links", icon: Link2 },
     CLIENT_SPIDER: { label: "Browser", icon: Globe },
+    AJAX_SPIDER: { label: "Clicks", icon: MousePointerClick },
   }
 
 interface Explanation {
@@ -267,6 +277,10 @@ export const WARNINGS: Record<ScanWarning, Explanation> = {
   CLIENT_SPIDER_TIME_LIMIT: {
     title: "The browser had more to explore",
     advice: "The client spider reached its time limit.",
+  },
+  AJAX_SPIDER_TIME_LIMIT: {
+    title: "There was more to click",
+    advice: "The AJAX spider reached its time limit.",
   },
   ACTIVE_SCAN_TIME_LIMIT: {
     title: "The attack had more to try",

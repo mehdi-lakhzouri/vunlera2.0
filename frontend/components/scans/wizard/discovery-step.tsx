@@ -36,6 +36,12 @@ const SPIDERS = [
     title: "Client spider",
     text: "Opens the pages in Firefox and clicks through them. Needed for modern applications.",
   },
+  {
+    section: "ajaxSpider",
+    step: "AJAX_SPIDER",
+    title: "AJAX spider",
+    text: "Clicks through the pages in another way, with Crawljax. Slower: turn it on when the client spider misses pages.",
+  },
 ] as const
 
 export function DiscoveryStep({ options }: { options: ScanOptions }) {
@@ -118,7 +124,7 @@ function SpiderCard({
   )
 }
 
-/** Where the form says that both spiders are off. */
+/** Where the form says that every spider is off. */
 function NoSpider() {
   const { getFieldState, formState } = useFormContext<ScanValues>()
   const { error } = getFieldState("settings.traditionalSpider.enabled", formState)

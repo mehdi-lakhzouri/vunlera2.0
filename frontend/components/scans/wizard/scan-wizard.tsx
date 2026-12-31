@@ -40,6 +40,7 @@ import {
   SETTINGS,
   settingPath,
   type SettingSection,
+  usesBrowser,
 } from "@/lib/scan-settings"
 import {
   chosenSettings,
@@ -56,7 +57,7 @@ const fieldsOf = (...sections: SettingSection[]) =>
 
 const EXPLORATION: Path<ScanValues>[] = [
   "settings.traditionalSpider.enabled",
-  ...fieldsOf("traditionalSpider", "clientSpider"),
+  ...fieldsOf("traditionalSpider", "clientSpider", "ajaxSpider"),
 ]
 const ANALYSIS = fieldsOf("passiveScan")
 const ATTACK: Path<ScanValues>[] = [
@@ -153,7 +154,7 @@ export function ScanWizard({
           project={project}
           target={target}
           checks={checks}
-          withBrowser={!!parts.clientSpider?.enabled}
+          withBrowser={usesBrowser(parts)}
           withAttack={attacks(values.type)}
         />
       ),

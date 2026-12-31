@@ -10,7 +10,7 @@ from app.integrations.zap.client import ZapCallError
 from app.integrations.zap.enums import ZapRuleType
 from app.integrations.zap.instance import recover
 from app.integrations.zap.session import Visitor, quoted
-from app.integrations.zap.spiders import TraditionalSpider
+from app.integrations.zap.spiders import AjaxSpider, TraditionalSpider
 from app.modules.scans import attack, signed_in
 from app.modules.scans.enums import ScanError, ScanStep
 from app.modules.scans.execution import Execution, StopScanError
@@ -24,6 +24,9 @@ async def prepare(run: Execution) -> None:
     await run.go_on()
     if await zap.holds_foreign_work() or not await ActiveScanner(zap).all_ended():
         raise StopScanError(ScanError.ZAP_IN_USE)
+    if await AjaxSpider(zap).is_running():
+        # ZAP has only one, and a new session would stop it.
+        raise StopScanError(ScanError.ZAP_IN_USE)
     if await TraditionalSpider(zap, max_children=1).ignores_scope():
         raise StopScanError(ScanError.NOT_ALLOWED)
     await attack.check_policy(run)
@@ -33,12 +36,13 @@ async def prepare(run: Execution) -> None:
     # The checks are not a part of the scan.
     await zap.reset()
     await set_options(zap, _options(run) | attack.options(run))
+    if run.borrowed is not None:
+        await AjaxSpider(zap).allow(run.borrowed.always_allowed, enabled=False)
     await _set_passive_rules(run)
     await attack.prepare(run)
     context_id = await _open_context(run)
     await signed_in.sign_in(run, context_id)
-    client = run.configuration.client_spider
-    if run.session is not None and client is not None and client.enabled:
+    if run.session is not None and run.configuration.explores_with_browsers:
         await signed_in.sign_out(run)
         await zap.reset()
         await signed_in.leave_to_browsers(run, await _open_context(run))
@@ -48,12 +52,12 @@ async def prepare(run: Execution) -> None:
 
 async def _borrow(run: Execution) -> None:
     configuration, session = run.configuration, run.session
-    client = configuration.client_spider
-    explores_with_browsers = client is not None and client.enabled
+    client, ajax = configuration.client_spider, configuration.ajax_spider
     active = configuration.active_scan
     before = await read(
         run.zap,
-        client_spider=explores_with_browsers,
+        client_spider=client is not None and client.enabled,
+        ajax_spider=ajax is not None and ajax.enabled,
         active_scan=active is not None,
         callbacks=active is not None and "oast" in run.add_ons,
     )
@@ -61,7 +65,7 @@ async def _borrow(run: Execution) -> None:
     await run.borrow(
         before.model_copy(
             update={
-                "uses_browsers": explores_with_browsers
+                "uses_browsers": configuration.explores_with_browsers
                 or (session is not None and session.account.uses_browser),
                 "policy": run.own_name if active else None,
                 "rate_limit": run.own_name if limited else None,
@@ -86,20 +90,31 @@ async def _check_target(run: Execution) -> None:
 
 def _options(run: Execution) -> dict[str, str]:
     spider, client = run.configuration.traditional_spider, run.configuration.client_spider
-    analysis = run.configuration.passive_scan
-    options: dict[str, int | bool] = {
+    ajax, analysis = run.configuration.ajax_spider, run.configuration.passive_scan
+    safeguards = run.configuration.safeguards
+    options: dict[str, int | bool | str] = {
         "spider.MaxDepth": spider.max_depth,
         "spider.MaxDuration": spider.max_duration_minutes,
         "spider.ThreadCount": spider.thread_count,
         "spider.MaxParseSizeBytes": spider.max_parse_size_bytes,
-        "spider.ProcessForm": run.configuration.safeguards.submit_forms,
-        "spider.PostForm": run.configuration.safeguards.submit_forms,
-        "spider.LogoutAvoidance": run.configuration.safeguards.avoid_logout,
+        "spider.ProcessForm": safeguards.submit_forms,
+        "spider.PostForm": safeguards.submit_forms,
+        "spider.LogoutAvoidance": safeguards.avoid_logout,
         "pscan.scanOnlyInScope": True,
     }
     if client is not None and client.enabled:
         options["clientSpider.MaxDuration"] = client.max_duration_minutes
         options["clientSpider.MaxChildren"] = client.max_children
+    if ajax is not None and ajax.enabled:
+        options |= {
+            "ajaxSpider.MaxDuration": ajax.max_duration_minutes,
+            "ajaxSpider.MaxCrawlDepth": ajax.max_depth,
+            "ajaxSpider.MaxCrawlStates": ajax.max_states,
+            "ajaxSpider.NumberOfBrowsers": ajax.browser_count,
+            "ajaxSpider.BrowserId": ajax.browser,
+            "ajaxSpider.ScopeCheck": safeguards.scope_check,
+            "ajaxSpider.LogoutAvoidance": safeguards.avoid_logout,
+        }
     if analysis is not None:
         options["pscan.maxAlertsPerRule"] = analysis.max_alerts_per_rule
         options["pscan.maxBodySizeInBytes"] = analysis.max_body_size_bytes

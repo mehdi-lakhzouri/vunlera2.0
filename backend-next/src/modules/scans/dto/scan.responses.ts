@@ -95,7 +95,7 @@ export class EffectiveScanConfigurationDto {
   @ApiProperty({
     type: AjaxSpiderDto,
     nullable: true,
-    description: NOT_FOR_TYPE,
+    description: 'Null: an older active scan.',
   })
   ajaxSpider!: AjaxSpiderDto | null;
   @ApiProperty({

@@ -15,7 +15,7 @@ import { usePeople } from "@/components/scans/detail/use-people"
 import { DetailField, DetailSection } from "@/components/shared/detail-sheet"
 import { Button } from "@/components/ui/button"
 import type { Project, Scan, ScanSettings } from "@/lib/api/models"
-import { attacks, changesOf, partsOf } from "@/lib/scan-settings"
+import { attacks, changesOf, partsOf, usesBrowser } from "@/lib/scan-settings"
 import { formatDateTime } from "@/lib/utils"
 
 /** What was validated, as it was that day: the preset and the scope may have changed. */
@@ -75,7 +75,7 @@ export function ConfigurationTab({
       <div className="flex flex-col gap-5">
         {frozen ? <ScopePanel scope={frozen.scope} /> : null}
         <SafeguardsPanel
-          withBrowser={!!shown.clientSpider?.enabled}
+          withBrowser={usesBrowser(shown)}
           withAttack={attacks(scan.type)}
         />
       </div>

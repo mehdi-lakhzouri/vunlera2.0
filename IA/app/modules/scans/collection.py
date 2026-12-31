@@ -13,7 +13,7 @@ from app.integrations.zap import passive
 from app.integrations.zap.enums import ZapRisk
 from app.integrations.zap.passive import RaisedAlert
 from app.integrations.zap.session import unreadable
-from app.integrations.zap.spiders import TraditionalSpider
+from app.integrations.zap.spiders import AjaxSpider, TraditionalSpider
 from app.modules.scans.enums import (
     ScanAlertConfidence,
     ScanError,
@@ -96,20 +96,23 @@ async def _collect_resources(run: Execution, found: Found) -> None:
         browsed = run.browsed or [
             str(url) for url in await run.zap.items("core", "urls", baseurl="")
         ]
-    first = {mask_url(url) for url in browsed}
+    # In the order of the spiders: the first to find a page is its source.
+    clicked = await AjaxSpider(run.zap).results() if run.ajax_started else []
+    first = {mask_url(str(item.get("url", ""))): ScanResourceSource.AJAX_SPIDER for item in clicked}
+    first |= dict.fromkeys(map(mask_url, browsed), ScanResourceSource.CLIENT_SPIDER)
+    # These before the client spider: they tell the method and the status.
+    crawled: list[_Row] = []
     if run.traditional_scan is not None:
-        # Before the others: it is the only one that tells the method and the status.
         spider = TraditionalSpider(run.zap, max_children=1)
-        for item in await spider.results(run.traditional_scan):
-            url, status = str(item.get("url", "")), str(item.get("statusCode", ""))
-            keep(
-                ScanResourceSource.CLIENT_SPIDER
-                if mask_url(url) in first
-                else ScanResourceSource.TRADITIONAL_SPIDER,
-                url,
-                str(item.get("method", ""))[:20] or None,
-                int(status) if status.isdigit() and status != "0" else None,
-            )
+        crawled = await spider.results(run.traditional_scan)
+    for item in [*crawled, *clicked]:
+        url, status = str(item.get("url", "")), str(item.get("statusCode", ""))
+        keep(
+            first.get(mask_url(url), ScanResourceSource.TRADITIONAL_SPIDER),
+            url,
+            str(item.get("method", ""))[:20] or None,
+            int(status) if status.isdigit() and status != "0" else None,
+        )
     for url in browsed:
         keep(ScanResourceSource.CLIENT_SPIDER, url, None, None)
     check_origins(run, await run.zap.items("core", "sites"))

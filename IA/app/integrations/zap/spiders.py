@@ -1,4 +1,4 @@
-"""The spiders of ZAP. One interface for both, whose APIs differ.
+"""The spiders of ZAP. One interface for the three, whose APIs differ.
 
 - `status` is a percentage. It goes back when a spider finds more pages, and is 100 only
   once the spider has stopped, for whatever reason.
@@ -6,13 +6,22 @@
   adds to the site tree is all that shows its work.
 - The maximum duration of the client spider only bounds its queue: the browsers that
   are open go on for a while. The caller has to keep a longer deadline.
+- The AJAX spider is alone in ZAP: it has no number, and tells no percentage.
 """
 
+import asyncio
+from collections.abc import Iterable
 from typing import Any, Protocol, cast
 
+from app.integrations.zap.client import ZapCallError
 from app.integrations.zap.session import Visitor, ZapSession, unreadable
 
 _STOPPED = 100
+# It runs, and ZAP does not tell how far it is.
+UNKNOWN = -1
+# Its thread starts after ZAP has answered.
+_AJAX_STARTS_WITHIN = 10
+_POLL_SECONDS = 0.5
 
 
 def _flag(value: bool) -> str:
@@ -23,7 +32,7 @@ class Work(Protocol):
     """Something that ZAP does on its own, once started."""
 
     async def progress(self, scan: str) -> int | None:
-        """A percentage. None: it stopped."""
+        """A percentage, or UNKNOWN. None: it stopped."""
         ...
 
 
@@ -108,3 +117,72 @@ class ClientSpider(_Spider):
             **self._options,
             **user,
         )
+
+
+class AjaxSpider:
+    """Its limits are options of ZAP, and so is what it may load: see borrowing.py.
+
+    As a user, it signs in by itself in each browser, for the methods that use one.
+    """
+
+    component = "ajaxSpider"
+
+    def __init__(self, zap: ZapSession) -> None:
+        self._zap = zap
+
+    async def is_running(self) -> bool:
+        """Whoever started it. Its status says `stopped` as soon as it is asked to stop, while
+        its browsers still work. Starting it without an address starts nothing, but ZAP first
+        checks that the previous one has ended.
+        """
+        try:
+            await self._zap.action(self.component, "scan")
+        except ZapCallError as error:
+            if error.code == "scan_in_progress":
+                return True
+            if error.code in {"missing_parameter", "no_implementor"}:
+                return False
+            raise
+        raise unreadable()
+
+    async def start(self, url: str, visitor: Visitor) -> None:
+        options = {"url": url, "contextName": visitor.context, "subtreeOnly": "false"}
+        if visitor.user is None:
+            await self._zap.action(self.component, "scan", inScope="true", **options)
+        else:
+            await self._zap.action(self.component, "scanAsUser", userName=visitor.user, **options)
+        for _ in range(int(_AJAX_STARTS_WITHIN / _POLL_SECONDS)):
+            if await self.is_running() or await self.count():
+                return
+            await asyncio.sleep(_POLL_SECONDS)
+
+    async def stop(self) -> None:
+        """Does nothing when it does not run."""
+        await self._zap.action(self.component, "stop")
+
+    async def progress(self, scan: str) -> int | None:  # noqa: ARG002 -- it has no number
+        return UNKNOWN if await self.is_running() else None
+
+    async def count(self) -> int:
+        return await self._zap.number(self.component, "numberOfResults")
+
+    async def results(self) -> list[dict[str, Any]]:
+        """What its browsers loaded inside the scope: `method`, `url`, `statusCode`."""
+        found = (await self._zap.view(self.component, "fullResults")).get("fullResults")
+        if not isinstance(found, dict) or "inScope" not in found:
+            raise unreadable()
+        return cast("dict[str, list[dict[str, Any]]]", found)["inScope"]
+
+    async def always_allowed(self) -> list[str]:
+        """The addresses that it loads whatever the context, as expressions."""
+        return [
+            str(resource["regex"])
+            for resource in await self._zap.items(self.component, "allowedResources")
+            if str(resource.get("enabled")).lower() == "true"
+        ]
+
+    async def allow(self, addresses: Iterable[str], *, enabled: bool) -> None:
+        for address in addresses:
+            await self._zap.action(
+                self.component, "setEnabledAllowedResource", regex=address, enabled=_flag(enabled)
+            )
