@@ -97,6 +97,17 @@ export const THRESHOLDS: Threshold[] = ["OFF", "LOW", "MEDIUM", "HIGH"]
 export const MAX_RULES = 300
 export const MAX_EXCLUDED_PARAMETERS = 50
 
+/** Beta and Alpha rules. The policies of ZAP turn them on once they are installed: in a
+ * scan, only a person does, one by one. */
+export const isExperimental = (maturity: string | null | undefined) =>
+  maturity === "beta" || maturity === "alpha" || maturity === "example"
+
+/** Without a word from the user. */
+export const runsByDefault = ({
+  enabled,
+  maturity,
+}: Pick<ZapPolicyRule, "enabled" | "maturity">) => enabled && !isExperimental(maturity)
+
 /** DEFAULT: that of the policy, which ZAP does not tell. A scan runs it on MEDIUM. */
 export interface RuleLevels {
   attackStrength: ZapPolicyRule["attackStrength"]
@@ -105,12 +116,12 @@ export interface RuleLevels {
 
 /** How one rule of the policy runs in this scan. */
 export function levelsOf(
-  rule: Pick<ZapPolicyRule, "pluginId" | "enabled"> & RuleLevels,
+  rule: Pick<ZapPolicyRule, "pluginId" | "enabled" | "maturity"> & RuleLevels,
   attack: Pick<ActiveScanSettings, "attackStrength" | "alertThreshold" | "rules">,
 ): RuleLevels & { changed: boolean } {
   const exception = attack.rules.find(({ pluginId }) => pluginId === rule.pluginId)
   if (exception) return { ...exception, changed: true }
-  if (!rule.enabled) {
+  if (!runsByDefault(rule)) {
     return {
       attackStrength: rule.attackStrength,
       alertThreshold: "OFF",

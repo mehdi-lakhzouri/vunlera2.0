@@ -10,6 +10,7 @@ from app.core.config import get_settings
 from app.core.context import get_context
 from app.core.logging import get_logger
 from app.core.resources import Resources
+from app.integrations.zap import add_ons
 from app.modules.agent_harness import lifecycle as agent_lifecycle
 from app.modules.agent_harness import runtime as agent_runtime
 from app.modules.agent_harness.workflows import longest_run
@@ -69,6 +70,18 @@ def run_scan(scan_id: str) -> None:
 def recover_zap() -> None:
     """Does nothing when no scan was abandoned."""
     _run(recovery.recover_zap)
+
+
+@celery_app.task(
+    name="zap.install_add_ons",
+    ignore_result=True,
+    # It stops by itself before.
+    soft_time_limit=add_ons.LONGEST_SECONDS + 60,
+    time_limit=add_ons.LOST_AFTER_SECONDS,
+)
+def install_zap_add_ons(change_id: str) -> None:
+    """Delivered twice, it does nothing the second time."""
+    _run(lambda resources: add_ons.install(resources, UUID(change_id)))
 
 
 @celery_app.task(

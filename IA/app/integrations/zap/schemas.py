@@ -5,8 +5,14 @@ from uuid import UUID
 from pydantic import Field, SecretStr, field_validator
 
 from app.core.responses import ApiModel, Record
-from app.integrations.zap.capabilities import detect
-from app.integrations.zap.enums import ZapCapabilityName, ZapCheckStatus, ZapStatus
+from app.integrations.zap.add_ons import AddOnsChange
+from app.integrations.zap.capabilities import EXPERIMENTAL, MANAGED, detect, users_of
+from app.integrations.zap.enums import (
+    ZapAddOnsChangeStatus,
+    ZapCapabilityName,
+    ZapCheckStatus,
+    ZapStatus,
+)
 from app.integrations.zap.tables import MAX_TIMEOUT_SECONDS, ZapSettings
 
 ApiKey = Annotated[SecretStr, Field(min_length=8, max_length=200)]
@@ -141,11 +147,74 @@ class ZapAddOnOut(ApiModel):
     status: str = Field(description="Maturity: release, beta or alpha.")
 
 
+class ZapManagedAddOnOut(ApiModel):
+    """An add-on that Vunlera uses, installed or not."""
+
+    id: str
+    name: str = Field(description="Its identifier, when ZAP tells no name.")
+    status: str | None = Field(description="Maturity: release, beta or alpha.")
+    installed_version: str | None = Field(description="Null: not installed.")
+    available_version: str | None = Field(description="Null: ZAP offers nothing newer.")
+    capabilities: list[ZapCapabilityName] = Field(description="Those that need it.")
+    experimental_rules: bool = Field(
+        description="It only brings Beta or Alpha rules. They never run unless a scan asks."
+    )
+
+
+class ZapAddOnsChangeOut(ApiModel):
+    add_ons: list[str]
+    status: ZapAddOnsChangeStatus
+    message: str | None
+    started_at: datetime
+    ended_at: datetime | None
+
+    @classmethod
+    def of(cls, row: ZapSettings) -> Self | None:
+        change = AddOnsChange.of(row)
+        return change and cls(
+            **change.model_dump(exclude={"id", "add_ons"}), add_ons=sorted(change.add_ons)
+        )
+
+
+class ZapInstallAddOnsIn(ApiModel):
+    add_ons: list[str] = Field(
+        min_length=1,
+        max_length=len(MANAGED),
+        description="Identifiers of managed add-ons that have an available version.",
+    )
+
+
+def _managed(row: ZapSettings) -> list[ZapManagedAddOnOut]:
+    installed = {add_on["id"]: add_on for add_on in row.add_ons or []}
+    offered = {add_on["id"]: add_on for add_on in row.add_on_updates or []}
+    found: list[ZapManagedAddOnOut] = []
+    for name in MANAGED:
+        here, new = installed.get(name), offered.get(name)
+        known = here or new or {}
+        found.append(
+            ZapManagedAddOnOut(
+                id=name,
+                name=known.get("name", name),
+                status=known.get("status"),
+                installed_version=here["version"] if here else None,
+                available_version=new["version"] if new else None,
+                capabilities=users_of(name),
+                experimental_rules=name in EXPERIMENTAL,
+            )
+        )
+    return found
+
+
 class ZapAddOnsOut(ApiModel):
     status: ZapStatus | None
     add_ons: list[ZapAddOnOut]
     retrieved_at: datetime | None
     stale: bool = Field(description="The last check could not refresh the list.")
+    managed: list[ZapManagedAddOnOut] = Field(
+        description="Those that Vunlera uses. Empty until the add-ons are known."
+    )
+    updates_known: bool = Field(description="False: ZAP could not read its marketplace.")
+    change: ZapAddOnsChangeOut | None = Field(description="The last installation.")
 
     @classmethod
     def of(cls, row: ZapSettings | None) -> Self:
@@ -154,6 +223,9 @@ class ZapAddOnsOut(ApiModel):
             add_ons=[ZapAddOnOut(**add_on) for add_on in (row and row.add_ons) or []],
             retrieved_at=row.inventory_at if row else None,
             stale=row is not None and _inventory_is_stale(row),
+            managed=_managed(row) if row and row.add_ons is not None else [],
+            updates_known=row is not None and row.add_on_updates is not None,
+            change=ZapAddOnsChangeOut.of(row) if row else None,
         )
 
 

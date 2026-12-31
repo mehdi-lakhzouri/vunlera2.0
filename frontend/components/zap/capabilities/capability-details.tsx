@@ -42,6 +42,7 @@ export const CapabilityBadges = ({ capability }: { capability: Capability }) => 
     <AvailabilityBadge value={capability.available ? "AVAILABLE" : "UNAVAILABLE"} />
     <Badge variant="outline">{stageOf(capability.name).label}</Badge>
     {capability.essential ? <Badge variant="secondary">Essential</Badge> : null}
+    {capability.notInScans ? <Badge variant="outline">Not in scans yet</Badge> : null}
   </>
 )
 
@@ -133,7 +134,11 @@ export const CapabilityMissing = ({ capability }: { capability: Capability }) =>
             <code className="font-mono text-foreground">
               {capability.missingAddOns.join(", ")}
             </code>{" "}
-            from the ZAP Marketplace, then check the connection again.
+            from the{" "}
+            <Link href={tabHref(ZAP_PAGE, "add-ons")} className="underline">
+              Add-ons tab
+            </Link>
+            .
           </p>
         ) : (
           <p>An administrator has to install the missing add-ons in ZAP.</p>

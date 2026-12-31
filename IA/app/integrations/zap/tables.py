@@ -74,6 +74,11 @@ class ZapSettings(Base):
     # [{id, name, version, status}], read at inventory_at.
     add_ons: Mapped[list[dict[str, Any]] | None] = mapped_column(JSONB(none_as_null=True))
     inventory_at: Mapped[datetime | None] = mapped_column(_TIMESTAMP)
+    # Those of capabilities.MANAGED that ZAP can install or update, in the same form. NULL:
+    # ZAP could not read its marketplace.
+    add_on_updates: Mapped[list[dict[str, Any]] | None] = mapped_column(JSONB(none_as_null=True))
+    # The last installation, running or ended: see add_ons.py.
+    add_ons_change: Mapped[dict[str, Any] | None] = mapped_column(JSONB(none_as_null=True))
 
     # The last synchronization of zap_rules with this instance.
     rules_sync_attempted_at: Mapped[datetime | None] = mapped_column(_TIMESTAMP)
@@ -118,6 +123,7 @@ class ZapSettings(Base):
         """Another address is another ZAP."""
         self.forget_check()
         self.version = self.add_ons = self.inventory_at = None
+        self.add_on_updates = self.add_ons_change = None
         self.last_success_at = self.last_failure_at = self.borrowed = None
         # The rules stay until the next synchronization replaces them.
         self.rules_sync_attempted_at = self.rules_synced_at = self.rules_sync_error = None

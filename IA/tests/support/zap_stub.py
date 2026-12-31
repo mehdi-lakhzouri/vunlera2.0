@@ -75,6 +75,8 @@ class ZapStub:
         self.key = ZAP_KEY
         self.version: Any = "2.17.1"
         self.add_ons: Any = [add_on(name) for name in [*ESSENTIAL, "openapi"]]
+        # Of its marketplace, with the latest versions. None: no internet.
+        self.marketplace: list[dict[str, str]] | None = None
         self.active_rules: Any = [
             active_rule(40012, "Cross Site Scripting (Reflected)", 79, 8),
             active_rule(50000, "Script Active Scan Rules"),
@@ -93,6 +95,14 @@ class ZapStub:
         # One of them answers the POST requests.
         self.sign_in: SignInStub | None = None
         self.scan: ScanStub | None = None
+
+    def updates(self) -> list[dict[str, str]]:
+        here = {found["id"]: found["version"] for found in self.add_ons}
+        return [
+            found
+            for found in self.marketplace or []
+            if here.get(found["id"], found["version"]) != found["version"]
+        ]
 
 
 @contextmanager
@@ -120,7 +130,7 @@ def zap_stub(certificate: tuple[Path, Path] | None = None) -> Generator[ZapStub]
             self.end_headers()
             self.wfile.write(payload)
 
-        def do_GET(self) -> None:
+        def do_GET(self) -> None:  # noqa: PLR0912
             key = self.headers["X-ZAP-API-Key"]
             stub.requests.append((self.path, key))
             path, query = urlsplit(self.path)[2:4]
@@ -135,6 +145,10 @@ def zap_stub(certificate: tuple[Path, Path] | None = None) -> Generator[ZapStub]
                 body: Any = {"version": stub.version}
             elif self.path == "/JSON/autoupdate/view/installedAddons/":
                 body = {"installedAddons": stub.add_ons}
+            elif self.path == "/JSON/autoupdate/view/marketplaceAddons/":
+                body = {"marketplaceAddons": stub.marketplace or []}
+            elif self.path == "/JSON/autoupdate/view/updatedAddons/":
+                body = {"updatedAddons": stub.updates()}
             elif self.path == "/JSON/ascan/view/scanPolicyNames/":
                 body = {"scanPolicyNames": list(stub.policies)}
             elif policy is not None and policy not in stub.policies:

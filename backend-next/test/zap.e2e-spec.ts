@@ -87,6 +87,26 @@ describe('OWASP ZAP (e2e)', () => {
     expect(JSON.stringify(entries)).not.toContain(KEY);
   });
 
+  it('starts and audits an installation of add-ons', async () => {
+    stub.reply = () => ({ status: 202, data: { change: null } });
+    const entries = await audited(() =>
+      admin
+        .post(`${ZAP}/add-ons/install`)
+        .send({ addOns: ['oast'] })
+        .expect(202),
+    );
+    expect(stub.calls).toMatchObject([
+      { path: `${ZAP}/add-ons/install`, body: { addOns: ['oast'] } },
+    ]);
+    expect(entries).toMatchObject([
+      {
+        action: 'ZAP_ADD_ONS_INSTALLED',
+        outcome: 'SUCCESS',
+        metadata: { changes: { addOns: ['oast'] } },
+      },
+    ]);
+  });
+
   it('returns a refusal unchanged and audits nothing', async () => {
     const details = [{ field: 'baseUrl', messages: ['not approved'] }];
     stub.reply = () => ({

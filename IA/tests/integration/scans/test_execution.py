@@ -11,6 +11,7 @@ from app.modules.scans.enums import ScanStatus, ScanStep
 from app.modules.scans.execution import Execution
 from tests.integration.scans.conftest import (
     LAB_SCOPE,
+    PASSIVE_RULE,
     borrowed,
     reaches,
     start_body,
@@ -18,6 +19,7 @@ from tests.integration.scans.conftest import (
 )
 from tests.support.processes import ROOT, run
 from tests.support.scan_stub import APP, SECRET, alert
+from tests.support.zap_stub import rule
 
 
 async def test_a_baseline_explores_then_analyses(run_scan, data, lab, db):
@@ -572,3 +574,23 @@ async def test_going_back_keeps_the_configurations(run_scan, data, db):
     row = await db.fetchrow("SELECT status::text, configuration_hash, error::text FROM scans")
     assert tuple(row) == ("READY", scan["configurationHash"], None)
     assert await db.fetchval("SELECT count(*) FROM scan_resources") == 0
+
+
+async def test_a_passive_rule_that_is_not_proven_only_runs_when_chosen(run_scan, zap, lab):
+    zap.passive_rules = [
+        rule(10038, "Proven"),
+        rule(10020, "Not proven", status="beta"),
+        rule(10010, "Not proven either", status="alpha"),
+    ]
+    during = {}
+    lab.hooks["spider/scan"] = lambda: during.update(
+        {number: state["enabled"] for number, state in lab.rules.items()}
+    )
+    await run_scan()
+    assert (during[10038], during[10020], during[10010]) == ("true", "false", "false")
+
+    chosen = [{"pluginId": PASSIVE_RULE, "alertThreshold": "LOW"}]
+    zap.passive_rules[0]["status"] = "beta"
+    await run_scan(preset="CUSTOM", customization={"passiveScan": {"rules": chosen}})
+    assert (during[10038], during[10020]) == ("true", "false")
+    assert untouched(lab)

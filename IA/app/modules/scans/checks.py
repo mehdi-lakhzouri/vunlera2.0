@@ -11,7 +11,7 @@ from sqlalchemy import and_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings
-from app.integrations.zap.capabilities import detect
+from app.integrations.zap.capabilities import EXPERIMENTAL_MATURITIES, detect
 from app.integrations.zap.client import PolicyRule
 from app.integrations.zap.enums import (
     ZapAttackStrength,
@@ -35,7 +35,7 @@ from app.modules.scans.configuration import (
 )
 from app.modules.scans.perimeter import Perimeter
 from app.modules.scans.tables import Scan
-from app.modules.scans.tuning import hidden_defaults
+from app.modules.scans.tuning import hidden_defaults, left_out
 
 # Field and message.
 type Issues = list[tuple[str, str]]
@@ -98,6 +98,18 @@ async def rule_issues(session: AsyncSession, passive: PassiveScan | None) -> Iss
         ("customization.passiveScan.rules", f"{plugin_id} is not a passive rule of ZAP.")
         for plugin_id in sorted(wanted - set(known))
     ]
+
+
+async def experimental_rules(session: AsyncSession) -> set[int]:
+    """The Beta and Alpha active rules, says the catalog."""
+    return set(
+        await session.scalars(
+            select(ZapRule.plugin_id).where(
+                ZapRule.rule_type == ZapRuleType.ACTIVE,
+                ZapRule.maturity.in_(EXPERIMENTAL_MATURITIES),
+            )
+        )
+    )
 
 
 _POLICY_ISSUES = {
@@ -201,6 +213,7 @@ def find_notices(
     configuration: EffectiveConfiguration,
     policy: list[PolicyRule],
     profile: AuthProfile | None,
+    experimental: set[int],
 ) -> Issues:
     """What the user did not ask for, and should know. It prevents nothing."""
     notices: Issues = []
@@ -213,9 +226,12 @@ def find_notices(
         notices.append(
             ("authProfileId", "This profile has no logout address: its session outlives the scan.")
         )
-    if active and (unknown := hidden_defaults(policy, active)):
+    if active and (unknown := hidden_defaults(policy, active, experimental)):
         text = f"{unknown} rules follow the default of the policy, which ZAP does not tell."
         notices.append(("activeRules", f"{text} They get MEDIUM."))
+    if active and (count := left_out(policy, active, experimental)):
+        text = f"{count} Beta or Alpha rules of the policy are left out."
+        notices.append(("activeRules", f"{text} Choose them one by one to run them."))
     return notices
 
 

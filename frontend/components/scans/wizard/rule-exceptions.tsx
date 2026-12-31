@@ -15,6 +15,7 @@ import {
 } from "@/components/ui/select"
 import type { PassiveRule, ZapRisk, ZapRuleItem } from "@/lib/api/models"
 import { useAllZapRules } from "@/lib/api/zap-rules"
+import { isExperimental } from "@/lib/scan-attack"
 import { humanize } from "@/lib/utils"
 
 type Threshold = PassiveRule["alertThreshold"]
@@ -28,10 +29,16 @@ const RISKS: (ZapRisk | null)[] = ["HIGH", "MEDIUM", "LOW", "INFORMATIONAL", nul
 /** The catalog lists alerts, and ZAP is told about rules: several share one. */
 function toRules(items: readonly ZapRuleItem[]): ListedRule[] {
   const rules = new Map<number, ListedRule>()
-  for (const { pluginId, pluginName, risk, documentationUrl } of items) {
+  for (const { pluginId, pluginName, risk, documentationUrl, maturity } of items) {
     const known = rules.get(pluginId)
     if (!known) {
-      rules.set(pluginId, { pluginId, name: pluginName, risk, documentationUrl })
+      rules.set(pluginId, {
+        pluginId,
+        name: pluginName,
+        risk,
+        documentationUrl,
+        maturity,
+      })
     } else if (RISKS.indexOf(risk) < RISKS.indexOf(known.risk)) {
       known.risk = risk
     }
@@ -67,8 +74,8 @@ export function RuleExceptions({
       info="Each rule looks for one weakness in the answers. Turn one off when it only reports noise for this application."
       description={
         onChange
-          ? "All of them run. Change the ones that do not suit this application."
-          : "All of them run, with the sensitivity above."
+          ? "All of them run, except the Beta and Alpha ones: choose those yourself. Change the ones that do not suit this application."
+          : "All of them run with the sensitivity above, except the Beta and Alpha ones that nobody chose."
       }
       query={query}
       rules={rules}
@@ -84,6 +91,7 @@ export function RuleExceptions({
     >
       {(rule) => {
         const value = exceptionOf(rule)
+        const usual = isExperimental(rule.maturity) ? "OFF" : threshold
         return onChange ? (
           <Select
             value={value ?? SAME}
@@ -99,7 +107,7 @@ export function RuleExceptions({
             </SelectTrigger>
             <SelectContent>
               <SelectGroup>
-                <SelectItem value={SAME}>Default ({humanize(threshold)})</SelectItem>
+                <SelectItem value={SAME}>Default ({humanize(usual)})</SelectItem>
                 {THRESHOLDS.map((option) => (
                   <SelectItem key={option} value={option}>
                     {humanize(option)}
@@ -110,7 +118,7 @@ export function RuleExceptions({
           </Select>
         ) : (
           <Badge variant={value ? "secondary" : "outline"}>
-            {humanize(value ?? threshold)}
+            {humanize(value ?? usual)}
           </Badge>
         )
       }}

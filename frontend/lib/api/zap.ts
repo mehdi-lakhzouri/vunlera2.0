@@ -9,6 +9,8 @@ import { keys, scanReadiness, useApiMutation } from "./query";
  * permission, audits the change and forwards it. The API key only goes in.
  */
 
+const INSTALLING_POLL_MS = 3_000;
+
 const zap = {
   summary: [...keys.zap, "summary"],
   settings: [...keys.zap, "settings"],
@@ -45,15 +47,18 @@ export const useZapCapabilities = (enabled = true) =>
     enabled,
   });
 
+/** Follows an installation until its end. */
 export const useZapAddOns = (enabled = true) =>
   useQuery({
     queryKey: zap.addOns,
     queryFn: () => callData(() => http.GET("/api/v1/zap/add-ons")),
     enabled,
+    refetchInterval: ({ state }) =>
+      state.data?.change?.status === "RUNNING" && INSTALLING_POLL_MS,
   });
 
 /** The status of ZAP is also in the AI engine's, on System Health. */
-const onZap = { invalidates: [keys.zap, keys.ai, ...scanReadiness] };
+export const onZap = { invalidates: [keys.zap, keys.ai, ...scanReadiness] };
 
 export const useSaveZapSettings = () =>
   useApiMutation(
@@ -81,6 +86,14 @@ export const useSetZapEnabled = () =>
 /** Calls ZAP, for up to 20 seconds. A failed connection is an answer, not an error. */
 export const useCheckZap = () =>
   useApiMutation(() => callData(() => http.POST("/api/v1/zap/check")), onZap);
+
+/** A worker does the work: the answer only says that it started. */
+export const useInstallZapAddOns = () =>
+  useApiMutation(
+    (addOns: string[]) =>
+      callData(() => http.POST("/api/v1/zap/add-ons/install", { body: { addOns } })),
+    { invalidates: [zap.addOns] },
+  );
 
 export const useRefreshZapAddOns = () =>
   useApiMutation(

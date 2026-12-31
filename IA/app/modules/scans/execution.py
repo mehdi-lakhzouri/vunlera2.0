@@ -70,6 +70,8 @@ class Execution:
     # Who the spiders and the attacks are, once the context is open.
     visitor: Visitor | None = None
     traditional_scan: str | None = None
+    # The passive rule that finds the session runs for that alone: nobody asked for its alerts.
+    only_finds_session: bool = False
     # The site tree when the browsers stopped: an attack adds its own addresses to it.
     browsed: list[str] | None = None
     # As ZAP told them last. None: nothing was attacked.

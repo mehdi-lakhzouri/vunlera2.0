@@ -17,6 +17,7 @@ import {
   exceptionOf,
   levelsOf,
   MAX_RULES,
+  runsByDefault,
   STRENGTHS,
   THRESHOLDS,
   type RuleLevels,
@@ -39,7 +40,7 @@ export function AttackRules({
     .flatMap(({ risk, rules }) =>
       rules.map((rule) => ({ ...rule, risk, name: ruleName(rule) })),
     )
-    .toSorted((one, other) => Number(other.enabled) - Number(one.enabled))
+    .toSorted((one, other) => Number(runsByDefault(other)) - Number(runsByDefault(one)))
   const change = (pluginId: number, next: ActiveRule | null) =>
     onChange?.([
       ...attack.rules.filter((rule) => rule.pluginId !== pluginId),
@@ -51,7 +52,7 @@ export function AttackRules({
       info="Each rule tries one kind of attack. Fewer rules, or a lower strength, make a faster scan."
       description={
         onChange
-          ? "Those of the policy. A change only holds for this scan: the policy stays as it is in ZAP."
+          ? "Those of the policy. A change only holds for this scan: the policy stays as it is in ZAP. Beta and Alpha rules only run when you turn them on."
           : "Those of the policy, as they are in ZAP."
       }
       query={query}
@@ -98,11 +99,11 @@ export function AttackRules({
 
 /** Back to the policy when it says the same, and an exception otherwise. */
 const switched = (
-  { pluginId, enabled, attackStrength }: ZapPolicyRule,
+  { pluginId, attackStrength, ...rule }: ZapPolicyRule,
   on: boolean,
   attack: ActiveScanSettings,
 ): ActiveRule | null =>
-  enabled === on
+  runsByDefault(rule) === on
     ? null
     : exceptionOf(pluginId, {
         attackStrength: attack.attackStrength ?? attackStrength,

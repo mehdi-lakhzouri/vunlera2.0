@@ -377,7 +377,7 @@ function Figures({
       <Kpi
         title="Available"
         value={count(({ available }) => available)}
-        description={capabilities ? `Of ${capabilities.length} that Vunlera uses` : "In this ZAP"}
+        description={capabilities ? `Of ${capabilities.length} that Vunlera knows` : "In this ZAP"}
         icon={CircleCheck}
         {...toggle("availability", "AVAILABLE")}
       />
@@ -436,6 +436,6 @@ const LESSONS: Lesson[] = [
   {
     question: "Why is a capability unavailable?",
     answer:
-      "Each one is made of ZAP add-ons. When one of them is not installed, the capability cannot be used. An administrator installs it from the ZAP Marketplace, then checks the connection.",
+      "Each one is made of ZAP add-ons. When one of them is not installed, the capability cannot be used. An administrator installs it from the Add-ons tab.",
   },
 ]

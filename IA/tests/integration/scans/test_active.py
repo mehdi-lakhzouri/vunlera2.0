@@ -7,6 +7,7 @@ import pytest
 from app.modules.scans import attack, runner, stages
 from tests.integration.scans.conftest import (
     ACTIVE_RULE,
+    LAB_SCOPE,
     OTHER_RULE,
     SCRIPT_RULE,
     borrowed,
@@ -146,6 +147,28 @@ async def test_the_hidden_default_of_a_policy_never_attacks(run_scan, lab, polic
     (attack,) = lab.attacks
     assert attack["policy"] != "St-Ins-Th-Med"
     assert strengths(attack) == {str(ACTIVE_RULE): "MEDIUM"}
+
+
+async def test_a_rule_that_is_not_proven_only_attacks_when_chosen(run_scan, data, lab, policy, db):
+    """The policies of ZAP enable a Beta rule as soon as its add-on is installed."""
+    await db.execute("UPDATE zap_rules SET maturity = 'beta' WHERE plugin_id = $1", OTHER_RULE)
+    chosen = await policy(
+        policy_rule(ACTIVE_RULE, attackStrength="LOW", alertThreshold="HIGH"),
+        policy_rule(OTHER_RULE),
+    )
+    preview = await data("POST", "/preview", attacking(chosen) | {"scope": LAB_SCOPE})
+    assert [rule["pluginId"] for rule in preview["configuration"]["activeRules"]] == [ACTIVE_RULE]
+    (notice,) = [item["message"] for item in preview["notices"] if "Beta" in item["message"]]
+    assert notice.startswith("1 Beta or Alpha rules")
+    # Its own level is not a hidden one: it does not run.
+    assert not any("MEDIUM" in item["message"] for item in preview["notices"])
+
+    await run_scan(**attacking(chosen))
+    assert list(strengths(lab.attacks[-1])) == [str(ACTIVE_RULE)]
+
+    rules = [{"pluginId": OTHER_RULE, "attackStrength": "LOW", "alertThreshold": "MEDIUM"}]
+    await run_scan(**attacking(chosen, rules=rules))
+    assert sorted(strengths(lab.attacks[-1])) == sorted([str(ACTIVE_RULE), str(OTHER_RULE)])
 
 
 async def test_a_rule_that_zap_does_not_change_attacks_nobody(run_scan, lab, policy):

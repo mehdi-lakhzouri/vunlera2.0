@@ -35,6 +35,18 @@ export class PutZapSettingsDto {
   @ApiPropertyOptional({ default: true }) enabled?: boolean;
 }
 
+export class InstallZapAddOnsDto {
+  @ApiProperty({
+    type: [String],
+    minItems: 1,
+    maxItems: 20,
+    example: ['oast'],
+    description:
+      'Identifiers of managed add-ons that have an available version.',
+  })
+  addOns!: string[];
+}
+
 export class ReplaceZapApiKeyDto {
   @ApiProperty({ ...API_KEY, description: 'Encrypted, and never returned.' })
   apiKey!: string;

@@ -95,6 +95,12 @@ class ZapMissingReason(StrEnum):
     UNAVAILABLE = "UNAVAILABLE"
 
 
+class ZapAddOnsChangeStatus(StrEnum):
+    RUNNING = "RUNNING"
+    SUCCEEDED = "SUCCEEDED"
+    FAILED = "FAILED"
+
+
 class ZapCapabilityName(StrEnum):
     TRADITIONAL_SPIDER = "TRADITIONAL_SPIDER"
     AJAX_SPIDER = "AJAX_SPIDER"

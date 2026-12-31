@@ -10,7 +10,6 @@ from sqlalchemy import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.integrations.zap import passive
-from app.integrations.zap.borrowing import OFF
 from app.integrations.zap.enums import ZapRisk
 from app.integrations.zap.passive import RaisedAlert
 from app.integrations.zap.session import unreadable
@@ -118,18 +117,12 @@ async def _collect_resources(run: Execution, found: Found) -> None:
 
 async def _collect_alerts(run: Execution, found: Found) -> None:
     secrets = run.session.account.secrets if run.session else ()
-    analysis = run.configuration.passive_scan
-    # Then the rule only ran to find the session: see preparation.py.
-    unasked = analysis is None or any(
-        rule.plugin_id == passive.SESSION_RULE and rule.alert_threshold == OFF
-        for rule in analysis.rules
-    )
     async for page in passive.alerts(run.zap):
         await run.show()
         for alert in page:
             if not run.perimeter.holds(alert.url):
                 continue
-            if unasked and alert.plugin_id == passive.SESSION_RULE:
+            if run.only_finds_session and alert.plugin_id == passive.SESSION_RULE:
                 continue
             if len(found.alerts) >= MAX_ALERTS:
                 run.warn(ScanWarning.RESULTS_TRUNCATED)
