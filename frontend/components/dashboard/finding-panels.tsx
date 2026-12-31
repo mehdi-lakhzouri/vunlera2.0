@@ -21,10 +21,10 @@ const RiskTrend = dynamic(
   () => import("@/components/dashboard/risk-trend").then((file) => file.RiskTrend),
   { ssr: false, loading },
 )
-const SeverityChart = dynamic(
+const SeverityPie = dynamic(
   () =>
     import("@/components/findings/list/severity-chart").then(
-      (file) => file.SeverityChart,
+      (file) => file.SeverityPie,
     ),
   { ssr: false, loading },
 )
@@ -70,7 +70,7 @@ export function FindingsBySeverity({ className }: { className?: string }) {
       ) : data.total === 0 ? (
         <EmptyRow icon={Bug} text="No finding yet." />
       ) : (
-        <SeverityChart counts={data.severities} className={HEIGHT} />
+        <SeverityPie counts={data.severities} total={data.total} />
       )}
     </Panel>
   )

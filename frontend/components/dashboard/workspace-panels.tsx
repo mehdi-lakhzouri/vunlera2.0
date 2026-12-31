@@ -131,7 +131,7 @@ export function ScannerAlert() {
   return (
     <Alert
       variant="destructive"
-      className="enter-pop border-red-400/80 bg-red-50/30 dark:border-red-500/45 dark:bg-red-500/5"
+      className="animate-scale-in border-red-400/80 bg-red-50/30 dark:border-red-500/45 dark:bg-red-500/5"
     >
       <AlertTriangle />
       <AlertTitle>Scanner attention required</AlertTitle>

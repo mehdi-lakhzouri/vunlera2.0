@@ -109,13 +109,16 @@ export function Kpi({
 export const KpiRow = ({
   className,
   children,
+  stagger = true,
 }: {
   className?: string
   children: React.ReactNode
+  stagger?: boolean
 }) => (
   <div
     className={cn(
-      "enter-none stagger-pop grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-6",
+      "enter-none grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-6",
+      stagger && "stagger-pop",
       className,
     )}
   >
