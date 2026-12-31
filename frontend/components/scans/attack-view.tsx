@@ -16,7 +16,6 @@ import { useZapPolicy } from "@/lib/api/zap-policies"
 import {
   BODY_FORMAT_VALUES,
   BODY_FORMATS,
-  changesRules,
   INPUT_VALUES,
   INPUTS,
   LOCATIONS,
@@ -140,9 +139,8 @@ export function AttackPanel({
             ) : null}
           </p>
           <p className="text-xs text-muted-foreground">
-            {changesRules(attack)
-              ? "ZAP runs a temporary copy with the changes of this scan, then deletes it."
-              : "Used as it is in ZAP."}
+            ZAP runs a temporary copy with the levels of this scan, then deletes it. The
+            policy itself never changes.
           </p>
         </div>
         <SettingList section="activeScan" settings={{ activeScan: attack }} />

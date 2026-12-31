@@ -179,7 +179,8 @@ export const ERRORS: Record<ScanError, Explanation> = {
   },
   NOT_ALLOWED: {
     title: "Vunlera could not confirm that this scan was allowed",
-    advice: "Check the scope and the testing period, then prepare a new scan.",
+    advice:
+      "ZAP, the policy, the profile, the scope or the testing period changed since it was validated. Prepare a new scan from this one: it says what to fix.",
   },
   ZAP_BUSY: {
     title: "ZAP was busy with something else",
@@ -202,6 +203,11 @@ export const ERRORS: Record<ScanError, Explanation> = {
     title: "The policy is no longer the one that was validated",
     advice:
       "Nothing was attacked. An administrator synchronizes the policies, then prepare a new scan.",
+  },
+  POLICY_NOT_WRITTEN: {
+    title: "ZAP did not take the rules of this scan",
+    advice:
+      "Nothing was attacked, because a rule could have been stronger than asked. Try again, then tell an administrator.",
   },
   SIGN_IN_FAILED: {
     title: "ZAP could not sign in",

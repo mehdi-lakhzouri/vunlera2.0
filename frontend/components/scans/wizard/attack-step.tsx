@@ -95,7 +95,7 @@ function Levels() {
   return (
     <Panel
       title="How hard it tries"
-      description="For every rule of the policy, unless you say otherwise for one of them below."
+      description="For every rule of the policy, unless you say otherwise for one of them below. When the policy gives no level to a rule, the scan runs it on Medium."
     >
       <div className="grid gap-5 lg:grid-cols-2">
         {LEVELS.map(({ name, label, info, levels }) => (
