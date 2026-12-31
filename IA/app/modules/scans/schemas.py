@@ -5,7 +5,7 @@ from uuid import UUID
 from pydantic import AwareDatetime, ConfigDict, Field, StringConstraints
 
 from app.core.responses import ApiModel, Patch, Record
-from app.integrations.zap.enums import ZapCapabilityName
+from app.integrations.zap.enums import ZapCallbackService, ZapCapabilityName
 from app.modules.auth_profiles.enums import AuthTestReason
 from app.modules.scans.configuration import EffectiveConfiguration, ScanScope, ScanSettings
 from app.modules.scans.enums import (
@@ -137,6 +137,20 @@ class ScanAttack(Record):
     current_rule: str | None
 
 
+class ScanCallbacks(Record):
+    """The calls that the attack asked the application to make, as ZAP counts them."""
+
+    service: ZapCallbackService
+    sent: int | None = Field(
+        description="Attacks that asked for a call. Zero: no rule needed one, or ZAP could not"
+        " use the service. Null: ZAP does not tell."
+    )
+    received: int | None = Field(
+        description="Calls that arrived. None proves nothing: the application may be unable to"
+        " reach the server."
+    )
+
+
 class ScanAttackRule(Record):
     """A rule of the attack, as ZAP left it."""
 
@@ -175,6 +189,9 @@ class ScanSummary(Record):
     )
     sign_in: ScanSignIn | None = Field(default=None, description="Null: anonymous.")
     attack: ScanAttack | None = Field(default=None, description="Null: nothing was attacked.")
+    callbacks: ScanCallbacks | None = Field(
+        default=None, description="Null: no service was ready, or nothing was attacked."
+    )
     analysis: ScanAnalysis | None = Field(
         default=None, description="Null: not asked for, or not started yet."
     )

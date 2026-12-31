@@ -17,6 +17,7 @@ _ADD_ONS: dict[Name, tuple[str, ...]] = {
     Name.OPENAPI_IMPORT: ("openapi",),
     Name.GRAPHQL_IMPORT: ("graphql",),
     Name.SOAP_IMPORT: ("soap",),
+    Name.CALLBACKS: ("oast",),
 }
 # Their rules are not proven yet: they only run when a user chooses them in a scan.
 EXPERIMENTAL = ("ascanrulesBeta", "ascanrulesAlpha", "pscanrulesBeta", "pscanrulesAlpha")
@@ -25,9 +26,7 @@ EXPERIMENTAL_MATURITIES = ("beta", "alpha", "example")
 # What an ADMIN installs or updates from Vunlera. Not `network`: it restarts the server that
 # answers us, and ZAP always has it.
 MANAGED = tuple(
-    dict.fromkeys(
-        [*(add_on for needed in _ADD_ONS.values() for add_on in needed), "oast", *EXPERIMENTAL]
-    )
+    dict.fromkeys([*(add_on for needed in _ADD_ONS.values() for add_on in needed), *EXPERIMENTAL])
 )
 # Without one of these, ZAP is DEGRADED.
 ESSENTIAL = frozenset({Name.TRADITIONAL_SPIDER, Name.PASSIVE_SCAN, Name.ACTIVE_SCAN})

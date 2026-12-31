@@ -47,6 +47,24 @@ class AttackStub:
     )
     rate_limits: dict[str, dict[str, str]] = field(default_factory=dict[str, dict[str, str]])
     callbacks: str = "BOAST"
+    callback_options: dict[str, str] = field(
+        default_factory=lambda: {
+            "localAddress": "0.0.0.0",
+            "remoteAddress": "172.17.0.2",
+            "port": "0",
+        }
+    )
+    interactsh_options: list[dict[str, str]] = field(default_factory=list[dict[str, str]])
+    # How many calls the attack asks for, then how many arrive, of the service in use. ZAP
+    # counts them since it started. None: its statistics are off.
+    asked_calls: int = 0
+    received_calls: int = 0
+    statistics: dict[str, int] | None = field(
+        default_factory=lambda: {
+            "stats.oast.callback.payloadsGenerated": 7,
+            "stats.oast.callback.interactions": 3,
+        }
+    )
 
     # How many times an attack is asked for its status before it ends. None: never.
     attack_polls: int | None = 2
@@ -164,7 +182,24 @@ class AttackStub:
         )
         self.messages.append(f"{self.messages[0].rstrip('/')}/about?id=%27")
         self.raised.extend(self.attack_alerts)
+        self._call_back()
         return str(len(self.attacks) - 1)
+
+    def _call_back(self) -> None:
+        """The rules that only know the server of ZAP use it whatever the service is."""
+        if self.statistics is None:
+            return
+        service = "interactsh" if self.asks_public_server else "callback"
+        for name, more in (
+            ("payloadsGenerated", self.asked_calls),
+            ("interactions", self.received_calls),
+        ):
+            key = f"stats.oast.{service}.{name}"
+            self.statistics[key] = self.statistics.get(key, 0) + more
+
+    @property
+    def asks_public_server(self) -> bool:
+        return self.callbacks == "Interactsh"
 
     def _ascan_scan(self, contextId: str, recurse: str, scanPolicyName: str) -> Any:
         return {"scan": self._attack(contextId, scanPolicyName, None)}
@@ -233,3 +268,31 @@ class AttackStub:
             raise ApiError("missing_parameter")
         self.callbacks = "" if name == "None" else name
         return OK
+
+    def _oast_getCallbackOptions(self) -> Any:
+        return {"getCallbackOptions": self.callback_options}
+
+    def _oast_setCallbackOptions(self, localAddress: str, remoteAddress: str, port: str) -> Any:
+        if not (localAddress and remoteAddress and port):
+            raise ApiError("missing_parameter")
+        self.callback_options = {
+            "localAddress": localAddress,
+            "remoteAddress": remoteAddress,
+            "port": port,
+        }
+        return OK
+
+    def _oast_setInteractshOptions(self, server: str, pollInSecs: str, authToken: str) -> Any:
+        # ZAP refuses an empty parameter.
+        if not (server and pollInSecs and authToken):
+            raise ApiError("missing_parameter")
+        self.interactsh_options.append(
+            {"server": server, "pollInSecs": pollInSecs, "authToken": authToken}
+        )
+        return OK
+
+    def _stats_stats(self, keyPrefix: str) -> Any:
+        if self.statistics is None:
+            raise ApiError("disabled")
+        found = {k: str(v) for k, v in self.statistics.items() if k.startswith(keyPrefix)}
+        return {"stats": found}

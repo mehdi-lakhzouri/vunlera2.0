@@ -11,6 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings
 from app.core.exceptions import AppError, ErrorCode, conflict, invalid, not_found
+from app.integrations.zap.callbacks import ready_service
 from app.integrations.zap.enums import ZapCapabilityName
 from app.integrations.zap.policies.catalog import EvaluatedPolicy, all_policies, one_policy
 from app.integrations.zap.policies.compatibility import configured_rules
@@ -309,7 +310,7 @@ async def preview(
         zap_version=zap and zap.version,
     )
     issues = await find_issues(session, configuration, (policy, profile), settings)
-    notices = find_notices(chosen, configuration, rules, profile, experimental)
+    notices = find_notices(chosen, configuration, rules, profile, experimental, ready_service(zap))
     return ScanPreviewOut(configuration=configuration, issues=_told(issues), notices=_told(notices))
 
 

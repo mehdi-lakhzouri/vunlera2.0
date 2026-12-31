@@ -2,7 +2,7 @@
 the scope.
 """
 
-from app.integrations.zap import passive
+from app.integrations.zap import callbacks, passive
 from app.integrations.zap.active import ActiveScanner
 from app.integrations.zap.borrowing import OFF, RuleState, read, set_mode, set_options, set_rules
 from app.integrations.zap.capabilities import EXPERIMENTAL_MATURITIES
@@ -59,7 +59,7 @@ async def _borrow(run: Execution) -> None:
         client_spider=client is not None and client.enabled,
         ajax_spider=ajax is not None and ajax.enabled,
         active_scan=active is not None,
-        callbacks=active is not None and "oast" in run.add_ons,
+        callbacks=active is not None and callbacks.ADD_ON in run.add_ons,
     )
     limited = active is not None and active.requests_per_second is not None
     await run.borrow(

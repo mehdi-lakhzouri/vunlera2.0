@@ -17,7 +17,13 @@ from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.database import Base
-from app.integrations.zap.enums import ZapCheckStatus, ZapPolicySource, ZapRisk, ZapRuleType
+from app.integrations.zap.enums import (
+    ZapCallbackService,
+    ZapCheckStatus,
+    ZapPolicySource,
+    ZapRisk,
+    ZapRuleType,
+)
 
 _TIMESTAMP = DateTime(timezone=True)
 
@@ -43,6 +49,14 @@ class ZapSettings(Base):
             "policies_sync_attempted_at IS NOT NULL"
             " OR (policies_synced_at IS NULL AND policies_sync_error IS NULL)",
             "policies_sync",
+        ),
+        CheckConstraint("(callback_address IS NULL) = (callback_port IS NULL)", "callback_address"),
+        CheckConstraint("callback_port BETWEEN 1 AND 65535", "callback_port"),
+        CheckConstraint(
+            "callback_service <> 'PUBLIC' OR callback_server IS NOT NULL", "callback_server"
+        ),
+        CheckConstraint(
+            "callback_token_ciphertext IS NULL OR callback_server IS NOT NULL", "callback_token"
         ),
     )
     __mapper_args__ = {"eager_defaults": True}  # noqa: RUF012
@@ -103,6 +117,17 @@ class ZapSettings(Base):
     # Of the add-ons and their versions: they bring the policies and the rules.
     policies_add_ons_hash: Mapped[str | None] = mapped_column(String(64))
 
+    # The server that an attack may ask the application to call: see callbacks.py.
+    callback_service: Mapped[ZapCallbackService] = mapped_column(
+        Enum(ZapCallbackService, name="zap_callback_service"), server_default=text("'PRIVATE'")
+    )
+    # Where the application reaches ZAP. NULL: nobody said, so its service is not used.
+    callback_address: Mapped[str | None] = mapped_column(String(253))
+    callback_port: Mapped[int | None]
+    # The public one, and its encrypted token when it wants one.
+    callback_server: Mapped[str | None] = mapped_column(String(300))
+    callback_token_ciphertext: Mapped[str | None] = mapped_column(Text)
+
     # What a scan changed in ZAP and has not put back yet: see borrowing.py. ZAP is not
     # used for anything else meanwhile. NULL: it is clean.
     borrowed: Mapped[dict[str, Any] | None] = mapped_column(JSONB(none_as_null=True))
@@ -125,6 +150,7 @@ class ZapSettings(Base):
         self.version = self.add_ons = self.inventory_at = None
         self.add_on_updates = self.add_ons_change = None
         self.last_success_at = self.last_failure_at = self.borrowed = None
+        self.callback_address = self.callback_port = None
         # The rules stay until the next synchronization replaces them.
         self.rules_sync_attempted_at = self.rules_synced_at = self.rules_sync_error = None
         self.rules_added = self.rules_modified = self.rules_unavailable = None

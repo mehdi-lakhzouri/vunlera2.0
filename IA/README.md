@@ -48,6 +48,7 @@ docker compose logs -f worker
 | `/api/v1/identity`         | Who the service token speaks for            |
 | `/api/v1/ai/*`             | LLM providers, models, profiles, policy, usage |
 | `/api/v1/zap/*`            | OWASP ZAP: settings, connection check, add-ons |
+| `/api/v1/zap/callbacks`    | The server that an attack asks to be called |
 | `/api/v1/zap/rules/*`      | Catalog of the scan rules of ZAP            |
 | `/api/v1/zap/policies/*`   | Catalog of the active scan policies of ZAP  |
 | `/api/v1/scans/*`          | Scans: configuration, execution, results, imports |
@@ -648,8 +649,9 @@ policy.
   attack, body formats, excluded parameters, anti-CSRF tokens, and the strength and threshold
   of all rules or of each one. See `app/modules/scans/active_settings.py`.
 - The requests per second need the add-on `network`, and hold for every request of ZAP.
-- The callback service of the add-on `oast`, which makes the application call a server on the
-  internet, is off during a scan. The rules that need it find nothing.
+- Some rules ask the application to call a server back: see [Callbacks](#callbacks). After the
+  attack, the scan waits a little for the late calls, only when it asked for some.
+  `summary.callbacks` tells which service it used, and how many calls were asked for and arrived.
 - `summary.attack` counts the requests and the rules. `ACTIVE_RULES_SKIPPED` means that ZAP
   gave up some rules, `NOTHING_ATTACKED` that it sent nothing.
 - `attackRules` tells what became of each rule at the end, for a stopped or failed scan too:
@@ -658,6 +660,41 @@ policy.
 - ZAP only attacks addresses inside the scope, on the allowed origins. Some rules, such as the
   search for hidden files, also build their own addresses on the same host: they can reach a
   path outside `includePaths`, or an excluded one. Turn these rules off when it matters.
+
+### Callbacks
+
+Some weaknesses only show when the application calls a server (OAST, for out-of-band testing).
+An ADMIN chooses that server with `PUT /zap/callbacks`. A scan reads the choice when it starts.
+
+| Service   | Server                         | What it needs                             |
+| --------- | ------------------------------ | ----------------------------------------- |
+| `OFF`     | None is prepared               |                                           |
+| `PRIVATE` | That of ZAP. The default       | An address and a port of ZAP that the application can call |
+| `PUBLIC`  | An Interactsh server, in HTTPS | Its address, and its token if it wants one |
+
+What each rule can do, from the sources of ZAP 2.17 and of the add-on `oast` 0.27:
+
+| Rule                                              | `PRIVATE` | `PUBLIC` |
+| ------------------------------------------------- | --------- | -------- |
+| XXE (90023), blind SSTI (90036)                   | Yes       | Yes      |
+| SSRF (40046), out-of-band XSS (40031), both Beta  | Yes       | Yes      |
+| Log4Shell (40043), Text4Shell (40047, Beta)       | No        | Yes      |
+
+- The last two send nothing to the server of ZAP: their attack is not made for it. Vunlera does
+  not give it to them, because ZAP would run them for nothing and call them complete. They are
+  then `SKIPPED`, and the preview of the scan says so.
+- `problem` tells why the choice cannot be used yet: `ADDRESS_MISSING` or `ADD_ON_MISSING`. The
+  scans still run, and the preview names the rules that may find nothing.
+- With `PUBLIC`, whoever runs the server sees the calls: the address of the application, and what
+  it sends. The token is encrypted here, never returned, and stored in clear by ZAP.
+- The address, the port and the server stay in ZAP after a scan, because its API cannot empty
+  them. The choice of the service for the rules is put back.
+- ZAP keeps asking the first Interactsh server that it used until it restarts. Restart it after a
+  change of server or of token.
+- With `OFF`, the first two lines of the table still send their attacks with the default address
+  of ZAP: it has no setting to prevent it.
+- ZAP does not say whether its port could be opened. A call that does not arrive proves nothing:
+  the application may be safe, or unable to reach the server.
 
 ### Signed-in scans
 

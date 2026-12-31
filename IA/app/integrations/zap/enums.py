@@ -101,6 +101,21 @@ class ZapAddOnsChangeStatus(StrEnum):
     FAILED = "FAILED"
 
 
+class ZapCallbackService(StrEnum):
+    """Which server the application may be asked to call during an attack."""
+
+    OFF = "OFF"
+    # That of ZAP.
+    PRIVATE = "PRIVATE"
+    # An Interactsh server: whoever runs it sees the calls.
+    PUBLIC = "PUBLIC"
+
+
+class ZapCallbackProblem(StrEnum):
+    ADD_ON_MISSING = "ADD_ON_MISSING"
+    ADDRESS_MISSING = "ADDRESS_MISSING"
+
+
 class ZapCapabilityName(StrEnum):
     TRADITIONAL_SPIDER = "TRADITIONAL_SPIDER"
     AJAX_SPIDER = "AJAX_SPIDER"
@@ -112,3 +127,4 @@ class ZapCapabilityName(StrEnum):
     OPENAPI_IMPORT = "OPENAPI_IMPORT"
     GRAPHQL_IMPORT = "GRAPHQL_IMPORT"
     SOAP_IMPORT = "SOAP_IMPORT"
+    CALLBACKS = "CALLBACKS"
