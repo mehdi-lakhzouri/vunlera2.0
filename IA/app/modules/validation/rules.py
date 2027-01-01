@@ -247,10 +247,14 @@ def _of_the_words(answer: Decision, state: ValidationState) -> Problem | None:
 def _shows_an_attack(cited: list[Reference], state: ValidationState) -> bool:
     """The words come from the application: from its stored answer, or else from the quote.
 
-    What the scanner says that it did, and what it sent, do not show that it worked.
+    What the scanner says that it did, and what it sent, do not show that it worked. Nor does a
+    page that repeats what was sent, unless this is the weakness.
     """
+    grounds = state.grounds
+    if grounds.echo and state.category is not Category.CROSS_SITE_SCRIPTING:
+        return False
     kept = any(one.exchange_read for one in cited)
-    return state.grounds.in_answer or (state.grounds.in_quote and not kept)
+    return grounds.in_answer or (grounds.in_quote and not kept)
 
 
 def _unproven(

@@ -43,8 +43,9 @@ type _Count = Callable[[str], Awaitable[int]]
 
 
 def _escaped(character: str) -> str:
-    code = ord(character)
-    return f"\\u{code:04x}" if code < 0x10000 else f"\\U{code:08x}"
+    """As JSON does: in two halves above U+FFFF."""
+    code = character.encode("utf-16-be", "surrogatepass").hex()
+    return "".join(f"\\u{code[at : at + 4]}" for at in range(0, len(code), 4))
 
 
 def _readable(text: str) -> str:
@@ -76,8 +77,9 @@ def _body(block: Block) -> str:
     """
     if isinstance(block.content, str):
         return _readable(redact_content(block.content))
-    told = json.dumps(_without_fingerprints(redact_data(dict(block.content))))
-    return told.replace("<", "\\u003c").replace(">", "\\u003e")
+    told = _without_fingerprints(redact_data(dict(block.content)))
+    # Letters as they are: escaped, a page in Arabic takes several times its room.
+    return _readable(json.dumps(told, ensure_ascii=False))
 
 
 def _element(block: Block, body: str) -> str:

@@ -32,7 +32,7 @@ from app.modules.findings.fingerprint import identify
 from app.modules.findings.queries import HAS_EXCHANGE, SAYS_SOMETHING, occurrence_of
 from app.modules.findings.schemas import EvidenceOut, EvidencePageOut, ExchangeOut
 from app.modules.findings.tables import Finding, FindingEvidence, FindingOccurrence
-from app.modules.scans.collection import Found
+from app.modules.scans.collection import Found, known_secrets
 from app.modules.scans.exchanges import keep, requested_url
 from app.modules.scans.perimeter import Perimeter
 from app.modules.scans.tables import Scan, ScanAlert
@@ -135,15 +135,20 @@ def row_of(
     read: Exchange,
     perimeter: Perimeter,
     secrets: Collection[str] = (),
+    other: Exchange | None = None,
 ) -> Row | None:
-    """Nothing when it is out of the scope, or cannot be read: then it cannot be masked."""
+    """Nothing when it is out of the scope, or cannot be read: then it cannot be masked.
+
+    `other`: the other exchange of the same alert. What differs between them is kept.
+    """
     raised = example.raised
     try:
         url = requested_url(read)
         # A report may only have the path.
         if not perimeter.holds(raised.url if url.startswith("/") else url):
             return None
-        kept = keep(read, (raised.evidence, raised.attack), secrets)
+        shown = (raised.evidence, raised.attack)
+        kept = keep(read, shown, known_secrets(raised, secrets), other)
     except Exception as error:
         # Its text may quote the message.
         logger.warning(

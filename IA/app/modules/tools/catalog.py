@@ -21,11 +21,14 @@ from app.modules.findings.enums import (
     FindingReviewState,
     FindingTracking,
 )
+from app.modules.findings.schemas import EvidenceOut
 from app.modules.knowledge import retrieval as knowledge
 from app.modules.knowledge.schemas import KnowledgeFound, KnowledgeQuery
 from app.modules.memory import retrieval
 from app.modules.memory.schemas import MemoryList, MemoryQuery
 from app.modules.scans.enums import ScanAlertConfidence, ScanPreset, ScanStatus, ScanType
+from app.modules.scans.exchanges import whole
+from app.modules.scans.extracts import differences, extract, positions
 from app.modules.scans.tables import Scan
 from app.modules.tools.contracts import DataClassification, Tool, ToolModel, ToolPermission
 from app.modules.tools.registry import ToolsRegistry
@@ -34,9 +37,9 @@ MAX_FINDINGS = 20
 # Each may have two exchanges.
 MAX_ALERTS = 5
 MAX_OCCURRENCES = 10
-# Of an extract, in characters. The headers matter more than the body.
-_HEAD = 4_000
-_BODY = 2_000
+# Of an extract, in characters. All the headers that are stored: only then is one missing.
+_HEAD = 8_000
+_BODY = 4_000
 _DETAILS = 1_000
 
 
@@ -274,7 +277,8 @@ class ExchangeExcerpt(ToolModel):
     response_head: str | None
     response_head_whole: bool = Field(description="False: a header may be missing here only.")
     response_body: str | None = Field(
-        description="Around what the scanner quoted, or the beginning. Null: empty, or not a text."
+        description="When it is long: its beginning, and what is around the quote, the attack and"
+        " what the attack changed. Null: empty, or not a text."
     )
     response_body_whole: bool
     quote_in_response: bool = Field(
@@ -304,12 +308,12 @@ async def _exchange(
             ExchangeExcerpt(
                 kind=one.kind,
                 request_head=one.request_head[:_HEAD],
-                request_body=one.request_body and one.request_body[:_BODY],
+                request_body=_part(alert, one.request_body, other and other.request_body),
                 status_code=one.status_code,
                 duration_ms=one.duration_ms,
                 response_head=one.response_head and one.response_head[:_HEAD],
-                response_head_whole=len(one.response_head or "") <= _HEAD,
-                response_body=one.response_body and _around(one.response_body, alert.evidence),
+                response_head_whole=whole(one.response_head or ""),
+                response_body=_part(alert, one.response_body, other and other.response_body),
                 response_body_whole=not one.truncated and len(one.response_body or "") <= _BODY,
                 quote_in_response=any(
                     alert.evidence and part and alert.evidence in part
@@ -318,15 +322,17 @@ async def _exchange(
                 intact=one.intact,
             )
             for one in alert.exchanges
+            for other in [next((e for e in alert.exchanges if e is not one), None)]
         ],
     )
 
 
-def _around(body: str, quote: str | None) -> str:
-    """A quote that is not there, such as one of a header, gives the beginning."""
-    found = body.find(quote) if quote else -1
-    start = max(0, min(found - _BODY // 2, len(body) - _BODY))
-    return body[start : start + _BODY]
+def _part(alert: EvidenceOut, body: str | None, other: str | None) -> str | None:
+    """`other`: of the other exchange of the alert."""
+    if not body:
+        return body
+    points = [*positions(body, (alert.evidence, alert.attack)), *differences(body, other)]
+    return extract(body, points, _BODY)
 
 
 PROJECT_OVERVIEW = Tool(
@@ -409,14 +415,15 @@ EVIDENCE_ALERTS = Tool(
 )
 EVIDENCE_EXCHANGE = Tool(
     name="evidence.exchange",
-    version=1,
+    version=2,
     description="Reads extracts of the stored request and answer of one alert of a finding.",
     input=AlertRef,
     output=ExchangeExcerpts,
     run=_exchange,
     permission=ToolPermission.EVIDENCE_READ,
     classification=DataClassification.CONFIDENTIAL,
-    max_output_bytes=65_536,
+    # JSON writes a letter that is not of ASCII in six bytes.
+    max_output_bytes=262_144,
 )
 MEMORY_SEARCH = Tool(
     name="memory.search",

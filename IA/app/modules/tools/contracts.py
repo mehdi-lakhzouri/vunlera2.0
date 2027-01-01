@@ -69,7 +69,7 @@ class Tool[I: ToolModel, O: ToolModel](BaseModel):
     # The addresses of the public documents that a result quotes, for the trace.
     sources: Callable[[O], Sequence[str]] | None = None
     # Of the result, in JSON.
-    max_output_bytes: Annotated[int, Field(ge=2, le=65_536)]
+    max_output_bytes: Annotated[int, Field(ge=2, le=262_144)]
 
     @model_validator(mode="after")
     def _closed(self) -> Self:

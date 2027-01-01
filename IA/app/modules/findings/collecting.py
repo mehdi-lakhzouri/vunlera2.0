@@ -31,6 +31,10 @@ _SAVE_EVERY_SECONDS = 5
 # Of one message.
 _TRIES = 3
 _WAIT_SECONDS = 2
+_OTHER = {
+    ExchangeKind.OBSERVED: ExchangeKind.ORIGINAL,
+    ExchangeKind.ORIGINAL: ExchangeKind.OBSERVED,
+}
 
 
 class _UnfinishedError(Exception):
@@ -91,26 +95,32 @@ class _Collection:
 
     async def _read_example(self, example: Example, kept: set[Key]) -> bool:
         """Whether something of it is kept."""
-        any_kept = False
-        for kind, message_id in _messages(example.raised):
-            if (example.alert_id, kind) in kept:
-                any_kept = True
-                continue
+        messages = dict(_messages(example.raised))
+        stored = {kind for kind in messages if (example.alert_id, kind) in kept}
+        if len(stored) == len(messages):
+            return bool(stored)
+        # Both again, even if one is stored: what is kept of each depends on the other.
+        read: dict[ExchangeKind, Exchange] = {}
+        for kind, message_id in messages.items():
             try:
-                read = await self._ask(message_id)
+                answer = await self._ask(message_id)
             except ZapError as error:
                 if not error.may_pass:
                     raise
                 self._unread.append(example)
                 continue
-            if read is None:
+            if answer is None:
                 self._gone += 1
-                continue
-            row = evidence.row_of(example, kind, read, self._run.perimeter, self._run.secrets)
-            if row is not None:
-                self._rows.append(row)
-                any_kept = True
-        return any_kept
+            else:
+                read[kind] = answer
+        run = self._run
+        rows = [
+            evidence.row_of(example, kind, one, run.perimeter, run.secrets, read.get(_OTHER[kind]))
+            for kind, one in read.items()
+        ]
+        new = [row for row in rows if row is not None]
+        self._rows += new
+        return bool(new or stored)
 
     async def _ask(self, message_id: int) -> Exchange | None:
         """None: ZAP will never give it. Fails when it does not answer."""

@@ -10,7 +10,7 @@ from urllib.parse import quote, quote_plus, unquote_plus, urlsplit, urlunsplit
 from app.core.redaction import REDACTED, redact_content
 
 # Regular expressions run on what an application chose to answer.
-_MAX_INPUT = 10_000
+MAX_INPUT = 10_000
 _MASK = "***"
 _SHORTEST_SECRET = 6
 _SENSITIVE_NAME = re.compile(
@@ -21,27 +21,39 @@ _SENSITIVE_NAME = re.compile(
 # The rules start where a word starts, not at each of its letters: a long page would take
 # seconds.
 #
-# Letters and digits together, too long for a word or an identifier.
+# Letters and digits together, too long for a word or an identifier. It may also be a path.
 _LONG = re.compile(r"(?<![\w+/=-])(?=[\w+/=-]*\d)(?=[\w+/=-]*[A-Za-z])[\w+/=-]{24,}")
+# No segment of a path is written like this, and nearly all of a random value is.
+_RANDOM = re.compile(r"(?=.*\d)(?=.*[a-z])(?=.*[A-Z])|.*[+=]")
 _UUID = re.compile(r"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}", re.IGNORECASE)
 _MATRIX = re.compile(r"(;[\w-]+=)[^;/?#]*")
 _NAMED_VALUE = re.compile(
-    r"(?<![\w-])([\w-]*(?:sess|sid|csrf|xsrf|token|auth|jwt)[\w-]*\s*=\s*)[^\s;&\"'<>]+",
+    r"(?<![\w-])((?=[\w-]*(?:sess|sid|csrf|xsrf|token|auth|jwt))[\w-]+\s*=\s*)[^\s;&\"'<>]+",
     re.IGNORECASE,
 )
 # Payment cards and other long numbers. A date in seconds has ten digits.
 _NUMBER = re.compile(r"\b\d(?:[ -]?\d){12,}\b")
 
 
-def _storable(text: str) -> str:
+def _storable(text: str, limit: int = 0) -> str:
     """PostgreSQL refuses a NUL, and UTF-8 half a surrogate pair."""
-    return text[:_MAX_INPUT].replace("\x00", "").encode("utf-8", "replace").decode()
+    return text[: max(limit, MAX_INPUT)].replace("\x00", "").encode("utf-8", "replace").decode()
 
 
 def _segment(segment: str) -> str:
     if "." in segment or _UUID.fullmatch(segment):
         return segment
     return _MASK if _LONG.fullmatch(segment) else segment
+
+
+def _long(found: re.Match[str]) -> str:
+    """A path keeps its segments, as in an address: it tells where a page sends its reader."""
+    first, *segments = found[0].split("/")
+    # After its host, or the port of its host.
+    begins = not first or first.isdigit() or found.string[max(0, found.start() - 1)] == "."
+    if not segments or not begins or any(map(_RANDOM.match, (first, *segments))):
+        return REDACTED
+    return "/".join(map(_segment, (first, *segments)))
 
 
 def _parameter(parameter: str) -> str:
@@ -94,7 +106,7 @@ def mask_url(url: str, limit: int = 600) -> str:
 
 def mask_text(text: str, limit: int) -> str | None:
     """None for an empty text."""
-    masked = redact_content(_storable(text).strip())
+    masked = redact_content(_storable(text, limit).strip())
     masked = _NAMED_VALUE.sub(rf"\g<1>{REDACTED}", masked)
-    masked = _NUMBER.sub(REDACTED, _LONG.sub(REDACTED, masked))
+    masked = _NUMBER.sub(REDACTED, _LONG.sub(_long, masked))
     return masked[:limit] or None

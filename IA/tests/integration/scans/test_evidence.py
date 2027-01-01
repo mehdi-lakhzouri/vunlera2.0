@@ -130,6 +130,24 @@ async def test_an_attack_keeps_what_it_started_from(run_scan, policy, proofs, la
     ]
 
 
+async def test_what_an_attack_changed_in_a_long_page_is_kept(run_scan, policy, proofs, lab):
+    menu, footer = "<li>menu</li>" * 6_000, "<li>footer</li>" * 6_000
+    lab.attack_alerts = [
+        alert(ACTIVE_RULE, f"{LAB}/?q=1", attack="1 AND 1=1", messageId="40", sourceMessageId="7")
+    ]
+    lab.history = {
+        "7": message(answer=f"{menu}<p>0 rows</p>{footer}"),
+        "40": message(answer=f"{menu}<p>42 rows</p>{footer}"),
+    }
+    await run_scan(type="ACTIVE", policyId=await policy())
+    [proof] = (await proofs())["items"]
+    attack, original = proof["exchanges"]
+    assert "<p>42 rows</p>" in attack["responseBody"]
+    assert "<p>0 rows</p>" in original["responseBody"]
+    assert attack["truncated"]
+    assert attack["intact"]
+
+
 async def test_three_examples_of_a_finding_in_each_scan(run_scan, proofs, lab):
     # The same header is missing on every page.
     for _ in range(2):
@@ -299,7 +317,7 @@ async def test_an_exchange_that_cannot_be_masked_is_not_kept(
     def fail(*_, **__):
         raise RuntimeError(SECRET)
 
-    monkeypatch.setattr(exchanges, "_masked", fail)
+    monkeypatch.setattr(exchanges, "mask_body", fail)
     scan = await run_scan()
     assert (scan["status"], scan["summary"]["alerts"]["medium"]) == ("COMPLETED", 1)
     assert (await findings())["total"] == 1

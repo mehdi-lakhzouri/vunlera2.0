@@ -17,9 +17,11 @@ _SENSITIVE_KEY = re.compile(
 # Amounts of text, such as `max_output_tokens`: settings, not credentials.
 _TOKEN_COUNT = re.compile(r"(max|input|output|total)[-_]?tokens", re.IGNORECASE)
 
+# A rule looks once at each word, from where it starts, and never at each of its letters up to the
+# end of the text: an application that wants to would keep a worker busy for minutes.
 _TEXT_RULES: tuple[tuple[re.Pattern[str], str], ...] = (
     # scheme://user:password@host
-    (re.compile(r"(\b[a-z][\w+.-]*://[^\s:/@]*):[^\s@]+@", re.I), rf"\1:{REDACTED}@"),
+    (re.compile(r"((?<![\w+.-])[\w+.-]*://[^\s:/@]*):[^\s@]{1,500}@"), rf"\1:{REDACTED}@"),
     (re.compile(r"\b(bearer|basic)\s+[\w.~+/=-]+", re.I), rf"\1 {REDACTED}"),
     (
         re.compile(
@@ -66,13 +68,13 @@ _CONTENT_RULES: tuple[re.Pattern[str], ...] = (
         r"-----BEGIN [A-Z ]*PRIVATE KEY-----.*?(?:-----END [A-Z ]*PRIVATE KEY-----|\Z)", re.S
     ),
     # JSON Web Tokens
-    re.compile(r"\beyJ[\w-]+\.[\w-]+\.[\w-]*"),
+    re.compile(r"(?<![\w-])(?=[\w-]*?\beyJ)[\w-]+\.[\w-]+\.[\w-]*"),
     # OpenAI and Anthropic, GitHub, Slack, Google, xAI, AWS
     re.compile(
         r"\b(?:sk-[\w-]{16,}|gh[pousr]_\w{20,}|xox[abeprs]-[\w-]{10,}"
         r"|AIza[\w-]{30,}|xai-\w{20,}|(?:AKIA|ASIA)[A-Z0-9]{16})\b"
     ),
-    re.compile(r"\b[\w.+-]+@[\w-]+(?:\.[\w-]+)+\b"),
+    re.compile(r"(?<![\w.+-])[\w.+-]+@[\w-]+(?:\.[\w-]+)+\b"),
 )
 # The value of a header or of a JSON field, up to its end.
 _NAMED = re.compile(

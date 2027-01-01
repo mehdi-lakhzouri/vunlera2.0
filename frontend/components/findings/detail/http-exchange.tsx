@@ -94,7 +94,8 @@ const Message = ({
   </Card>
 )
 
-const extractNote = ({ responseBody, responseLength }: FindingExchange) =>
-  responseBody && responseBody.length < responseLength
+// A whole answer may be shorter too: its secrets are hidden.
+const extractNote = ({ responseBody, responseLength, truncated }: FindingExchange) =>
+  truncated && responseBody && responseBody.length < responseLength
     ? `An extract. The whole answer had ${responseLength.toLocaleString("en-GB")} characters.`
     : undefined
