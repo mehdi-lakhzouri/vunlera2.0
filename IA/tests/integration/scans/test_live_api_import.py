@@ -1,4 +1,5 @@
-"""The imports of a real ZAP, on an application of this machine. See "Live tests" in the README.
+"""The imports of a real ZAP, and their attack, on an application of this machine. See "Live
+tests" in the README.
 
 Only with a ZAP that nobody uses, which a scan resets: ZAP_LIVE_URL, ZAP_LIVE_API_KEY, and
 ZAP_LIVE_SEES, the name that this machine has for it.
@@ -14,7 +15,8 @@ from pydantic import SecretStr
 
 from app.core.credentials import CredentialCipher
 from app.integrations.zap.client import ZapClient
-from app.integrations.zap.policies.discovery import add_ons_hash
+from app.integrations.zap.enums import ZapRuleType
+from app.integrations.zap.policies.discovery import add_ons_hash, configuration
 from app.modules.scans import runner
 from tests.integration.scans.conftest import SCOPE
 from tests.support.api_app import OPENAPI, WSDL, api_app
@@ -22,6 +24,8 @@ from tests.support.api_app import OPENAPI, WSDL, api_app
 URL = os.environ.get("ZAP_LIVE_URL", "")
 KEY = os.environ.get("ZAP_LIVE_API_KEY", "")
 SEES = os.environ.get("ZAP_LIVE_SEES", "")
+# Of the add-on OpenAPI.
+SCRIPT = 100043
 
 pytestmark = pytest.mark.skipif(not (URL and KEY and SEES), reason="needs a real ZAP")
 
@@ -53,14 +57,15 @@ def scan_shop(real_zap, shop, data, queue, app):
     origin = f"http://{SEES}:{shop.server_port}"
     scope = SCOPE | {"baseUrl": origin, "allowedOrigins": [origin]}
 
-    async def execute(content=None, **choice):
+    async def execute(content=None, policy=None, **choice):
         if content:
             body = {"id": str(uuid4()), "format": choice["format"], "fileName": "api"}
             file = await data("POST", "/api-descriptions", body | {"content": content})
             choice["descriptionId"] = file["id"]
         else:
             choice["address"] = origin + choice["address"]
-        body = {"id": str(uuid4()), "name": "API", "type": "BASELINE", "preset": "FAST"}
+        kind = {"type": "ACTIVE", "policyId": policy} if policy else {"type": "BASELINE"}
+        body = {"id": str(uuid4()), "name": "API", "preset": "FAST"} | kind
         scan = (await data("POST", "", body | {"apiImport": choice}))["id"]
         await data("POST", f"/{scan}/validate", {"scope": scope})
         until = (datetime.now(UTC) + timedelta(hours=1)).isoformat()
@@ -70,7 +75,8 @@ def scan_shop(real_zap, shop, data, queue, app):
         print(f"\n{ended['status']}, {ended['error']}, {ended['summary']['apiImport']}")
         print(sorted(set(shop.asked)))
         assert (ended["status"], ended["error"]) == ("COMPLETED", None)
-        assert ended["summary"]["warnings"] == []
+        # The rule of the scripts of ZAP, which has none to run.
+        assert ended["summary"]["warnings"] == (["ACTIVE_RULES_SKIPPED"] if policy else [])
         pages = (await data("GET", f"/{scan}/resources"))["items"]
         return ended["summary"]["apiImport"], {
             page["url"].removeprefix(origin) for page in pages if page["source"] == "API_IMPORT"
@@ -111,3 +117,38 @@ async def test_calls_a_graphql_api(scan_shop, shop):
     assert counts["requests"] > 1
     assert len([asked for asked in shop.asked if asked[1] == "/graphql"]) > 1
     assert any(path.startswith("/graphql") for path in pages)
+
+
+@pytest.fixture
+async def api_policy(real_zap, db):
+    """The one that ZAP makes for APIs, as it was before ZAP restarted: without the rule that
+    ZAP then adds to its policies.
+    """
+    for rule in await real_zap.installed_rules(ZapRuleType.ACTIVE):
+        await db.execute(
+            "INSERT INTO zap_rules (plugin_id, alert_ref, rule_type, plugin_name, name, maturity,"
+            " zap_version, last_synced_at, created_at, updated_at)"
+            " VALUES ($1, $2, 'ACTIVE', $3, $3, $4, '2.17.1', now(), now(), now())"
+            " ON CONFLICT DO NOTHING",
+            rule.id,
+            str(rule.id),
+            rule.name,
+            rule.status,
+        )
+    rules = [rule for rule in await real_zap.policy_rules("API") if rule.plugin_id != SCRIPT]
+    content, digest = configuration(rules)
+    return await db.fetchval(
+        "INSERT INTO zap_scan_policies (name, source, rules_config, configuration_hash,"
+        " zap_version, last_synced_at, created_at, updated_at)"
+        " VALUES ('API', 'UNKNOWN', $1, $2, '2.17.1', now(), now(), now()) RETURNING id::text",
+        json.dumps(content),
+        digest,
+    )
+
+
+async def test_attacks_what_it_imported(scan_shop, shop, api_policy):
+    await scan_shop(OPENAPI, policy=api_policy, format="OPENAPI")
+    attacked = {path for _, path in shop.asked if path.startswith("/items/")} - {"/items/1"}
+    print(f"{len(shop.asked)} requests, {len(attacked)} other values of the identifier")
+    assert attacked
+    assert not any(path.startswith("/admin") for _, path in shop.asked)

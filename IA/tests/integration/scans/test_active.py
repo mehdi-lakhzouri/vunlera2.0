@@ -194,6 +194,32 @@ async def test_a_policy_that_changed_in_zap_attacks_nobody(run_scan, lab, policy
     assert untouched(lab)
 
 
+@pytest.mark.parametrize("change", ["added", "disabled", "removed"])
+async def test_zap_may_change_a_rule_that_does_not_run(run_scan, lab, policy, db, change):
+    """After a restart, ZAP adds the rule of a script, then changes it when it is read."""
+    await db.execute("UPDATE zap_rules SET maturity = 'alpha' WHERE plugin_id = $1", OTHER_RULE)
+    added, rules = policy_rule(OTHER_RULE), [policy_rule(ACTIVE_RULE)]
+    chosen = await policy(*rules, *([] if change == "added" else [added]), name="Default Policy")
+    lab.policies["Default Policy"] = {
+        "added": [*rules, added],
+        "disabled": [*rules, policy_rule(OTHER_RULE, enabled=False)],
+        "removed": rules,
+    }[change]
+    scan = await run_scan(**attacking(chosen))
+    assert (scan["status"], scan["error"], scan["summary"]["retries"]) == ("COMPLETED", None, 0)
+    assert list(strengths(lab.attacks[-1])) == [str(ACTIVE_RULE)]
+
+
+async def test_zap_may_change_a_rule_that_the_user_set(run_scan, lab, policy):
+    """The scan has its own values for it."""
+    chosen = await policy(name="Default Policy")
+    lab.policies["Default Policy"][0]["attackStrength"] = "INSANE"
+    rules = [{"pluginId": ACTIVE_RULE, "attackStrength": "LOW", "alertThreshold": "MEDIUM"}]
+    scan = await run_scan(**attacking(chosen, rules=rules))
+    assert (scan["status"], scan["error"]) == ("COMPLETED", None)
+    assert strengths(lab.attacks[-1]) == {str(ACTIVE_RULE): "LOW"}
+
+
 async def test_a_policy_that_zap_gives_wrong_at_first(run_scan, lab, policy, monkeypatch):
     """A ZAP that has just started."""
     chosen = await policy(name="Default Policy")

@@ -311,8 +311,9 @@ uv run --env-file .env.live pytest -s tests/integration/ai/test_live_provider.py
   tests/integration/mcp/test_workflow.py
 ```
 
-The [imports of an API](#descriptions-of-an-api) also have a test on a real ZAP, because a simulated
-one only repeats what we believe of it. It scans a small application that listens on this machine.
+The [imports of an API](#descriptions-of-an-api), and the attack of what they find, also have a test
+on a real ZAP, because a simulated one only repeats what we believe of it. It scans a small
+application that listens on this machine.
 Give it a ZAP of its own, never one in use: a scan erases its session.
 
 ```bash
@@ -691,11 +692,13 @@ An active scan attacks: only the approved scope and the testing period protect t
 application. The spiders run first, with a browser except in `FAST`, then ZAP attacks what they found with the rules of one
 policy.
 
-- **The policies of ZAP are never changed.** A scan checks that the policy is still the one of
-  the validation (`POLICY_CHANGED`), then attacks with a temporary copy, `vunlera-scan-<id>`,
-  that it reads again before the attack (`POLICY_NOT_WRITTEN` when ZAP kept something else) and
-  removes at the end. It reads a policy that differs up to four times: once, a ZAP that had just
-  started gave another content for a while. The cause is unknown, so the log says which rules and
+- **The policies of ZAP are never changed.** A scan checks that the rules it takes from the policy
+  are still those of the validation (`POLICY_CHANGED`), then attacks with a temporary copy,
+  `vunlera-scan-<id>`, that it reads again before the attack (`POLICY_NOT_WRITTEN` when ZAP kept
+  something else) and removes at the end. Only the rules that run count, without those that the
+  user set: ZAP changes others by itself. Once restarted, it adds the rule of a script of the
+  OpenAPI add-on, 100043, to all its policies, enabled at the first reading and disabled at the
+  next ones. A policy that differs is read up to four times, and the log says which rules and
   settings differ (`scan.policy_differs`).
 - In the copy, a rule set to `DEFAULT` gets `MEDIUM`: ZAP does not tell the default of a
   policy, which can be `INSANE`. A notice says how many rules.
