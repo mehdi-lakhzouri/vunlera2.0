@@ -853,9 +853,10 @@ is replayed.** See `app/modules/findings/evidence.py` and `collecting.py`.
   reading or the loss of the worker, the results stay in ZAP. `zap.recover`, or the next scan,
   reads what is missing before it cleans ZAP; after three tries, the scan says
   `RESULTS_NOT_COLLECTED`. Until then, ZAP refuses the other uses.
-- **Kept**: the headers (8,000 characters), and 4,000 characters of each body, around the
-  evidence when it is there. `truncated` and `response_length` tell what is missing. A body that
-  is not a text is only measured.
+- **Kept**: the headers (8,000 characters), and each body up to 32,000 characters. Of a longer
+  one: its beginning, and what is around the evidence, the attack, and what differs between the
+  attack and the request it started from. A line tells each part that is left out, `truncated`
+  and `response_length` the rest. A body that is not a text is only measured.
 - **Masked before it is written** (`app/modules/scans/exchanges.py`): the values of the cookies
   and of the headers of authentication, the password of the account that was signed in, and in
   the bodies the fields whose name says so, the tokens, the e-mails and the long numbers. A
@@ -1053,7 +1054,7 @@ A tool lets a workflow read what this service stores about the project of its ru
 | `finding.rule`     | `findingId`            | The documentation of the ZAP rule, from the catalog                     | `FINDINGS_READ`          |
 | `finding.evidence` | `findingId`            | For 5 alerts at most: status, length, SHA-256, intact or not            | `EVIDENCE_METADATA_READ` |
 | `evidence.alerts`  | `findingId`            | For 5 alerts at most: what ZAP quoted, and whether an exchange is kept  | `EVIDENCE_READ`          |
-| `evidence.exchange` | `findingId`, `alertId` | What ZAP quoted, with extracts of the stored request and answer: 4,000 characters of headers, and 2,000 of the body around the quote | `EVIDENCE_READ` |
+| `evidence.exchange` | `findingId`, `alertId` | What ZAP quoted, with extracts of the stored request and answer: the headers, and 4,000 characters of each body, chosen as for what is stored | `EVIDENCE_READ` |
 | `memory.search`    | `findingId`, or null   | What earlier runs left: see [Memory](#memory)                           | `MEMORY_READ`            |
 | `knowledge.search` | `query`, `cweId`, `limit` | 6 extracts of public documents at most: see [Knowledge](#knowledge)  | `KNOWLEDGE_READ`         |
 

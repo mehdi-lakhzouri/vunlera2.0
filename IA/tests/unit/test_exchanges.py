@@ -5,8 +5,9 @@ from time import perf_counter
 
 import pytest
 
+from app.core.redaction import redact_content
 from app.integrations.zap.history import Exchange
-from app.modules.scans.exchanges import keep, requested_url
+from app.modules.scans.exchanges import keep, mask_body, requested_url, whole
 
 APP = "http://app.lab:3000"
 JWT = "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxIn0.c2lnbmF0dXJl"
@@ -127,10 +128,51 @@ def test_numbers_that_are_secrets():
         '<input type="text" name="search" value="<script>alert(1)</script>">',
         "You have an error in your SQL syntax near ''' at line 1",
         "root:x:0:0:root:/root:/bin/bash",
+        # Where a page sends its reader, however long.
+        '<a href="/rest/products/1/reviews/latest">',
+        'fetch("http://app.lab:3000/api/v1/users/42/orders")',
+        "see http://app.lab/api/v1/users/0b9c2f0e-1a2b-4c3d-8e4f-a5b6c7d8e9f0",
     ],
 )
 def test_a_body_stays_useful(body):
     assert keep(exchange(body)).response_body == body
+
+
+@pytest.mark.parametrize(
+    "secret",
+    [
+        "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY12",
+        "/9j4AAQSkZJRgABAQ/EASABIAAD2wBDAAgGBgcGBQ",
+        "/reset/0123456789abcdef0123456789abcdef",
+        "3000/a1/Ab1cdefghijklmnopqrstuvwxyz",
+    ],
+)
+def test_a_path_does_not_hide_a_secret(secret):
+    body = keep(exchange(f"it is {secret} here")).response_body
+    assert body
+    assert secret.rpartition("/")[2] not in body
+
+
+def test_what_the_scanner_quotes_hides_the_same_as_the_page():
+    page = '<form><input name="user_token" value="hunter"><p>password=hunter</p></form>'
+    quote = mask_body('<input name="user_token" value="hunter">', 600)
+    assert quote == '<input name="user_token" value="***">'
+    assert quote in (keep(exchange(page)).response_body or "")
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "-bob@app.lab",
+        "x-eyJhbGciOiJI.eyJzdWIiOiIx.c2lnbmF0",
+        "-postgres://bob:hunter@db",
+        "1http://bob:hunter@db",
+        "x" * 200 + "@app.lab",
+    ],
+)
+def test_a_secret_is_hidden_wherever_its_word_starts(text):
+    told = redact_content(f"a {text} b")
+    assert not any(secret in told for secret in ("bob@", "eyJ", "hunter", "x@"))
 
 
 def test_the_account_that_was_signed_in_is_nowhere():
@@ -154,25 +196,53 @@ def test_the_account_that_was_signed_in_is_nowhere():
         assert "w0rd" not in part
 
 
-def test_a_long_body_is_read_around_the_evidence():
-    text = "before " * 5_000 + "<b>EVIDENCE</b>" + " after" * 5_000
-    kept = keep(exchange(text), ("<b>EVIDENCE</b>",))
+def test_a_page_is_whole():
+    text = "<p>line</p>\n" * 2_600
+    kept = keep(exchange(text))
+    assert (kept.response_body, kept.truncated) == (text.strip(), False)
+
+
+def test_a_long_page_keeps_its_beginning_and_what_matters():
+    text = "<title>Shop</title>" + "before " * 9_000 + "<b>EVIDENCE</b>" + " after" * 9_000
+    text += "ATTACK" + " end" * 9_000
+    kept = keep(exchange(text), ("<b>EVIDENCE</b>", "ATTACK", "elsewhere", ""))
     assert kept.response_body
-    assert "<b>EVIDENCE</b>" in kept.response_body
-    assert 3_000 < len(kept.response_body) <= 4_000
+    assert kept.response_body.startswith("<title>Shop</title>before")
+    assert "before <b>EVIDENCE</b> after" in kept.response_body
+    assert "after" + "ATTACK end" in kept.response_body
+    assert kept.response_body.count("characters left out …]") == 3
+    assert 31_000 < len(kept.response_body) < 32_200
     assert (kept.response_length, kept.truncated) == (len(text), True)
-    # Without it, the beginning.
-    start = keep(exchange(text), ("elsewhere", "")).response_body
-    assert start
-    assert start.startswith("before before")
+
+
+def test_what_an_attack_changed_is_kept_of_both_answers():
+    """Nothing is quoted: only the two answers together show that the attack worked."""
+    before, after = "<li>menu</li>" * 6_000, "<li>footer</li>" * 6_000
+    original = exchange(f"{before}<p>0 rows</p>{after}")
+    attack = exchange(f"{before}<p>42 rows</p>{after}")
+    for one, other, rows in ((attack, original, "42 rows"), (original, attack, "0 rows")):
+        assert rows in (keep(one, ("' OR 1=1",), other=other).response_body or "")
+        assert rows not in (keep(one).response_body or "")
+
+
+def test_a_head_that_is_cut_says_so():
+    """Its last headers may be what a rule calls missing."""
+    for headers in ("X-A: b\r\n" * 2_000, f"Set-Cookie: a={'b' * 20_000}\r\n"):
+        kept = keep(exchange(head=f"HTTP/1.1 200 OK\r\n{headers}X-Frame-Options: DENY\r\n\r\n"))
+        assert kept.truncated
+        assert kept.response_head
+        assert len(kept.response_head) <= 8_000
+        assert "X-Frame-Options" not in kept.response_head
+        assert not whole(kept.response_head)
+    assert whole(keep(exchange()).response_head or "")
 
 
 @pytest.mark.parametrize("shift", range(0, 330, 30))
 def test_a_secret_cut_by_the_excerpt_is_still_one(shift):
-    # The name of the secret is outside of the excerpt, which starts 2000 before the evidence.
+    # The name of the secret is outside of the extract, which starts 4000 before the evidence.
     secret = "correct horse battery staple"
-    text = "x " * 2_000 + f'{{"password": "{secret}"}}' + " y" * (850 + shift // 2)
-    text += "EVIDENCE" + " z" * 5_000
+    text = "x " * 20_000 + f'{{"password": "{secret}"}}' + " y" * (1_850 + shift // 2)
+    text += "EVIDENCE" + " z" * 20_000
     body = keep(exchange(text), ("EVIDENCE",)).response_body
     assert body
     assert "EVIDENCE" in body
@@ -216,6 +286,12 @@ def test_everything_can_be_stored():
         'name="pass"\n' + "a\n" * 90_000,
         "a-" * 90_000,
         "=" * 200_000,
+        "a." * 90_000,
+        "eyJ-" * 50_000,
+        "x://a:" * 40_000,
+        "sess-" * 50_000,
+        'name="pass"' * 20_000,
+        'name="pass"\n' * 20_000,
     ],
 )
 def test_a_hostile_answer_does_not_take_long(hostile):
@@ -223,4 +299,4 @@ def test_a_hostile_answer_does_not_take_long(hostile):
     kept = keep(exchange(hostile, request_body=hostile, request=f"X: {hostile}\r\n"), ("pass",))
     assert perf_counter() - started < 2
     assert len(kept.request_head) <= 8_000
-    assert len(kept.response_body or "") < 10_000
+    assert len(kept.response_body or "") < 40_000

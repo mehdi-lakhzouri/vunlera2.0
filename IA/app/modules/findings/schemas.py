@@ -171,7 +171,8 @@ class ExchangeOut(ApiModel):
     status_code: int | None = Field(description="Null: nothing answered.")
     response_head: str | None
     response_body: str | None = Field(
-        description="An extract around the evidence. Null: empty, or not a text."
+        description="When it is long: its beginning, and what is around the evidence, the attack"
+        " and what the attack changed. Null: empty, or not a text."
     )
     response_length: int = Field(description="Of the whole body, in characters.")
     truncated: bool = Field(description="A part was too long, or is not a text.")

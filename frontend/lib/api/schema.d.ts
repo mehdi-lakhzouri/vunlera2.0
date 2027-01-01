@@ -7270,7 +7270,7 @@ export interface components {
             /** @description Null: nothing answered. */
             statusCode: number | null;
             responseHead: string | null;
-            /** @description An extract around the evidence. Null: empty, or not a text. */
+            /** @description When it is long: its beginning, and what is around the evidence, the attack and what the attack changed. Null: empty, or not a text. */
             responseBody: string | null;
             /** @description Of the whole body, in characters. */
             responseLength: number;

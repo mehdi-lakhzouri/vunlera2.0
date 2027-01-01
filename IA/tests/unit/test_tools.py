@@ -34,7 +34,7 @@ CONTRACTS = {
     "finding.occurrences": (1, "9ea5d007410c"),
     "finding.rule": (1, "c6328355d9c9"),
     "evidence.alerts": (1, "a1adddd730c4"),
-    "evidence.exchange": (1, "967bdeb89b64"),
+    "evidence.exchange": (2, "47b3ed8e8ba4"),
     "memory.search": (1, "ced5bc38f57c"),
     "knowledge.search": (1, "811789c02cac"),
 }
@@ -193,7 +193,8 @@ def test_a_result_cannot_leave_its_element():
     content = ToolResult("sample.echo", _Out(text=text)).as_content()
     first, told, last = content.split("\n")
     assert (first, last) == ('<tool_result tool="sample.echo">', "</tool_result>")
-    assert told.isascii()
+    assert "é" in told
+    assert told.replace("é", "").isascii()
     assert "<" not in told
     assert ">" not in told
     # Nothing is lost either.

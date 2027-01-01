@@ -21,6 +21,7 @@ from app.modules.scans.enums import (
     ScanResourceSource,
     ScanWarning,
 )
+from app.modules.scans.exchanges import mask_body
 from app.modules.scans.execution import Execution, StopScanError
 from app.modules.scans.masking import hide, mask_text, mask_url, secrets_in
 from app.modules.scans.schemas import ScanAlertCounts
@@ -165,6 +166,13 @@ async def _collect_alerts(run: Execution, found: Found) -> None:
             found.keep(alert, run.secrets)
 
 
+def known_secrets(alert: RaisedAlert, secrets: Collection[str]) -> list[str]:
+    """For its evidence and for its pages: what is hidden in one must be hidden in the other."""
+    # A passive rule may only quote the value: a session ID, without the name of its parameter.
+    # An attack is written in the address too, and must stay readable.
+    return [*secrets, *([] if alert.attack else secrets_in(alert.url))]
+
+
 def alert_row(alert: RaisedAlert, secrets: Collection[str] = ()) -> _Row:
     """What is stored. `secrets`: those of the account that was signed in."""
     try:
@@ -172,9 +180,7 @@ def alert_row(alert: RaisedAlert, secrets: Collection[str] = ()) -> _Row:
         confidence = ScanAlertConfidence(alert.confidence.upper().replace(" ", "_"))
     except ValueError:
         raise unreadable() from None
-    # A passive rule may only quote the value: a session ID, without the name of its parameter.
-    # An attack is written in the address too, and must stay readable.
-    quoted = [] if alert.attack else secrets_in(alert.url)
+    known = known_secrets(alert, secrets)
     return {
         "id": uuid4(),
         "zap_alert_id": alert.zap_id,
@@ -189,6 +195,6 @@ def alert_row(alert: RaisedAlert, secrets: Collection[str] = ()) -> _Row:
         "method": alert.method[:20],
         "param": mask_text(hide(alert.param, secrets), 300),
         "attack": mask_text(hide(alert.attack, secrets), 600),
-        "evidence": mask_text(hide(alert.evidence, [*secrets, *quoted]), 600),
-        "details": mask_text(hide(alert.other, [*secrets, *quoted]), 2_000),
+        "evidence": mask_body(hide(alert.evidence, known), 600),
+        "details": mask_text(hide(alert.other, known), 2_000),
     }

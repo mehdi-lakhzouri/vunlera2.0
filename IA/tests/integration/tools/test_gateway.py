@@ -441,7 +441,7 @@ async def test_the_evidence_is_only_described(gateway, proven, db):
 
 
 async def test_an_exchange_is_an_extract_around_the_quote(gateway, proven, db):
-    long = "a" * 3_000 + " id=1700000001 " + "b" * 3_000
+    long = "a" * 9_000 + " id=1700000001 " + "b" * 9_000
     finding = await proven(**{"response-body": long, "evidence": "1700000001"})
     tools = await gateway()
     [alert] = (await tools.call(catalog.EVIDENCE_ALERTS, {"findingId": finding})).data.items
@@ -456,21 +456,22 @@ async def test_an_exchange_is_an_extract_around_the_quote(gateway, proven, db):
     exchange = await read()
     assert exchange.quote_in_response
     assert "a id=1700000001 b" in (exchange.response_body or "")
-    assert len(exchange.response_body or "") == 2_000
+    assert (exchange.response_body or "").startswith("aaa")
+    assert 4_000 < len(exchange.response_body or "") < 4_100
     assert (exchange.response_head_whole, exchange.response_body_whole) == (True, False)
     assert exchange.intact
     assert SECRET not in exchange.request_head
     # A quote of a header, or none: the beginning of what is stored.
     await db.execute("UPDATE scan_alerts SET evidence = 'X-Powered-By'")
-    beginning = await db.fetchval("SELECT left(response_body, 2000) FROM finding_evidence")
     exchange = await read()
-    assert (exchange.response_body, exchange.quote_in_response) == (beginning, True)
+    assert (exchange.response_body or "").startswith("a" * 4_000 + "\n[… 14,")
+    assert exchange.quote_in_response
     await db.execute("UPDATE scan_alerts SET evidence = 'Not there'")
     assert not (await read()).quote_in_response
     # Somebody changed what is stored, and the headers have no room.
-    await db.execute("UPDATE finding_evidence SET response_head = repeat('X-A: b', 1000)")
+    await db.execute("UPDATE finding_evidence SET response_head = repeat('X-A: b', 2000)")
     exchange = await read()
-    assert len(exchange.response_head or "") == 4_000
+    assert len(exchange.response_head or "") == 8_000
     assert (exchange.response_head_whole, exchange.intact) == (False, False)
 
 

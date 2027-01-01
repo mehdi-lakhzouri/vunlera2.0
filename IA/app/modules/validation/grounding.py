@@ -6,6 +6,7 @@ mean is for the model, then for a person. The state only keeps the result: never
 
 import re
 from collections.abc import Collection, Iterable, Mapping, Sequence
+from html import escape
 from typing import cast
 
 from app.modules.context.contracts import Block
@@ -108,11 +109,14 @@ def ground(answer: Decision, blocks: Sequence[Block], left_out: Collection[str])
     excerpts = [plain for text in answer.excerpts if (plain := _plain(text))]
     answers, quotes, everything = _of_the_evidence(seen, answer.supporting)
     telling = [text for text in excerpts if not is_a_status(text)]
+    shown = [text for text in telling if text in answers]
+    sent, before = _before_the_attack(seen, answer.supporting)
     return Grounds(
         given=bool(excerpts),
         missing=not all(_is_copied(text, everything) for text in excerpts),
-        in_answer=any(text in answers for text in telling),
+        in_answer=bool(shown),
         in_quote=any(text in quotes for text in telling),
+        echo=bool(shown) and all(_is_an_echo(text, sent, before) for text in shown),
         unseen=_names_unseen(
             answer.assessment, _plain(" ".join(_texts(_contents(seen), names=True)))
         ),
@@ -139,6 +143,27 @@ def _of_the_evidence(seen: Sequence[Block], supporting: Collection[str]) -> tupl
     # A line that the model joins to the next one is still there.
     joined = (_plain(" ".join(texts)) for texts in (answers, quotes, everything))
     return cast("tuple[str, str, str]", tuple(joined))
+
+
+def _before_the_attack(seen: Sequence[Block], supporting: Collection[str]) -> tuple[list[str], str]:
+    """What was sent, as a page may write it, and the answer to the request it started from."""
+    sent: list[str] = []
+    before: list[str] = []
+    for content in _contents(b for b in seen for n in supporting if _label(b).endswith(f" of {n}")):
+        if attack := str(content.get("attack") or ""):
+            sent += [plain for form in (attack, escape(attack)) if (plain := _plain(form))]
+        for one in cast("list[dict[str, object]]", content.get("items") or []):
+            if one.get("kind") == ExchangeKind.ORIGINAL:
+                before += _texts([one.get("responseHead"), one.get("responseBody")])
+    return sent, _plain(" ".join(before))
+
+
+def _is_an_echo(text: str, sent: Iterable[str], before: str) -> bool:
+    """An error that quotes the attack is not one: the error was not there before."""
+    return any(
+        attack in text and all(part.strip() in before for part in text.split(attack))
+        for attack in sent
+    )
 
 
 def _names_unseen(assessment: str, seen: str) -> bool:

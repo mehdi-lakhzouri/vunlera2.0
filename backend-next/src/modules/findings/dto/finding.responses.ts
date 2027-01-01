@@ -197,7 +197,8 @@ export class FindingExchangeDto {
   @ApiProperty(NULLABLE_TEXT) responseHead!: string | null;
   @ApiProperty({
     ...NULLABLE_TEXT,
-    description: 'An extract around the evidence. Null: empty, or not a text.',
+    description:
+      'When it is long: its beginning, and what is around the evidence, the attack and what the attack changed. Null: empty, or not a text.',
   })
   responseBody!: string | null;
   @ApiProperty({

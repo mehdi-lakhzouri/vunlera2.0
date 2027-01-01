@@ -1,4 +1,4 @@
-"""Turns a request and its answer into what can be kept: short, and without its secrets.
+"""Turns a request and its answer into what can be kept: what matters, without its secrets.
 
 A message holds much more than an alert: cookies, forms, whole pages. What cannot be masked
 is not kept, and here again nothing recognises every secret.
@@ -11,11 +11,17 @@ from dataclasses import dataclass
 from html import escape
 
 from app.integrations.zap.history import Exchange
-from app.modules.scans.masking import hide, mask_text, mask_url
+from app.modules.scans.extracts import differences, extract, positions
+from app.modules.scans.masking import MAX_INPUT, hide, mask_text, mask_url
 
 _HEAD = 8_000
-_BODY = 4_000
-# Read around an excerpt and cut once masked: a secret that starts outside of the excerpt
+# Most pages are shorter, and whole. Of the others, see extracts.py.
+_BODY = 32_000
+# A secret may become longer when it is hidden.
+_MASKED_BODY = 4 * _BODY
+# The last line of a head that is not whole.
+_CUT = "[… cut …]"
+# Read around an extract and cut once masked: a secret that starts outside of the extract
 # is only recognised with its beginning.
 _EDGE = 300
 _MASK = "***"
@@ -56,7 +62,11 @@ _BODY_RULES: tuple[tuple[re.Pattern[str], str], ...] = (
     (re.compile(rf"(<{_NAME}(?:\s[^<>]*)?>)[^<]+", re.I), rf"\1{_MASK}"),
     # A field of a multipart form
     (
-        re.compile(rf"(name=\"{_NAME}\"[^\r\n]*(?:\r?\n[^\r\n]+)*\r?\n\r?\n)[^\r\n]+", re.I),
+        re.compile(
+            rf"(name=\"{_NAME}\"[^\r\n]{{0,500}}(?:\r?\n[^\r\n]{{1,500}}){{0,5}}\r?\n\r?\n)"
+            r"[^\r\n]+",
+            re.I,
+        ),
         rf"\1{_MASK}",
     ),
 )
@@ -90,10 +100,22 @@ def requested_url(exchange: Exchange) -> str:
     return url
 
 
+def whole(head: str) -> bool:
+    """Whether a header that is not in a head that was kept was not sent either."""
+    # Before the line that tells it, a head was cut at its limit.
+    return len(head) < _HEAD and not head.endswith(_CUT)
+
+
 def keep(
-    exchange: Exchange, shown: Iterable[str] = (), secrets: Collection[str] = ()
+    exchange: Exchange,
+    shown: Iterable[str] = (),
+    secrets: Collection[str] = (),
+    other: Exchange | None = None,
 ) -> KeptExchange:
-    """`shown`: what an excerpt should be around, such as the evidence of the alert."""
+    """`shown`: what an extract should be around, such as the evidence of the alert.
+
+    `other`: of the same alert. An attack is often proven by what it changed in the answer.
+    """
     known = _written(secrets)
     around = [hide(text, known) for text in shown if text]
     first, _, headers = exchange.request_head.partition("\n")
@@ -104,8 +126,9 @@ def keep(
 
     request_head, cut_1 = _head(asked, headers, known)
     response_head, cut_2 = _head(mask_text(answered, 200) or "", answer_headers, known)
-    request_body, cut_3 = _body(exchange.request_body, headers, around, known)
-    response_body, cut_4 = _body(exchange.response_body, answer_headers, around, known)
+    sent, answer = (other.request_body, other.response_body) if other else ("", "")
+    request_body, cut_3 = _body(exchange.request_body, headers, around, known, sent)
+    response_body, cut_4 = _body(exchange.response_body, answer_headers, around, known, answer)
     return KeptExchange(
         request_head=request_head,
         request_body=request_body,
@@ -128,7 +151,9 @@ def _written(secrets: Collection[str]) -> list[str]:
 def _head(first: str, headers: str, secrets: Collection[str]) -> tuple[str, bool]:
     lines = [first, *(_header(hide(h, secrets)) for h in headers[: 2 * _HEAD].splitlines() if h)]
     head = "\n".join(lines)
-    return head[:_HEAD], len(head) > _HEAD or len(headers) > 2 * _HEAD
+    if len(head) < _HEAD and len(headers) <= 2 * _HEAD:
+        return head, False
+    return f"{head[: _HEAD - len(_CUT) - 1]}\n{_CUT}", True
 
 
 def _header(line: str) -> str:
@@ -156,7 +181,7 @@ def _named(cookie: str) -> str:
 
 
 def _body(
-    body: str, headers: str, around: Iterable[str], secrets: Collection[str]
+    body: str, headers: str, around: Iterable[str], secrets: Collection[str], other: str
 ) -> tuple[str | None, bool]:
     if not body.strip():
         return None, False
@@ -165,22 +190,26 @@ def _body(
         return None, True
     text = hide(body, secrets)
     if len(text) <= _BODY:
-        return _masked(text), False
-    at = next((text.index(shown) for shown in around if shown in text), 0)
-    start = max(0, min(at - _BODY // 2, len(text) - _BODY))
-    end = start + _BODY
-    before, after = min(_EDGE, start), min(_EDGE, len(text) - end)
-    masked = _masked(text[start - before : end + after]) or ""
-    return masked[before : len(masked) - after] or None, True
+        return mask_body(text, _MASKED_BODY), False
+
+    def part(start: int, end: int) -> str:
+        before, after = min(_EDGE, start), min(_EDGE, len(text) - end)
+        masked = mask_body(text[start - before : end + after], _MASKED_BODY) or ""
+        return masked[before : len(masked) - after]
+
+    points = [*positions(text, around), *differences(text, hide(other, secrets))]
+    return extract(text, points, _BODY, part), True
 
 
-def _masked(text: str) -> str | None:
+def mask_body(text: str, limit: int) -> str | None:
+    """Also for what the scanner quotes of a body: it must hide the same, to be found in it."""
+    text = text[: max(limit, MAX_INPUT)]
     # Every rule needs one of the words, and most of the pages have none.
     if _SECRET_WORD.search(text):
         text = _FIELD.sub(_field, text)
         for pattern, replacement in _BODY_RULES:
             text = pattern.sub(replacement, text)
-    return mask_text(text, 2 * _BODY)
+    return mask_text(text, limit)
 
 
 def _field(tag: re.Match[str]) -> str:

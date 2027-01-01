@@ -184,6 +184,16 @@ async def test_a_text_cannot_leave_its_element(kind):
     assert "Déjà\u00a0vu, 日本, مرحبا 🙂" in render(block("Déjà\u00a0vu, 日本, مرحبا 🙂"))
 
 
+def test_the_values_of_a_tool_stay_readable_too():
+    """Escaped, each letter of a page in Arabic takes the room of a word."""
+    told = render(
+        block({"body": "مرحبا 🙂 <b>\u202e</b>", "line": 'a\n"b"'}, BlockKind.TOOL_RESULT)
+    )
+    assert (
+        '{"body": "مرحبا 🙂 \\u003cb\\u003e\\u202e\\u003c/b\\u003e", "line": "a\\n\\"b\\""}' in told
+    )
+
+
 async def test_what_had_no_room_is_known():
     """By the label of the block: the answer cannot rely on it."""
     blocks = (

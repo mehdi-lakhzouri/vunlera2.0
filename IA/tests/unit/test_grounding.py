@@ -184,6 +184,39 @@ def test_what_the_model_cites_is_left_as_it_is():
     assert tidied(answered("It shows it.", "E1"), (alert(), alert("E2")), ()).supporting == ["E1"]
 
 
+def attacked(attack: str, before: str, after: str) -> tuple[Block, ...]:
+    """The answer to an attack, and the one to the request that it started from."""
+    answers = exchange(body=after), exchange(body=before, kind="ORIGINAL")
+    return alert(evidence=None, attack=attack), *answers
+
+
+@pytest.mark.parametrize(
+    ("after", "copied", "echo"),
+    [
+        # The page writes what it was sent, as it did before.
+        ("<script src='x AND 1=1 -- '>", "<script src='x AND 1=1 -- '>", True),
+        ("<p>x AND 1=1 -- </p>", "x AND 1=1 --", True),
+        # The words around it were not there.
+        ("SQL error near 'x AND 1=1 -- '", "SQL error near 'x AND 1=1 -- '", False),
+        ("<script src='x AND 1=1 -- '> 42 rows", "42 rows", False),
+    ],
+)
+def test_a_page_that_repeats_the_attack_proves_nothing(after, copied, echo):
+    blocks = attacked("x AND 1=1 -- ", "<script src='x'>", after)
+    found = grounds(copied, blocks=blocks)
+    assert (found.in_answer, found.echo) == (True, echo)
+
+
+def test_an_attack_that_the_page_escapes_is_an_echo_too():
+    blocks = attacked("x' OR 'a", "<p>x</p>", "<p>x&#x27; OR &#x27;a</p>")
+    assert grounds("<p>x&#x27; OR &#x27;a</p>", blocks=blocks).echo
+
+
+def test_without_the_first_answer_nobody_knows_that_it_is_an_echo():
+    blocks = (alert(evidence=None, attack="x AND 1=1"), exchange(body="<b>x AND 1=1</b>"))
+    assert not grounds("<b>x AND 1=1</b>", blocks=blocks).echo
+
+
 @pytest.mark.parametrize(
     ("copied", "missing"),
     [
@@ -313,6 +346,13 @@ def test_without_a_stored_answer_a_quote_confirms_and_never_refutes(family):
     assert problem_of(confirmed, silent) is Problem.NO_EVIDENCE
     for seen in (state(family, QUOTE, **alone), silent):
         assert problem_of(refuted, seen) is Problem.FALSE_POSITIVE_UNPROVEN
+
+
+@pytest.mark.parametrize("family", FAMILIES)
+def test_an_echo_only_proves_that_the_page_repeats_what_it_is_sent(family):
+    told = ANSWER.model_copy(update={"echo": True})
+    expected = None if family is Category.CROSS_SITE_SCRIPTING else Problem.NOT_THE_ANSWER
+    assert problem_of(answered(), state(family, told)) is expected
 
 
 def test_one_normal_answer_does_not_refute_a_delay_or_a_comparison():

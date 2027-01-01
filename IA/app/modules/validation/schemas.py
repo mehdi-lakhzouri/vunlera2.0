@@ -102,6 +102,8 @@ class Grounds(_Strict):
     # One is what the application answered, or what the scanner quoted from it.
     in_answer: bool = False
     in_quote: bool = False
+    # Those of the answer only repeat what was sent, in a page that is the same without it.
+    echo: bool = False
     # The assessment names something that nothing that was read holds.
     unseen: bool = False
 
