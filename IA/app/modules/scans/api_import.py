@@ -138,9 +138,9 @@ _NOTHING = {
 }
 
 
-async def _included(run: Execution) -> str:
+async def _included(run: Execution) -> list[Any]:
     """ZAP adds to its context what it imports from outside."""
-    return await run.zap.text("context", "includeRegexs", contextName=run.own_name)
+    return await run.zap.items("context", "includeRegexs", contextName=run.own_name)
 
 
 def _count(run: Execution, messages: int, before: int) -> None:

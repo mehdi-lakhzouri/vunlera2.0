@@ -46,7 +46,7 @@ class ImportStub:
                 self._request(location)
 
     def _context_includeRegexs(self, contextName: str) -> Any:
-        return {"includeRegexs": json.dumps(self.contexts[contextName]["include"])}
+        return {"includeRegexs": list(self.contexts[contextName]["include"])}
 
     def _openapi_importFile(self, file: str, contextId: str, userId: str | None = None) -> Any:
         assert contextId == "2"
