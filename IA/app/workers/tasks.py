@@ -18,6 +18,7 @@ from app.modules.auth_profiles.runner import LOST_AFTER_SECONDS, RUN_SECONDS, ru
 from app.modules.knowledge import sync as knowledge
 from app.modules.scans import recovery
 from app.modules.scans import runner as scans_runner
+from app.modules.scans.lifecycle import SILENT_SECONDS
 from app.modules.tracing import export as telemetry
 from app.modules.tracing import store as agent_traces
 from app.workers.celery_app import TransientTaskError, celery_app
@@ -26,6 +27,8 @@ from app.workers.config import DEFAULT_QUEUE, LONGEST_TASK_SECONDS, TELEMETRY_QU
 logger = get_logger(__name__)
 
 _AGENT_SECONDS = longest_run(get_settings())
+# A scan that could not write its end counts as lost by then.
+_ZAP_RECOVERY_SECONDS = SILENT_SECONDS + 10
 # PostgreSQL has freed the lock of a dead worker by then.
 _AGENT_RECOVERY_SECONDS = 15
 
@@ -58,7 +61,16 @@ def run_authentication_test(test_id: str) -> None:
 )
 def run_scan(scan_id: str) -> None:
     """Delivered twice, it does nothing the second time: a scan runs once."""
-    _run(lambda resources: scans_runner.run_scan(resources, UUID(scan_id)))
+    clean: list[bool] = []
+
+    async def scan(resources: Resources) -> None:
+        clean.append(await scans_runner.run_scan(resources, UUID(scan_id)))
+
+    try:
+        _run(scan)
+    finally:
+        if clean != [True]:
+            _ask_for_a_recovery()
 
 
 @celery_app.task(
@@ -66,10 +78,34 @@ def run_scan(scan_id: str) -> None:
     ignore_result=True,
     soft_time_limit=recovery.LONGEST_SECONDS,
     time_limit=recovery.LONGEST_SECONDS + 60,
+    # ZAP may not answer for a while: again after minutes, for about two hours.
+    max_retries=12,
+    retry_backoff=60,
+    retry_backoff_max=900,
 )
 def recover_zap() -> None:
-    """Does nothing when no scan was abandoned."""
-    _run(recovery.recover_zap)
+    """Does nothing when no scan was abandoned. Comes back while ZAP is not in order."""
+    clean: list[bool] = []
+
+    async def recover(resources: Resources) -> None:
+        clean.append(await recovery.recover_zap(resources))
+
+    try:
+        _run(recover)
+    except agent_runtime.DATABASE_ERRORS as error:
+        raise TransientTaskError(type(error).__name__) from None
+    if clean != [True]:
+        raise TransientTaskError("ZAP is not in order")
+
+
+def _ask_for_a_recovery() -> None:
+    """The next scan does the same first: a message that is lost loses nothing."""
+    try:
+        recover_zap.apply_async(countdown=_ZAP_RECOVERY_SECONDS, ignore_result=True, retry=False)
+    except Exception as error:
+        logger.warning(
+            "Recovery not queued", event_type="zap.not_queued", error_type=type(error).__name__
+        )
 
 
 @celery_app.task(

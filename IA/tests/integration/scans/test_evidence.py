@@ -34,32 +34,6 @@ def message(url: str = f"{LAB}/", answer: str = "<p>Hello</p>", **changed: str) 
     } | changed
 
 
-@pytest.fixture
-def findings(client, place):
-    async def send(path="", project=place["projectId"], status=200, **sent):
-        token = bearer(service_token(projectId=project))
-        if path:
-            response = await client.get(f"/api/v1/findings{path}", params=sent, headers=token)
-        else:
-            sent = {"targetIds": [place["targetId"]]} | sent
-            response = await client.post("/api/v1/findings/search", json=sent, headers=token)
-        assert response.status_code == status, response.text
-        return response.json()["data"]
-
-    return send
-
-
-@pytest.fixture
-def proofs(findings):
-    """Of the only finding."""
-
-    async def read(**query):
-        [finding] = (await findings())["items"]
-        return await findings(f"/{finding['id']}/evidence", **query)
-
-    return read
-
-
 # From ZAP
 
 
@@ -171,6 +145,38 @@ async def test_three_examples_of_a_finding_in_each_scan(run_scan, proofs, lab):
     assert len((await proofs(limit=4, page=2))["items"]) == 2
 
 
+async def test_every_attack_of_a_finding_is_kept(run_scan, policy, proofs, lab):
+    """Each one sent something else: three of them would not tell about the others."""
+    url = f"{LAB}/api/items?q=1"
+    lab.attack_alerts = [
+        alert(ACTIVE_RULE, url, param="q", attack=f"<{n}>", messageId=str(n), sourceMessageId="99")
+        for n in range(1, 8)
+    ]
+    lab.history = {str(n): message(url, f"found <{n}>") for n in range(1, 8)}
+    lab.history["99"] = message(url, "nothing")
+    await run_scan(type="ACTIVE", policyId=await policy())
+    found = await proofs(limit=20)
+    told = {
+        proof["attack"]: [exchange["responseBody"] for exchange in proof["exchanges"]]
+        for proof in found["items"]
+    }
+    # Each one with its own answer.
+    assert told == {f"<{n}>": [f"found <{n}>", "nothing"] for n in range(1, 8)}
+
+
+async def test_every_finding_comes_before_a_second_example(run_scan, lab, db, monkeypatch):
+    monkeypatch.setattr(evidence, "_MAX_ALERTS", 2)
+    # The rule 10038 is about the whole site, and 987 about one page.
+    lab.alerts = [alert(url=f"{LAB}/{n}", risk="High", messageId=str(n)) for n in (1, 2, 3)]
+    lab.alerts.append(alert(987, f"{LAB}/4", risk="Low", messageId="4"))
+    lab.history = {str(n): message(f"{LAB}/{n}") for n in range(1, 5)}
+    await run_scan()
+    kept = await db.fetch(
+        "SELECT a.plugin_id FROM finding_evidence JOIN scan_alerts a ON a.id = scan_alert_id"
+    )
+    assert {row["plugin_id"] for row in kept} == {10038, 987}
+
+
 async def test_the_most_serious_first(run_scan, lab, db, monkeypatch):
     monkeypatch.setattr(evidence, "_MAX_ALERTS", 2)
     risks = ("Informational", "High", "Low", "High")
@@ -235,12 +241,30 @@ async def test_what_is_out_of_the_scope_is_not_kept(run_scan, proofs, lab, db):
 
 
 async def test_a_message_that_zap_lost(run_scan, proofs, lab):
-    lab.alerts = [alert(url=f"{LAB}/{n}", messageId=str(n)) for n in (1, 2)]
-    lab.history = {"2": message(f"{LAB}/2")}
+    """Another alert of the same finding shows it instead."""
+    lab.alerts = [alert(url=f"{LAB}/{n}", messageId=str(n)) for n in range(1, 8)]
+    lab.history = {str(n): message(f"{LAB}/{n}") for n in range(3, 8)}
     scan = await run_scan()
     assert (scan["status"], scan["summary"]["warnings"]) == ("COMPLETED", [])
-    [proof] = (await proofs())["items"]
-    assert proof["url"] == f"{LAB}/2"
+    assert [proof["url"] for proof in (await proofs())["items"]] == [
+        f"{LAB}/{n}" for n in (3, 4, 5)
+    ]
+
+
+async def test_a_message_that_zap_cannot_read(run_scan, proofs, lab):
+    """Its database fails on this one, every time: it does not hold the others."""
+    lab.alerts = [alert(url=f"{LAB}/{n}", messageId=str(n)) for n in (1, 2)]
+    lab.history = {str(n): message(f"{LAB}/{n}") for n in (1, 2)}
+
+    def broken() -> None:
+        lab.failures["core/message"] = int(lab.calls[-1][1]["id"] == "1")
+
+    lab.hooks["core/message"] = broken
+    scan = await run_scan()
+    assert (scan["status"], scan["summary"]["warnings"]) == ("COMPLETED", [])
+    assert [proof["url"] for proof in (await proofs())["items"]] == [f"{LAB}/2"]
+    assert [call["id"] for name, call in lab.calls if name == "core/message"] == ["1"] * 3 + ["2"]
+    assert untouched(lab)
 
 
 @pytest.mark.parametrize("number", ["", "0", "-1", "x", "9" * 30])
@@ -252,52 +276,55 @@ async def test_an_alert_without_a_message(run_scan, findings, proofs, lab, numbe
     assert await proofs() == {"items": [], "total": 0}
 
 
-async def test_zap_that_stops_answering(run_scan, findings, lab, db):
+@pytest.mark.parametrize("trouble", ["hang_ups", "failures"])
+async def test_a_question_without_an_answer_is_asked_again(run_scan, proofs, lab, db, trouble):
     lab.alerts = [alert(url=f"{LAB}/{n}", messageId=str(n)) for n in (1, 2, 3)]
     lab.history = {str(n): message(f"{LAB}/{n}") for n in (1, 2, 3)}
-    lab.hang_ups = {"core/message": 1}
+    setattr(lab, trouble, {"core/message": 2})
     scan = await run_scan()
     assert (scan["status"], scan["error"]) == ("COMPLETED", None)
-    assert lab.called.count("core/message") == 1
-    assert (await findings())["total"] == 1
+    assert (scan["summary"]["retries"], scan["summary"]["warnings"]) == (2, [])
+    found = await proofs()
+    assert [len(proof["exchanges"]) for proof in found["items"]] == [1, 1, 1]
     assert untouched(lab)
     assert await borrowed(db) is None
 
 
-async def test_reading_does_not_last(run_scan, lab, db, monkeypatch):
-    monkeypatch.setattr(evidence, "_MAX_SECONDS", 0.5)
-    lab.alerts = [alert(987, f"{LAB}/{n}", messageId=str(n)) for n in range(1, 30)]
-    lab.history = {str(n): message(f"{LAB}/{n}") for n in range(1, 30)}
-    lab.delays = {"core/message": 0.1}
-    assert (await run_scan())["status"] == "COMPLETED"
-    # What was read before is kept.
-    assert 1 <= await db.fetchval("SELECT count(*) FROM finding_evidence") < 10
-    assert untouched(lab)
-
-
-@pytest.mark.parametrize("where", ["read", "mask", "store"])
-async def test_a_mistake_keeps_the_results(run_scan, findings, lab, db, monkeypatch, where):
+async def test_an_exchange_that_cannot_be_masked_is_not_kept(
+    run_scan, findings, lab, db, monkeypatch
+):
     lab.alerts = [alert(messageId="31")]
     lab.history = {"31": message()}
 
     def fail(*_, **__):
         raise RuntimeError(SECRET)
 
-    if where == "read":
-        monkeypatch.setattr(evidence, "exchange", fail)
-    elif where == "mask":
-        monkeypatch.setattr(exchanges, "_masked", fail)
-    else:
-        real = evidence.from_zap
-
-        async def twice(run, found):
-            return (await real(run, found)) * 2
-
-        monkeypatch.setattr(evidence, "from_zap", twice)
+    monkeypatch.setattr(exchanges, "_masked", fail)
     scan = await run_scan()
     assert (scan["status"], scan["summary"]["alerts"]["medium"]) == ("COMPLETED", 1)
     assert (await findings())["total"] == 1
     assert await db.fetchval("SELECT count(*) FROM finding_evidence") == 0
+    assert untouched(lab)
+    assert await borrowed(db) is None
+
+
+async def test_an_exchange_that_postgresql_refuses_does_not_cost_the_others(
+    run_scan, proofs, lab, db, monkeypatch
+):
+    lab.alerts = [alert(url=f"{LAB}/{n}", messageId=str(n)) for n in (1, 2, 3)]
+    lab.history = {str(n): message(f"{LAB}/{n}") for n in (1, 2, 3)}
+    real = evidence.row_of
+
+    def wrong(example, *args):
+        row = real(example, *args)
+        if row and example.raised.message_id == 2:
+            row["status_code"] = 99_999
+        return row
+
+    monkeypatch.setattr(evidence, "row_of", wrong)
+    scan = await run_scan()
+    assert (scan["status"], scan["summary"]["warnings"]) == ("COMPLETED", [])
+    assert [proof["url"] for proof in (await proofs())["items"]] == [f"{LAB}/1", f"{LAB}/3"]
     assert untouched(lab)
     assert await borrowed(db) is None
 
@@ -348,6 +375,12 @@ async def test_a_report_with_its_messages(data, proofs):
         "durationMs": None,
         "intact": True,
     }
+
+
+async def test_every_attack_of_a_report_is_kept(data, proofs):
+    listed = [with_messages(f"{APP}/a?id={n}", attack=f"<{n}>", param="id") for n in range(5)]
+    await data("POST", "/import", body(reported(ACTIVE_RULE, *listed)))
+    assert [p["completeness"] for p in (await proofs())["items"]] == ["COMPLETE"] * 5
 
 
 async def test_a_report_without_messages_is_still_a_report(data, proofs):

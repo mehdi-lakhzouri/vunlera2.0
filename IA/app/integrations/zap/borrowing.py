@@ -9,6 +9,7 @@ gets back.
 """
 
 from collections.abc import Mapping
+from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict
 
@@ -81,6 +82,16 @@ class RuleState(BaseModel):
 type ExcludedParameter = tuple[str, str, str]
 
 
+class Unsaved(BaseModel):
+    """A scan whose results are only in ZAP. Whoever finds it saves them first."""
+
+    scan_id: UUID
+    # The rule that finds the session ran for that alone: see `Execution`.
+    only_finds_session: bool = False
+    # By others than the scan itself.
+    tries: int = 0
+
+
 class Borrowed(BaseModel):
     """The values that ZAP had, and what the scan adds. Stored in `zap_settings.borrowed`."""
 
@@ -100,6 +111,9 @@ class Borrowed(BaseModel):
     policy: str | None = None
     rate_limit: str | None = None
     script: str | None = None
+
+    # Before its exploration, a scan has nothing to lose.
+    unsaved: Unsaved | None = None
 
     @property
     def attacks(self) -> bool:

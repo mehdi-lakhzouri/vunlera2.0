@@ -12,7 +12,7 @@ from app.integrations.zap.authentication import ZapAuthentication
 from app.integrations.zap.borrowing import Borrowed
 from app.integrations.zap.client import ZapClient
 from app.integrations.zap.instance import Lease, remember
-from app.integrations.zap.session import OWN_PREFIX, Visitor, ZapSession
+from app.integrations.zap.session import Visitor, ZapSession, scan_name
 from app.integrations.zap.tables import ZapSettings
 from app.modules.auth_profiles.signing import Account
 from app.modules.scans.configuration import EffectiveConfiguration
@@ -84,13 +84,23 @@ class Execution:
     browsed: list[str] | None = None
     # As ZAP told them last. None: nothing was attacked.
     attack_rules: list[ScanAttackRule] | None = None
-    # Before that, ZAP only holds our own checks.
-    explored: bool = False
+    # The scan that waits until what this one left in ZAP is saved. Both give signs of life.
+    waiting: "Execution | None" = None
+
+    @property
+    def explored(self) -> bool:
+        """Before that, ZAP only holds our own checks."""
+        return self.borrowed is not None and self.borrowed.unsaved is not None
+
+    @property
+    def secrets(self) -> list[str]:
+        """Of the account that is signed in: nothing that is kept may hold them."""
+        return self.session.account.secrets if self.session else []
 
     @property
     def own_name(self) -> str:
         """Of the context, and of everything else that the scan creates in ZAP."""
-        return f"{OWN_PREFIX}scan-{self.scan_id}"
+        return scan_name(self.scan_id)
 
     @property
     def add_ons(self) -> set[str]:
@@ -124,6 +134,8 @@ class Execution:
     async def show(self, progress: int | None = None) -> ScanStatus | None:
         """A sign of life. None: the scan is over for everybody else, or erased."""
         await self.lease.renew()
+        if self.waiting is not None:
+            await self.waiting.show()
         async with self.resources.database.sessions.begin() as session:
             return await session.scalar(
                 update(Scan)

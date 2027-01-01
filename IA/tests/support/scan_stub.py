@@ -49,7 +49,6 @@ OPTIONS = {
 
 def alert(rule: int = 10038, url: str = f"{APP}/", **fields: str) -> dict[str, str]:
     return {
-        "id": "1",
         "pluginId": str(rule),
         "alertRef": str(rule),
         "name": f"Rule {rule}",
@@ -446,4 +445,5 @@ class ScanStub(AttackStub, ImportStub, UserStub):
 
     def _alert_alerts(self, baseurl: str, start: str, count: str, falsePositive: str) -> Any:
         first = int(start) - 1
-        return {"alerts": self.raised[first : first + int(count)]}
+        numbered = [raised | {"id": str(n)} for n, raised in enumerate(self.raised)]
+        return {"alerts": numbered[first : first + int(count)]}

@@ -8,8 +8,9 @@ from app.core.config import Settings
 DEFAULT_QUEUE = "vunlera-ai.default"
 # Of a worker of its own: `celery ... worker -Q vunlera-ai.telemetry`.
 TELEMETRY_QUEUE = "vunlera-ai.telemetry"
-# A scan: five hours, the wait for ZAP and the cleaning.
-LONGEST_TASK_SECONDS = 5 * 3_600 + 900
+# A scan: five hours, the wait for ZAP, what the scan before left in it, then its own results
+# and the cleaning.
+LONGEST_TASK_SECONDS = 5 * 3_600 + 2_700
 
 
 def celery_options(settings: Settings) -> dict[str, Any]:

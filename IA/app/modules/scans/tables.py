@@ -12,6 +12,7 @@ from sqlalchemy import (
     SmallInteger,
     String,
     Text,
+    UniqueConstraint,
     func,
     text,
 )
@@ -187,10 +188,15 @@ class ScanAlert(Base):
     """
 
     __tablename__ = "scan_alerts"
-    __table_args__ = (Index("ix_scan_alerts_scan_id_risk", "scan_id", "risk"),)
+    __table_args__ = (
+        Index("ix_scan_alerts_scan_id_risk", "scan_id", "risk"),
+        UniqueConstraint("scan_id", "zap_alert_id"),
+    )
 
     id: Mapped[UUID] = mapped_column(primary_key=True, server_default=func.gen_random_uuid())
     scan_id: Mapped[UUID] = mapped_column(ForeignKey("scans.id", ondelete="CASCADE"))
+    # In the session of ZAP that the scan had. NULL: of a report.
+    zap_alert_id: Mapped[int | None]
     plugin_id: Mapped[int]
     # The key of zap_rules, which may not have it: there is no foreign key.
     alert_ref: Mapped[str] = mapped_column(String(40))
