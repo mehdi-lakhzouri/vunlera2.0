@@ -9,6 +9,7 @@ import {
   FormAlert,
   FormField,
   PasswordField,
+  SelectField,
   showErrors,
   SubmitButton,
   TextField,
@@ -16,6 +17,7 @@ import {
 import { FormDialog } from "@/components/shared/form-dialog"
 import { InfoTip } from "@/components/shared/info-tip"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
+import { FieldDescription } from "@/components/ui/field"
 import { Slider } from "@/components/ui/slider"
 import type { ZapSettings } from "@/lib/api/models"
 import { useReplaceZapKey, useSaveZapSettings } from "@/lib/api/zap"
@@ -31,6 +33,23 @@ const apiKey = z
 const DEFAULT_TIMEOUT = 5
 
 const WHERE_IS_THE_KEY = "In ZAP: Options, then API."
+
+type ZapAddress = { protocol: "http" | "https"; host: string; port: string }
+
+function addressFields(baseUrl: string | null): ZapAddress {
+  const url = baseUrl ? new URL(baseUrl) : null
+  const protocol = url?.protocol === "https:" ? "https" : "http"
+  const port = url ? url.port || (protocol === "https" ? "443" : "80") : "8080"
+  return { protocol, host: url?.hostname ?? "", port }
+}
+
+function hostForUrl(host: string) {
+  return host.includes(":") && !host.startsWith("[") ? `[${host}]` : host
+}
+
+function zapOrigin({ protocol, host, port }: ZapAddress) {
+  return readOrigin(`${protocol}://${hostForUrl(host)}:${port}`)
+}
 
 /** Connects a ZAP, or changes how it is reached. The key is never shown again. */
 export function ConnectionDialog({
@@ -49,20 +68,25 @@ export function ConnectionDialog({
     resolver: zodResolver(
       z
         .object({
-          baseUrl: z
+          protocol: z.enum(["http", "https"]),
+          host: z
             .string()
             .trim()
-            .min(1, "Address is required.")
-            .refine((value) => value === "" || readOrigin(value), {
-              message:
-                "Write the scheme, host and port only, such as http://192.0.2.10:8080.",
-            }),
+            .min(1, "Enter a host or IP address.")
+            .refine(
+              (host) => !host || (!/[/%*]/.test(host) && readOrigin(`http://${hostForUrl(host)}`)),
+              "Enter only the host or IP address.",
+            ),
+          port: z.string().trim().refine(
+            (port) => /^\d{1,5}$/.test(port) && Number(port) >= 1 && Number(port) <= 65535,
+            "Use 1–65535.",
+          ),
           apiKey: apiKey.or(z.literal("")),
           timeoutSeconds: z.number(),
         })
         .superRefine((values, context) => {
           // The stored key must not follow to another address.
-          const moved = readOrigin(values.baseUrl) !== baseUrl
+          const moved = zapOrigin(values) !== baseUrl
           if (values.apiKey || (configured && !moved)) return
           context.addIssue({
             code: "custom",
@@ -74,24 +98,30 @@ export function ConnectionDialog({
         }),
     ),
     defaultValues: {
-      baseUrl: baseUrl ?? "",
+      ...addressFields(baseUrl),
       apiKey: "",
       timeoutSeconds: timeoutSeconds ?? DEFAULT_TIMEOUT,
     },
   })
   const { control, formState } = form
 
-  const submit = form.handleSubmit(async ({ apiKey, ...values }) => {
+  const submit = form.handleSubmit(async (values) => {
+    const origin = zapOrigin(values)
+    if (!origin) {
+      form.setError("host", { message: "Check the host and port." })
+      return
+    }
     try {
       await save.mutateAsync({
-        ...values,
-        ...(apiKey && { apiKey }),
+        baseUrl: origin,
+        timeoutSeconds: values.timeoutSeconds,
+        ...(values.apiKey && { apiKey: values.apiKey }),
         enabled: configured ? enabled : true,
       })
       onClose()
       onSaved()
     } catch (error) {
-      showErrors(error, form.setError, ["baseUrl", "apiKey"])
+      showErrors(error, form.setError, ["apiKey"], { baseUrl: "host" })
     }
   })
 
@@ -118,18 +148,39 @@ export function ConnectionDialog({
       <FormAlert key={formState.submitCount}>
         {formState.errors.root?.message}
       </FormAlert>
-      <TextField
-        control={control}
-        name="baseUrl"
-        icon={Globe}
-        label="Address"
-        description="The scheme, host and port where ZAP listens. Use HTTPS in production."
-        placeholder="http://192.0.2.10:8080"
-        inputMode="url"
-        spellCheck={false}
-        autoComplete="off"
-        className="font-mono text-sm"
-      />
+      <div className="space-y-2">
+        <div className="grid grid-cols-[6rem_minmax(0,1fr)_4.5rem] items-start gap-2 sm:grid-cols-[7rem_minmax(0,1fr)_6rem] sm:gap-3">
+          <SelectField
+            control={control}
+            name="protocol"
+            label="Protocol"
+            options={[
+              { value: "http", label: "HTTP" },
+              { value: "https", label: "HTTPS" },
+            ]}
+          />
+          <TextField
+            control={control}
+            name="host"
+            icon={Globe}
+            label="Host or IP"
+            placeholder="192.168.119.10"
+            inputMode="url"
+            spellCheck={false}
+            autoComplete="off"
+            className="font-mono text-sm"
+          />
+          <TextField
+            control={control}
+            name="port"
+            label="Port"
+            inputMode="numeric"
+            autoComplete="off"
+            className="font-mono text-sm"
+          />
+        </div>
+        <FieldDescription className="text-xs">Use HTTPS in production.</FieldDescription>
+      </div>
       <PasswordField
         control={control}
         name="apiKey"
