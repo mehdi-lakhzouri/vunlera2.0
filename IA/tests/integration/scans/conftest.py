@@ -20,7 +20,16 @@ from app.integrations.zap.policies.discovery import add_ons_hash, configuration
 from app.integrations.zap.tables import ZapSettings
 from app.modules.auth_profiles.readiness import fingerprint
 from app.modules.auth_profiles.scripts import hash_of
-from app.modules.scans import api_import, attack, execution_router, runner, signed_in, stages
+from app.modules.findings import collecting
+from app.modules.scans import (
+    api_import,
+    attack,
+    execution_router,
+    runner,
+    saving,
+    signed_in,
+    stages,
+)
 from tests.support.environment import RUNTIME_URL
 from tests.support.login_app import PASSWORD, USERNAME
 from tests.support.processes import ROOT, run
@@ -239,6 +248,35 @@ def account(
     return add
 
 
+# What it found
+
+
+@pytest.fixture
+def findings(client, place):
+    async def send(path="", project=place["projectId"], status=200, **sent):
+        token = bearer(service_token(projectId=project))
+        if path:
+            response = await client.get(f"/api/v1/findings{path}", params=sent, headers=token)
+        else:
+            sent = {"targetIds": [place["targetId"]]} | sent
+            response = await client.post("/api/v1/findings/search", json=sent, headers=token)
+        assert response.status_code == status, response.text
+        return response.json()["data"]
+
+    return send
+
+
+@pytest.fixture
+def proofs(findings):
+    """Of the only finding."""
+
+    async def read(**query):
+        [finding] = (await findings())["items"]
+        return await findings(f"/{finding['id']}/evidence", **query)
+
+    return read
+
+
 # A scan that runs
 
 
@@ -254,7 +292,8 @@ async def zap(
     """ZAP answers, and the scans do not wait between two questions."""
     monkeypatch.setattr(stages, "POLL_SECONDS", 0.01)
     monkeypatch.setattr(api_import, "_POLL_SECONDS", 0.01)
-    monkeypatch.setattr(runner, "POLL_SECONDS", 0.01)
+    monkeypatch.setattr(saving, "POLL_SECONDS", 0.01)
+    monkeypatch.setattr(collecting, "_WAIT_SECONDS", 0.01)
     monkeypatch.setattr(attack, "_POLICY_SECONDS", 0.01)
     monkeypatch.setattr(attack, "POLL_SECONDS", 0.01)
     monkeypatch.setattr(signed_in, "_WAIT_SECONDS", 0.01)

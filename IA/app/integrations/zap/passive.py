@@ -22,10 +22,14 @@ def _identifier(value: object) -> object:
     return None if str(value) in {"", "0", "-1"} else value
 
 
+def _number(value: object) -> int | None:
+    text = str(value)
+    return int(text) if text.isdecimal() and len(text) < 10 else None
+
+
 def _message(value: object) -> int | None:
     """An alert is worth keeping without its message."""
-    text = str(value)
-    return int(text) or None if text.isdecimal() and len(text) < 10 else None
+    return _number(value) or None
 
 
 class RaisedAlert(BaseModel):
@@ -48,6 +52,8 @@ class RaisedAlert(BaseModel):
     evidence: str = ""
     other: str = ""
 
+    # Its number in the session of ZAP, from 0. A report has none.
+    zap_id: Annotated[int | None, BeforeValidator(_number)] = Field(default=None, alias="id")
     # In the history of ZAP: what raised the alert, and what an active rule started from.
     message_id: Annotated[int | None, BeforeValidator(_message)] = Field(
         default=None, alias="messageId"

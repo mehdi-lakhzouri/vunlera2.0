@@ -6,7 +6,8 @@ from dataclasses import dataclass, field
 from typing import Any
 from uuid import UUID, uuid4
 
-from sqlalchemy import insert
+from sqlalchemy import select
+from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.integrations.zap import passive
@@ -37,6 +38,11 @@ class Found:
     alerts: list[_Row] = field(default_factory=list[_Row])
     # The same alerts, as ZAP gave them. Never stored: they are not masked.
     raised: list[RaisedAlert] = field(default_factory=list[RaisedAlert])
+    # They are in PostgreSQL.
+    stored: bool = False
+
+    def clear(self) -> None:
+        self.resources, self.alerts, self.raised = [], [], []
 
     def keep(self, alert: RaisedAlert, secrets: Collection[str] = ()) -> None:
         self.alerts.append(alert_row(alert, secrets))
@@ -47,9 +53,29 @@ class Found:
         return ScanAlertCounts.model_validate(counts)
 
     async def store(self, session: AsyncSession, scan_id: UUID) -> None:
-        for table, rows in ((ScanResource, self.resources), (ScanAlert, self.alerts)):
-            if rows:
-                await session.execute(insert(table), [row | {"scan_id": scan_id} for row in rows])
+        """May come again after a failure: an alert of ZAP is there once, and keeps the
+        identifier that it got first.
+        """
+        if self.resources:
+            await session.execute(insert(ScanResource), _of(scan_id, self.resources))
+        if not self.alerts:
+            return
+        new = insert(ScanAlert).on_conflict_do_nothing(
+            index_elements=[ScanAlert.scan_id, ScanAlert.zap_alert_id]
+        )
+        await session.execute(new, _of(scan_id, self.alerts))
+        stored = await session.execute(
+            select(ScanAlert.zap_alert_id, ScanAlert.id).where(
+                ScanAlert.scan_id == scan_id, ScanAlert.zap_alert_id.is_not(None)
+            )
+        )
+        ids = {row.zap_alert_id: row.id for row in stored}
+        for alert in self.alerts:
+            alert["id"] = ids.get(alert["zap_alert_id"], alert["id"])
+
+
+def _of(scan_id: UUID, rows: list[_Row]) -> list[_Row]:
+    return [row | {"scan_id": scan_id} for row in rows]
 
 
 async def collect(run: Execution, found: Found) -> None:
@@ -58,6 +84,11 @@ async def collect(run: Execution, found: Found) -> None:
     await _collect_resources(run, found)
     await run.show()
     run.counted(resources=len(found.resources), messages=await run.zap.count_exchanges())
+    await collect_alerts(run, found)
+
+
+async def collect_alerts(run: Execution, found: Found) -> None:
+    """Without the addresses: after the scan, nobody knows any more what found them."""
     if run.configuration.passive_scan is not None:
         run.counted(pending_analysis=await passive.pending(run.zap))
     if run.configuration.raises_alerts:
@@ -121,7 +152,6 @@ async def _collect_resources(run: Execution, found: Found) -> None:
 
 
 async def _collect_alerts(run: Execution, found: Found) -> None:
-    secrets = run.session.account.secrets if run.session else ()
     async for page in passive.alerts(run.zap):
         await run.show()
         for alert in page:
@@ -132,7 +162,7 @@ async def _collect_alerts(run: Execution, found: Found) -> None:
             if len(found.alerts) >= MAX_ALERTS:
                 run.warn(ScanWarning.RESULTS_TRUNCATED)
                 return
-            found.keep(alert, secrets)
+            found.keep(alert, run.secrets)
 
 
 def alert_row(alert: RaisedAlert, secrets: Collection[str] = ()) -> _Row:
@@ -147,6 +177,7 @@ def alert_row(alert: RaisedAlert, secrets: Collection[str] = ()) -> _Row:
     quoted = [] if alert.attack else secrets_in(alert.url)
     return {
         "id": uuid4(),
+        "zap_alert_id": alert.zap_id,
         "plugin_id": alert.plugin_id,
         "alert_ref": alert.alert_ref,
         "name": alert.name[:300],

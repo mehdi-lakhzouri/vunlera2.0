@@ -635,10 +635,10 @@ Known limits:
 - The AJAX spider tells no percentage. ZAP says that it is `stopped` as soon as it is asked to
   stop, while its browsers still work: Vunlera asks ZAP to start one without an address, which
   starts nothing and is refused with `scan_in_progress` until the previous one has ended.
-- A lost worker leaves the counts, not the lists. The scan becomes `FAILED` (`WORKER_LOST`)
-  after three minutes without news, and is never started again by itself. As soon as a worker
-  is there, the task `zap.recover` stops ZAP and puts it back in order. Without any worker,
-  ZAP goes on until its own limits.
+- A lost worker leaves the list of the addresses empty. The scan becomes `FAILED`
+  (`WORKER_LOST`) after three minutes without news, and is never started again by itself. As
+  soon as a worker is there, the task `zap.recover` stops ZAP, saves the alerts with their
+  exchanges, and puts ZAP back in order. Without any worker, ZAP goes on until its own limits.
 - ZAP does not say whether its passive scanner was on: it is left on.
 - A passive rule of ZAP (10112) finds the session of a browser. A signed-in scan with a browser
   method runs it even when its type analyses nothing, or when the rule was set to `OFF`. Its
@@ -839,14 +839,20 @@ the site, with two occurrences.
 What ZAP wrote in an alert (`evidence`, `attack`, `details`) stays in the alert. The request and
 the answer behind it are read in the history of ZAP at the end of a scan, right before the
 session is erased, or in an imported report. **Nothing is sent to the application, and nothing
-is replayed.** See `app/modules/findings/evidence.py`.
+is replayed.** See `app/modules/findings/evidence.py` and `collecting.py`.
 
 - `OBSERVED` is the exchange that raised the alert. For an active rule, `ORIGINAL` is the
   request that the attack started from: comparing the two answers helps to judge the alert. A
   report does not have it, nor the date and the duration.
-- Three alerts of each finding in each scan have their exchange, the most serious findings
-  first, up to 1,000 alerts and two minutes. An exchange outside the scope is not kept.
-- A failure is logged (`findings.exchanges_*`) and never costs the scan nor its alerts.
+- In each scan, every attack of a finding has its exchange, and three alerts of a finding that a
+  passive rule raised. One that ZAP lost, or that is outside the scope, is replaced by another.
+  First one alert of each finding, then the most serious ones, up to 1,000 alerts.
+- The alerts are stored first, then the exchanges as they are read. **ZAP is only cleaned once
+  they were read again in PostgreSQL**, and match their hash.
+- A question without an answer is asked again. After 2.5 minutes of silence, ten minutes of
+  reading or the loss of the worker, the results stay in ZAP. `zap.recover`, or the next scan,
+  reads what is missing before it cleans ZAP; after three tries, the scan says
+  `RESULTS_NOT_COLLECTED`. Until then, ZAP refuses the other uses.
 - **Kept**: the headers (8,000 characters), and 4,000 characters of each body, around the
   evidence when it is there. `truncated` and `response_length` tell what is missing. A body that
   is not a text is only measured.

@@ -8,6 +8,7 @@ import json
 from collections.abc import Iterable
 from dataclasses import dataclass
 from typing import Any, cast
+from uuid import UUID
 
 from app.integrations.zap.client import ZapClient, ZapError
 from app.integrations.zap.enums import ZapCheckStatus
@@ -15,6 +16,11 @@ from app.integrations.zap.enums import ZapCheckStatus
 # Of everything that this service creates: contexts, policies, rate limits and scripts.
 OWN_PREFIX = "vunlera-"
 _DEFAULT_CONTEXT = "Default Context"
+
+
+def scan_name(scan_id: UUID) -> str:
+    """Of the context of a scan, and of everything else that it creates in ZAP."""
+    return f"{OWN_PREFIX}scan-{scan_id}"
 
 
 def unreadable() -> ZapError:
@@ -96,8 +102,15 @@ class ZapSession:
 
         A history alone does not count: nobody could clear it in a ZAP without a window.
         """
-        names = {str(name) for name in await self.items("context", "contextList")}
+        names = await self._contexts()
         return any(name != _DEFAULT_CONTEXT and not name.startswith(OWN_PREFIX) for name in names)
+
+    async def holds(self, context: str) -> bool:
+        """False: ZAP restarted, or opened another session. What it knew with it is gone."""
+        return context in await self._contexts()
+
+    async def _contexts(self) -> set[str]:
+        return {str(name) for name in await self.items("context", "contextList")}
 
     async def open_context(
         self, name: str, included: Iterable[str], excluded: Iterable[str] = ()

@@ -14,12 +14,14 @@ from app.integrations.zap.spiders import AjaxSpider, TraditionalSpider
 from app.modules.scans import api_import, attack, signed_in
 from app.modules.scans.enums import ScanError, ScanStep
 from app.modules.scans.execution import Execution, StopScanError
+from app.modules.scans.saving import Rescue
 
 
 async def prepare(run: Execution) -> None:
     zap = run.zap
     await run.enter(ScanStep.PREPARING)
-    if not await recover(run.resources, run.row, zap):
+    before = Rescue(run.resources, run.row, run.client, zap, run.lease, waiting=run)
+    if not await recover(run.resources, run.row, zap, before):
         raise StopScanError(ScanError.ZAP_NOT_CLEAN)
     await run.go_on()
     if await zap.holds_foreign_work() or not await ActiveScanner(zap).all_ended():

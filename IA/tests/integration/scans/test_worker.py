@@ -10,6 +10,7 @@ from celery import signals
 from app.modules.scans import recovery
 from app.workers import tasks
 from tests.integration.scans.conftest import SCRIPT, borrowed, start_body, untouched
+from tests.integration.scans.test_evidence import message
 from tests.support.environment import TEST_REDIS_URL
 from tests.support.processes import running, wait_until
 from tests.support.scan_stub import APP, SECRET, alert
@@ -124,6 +125,52 @@ async def test_a_restarted_worker_stops_an_abandoned_attack(
     row = await db.fetchrow("SELECT status::text, error::text FROM scans")
     assert tuple(row) == ("FAILED", "WORKER_LOST")
     assert (await data("GET", f"/{scan}"))["finishedAt"]
+
+
+async def test_a_worker_killed_while_it_reads_the_exchanges(
+    data, ready, worker, lab, zap, db, findings
+):
+    """Another worker reads the rest: nothing is lost, and nothing is there twice."""
+    pages = range(1, 41)
+    lab.alerts = [alert(987, f"{APP}/{n}", messageId=str(n)) for n in pages]
+    lab.history = {str(n): message(f"{APP}/{n}", f"page {n}") for n in pages}
+    lab.delays = {"core/message": 0.3}
+    count = "SELECT count(*) FROM finding_evidence"
+    process, _ = worker("killed.log")
+    scan = await ready(preset="FAST")
+    with process as victim:
+        await data("POST", f"/{scan}/start", start_body())
+        async with asyncio.timeout(60):
+            while not await db.fetchval(count):  # noqa: ASYNC110
+                await asyncio.sleep(0.1)
+        victim.kill()
+    before = await db.fetchval(count)
+    assert before < len(pages)
+    assert lab.raised
+    await _forget_the_lease(db)
+    lab.delays = {}
+    lab.calls.clear()
+
+    process, log = worker("restarted.log")
+    with process:
+        await asyncio.to_thread(
+            wait_until, lambda: "zap.recovered" in log.read_text("utf-8"), "the recovery"
+        )
+    assert lab.called.count("core/message") == len(pages) - before
+    rows = await db.fetch(
+        "SELECT a.url, e.response_body FROM finding_evidence e"
+        " JOIN scan_alerts a ON a.id = e.scan_alert_id"
+    )
+    assert {(row["url"], row["response_body"]) for row in rows} == {
+        (f"{APP}/{n}", f"page {n}") for n in pages
+    }
+    assert await db.fetchval("SELECT count(*) FROM scan_alerts") == len(pages)
+    ended = await data("GET", f"/{scan}")
+    assert (ended["status"], ended["error"]) == ("FAILED", "WORKER_LOST")
+    assert ended["summary"]["alerts"]["medium"] == len(pages)
+    assert (await findings())["total"] == len(pages)
+    assert await borrowed(db) is None
+    assert untouched(lab)
 
 
 async def test_the_recovery_leaves_a_living_scan_alone(app, client, zap, lab, db, monkeypatch):

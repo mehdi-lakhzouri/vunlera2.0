@@ -17,16 +17,19 @@ from app.core.resources import Resources
 from app.integrations.zap import passive
 from app.integrations.zap.active import ActiveScanner
 from app.integrations.zap.additions import remove_additions
-from app.integrations.zap.borrowing import Borrowed, give_back
+from app.integrations.zap.borrowing import Borrowed, Unsaved, give_back
 from app.integrations.zap.client import ZapCallError, ZapError
-from app.integrations.zap.session import ZapSession
+from app.integrations.zap.session import ZapSession, scan_name
 from app.integrations.zap.spiders import AjaxSpider
 from app.integrations.zap.tables import ZapSettings
 
 logger = get_logger(__name__)
 
+# Saves the results that a scan left in ZAP. False: they are still only there.
+type Save = Callable[[Unsaved], Awaitable[bool]]
+
 _LOCK = "zap-session"
-# A busy ZAP takes long to obey. Its results are lost when it does not confirm in time.
+# A busy ZAP takes long to obey. When it does not confirm in time, its results wait in it.
 STOP_SECONDS = 100
 _POLL_SECONDS = 1
 # How long the browsers of a stopped spider may still send requests, one after another.
@@ -178,7 +181,14 @@ async def _forget(zap: ZapSession, *, browsers: bool) -> None:
 
 
 async def tidy(resources: Resources, row: ZapSettings, zap: ZapSession, borrowed: Borrowed) -> bool:
-    """Leaves nothing of a scan. False: ZAP is not usable until a later call succeeds."""
+    """Leaves nothing of a scan. False: ZAP is not usable until a later call succeeds.
+
+    To call once the results are saved: ZAP forgets them here.
+    """
+    if borrowed.unsaved is not None:
+        # A cleaning that fails half-way only has to be finished.
+        borrowed = borrowed.model_copy(update={"unsaved": None})
+        await remember(resources, row, borrowed)
     try:
         async with asyncio.timeout(TIDY_SECONDS):
             clean = await stop_everything(zap, borrowed)
@@ -196,10 +206,27 @@ async def tidy(resources: Resources, row: ZapSettings, zap: ZapSession, borrowed
     return clean
 
 
-async def recover(resources: Resources, row: ZapSettings, zap: ZapSession) -> bool:
-    """Finishes what a scan could not. To call before any use, with the lock."""
+async def recover(
+    resources: Resources, row: ZapSettings, zap: ZapSession, save: Save | None = None
+) -> bool:
+    """Finishes what a scan could not. To call before any use, with the lock.
+
+    Without `save`, it refuses to erase results that are only in ZAP.
+    """
     async with resources.database.sessions() as session:
         current = await session.get(ZapSettings, 1)
     if current is None or current.base_url != row.base_url or current.borrowed is None:
         return True
-    return await tidy(resources, row, zap, Borrowed.model_validate(current.borrowed))
+    borrowed = Borrowed.model_validate(current.borrowed)
+    if (unsaved := borrowed.unsaved) is not None:
+        if save is None:
+            if await zap.holds(scan_name(unsaved.scan_id)):
+                return False
+        else:
+            if not await stop_everything(zap, borrowed):
+                return False
+            unsaved = unsaved.model_copy(update={"tries": unsaved.tries + 1})
+            await remember(resources, row, borrowed.model_copy(update={"unsaved": unsaved}))
+            if not await save(unsaved):
+                return False
+    return await tidy(resources, row, zap, borrowed)

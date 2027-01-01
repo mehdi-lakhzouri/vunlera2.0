@@ -7,6 +7,7 @@ from collections.abc import Awaitable, Callable
 from time import monotonic
 
 from app.integrations.zap import passive
+from app.integrations.zap.borrowing import Unsaved
 from app.integrations.zap.client import ZapError
 from app.integrations.zap.instance import stop_everything
 from app.integrations.zap.session import Visitor
@@ -91,7 +92,10 @@ async def follow(
 
 async def explore(run: Execution) -> None:
     configuration = run.configuration
-    run.explored = True
+    if run.borrowed is not None:
+        # Stored first: if this worker disappears, another one saves what ZAP found.
+        mine = Unsaved(scan_id=run.scan_id, only_finds_session=run.only_finds_session)
+        await run.borrow(run.borrowed.model_copy(update={"unsaved": mine}))
     client, ajax = configuration.client_spider, configuration.ajax_spider
     if client is not None and client.enabled:
         # First: it only follows what is new to ZAP, and what it finds helps the other one.
