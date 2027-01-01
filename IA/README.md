@@ -311,6 +311,18 @@ uv run --env-file .env.live pytest -s tests/integration/ai/test_live_provider.py
   tests/integration/mcp/test_workflow.py
 ```
 
+The [imports of an API](#descriptions-of-an-api) also have a test on a real ZAP, because a simulated
+one only repeats what we believe of it. It scans a small application that listens on this machine.
+Give it a ZAP of its own, never one in use: a scan erases its session.
+
+```bash
+docker run -d --name vunlera-test-zap -p 127.0.0.1:8095:8095 ghcr.io/zaproxy/zaproxy:stable \
+  zap.sh -daemon -addonupdate -host 0.0.0.0 -port 8095 -config api.key=test-only \
+  -config api.filexfer=true -config 'api.addrs.addr.name=.*' -config api.addrs.addr.regex=true
+ZAP_LIVE_URL=http://127.0.0.1:8095 ZAP_LIVE_API_KEY=test-only ZAP_LIVE_SEES=host.docker.internal \
+  uv run pytest -s tests/integration/scans/test_live_api_import.py
+```
+
 ## OWASP ZAP
 
 One instance, configured by an administrator through backend-next. Outside the
