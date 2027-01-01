@@ -202,7 +202,7 @@ async def _leave(run: Execution, outcome: _Outcome, borrowed: Borrowed) -> None:
     """
     run.warn(ScanWarning.ZAP_NOT_CLEANED)
     if not outcome.stopped and run.lease.lasts(STOP_SECONDS):
-        outcome.stopped = await stop_everything(run.zap, borrowed)
+        outcome.stopped = await stop_everything(run.zap, borrowed) and not run.importing
 
 
 async def _close(run: Execution, outcome: _Outcome, borrowed: Borrowed) -> None:
@@ -210,7 +210,7 @@ async def _close(run: Execution, outcome: _Outcome, borrowed: Borrowed) -> None:
     try:
         run.step = ScanStep.COLLECTING
         await run.show()
-        outcome.stopped = await stop_everything(run.zap, borrowed)
+        outcome.stopped = await stop_everything(run.zap, borrowed) and not run.importing
         if outcome.stopped and run.explored:
             await _collect(run, outcome)
             # The last moment: ZAP forgets everything right after.

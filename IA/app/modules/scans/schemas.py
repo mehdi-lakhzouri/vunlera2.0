@@ -1,14 +1,17 @@
 from datetime import datetime
-from typing import Annotated, ClassVar, Literal
+from typing import Annotated, ClassVar, Literal, Self
 from uuid import UUID
 
-from pydantic import AwareDatetime, ConfigDict, Field, StringConstraints
+from pydantic import AwareDatetime, ConfigDict, Field, StringConstraints, model_validator
 
 from app.core.responses import ApiModel, Patch, Record
 from app.integrations.zap.enums import ZapCallbackService, ZapCapabilityName
 from app.modules.auth_profiles.enums import AuthTestReason
+from app.modules.auth_profiles.schemas import Page
 from app.modules.scans.configuration import EffectiveConfiguration, ScanScope, ScanSettings
 from app.modules.scans.enums import (
+    ApiFormat,
+    ApiOperationLeftOut,
     ScanBlocker,
     ScanError,
     ScanPreset,
@@ -33,6 +36,32 @@ class AutoAnalysis(ApiModel):
     )
 
 
+class ApiImportChoice(ApiModel):
+    """The description of an API: ZAP calls its operations before it analyses or attacks."""
+
+    format: ApiFormat
+    address: Page | None = Field(
+        default=None,
+        description="Inside the scope. Of the description, or of the API itself for GRAPHQL.",
+    )
+    description_id: UUID | None = Field(
+        default=None, description="A file of the same target. Not for GRAPHQL."
+    )
+    allow_writes: bool = Field(
+        default=False,
+        description="Also call what may change data. GRAPHQL and SOAP need it: they do not tell"
+        " a read from a write.",
+    )
+
+    @model_validator(mode="after")
+    def _one_source(self) -> Self:
+        if (self.address is None) == (self.description_id is None):
+            raise ValueError("needs either an address or a file")
+        if self.format is ApiFormat.GRAPHQL and self.address is None:
+            raise ValueError("GRAPHQL needs the address of the API")
+        return self
+
+
 class ScanChoices(ApiModel):
     type: ScanType
     preset: ScanPreset = ScanPreset.BALANCED
@@ -42,6 +71,9 @@ class ScanChoices(ApiModel):
     policy_id: UUID | None = Field(default=None, description="For ACTIVE and FULL only.")
     auth_profile_id: UUID | None = Field(
         default=None, description="Of the same target. Null: anonymous."
+    )
+    api_import: ApiImportChoice | None = Field(
+        default=None, description="Null: only what the spiders find."
     )
     auto_analysis: AutoAnalysis | None = Field(
         default=None, description="Not for DISCOVERY. Null: no analysis starts by itself."
@@ -55,7 +87,7 @@ class ScanIn(ScanChoices):
 
 class ScanPatch(Patch):
     nullable: ClassVar[frozenset[str]] = frozenset(
-        {"customization", "policy_id", "auth_profile_id", "auto_analysis"}
+        {"customization", "policy_id", "auth_profile_id", "api_import", "auto_analysis"}
     )
 
     name: Name | None = None
@@ -66,6 +98,7 @@ class ScanPatch(Patch):
     customization: ScanSettings | None = Field(default=None, description="Replaced whole.")
     policy_id: UUID | None = None
     auth_profile_id: UUID | None = None
+    api_import: ApiImportChoice | None = Field(default=None, description="Replaced whole.")
     auto_analysis: AutoAnalysis | None = None
 
 
@@ -75,6 +108,28 @@ class PreviewIn(ScanChoices):
 
 class ValidateIn(ApiModel):
     scope: ScanScope = Field(description="Approved: backend-next has just checked it.")
+
+
+class ApiDescriptionIn(ApiModel):
+    id: UUID = Field(description="Chosen by backend-next, which audits it first.")
+    format: Literal[ApiFormat.OPENAPI, ApiFormat.SOAP] = Field(
+        description="ZAP records nothing of a GraphQL API that a file describes."
+    )
+    file_name: Annotated[
+        str,
+        StringConstraints(
+            strip_whitespace=True, min_length=1, max_length=200, pattern=r"^[^\p{Cc}]+$"
+        ),
+    ]
+    content: str = Field(description="JSON, YAML, or XML for SOAP. At most 5 MB.")
+
+
+class ApiDescriptionOut(Record):
+    id: UUID
+    format: ApiFormat
+    file_name: str
+    content_hash: str = Field(description="SHA-256 of what was read in the file.")
+    created_at: datetime
 
 
 class StartIn(ApiModel):
@@ -137,6 +192,15 @@ class ScanAttack(Record):
     current_rule: str | None
 
 
+class ScanApiImport(Record):
+    """What ZAP called of the API that was described."""
+
+    operations: int | None = Field(description="Given to ZAP. Null: it finds them by itself.")
+    left_out: int | None = Field(description="Of the description, and not called. Null: unknown.")
+    requests: int = Field(description="Made during the import, the redirections included.")
+    problem: str | None = Field(default=None, description="Why nothing was imported.")
+
+
 class ScanCallbacks(Record):
     """The calls that the attack asked the application to make, as ZAP counts them."""
 
@@ -188,6 +252,7 @@ class ScanSummary(Record):
         default=None, description="Messages that ZAP has not analysed. Null: unknown."
     )
     sign_in: ScanSignIn | None = Field(default=None, description="Null: anonymous.")
+    api_import: ScanApiImport | None = Field(default=None, description="Null: no API to call.")
     attack: ScanAttack | None = Field(default=None, description="Null: nothing was attacked.")
     callbacks: ScanCallbacks | None = Field(
         default=None, description="Null: no service was ready, or nothing was attacked."
@@ -215,6 +280,7 @@ class ScanListItemOut(Record):
     status: ScanStatus
     policy_id: UUID | None
     auth_profile_id: UUID | None
+    api_import: ApiImportChoice | None = Field(description="Null: only what the spiders find.")
     step: ScanStep | None = Field(description="Null when the scan does not run.")
     progress: int | None = Field(
         description="Of the step, in percent, as ZAP estimates it. Null: unknown."
@@ -261,8 +327,26 @@ class ScanIssueOut(ApiModel):
     message: str
 
 
+class ApiOperationOut(ApiModel):
+    method: str
+    name: str = Field(description="Its path, or its name for SOAP.")
+    left_out: ApiOperationLeftOut | None = Field(description="Null: ZAP calls it.")
+
+
+class ApiOperationsOut(ApiModel):
+    """What a file describes, and what the scan would call of it."""
+
+    title: str | None
+    kept: int
+    total: int
+    operations: list[ApiOperationOut] = Field(description="The first ones, those kept before.")
+
+
 class ScanPreviewOut(ApiModel):
     configuration: EffectiveConfiguration
+    api: ApiOperationsOut | None = Field(
+        description="Null without a file: only the scan reads an address."
+    )
     issues: list[ScanIssueOut] = Field(description="What prevents the validation. Empty: nothing.")
     notices: list[ScanIssueOut] = Field(description="What to know. They prevent nothing.")
 

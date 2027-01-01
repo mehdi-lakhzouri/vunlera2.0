@@ -18,6 +18,7 @@ from app.integrations.zap.spiders import (
     Work,
 )
 from app.modules.scans import signed_in
+from app.modules.scans.api_import import call_api
 from app.modules.scans.configuration import AjaxSpider as AjaxSpiderSettings
 from app.modules.scans.configuration import ClientSpider as ClientSpiderSettings
 from app.modules.scans.configuration import PassiveScan
@@ -101,6 +102,8 @@ async def explore(run: Execution) -> None:
         await _crawl_by_clicking(run, ajax)
     if configuration.explores_with_browsers:
         await signed_in.sign_in_after_browsers(run)
+    # Before the links: this spider also follows what the API answered.
+    await call_api(run)
     if configuration.traditional_spider.enabled:
         await run.enter(ScanStep.TRADITIONAL_SPIDER)
         await _crawl_links(run)

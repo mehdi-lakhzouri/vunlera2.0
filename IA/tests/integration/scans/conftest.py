@@ -20,7 +20,7 @@ from app.integrations.zap.policies.discovery import add_ons_hash, configuration
 from app.integrations.zap.tables import ZapSettings
 from app.modules.auth_profiles.readiness import fingerprint
 from app.modules.auth_profiles.scripts import hash_of
-from app.modules.scans import attack, execution_router, runner, signed_in, stages
+from app.modules.scans import api_import, attack, execution_router, runner, signed_in, stages
 from tests.support.environment import RUNTIME_URL
 from tests.support.login_app import PASSWORD, USERNAME
 from tests.support.processes import ROOT, run
@@ -36,7 +36,7 @@ APP = "https://shop.example.com"
 ADD_ONS: dict[str, str] = dict.fromkeys(
     (
         *("spider", "client", "spiderAjax", "selenium", "pscan", "pscanrules", "ascanrules"),
-        *("network", "oast", "authhelper", "zest", "llm"),
+        *("network", "oast", "authhelper", "zest", "llm", "openapi", "graphql", "soap"),
     ),
     "1.0.0",
 )
@@ -64,7 +64,10 @@ def _tables(services: None) -> None:
 async def clear(connection: asyncpg.Connection) -> None:
     # They hold the alerts of the scans.
     await connection.execute("DELETE FROM findings")
-    for table in ("scans", "auth_profiles", "zap_scan_policies", "zap_rules", "zap_settings"):
+    for table in (
+        *("scans", "scan_api_descriptions", "auth_profiles"),
+        *("zap_scan_policies", "zap_rules", "zap_settings"),
+    ):
         await connection.execute(f"DELETE FROM {table}")
 
 
@@ -250,6 +253,7 @@ async def zap(
 ) -> AsyncIterator[ZapStub]:
     """ZAP answers, and the scans do not wait between two questions."""
     monkeypatch.setattr(stages, "POLL_SECONDS", 0.01)
+    monkeypatch.setattr(api_import, "_POLL_SECONDS", 0.01)
     monkeypatch.setattr(runner, "POLL_SECONDS", 0.01)
     monkeypatch.setattr(attack, "_POLICY_SECONDS", 0.01)
     monkeypatch.setattr(attack, "POLL_SECONDS", 0.01)

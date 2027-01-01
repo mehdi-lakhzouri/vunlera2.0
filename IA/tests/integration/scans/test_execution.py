@@ -40,6 +40,7 @@ async def test_a_baseline_explores_then_analyses(run_scan, data, lab, db):
         "pendingAnalysis": 0,
         "signIn": None,
         "attack": None,
+        "apiImport": None,
         "callbacks": None,
         "analysis": None,
         "retries": 0,

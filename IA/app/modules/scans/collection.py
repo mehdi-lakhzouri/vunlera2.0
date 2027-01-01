@@ -96,9 +96,11 @@ async def _collect_resources(run: Execution, found: Found) -> None:
         browsed = run.browsed or [
             str(url) for url in await run.zap.items("core", "urls", baseurl="")
         ]
-    # In the order of the spiders: the first to find a page is its source.
+    # In their order: the first to find a page is its source.
     clicked = await AjaxSpider(run.zap).results() if run.ajax_started else []
-    first = {mask_url(str(item.get("url", ""))): ScanResourceSource.AJAX_SPIDER for item in clicked}
+    imported = run.imported or []
+    first = dict.fromkeys(map(mask_url, imported), ScanResourceSource.API_IMPORT)
+    first |= {mask_url(str(i.get("url", ""))): ScanResourceSource.AJAX_SPIDER for i in clicked}
     first |= dict.fromkeys(map(mask_url, browsed), ScanResourceSource.CLIENT_SPIDER)
     # These before the client spider: they tell the method and the status.
     crawled: list[_Row] = []
@@ -113,8 +115,8 @@ async def _collect_resources(run: Execution, found: Found) -> None:
             str(item.get("method", ""))[:20] or None,
             int(status) if status.isdigit() and status != "0" else None,
         )
-    for url in browsed:
-        keep(ScanResourceSource.CLIENT_SPIDER, url, None, None)
+    for url in [*browsed, *imported]:
+        keep(first[mask_url(url)], url, None, None)
     check_origins(run, await run.zap.items("core", "sites"))
 
 

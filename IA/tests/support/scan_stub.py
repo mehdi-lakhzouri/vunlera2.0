@@ -15,6 +15,7 @@ from urllib.parse import parse_qsl, urlsplit
 from app.integrations.zap.passive import SESSION_RULE
 from tests.support import attack_stub
 from tests.support.attack_stub import ApiError, AttackStub
+from tests.support.import_stub import ImportStub
 from tests.support.user_stub import UserStub
 
 APP = "http://app.lab:3000"
@@ -68,7 +69,7 @@ def alert(rule: int = 10038, url: str = f"{APP}/", **fields: str) -> dict[str, s
 
 
 @dataclass
-class ScanStub(AttackStub, UserStub):
+class ScanStub(AttackStub, ImportStub, UserStub):
     # The application, and the network of the laboratory
     pages: list[str] = field(
         default_factory=lambda: [f"{APP}/", f"{APP}/about", f"{APP}/api/items"]
@@ -200,14 +201,13 @@ class ScanStub(AttackStub, UserStub):
         self.contexts[contextName]["scope"] = booleanInScope == "true"
         return {"Result": "OK"}
 
+    def _matches(self, patterns: list[str], url: str) -> bool:
+        quoted = (re.sub(r"\\Q(.*?)\\E", lambda m: re.escape(m[1]), p) for p in patterns)
+        return any(re.fullmatch(pattern, url) for pattern in quoted)
+
     def _in_context(self, name: str, url: str) -> bool:
         context = self.contexts[name]
-
-        def matches(patterns: list[str]) -> bool:
-            quoted = (re.sub(r"\\Q(.*?)\\E", lambda m: re.escape(m[1]), p) for p in patterns)
-            return any(re.fullmatch(pattern, url) for pattern in quoted)
-
-        return matches(context["include"]) and not matches(context["exclude"])
+        return self._matches(context["include"], url) and not self._matches(context["exclude"], url)
 
     def _core_newSession(self, name: str, overwrite: str) -> Any:
         self.contexts = {"Default Context": {}}
@@ -227,7 +227,8 @@ class ScanStub(AttackStub, UserStub):
         if not self.application_answers:
             raise ApiError("internal_error", 500)
         self._request(url)
-        return {"accessUrl": [self._exchange(url)]}
+        document = {"responseBody": self.documents[url]} if url in self.documents else {}
+        return {"accessUrl": [self._exchange(url) | document]}
 
     def _core_message(self, id: str) -> Any:  # noqa: A002
         # A new session forgets the alerts and their messages.

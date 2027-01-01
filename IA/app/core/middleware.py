@@ -24,7 +24,8 @@ _SECURITY_HEADERS = {
 }
 _TOO_LARGE = "Request body is too large."
 _HEALTH_PATH = "/api/v1/health"
-_IMPORT_PATH = "/api/v1/scans/import"
+# They hold a file.
+_IMPORT_PATHS = ("/api/v1/scans/import", "/api/v1/scans/api-descriptions")
 
 
 class RequestContextMiddleware:
@@ -105,7 +106,7 @@ class RequestLimitsMiddleware:
             await self.app(scope, receive, send)
             return
 
-        limit = self.max_report_bytes if scope["path"] == _IMPORT_PATH else self.max_body_bytes
+        limit = self.max_report_bytes if scope["path"] in _IMPORT_PATHS else self.max_body_bytes
         declared = Headers(scope=scope).get("content-length", "")
         if declared.isascii() and declared.isdigit() and int(declared) > limit:
             response = error_response(

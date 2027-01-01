@@ -11,7 +11,7 @@ from app.integrations.zap.enums import ZapRuleType
 from app.integrations.zap.instance import recover
 from app.integrations.zap.session import Visitor, quoted
 from app.integrations.zap.spiders import AjaxSpider, TraditionalSpider
-from app.modules.scans import attack, signed_in
+from app.modules.scans import api_import, attack, signed_in
 from app.modules.scans.enums import ScanError, ScanStep
 from app.modules.scans.execution import Execution, StopScanError
 
@@ -33,6 +33,7 @@ async def prepare(run: Execution) -> None:
 
     await _borrow(run)
     await _check_target(run)
+    await api_import.read(run)
     # The checks are not a part of the scan.
     await zap.reset()
     await set_options(zap, _options(run) | attack.options(run))

@@ -17,8 +17,11 @@ from app.core.responses import ApiResponse, CountOut, success
 from app.core.security import CallerDep, ProjectDep
 from app.modules.findings.linking import erase_findings
 from app.modules.scans import lifecycle, service
+from app.modules.scans.api_files import store_description
 from app.modules.scans.imports import ImportIn, import_report
 from app.modules.scans.schemas import (
+    ApiDescriptionIn,
+    ApiDescriptionOut,
     PreviewIn,
     ScanIn,
     ScanIssueOut,
@@ -33,7 +36,7 @@ from app.modules.scans.schemas import (
     ValidateIn,
 )
 from app.modules.scans.service import Place
-from app.modules.scans.tables import Scan
+from app.modules.scans.tables import ApiDescription, Scan
 from app.modules.validation.requests import WHY, agent_blocker
 
 router = APIRouter(prefix="/scans", tags=["Scans"])
@@ -49,9 +52,11 @@ PlaceDep = Annotated[Place, Depends(_place)]
 TargetFilter = Annotated[UUID | None, Query(alias="targetId", description="Null: all.")]
 
 
-def belonging_to(project_id: UUID, target_id: UUID | None) -> ColumnElement[bool]:
-    which = Scan.project_id == project_id
-    return which if target_id is None else which & (Scan.target_id == target_id)
+def belonging_to(
+    project_id: UUID, target_id: UUID | None, table: type[Scan | ApiDescription] = Scan
+) -> ColumnElement[bool]:
+    which = table.project_id == project_id
+    return which if target_id is None else which & (table.target_id == target_id)
 
 
 @router.get("/options", summary="Types, presets, limits, and what ZAP can do.")
@@ -82,6 +87,8 @@ async def purge(
     # The findings refer to the alerts, so they go first.
     await erase_findings(session, project_id, target_id)
     await session.execute(delete(Scan).where(Scan.id.in_(scans)))
+    files = belonging_to(project_id, target_id, ApiDescription)
+    await session.execute(delete(ApiDescription).where(files))
     return success(CountOut(count=len(scans)))
 
 
@@ -123,6 +130,19 @@ async def create_scan(body: ScanIn, session: SessionDep, place: PlaceDep) -> Api
 @router.post("/import", summary="Keep the report of another ZAP.", status_code=HTTPStatus.CREATED)
 async def import_scan(body: ImportIn, session: SessionDep, place: PlaceDep) -> ApiResponse[ScanOut]:
     return success(ScanOut.model_validate(await import_report(session, place, body)))
+
+
+@router.post(
+    "/api-descriptions",
+    summary="Keep the file that describes an API, for the scans of a target.",
+    status_code=HTTPStatus.CREATED,
+)
+async def add_api_description(
+    body: ApiDescriptionIn, session: SessionDep, place: PlaceDep
+) -> ApiResponse[ApiDescriptionOut]:
+    """A file that no scan uses is erased after a day."""
+    row = await store_description(session, place, body)
+    return success(ApiDescriptionOut.model_validate(row))
 
 
 @router.get("/{scan_id}", summary="One scan.")

@@ -31,16 +31,24 @@ from app.modules.auth_profiles.status import status_of
 from app.modules.auth_profiles.tables import AuthProfile
 from app.modules.scans.configuration import (
     STAGES,
+    ApiImport,
     EffectiveConfiguration,
     PassiveScan,
     ScanSettings,
 )
+from app.modules.scans.enums import ApiFormat
 from app.modules.scans.perimeter import Perimeter
-from app.modules.scans.tables import Scan
+from app.modules.scans.tables import ApiDescription, Scan
 from app.modules.scans.tuning import hidden_defaults, left_out
 
 # Field and message.
 type Issues = list[tuple[str, str]]
+
+IMPORTERS = {
+    ApiFormat.OPENAPI: ZapCapabilityName.OPENAPI_IMPORT,
+    ApiFormat.GRAPHQL: ZapCapabilityName.GRAPHQL_IMPORT,
+    ApiFormat.SOAP: ZapCapabilityName.SOAP_IMPORT,
+}
 
 
 def installed_add_ons(zap: ZapSettings | None) -> list[str]:
@@ -65,6 +73,8 @@ def engine_issues(
         ZapCapabilityName.PASSIVE_SCAN: configuration.passive_scan is not None,
         ZapCapabilityName.ACTIVE_SCAN: STAGES[configuration.type].active_scan,
     }
+    if (api := configuration.api_import) is not None:
+        used[IMPORTERS[api.format]] = True
     available = available_engines(zap)
     issues = [
         ("zap", f"ZAP lacks an add-on for {name}.")
@@ -192,6 +202,29 @@ async def profile_issues(
     return issues
 
 
+def api_issues(configuration: EffectiveConfiguration) -> Issues:
+    """What a file holds is checked by the preview, which shows it."""
+    api = configuration.api_import
+    issues: Issues = []
+    if api is None:
+        return issues
+    if api.address and not Perimeter(configuration.scope).holds(api.address):
+        issues.append(("apiImport.address", "This address is out of the scope."))
+    if api.format is not ApiFormat.OPENAPI and not api.allow_writes:
+        text = f"{api.format} does not tell a read from a write: allow the calls that change data."
+        issues.append(("apiImport.allowWrites", text))
+    return issues
+
+
+async def stored_description(session: AsyncSession, api: ApiImport) -> ApiDescription | None:
+    """None when it is no longer the one that was validated."""
+    row = api.file and await session.get(ApiDescription, api.file.id)
+    if not api.file or not row:
+        return None
+    digest = hashlib.sha256(row.content.encode()).hexdigest()
+    return row if digest == api.file.content_hash else None
+
+
 async def find_issues(
     session: AsyncSession,
     configuration: EffectiveConfiguration,
@@ -205,6 +238,7 @@ async def find_issues(
         *await rule_issues(session, configuration.passive_scan),
         *policy_issues(configuration, policy),
         *await profile_issues(session, configuration, profile),
+        *api_issues(configuration),
     ]
 
 
@@ -229,6 +263,8 @@ def find_notices(
         notices.append(
             ("authProfileId", "This profile has no logout address: its session outlives the scan.")
         )
+    if (api := configuration.api_import) is not None:
+        notices += _api_notices(api, signed_in=profile is not None)
     if active and (unknown := hidden_defaults(policy, active, experimental)):
         text = f"{unknown} rules follow the default of the policy, which ZAP does not tell."
         notices.append(("activeRules", f"{text} They get MEDIUM."))
@@ -238,6 +274,20 @@ def find_notices(
     if active:
         runs = {rule.plugin_id for rule in configuration.active_rules}
         notices += [("activeRules", text) for text in _callback_notices(runs, callbacks)]
+    return notices
+
+
+def _api_notices(api: ApiImport, *, signed_in: bool) -> Issues:
+    notices: Issues = []
+    if api.allow_writes:
+        text = "ZAP will call operations that may create, change or delete data."
+        notices.append(("apiImport.allowWrites", text))
+    if signed_in and api.format is not ApiFormat.OPENAPI:
+        text = f"ZAP calls the operations of {api.format} as anybody, not with this profile."
+        notices.append(("apiImport.format", text))
+    if api.address and api.format is not ApiFormat.GRAPHQL:
+        text = "ZAP reads this address during the scan: only then is it known what it calls."
+        notices.append(("apiImport.address", text))
     return notices
 
 
@@ -291,6 +341,9 @@ async def execution_issues(
             used.script_hash,
         ):
             changed.append(("authProfileId", "The profile changed since the validation."))
+    api = configuration.api_import
+    if api and api.file and await stored_description(session, api) is None:
+        changed.append(("apiImport", "The description of the API changed since the validation."))
     return changed or await find_issues(session, configuration, (policy, profile), settings)
 
 

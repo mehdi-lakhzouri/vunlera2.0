@@ -599,8 +599,8 @@ scope and the end of the engagement, and ZAP refuses what is outside its context
 
 - **One at a time.** Scans and sign-in tests share one lock on ZAP. A ZAP where somebody
   else has a context is left alone (`ZAP_IN_USE`). Its history is erased.
-- **Order.** Client spider, AJAX spider, traditional spider: the first to find a page is its
-  `source`. The AJAX spider stays in the context, avoids the logout links, and loses its two
+- **Order.** Client spider, AJAX spider, [description of the API](#descriptions-of-an-api),
+  traditional spider: the first to find a page is its `source`. The AJAX spider stays in the context, avoids the logout links, and loses its two
   default exceptions, which let it load any `.js` or `.css` file of any host.
 - **Cleaning.** The settings of ZAP that belong to the whole instance are written down in
   `ai.zap_settings` before they change, and put back after success, failure or cancellation.
@@ -630,6 +630,48 @@ Known limits:
 - A passive rule of ZAP (10112) finds the session of a browser. A signed-in scan with a browser
   method runs it even when its type analyses nothing, or when the rule was set to `OFF`. Its
   alerts are then left out of the results.
+
+### Descriptions of an API
+
+A spider does not find an API that no page calls. `apiImport` gives ZAP its description, so that
+the analysis and the attack cover it, with any type of scan.
+
+| Format    | Source               | Writes                              | Signed in |
+| --------- | -------------------- | ----------------------------------- | --------- |
+| `OPENAPI` | An address or a file | Left out, unless `allowWrites`      | Yes       |
+| `GRAPHQL` | The address of the API | `allowWrites` is required         | No        |
+| `SOAP`    | An address or a file | `allowWrites` is required           | No        |
+
+- **Nothing outside the scope.** ZAP calls everything that a description names, whatever its
+  mode and its context say. So Vunlera reads it first, puts the address of the target in the place
+  of its servers, and only gives ZAP what it may call. The others are left out: `OUT_OF_SCOPE`,
+  `WRITES`, `SIGNS_OUT` (a logout), `UNREADABLE` (a path or a definition that cannot be
+  resolved) or `TOO_MANY` (more than 500, or 100 for SOAP).
+- **Writes.** Only `GET`, `HEAD` and `OPTIONS` count as reads. GraphQL and SOAP do not tell a read
+  from a write, so a scan needs `allowWrites` to call them: ZAP may send mutations.
+- **Addresses.** ZAP asks for the description when the scan starts, as anybody and without
+  following a redirection. It must be inside the scope and answer 200.
+- **Files.** `POST /scans/api-descriptions` takes OpenAPI 2 or 3 in JSON or YAML, or a WSDL, of at
+  most 5 MB. What was read is stored with its SHA-256, and a scan that finds another content is
+  refused. Nothing that a file refers to is fetched, and a `DOCTYPE` is refused. GraphQL takes an
+  address only: ZAP records nothing of an API that a file describes.
+- **When.** After the browsers, because a signed-in scan closes the session of ZAP between the
+  two. OpenAPI goes by groups of 25 operations, so that a cancellation waits for one group only.
+- **Needs the file transfer of ZAP** for OpenAPI and SOAP: `-config api.filexfer=true`. It is off
+  by default. Without it, the scan stops at once with `API_IMPORT_FAILED`. It lets whoever holds
+  the key of ZAP read and write one folder, which can be that of the
+  [sign-in scripts](#ai-assisted).
+- `summary.apiImport` counts the operations and the requests, and its `problem` tells why an
+  import failed. `API_PARTLY_IMPORTED` means that ZAP refused a part of the description.
+
+Known limits:
+
+- ZAP follows every redirection during an import. Vunlera reads the history of ZAP right after: a
+  request that left the scope stops the scan (`OUT_OF_SCOPE`), but it was already sent.
+- ZAP cannot stop an import. A group that does not end in ten minutes gives
+  `STOP_NOT_CONFIRMED`.
+- ZAP always answers that a SOAP import worked. Only its history tells what it did.
+- The values that ZAP sends are its own, except the examples of the description.
 
 ### Active scans
 
