@@ -26,7 +26,7 @@ from app.integrations.zap.client import PolicyRule, ZapCallError, ZapError
 from app.integrations.zap.policies.discovery import configuration as policy_configuration
 from app.integrations.zap.tables import ZapScanPolicy
 from app.modules.scans.active_settings import ActiveScan
-from app.modules.scans.configuration import EffectiveRule, PolicyReference
+from app.modules.scans.configuration import EffectiveRule
 from app.modules.scans.enums import ScanError, ScanRuleState, ScanStep, ScanWarning
 from app.modules.scans.execution import Execution, StopScanError
 from app.modules.scans.schemas import ScanAttack, ScanAttackRule, ScanCallbacks
@@ -42,11 +42,23 @@ _POLICY_SECONDS = 5
 
 
 async def check_policy(run: Execution) -> None:
-    """The one of ZAP must still be the one that the user saw. Once, a ZAP that had just
-    started gave another content, then the right one again: it is asked a few times.
+    """The rules that the scan takes from the policy of ZAP must still be as the user saw them.
+
+    The others do not count: the scan attacks with its own copy, which leaves them out, and
+    ZAP changes them by itself. Once restarted, it adds the rule of a script, 100043, to all its
+    policies. The first reading says that it is enabled, and the next ones that it is not.
     """
-    if (policy := run.configuration.active_policy) is None:
+    configuration = run.configuration
+    policy, settings = configuration.active_policy, configuration.active_scan
+    if policy is None or settings is None:
         return
+    chosen = {rule.plugin_id for rule in settings.rules}
+    taken = {rule.plugin_id for rule in configuration.active_rules} - chosen
+    async with run.resources.database.sessions() as session:
+        stored = await session.get(ZapScanPolicy, policy.id)
+    if stored is None or stored.configuration_hash != policy.configuration_hash:
+        raise StopScanError(ScanError.POLICY_CHANGED)
+    before = _only(taken, stored.rules_config)
     for attempt in range(_POLICY_READS):
         if attempt:
             run.asks_again("policy", "It is not the one of the scan.")
@@ -54,21 +66,21 @@ async def check_policy(run: Execution) -> None:
             await asyncio.sleep(_POLICY_SECONDS)
         rules: list[dict[str, Any]] = []
         if policy.name in await run.client.policy_names():
-            rules, found = policy_configuration(await run.client.policy_rules(policy.name))
-            if found == policy.configuration_hash:
-                return
-        await _log_differences(run, policy, rules)
+            rules, _ = policy_configuration(await run.client.policy_rules(policy.name))
+        if (now := _only(taken, rules)) == before:
+            return
+        _log_differences(run, before, now)
     raise StopScanError(ScanError.POLICY_CHANGED)
 
 
-async def _log_differences(
-    run: Execution, policy: PolicyReference, rules: list[dict[str, Any]]
-) -> None:
-    """Which rules, and which of their settings: the hash alone tells nothing."""
-    async with run.resources.database.sessions() as session:
-        stored = await session.get(ZapScanPolicy, policy.id)
-    before = {rule["plugin_id"]: rule for rule in (stored.rules_config if stored else [])}
-    now = {rule["plugin_id"]: rule for rule in rules}
+type _Rules = dict[int, dict[str, Any]]
+
+
+def _only(taken: set[int], rules: list[dict[str, Any]]) -> _Rules:
+    return {rule["plugin_id"]: rule for rule in rules if rule["plugin_id"] in taken}
+
+
+def _log_differences(run: Execution, before: _Rules, now: _Rules) -> None:
     both = before.keys() & now.keys()
     fields = {name for i in both for name in now[i] if now[i][name] != before[i].get(name)}
     logger.warning(
@@ -76,7 +88,6 @@ async def _log_differences(
         event_type="scan.policy_differs",
         scan_id=str(run.scan_id),
         missing=sorted(before.keys() - now.keys())[:20],
-        added=sorted(now.keys() - before.keys())[:20],
         changed=sorted(i for i in both if now[i] != before[i])[:20],
         fields=sorted(fields),
     )
