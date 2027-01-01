@@ -104,6 +104,7 @@ export const AuditAction = {
   SCAN_STARTED: 'SCAN_STARTED',
   SCAN_CANCELLED: 'SCAN_CANCELLED',
   SCAN_IMPORTED: 'SCAN_IMPORTED',
+  SCAN_API_DESCRIPTION_ADDED: 'SCAN_API_DESCRIPTION_ADDED',
 
   FINDING_ANALYSIS_STARTED: 'FINDING_ANALYSIS_STARTED',
   FINDING_ANALYSIS_CANCELLED: 'FINDING_ANALYSIS_CANCELLED',
@@ -131,6 +132,7 @@ export const AUDIT_RESOURCES = [
   'zap_policies',
   'auth_profile',
   'scan',
+  'scan_api_description',
   'finding',
 ] as const;
 

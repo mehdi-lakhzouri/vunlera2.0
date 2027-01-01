@@ -106,6 +106,7 @@ const secret = process.env.TEST_AI_SERVICE_SECRET ?? '';
     ['response', 'ScanDto', 'ScanOut'],
     ['response', 'ScanListItemDto', 'ScanListItemOut'],
     ['response', 'ScanPreviewDto', 'ScanPreviewOut'],
+    ['response', 'ApiDescriptionDto', 'ApiDescriptionOut'],
     ['response', 'ScanOptionsDto', 'ScanOptionsOut'],
     ['response', 'ScanResourceDto', 'ScanResourceOut'],
     ['response', 'ScanSiteNodeDto', 'SiteNodeOut'],
@@ -449,6 +450,64 @@ const secret = process.env.TEST_AI_SERVICE_SECRET ?? '';
       issues: [{ field: 'zap' }, { field: 'policyId' }],
       notices: [],
     });
+
+    const described = await admin
+      .post(`${target}/scans/api-descriptions`)
+      .field('format', 'OPENAPI')
+      .attach(
+        'file',
+        Buffer.from(
+          'openapi: 3.0.0\npaths:\n  /items: {get: {}, post: {}}\n  /logout: {get: {}}\n',
+        ),
+        'shop.yaml',
+      )
+      .expect(201);
+    const { id: descriptionId, contentHash } = dataOf<{
+      id: string;
+      contentHash: string;
+    }>(described.body);
+    const api = await admin
+      .post(`${target}/scans/preview`)
+      .send({
+        type: 'BASELINE',
+        apiImport: { format: 'OPENAPI', descriptionId },
+      })
+      .expect(200);
+    expect(dataOf(api.body)).toMatchObject({
+      configuration: {
+        apiImport: {
+          format: 'OPENAPI',
+          address: null,
+          file: { id: descriptionId, name: 'shop.yaml', contentHash },
+          allowWrites: false,
+        },
+      },
+      api: {
+        kept: 1,
+        total: 3,
+        operations: [
+          { method: 'GET', name: '/items', leftOut: null },
+          { method: 'POST', name: '/items', leftOut: 'WRITES' },
+          { method: 'GET', name: '/logout', leftOut: 'SIGNS_OUT' },
+        ],
+      },
+    });
+    const graphql = await admin
+      .post(`${target}/scans`)
+      .send({
+        name: 'GraphQL',
+        type: 'BASELINE',
+        apiImport: {
+          format: 'GRAPHQL',
+          address: 'https://shop.example.com/graphql',
+          allowWrites: true,
+        },
+      })
+      .expect(201);
+    expect(dataOf(graphql.body)).toMatchObject({
+      apiImport: { format: 'GRAPHQL', descriptionId: null, allowWrites: true },
+    });
+
     const report = {
       '@programName': 'ZAP',
       '@version': '2.17.0',

@@ -342,12 +342,17 @@ open testing period are the authorisation.
   `multipart/form-data`, up to 10 MB. It needs an approved scope, whose limits filter the
   alerts, but no open testing period: nothing runs. The file is kept as it was sent: see
   [Uploaded files](#uploaded-files).
+- **Description of an API.** `POST …/scans/api-descriptions` takes an OpenAPI or WSDL file, in
+  `multipart/form-data`, up to 5 MB, for the `apiImport` of a scan. Nothing is called. The
+  preview then tells which operations the scan would call. The Python service keeps the file, and
+  erases it after a day when no scan uses it.
 - **Results**: `/:id/resources`, `/:id/site-tree?parent=` and `/:id/alerts`. The alerts are
   those of ZAP: nobody has reviewed them.
 - **Scope.** The service gets the scope of the target. One sent in a request is ignored.
 - **Audit.** `SCAN_CREATED`, `SCAN_UPDATED`, `SCAN_VALIDATED`, `SCAN_ARCHIVED`,
-  `SCAN_STARTED`, `SCAN_CANCELLED`, `SCAN_IMPORTED`. A start names the type, the policy, the
-  profile and the hash of the configuration; an import, the hash of the report.
+  `SCAN_STARTED`, `SCAN_CANCELLED`, `SCAN_IMPORTED`, `SCAN_API_DESCRIPTION_ADDED`. A start names
+  the type, the policy, the profile, the API with its writes, and the hash of the configuration;
+  an import or a description, the hash of the file, never its content.
 
 ## Findings
 

@@ -139,14 +139,23 @@ describe('Scans (e2e)', () => {
       ['post', `/${ID}/start`],
       ['post', `/${ID}/cancel`],
     ];
-    const REPORT = Buffer.from('{}');
+    const FILES = [
+      ['/import', 'report', 'zap.json'],
+      ['/api-descriptions', 'file', 'openapi.json'],
+    ];
     let scans: string;
     let ids: { projectId: string; targetId: string };
     beforeAll(async () => {
       ({ scans, ...ids } = await place());
     });
-    const sendReport = (browser: Browser) =>
-      browser.post(`${scans}/import`).attach('report', REPORT, 'zap.json');
+    const sendFiles = async (browser: Browser, status: number) => {
+      for (const [path, field, name] of FILES) {
+        await browser
+          .post(`${scans}${path}`)
+          .attach(field, Buffer.from('{}'), name)
+          .expect(status);
+      }
+    };
     const send = (browser: Browser, method: string, path: string) =>
       browser[method as 'post'](`${scans}${path}`);
 
@@ -170,7 +179,7 @@ describe('Scans (e2e)', () => {
           const res = await send(browser, method, path).send({});
           expect([path, res.status < 300]).toEqual([path, true]);
         }
-        await sendReport(browser).expect(201);
+        await sendFiles(browser, 201);
       }
     });
 
@@ -181,10 +190,10 @@ describe('Scans (e2e)', () => {
         // A private project does not exist for who is not in it.
         await send(outsider.browser, method, path).send({}).expect(404);
       }
-      await sendReport(reader.browser).expect(403);
-      await sendReport(viewer.browser).expect(403);
-      await sendReport(outsider.browser).expect(404);
-      await sendReport(app.browser()).expect(401);
+      await sendFiles(reader.browser, 403);
+      await sendFiles(viewer.browser, 403);
+      await sendFiles(outsider.browser, 404);
+      await sendFiles(app.browser(), 401);
       for (const path of READS) {
         await outsider.browser.get(`${scans}${path}`).expect(404);
         await app.browser().get(`${scans}${path}`).expect(401);
@@ -444,6 +453,7 @@ describe('Scans (e2e)', () => {
         type: 'FULL',
         policyId: randomUUID(),
         authProfileId: randomUUID(),
+        apiImport: { format: 'SOAP', address: `${APP}/api`, allowWrites: true },
         configurationHash: 'a'.repeat(64),
         autoAnalysis: { maxFindings: 20 },
       };
@@ -717,6 +727,81 @@ describe('Scans (e2e)', () => {
         .expect(200);
       const res = await send(scans).expect(409);
       expect(codeOf(res.body)).toBe('TARGET_SCOPE_NOT_APPROVED');
+    });
+  });
+
+  describe('descriptions of an API', () => {
+    const CONTENT =
+      '\uFEFF{"openapi": "3.1.0", "info": {"title": "not audited"}}';
+    const send = (scans: string, content = Buffer.from(CONTENT)) =>
+      pentester.browser
+        .post(`${scans}/api-descriptions`)
+        .field('format', 'OPENAPI')
+        .attach('file', content, 'évaluation token=abcdef123456.json');
+    const added = (projectId: string) =>
+      app.prisma.unscoped.auditLog.findMany({
+        where: { projectId, resourceType: 'scan_api_description' },
+      });
+
+    it('gives the file to the service, and only tells its name and hash', async () => {
+      const { projectId, targetId, scans } = await place();
+      stub.reply = () => ({ status: 201, data: { format: 'OPENAPI' } });
+      const res = await send(scans).expect(201);
+      expect(dataOf(res.body)).toEqual({ format: 'OPENAPI' });
+      expect(stub.calls.map(pathOf)).toEqual([
+        `POST /api/v1/scans/api-descriptions?targetId=${targetId}`,
+      ]);
+      const sent = stub.calls[0].body as { id: string };
+      expect(sent).toEqual({
+        id: expect.any(String) as string,
+        format: 'OPENAPI',
+        fileName: 'évaluation token=abcdef123456.json',
+        content: CONTENT.slice(1),
+      });
+      const logs = await added(projectId);
+      expect(logs).toMatchObject([
+        {
+          action: 'SCAN_API_DESCRIPTION_ADDED',
+          actorId: pentester.user.id,
+          resourceId: sent.id,
+          outcome: 'SUCCESS',
+          metadata: {
+            targetId,
+            format: 'OPENAPI',
+            fileHash: createHash('sha256').update(CONTENT).digest('hex'),
+          },
+        },
+      ]);
+      expect(JSON.stringify(logs)).not.toMatch(/not audited|abcdef123456/);
+    });
+
+    it('takes a file of text, up to a limit', async () => {
+      const { projectId, scans } = await place();
+      await send(scans, Buffer.alloc(3_000_000, 'x')).expect(201);
+      const res = await send(scans, Buffer.alloc(5_500_000, 'x')).expect(413);
+      expect(codeOf(res.body)).toBe('PAYLOAD_TOO_LARGE');
+      const refused = [
+        await send(scans, Buffer.from([0xff, 0xfe, 0x00])),
+        await pentester.browser
+          .post(`${scans}/api-descriptions`)
+          .send({ format: 'OPENAPI', file: '{}' }),
+      ];
+      for (const { status, body } of refused) {
+        expect(status).toBe(400);
+        expect(body).toMatchObject({ error: { details: [{ field: 'file' }] } });
+      }
+      expect(stub.calls).toHaveLength(1);
+      expect(await added(projectId)).toHaveLength(1);
+    });
+
+    it('keeps nothing for an archived target', async () => {
+      const { projectId, target, scans } = await place();
+      await owner.browser.post(`${target}/archive`).expect(200);
+      stub.calls.length = 0;
+      const res = await send(scans).expect(409);
+      expect(codeOf(res.body)).toBe('TARGET_ARCHIVED');
+      expect(stub.calls).toEqual([]);
+      expect(await added(projectId)).toEqual([]);
     });
   });
 
