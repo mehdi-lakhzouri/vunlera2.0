@@ -68,6 +68,27 @@ export class ScanAttackDto {
   @ApiProperty(NULLABLE_TEXT) currentRule!: string | null;
 }
 
+/** What ZAP called of the API that was described. */
+export class ScanApiImportDto {
+  @ApiProperty({
+    ...NULLABLE_INTEGER,
+    description: 'Given to ZAP. Null: it finds them by itself.',
+  })
+  operations!: number | null;
+  @ApiProperty({
+    ...NULLABLE_INTEGER,
+    description: 'Of the description, and not called. Null: unknown.',
+  })
+  leftOut!: number | null;
+  @ApiProperty({
+    ...INTEGER,
+    description: 'Made during the import, the redirections included.',
+  })
+  requests!: number;
+  @ApiProperty({ ...NULLABLE_TEXT, description: 'Why nothing was imported.' })
+  problem!: string | null;
+}
+
 /** The calls that the attack asked the application to make, as ZAP counts them. */
 export class ScanCallbacksDto {
   @ApiProperty({ enum: ZapCallbackService, enumName: 'ZapCallbackService' })
@@ -141,6 +162,12 @@ export class ScanSummaryDto {
   })
   signIn!: ScanSignInDto | null;
   @ApiProperty({
+    type: ScanApiImportDto,
+    nullable: true,
+    description: 'Null: no API to call.',
+  })
+  apiImport!: ScanApiImportDto | null;
+  @ApiProperty({
     type: ScanAttackDto,
     nullable: true,
     description: 'Null: nothing was attacked.',
@@ -178,11 +205,14 @@ export class ScanResourceDto {
   @ApiProperty({
     enum: ScanResourceSource,
     enumName: 'ScanResourceSource',
-    description: 'The spider that found it first.',
+    description: 'What found it first.',
   })
   source!: ScanResourceSource;
   @ApiProperty({ description: 'Its secrets are masked.' }) url!: string;
-  @ApiProperty({ ...NULLABLE_TEXT, description: 'Null: found by a browser.' })
+  @ApiProperty({
+    ...NULLABLE_TEXT,
+    description: 'Null: found by a browser or an import.',
+  })
   method!: string | null;
   @ApiProperty(NULLABLE_INTEGER) statusCode!: number | null;
 }

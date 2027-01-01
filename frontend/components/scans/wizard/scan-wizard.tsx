@@ -15,7 +15,7 @@ import {
 import { showErrors } from "@/components/forms/fields"
 import { StepPanels, StepsNav, useSteps, type FormStep } from "@/components/forms/steps"
 import { allMet, checksOf } from "@/components/scans/scan-checks"
-import { beforeStart } from "@/components/scans/start-confirmation"
+import { beforeStart, isRisky } from "@/components/scans/start-confirmation"
 import { AttackStep } from "@/components/scans/wizard/attack-step"
 import { DiscoveryStep } from "@/components/scans/wizard/discovery-step"
 import { GeneralStep } from "@/components/scans/wizard/general-step"
@@ -46,6 +46,7 @@ import {
   chosenSettings,
   scanSchema,
   suggestedName,
+  toApiImport,
   toChoices,
   type ScanValues,
 } from "@/lib/scan-values"
@@ -59,6 +60,7 @@ const EXPLORATION: Path<ScanValues>[] = [
   "settings.traditionalSpider.enabled",
   ...fieldsOf("traditionalSpider", "clientSpider", "ajaxSpider"),
 ]
+const API: Path<ScanValues>[] = ["apiFormat", "apiAddress", "apiFile", "apiWrites"]
 const ANALYSIS = fieldsOf("passiveScan")
 const ATTACK: Path<ScanValues>[] = [
   "policyId",
@@ -76,7 +78,13 @@ const RENAMED = Object.fromEntries(
     field,
   ]),
 )
-RENAMED["autoAnalysis.maxFindings"] = "maxFindings"
+Object.assign(RENAMED, {
+  "autoAnalysis.maxFindings": "maxFindings",
+  apiImport: "apiFormat",
+  "apiImport.address": "apiAddress",
+  "apiImport.descriptionId": "apiFile",
+  "apiImport.allowWrites": "apiWrites",
+})
 
 /** A new scan, or a draft to finish: the steps of its type, and what they add up to. */
 export function ScanWizard({
@@ -120,7 +128,7 @@ export function ScanWizard({
       title: "Discovery",
       icon: Route,
       question: "How should ZAP find the pages?",
-      fields: EXPLORATION,
+      fields: [...EXPLORATION, ...API],
       content: <DiscoveryStep options={options} />,
     },
     ...(analyses(values.type)
@@ -157,6 +165,7 @@ export function ScanWizard({
           checks={checks}
           withBrowser={usesBrowser(parts)}
           withAttack={attacks(values.type)}
+          api={toApiImport(values)}
         />
       ),
     },
@@ -185,14 +194,19 @@ export function ScanWizard({
       }
     }, goToMistake)()
 
-  /** An attack is confirmed once the form has nothing left to say. */
+  /** What may harm the application is confirmed once the form has nothing left to say. */
   const ask = async (goal: Goal) => {
     const { type, name, authorised } = values
-    if (goal !== "start" || !attacks(type) || !authorised || !(await form.trigger())) {
+    const scan = {
+      type,
+      name: name.trim() || suggestedName(type),
+      apiImport: toApiImport(values),
+    }
+    if (goal !== "start" || !isRisky(scan) || !authorised || !(await form.trigger())) {
       return submit(goal)
     }
     confirm({
-      ...beforeStart({ type, name: name.trim() || suggestedName(type) }),
+      ...beforeStart(scan),
       onConfirm: () => void submit(goal),
     })
   }

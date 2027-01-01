@@ -15,9 +15,14 @@ export const answer = (data: unknown, total = 1) =>
     response: new Response(),
   }) as never
 
-export const refusal = (status: number, code: string, message: string) =>
+export const refusal = (
+  status: number,
+  code: string,
+  message: string,
+  details?: unknown,
+) =>
   ({
-    error: { data: null, meta: {}, error: { code, message } },
+    error: { data: null, meta: {}, error: { code, message, details } },
     response: new Response(null, { status }),
   }) as never
 

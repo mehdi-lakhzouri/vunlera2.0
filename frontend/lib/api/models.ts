@@ -119,6 +119,10 @@ export type ScanBlocker = Schemas["ScanBlocker"];
 export type ScanLimit = Schemas["ScanLimitDto"];
 export type ScanIssue = Schemas["ScanIssueDto"];
 export type ScanPreview = Schemas["ScanPreviewDto"];
+export type ApiFormat = Schemas["ApiFormat"];
+/** What a file describes, and what a scan would call of it. */
+export type ApiOperations = Schemas["ApiOperationsDto"];
+export type ApiOperationLeftOut = Schemas["ApiOperationLeftOut"];
 export type ScanResource = Schemas["ScanResourceDto"];
 export type ScanResourceSource = Schemas["ScanResourceSource"];
 export type ScanSiteNode = Schemas["ScanSiteNodeDto"];

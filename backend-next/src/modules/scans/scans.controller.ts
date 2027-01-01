@@ -26,12 +26,14 @@ import { CurrentUser } from '../../core/auth/decorators';
 import type { ForwardedBody } from '../ai/audited-calls.service';
 import { ListScansQueryDto, SearchScansQueryDto } from './dto/scan.query';
 import {
+  AddApiDescriptionDto,
   CreateScanDto,
   ImportScanDto,
   PreviewScanDto,
   UpdateScanDto,
 } from './dto/scan.requests';
 import {
+  ApiDescriptionDto,
   ScanDto,
   ScanListItemDto,
   ScanOptionsDto,
@@ -52,6 +54,7 @@ import {
 import { ScansService } from './scans.service';
 
 const REPORT_BYTES = 10 * 1024 * 1024;
+const API_DESCRIPTION_BYTES = 5 * 1024 * 1024;
 
 @ApiTags('Scans')
 @ApiCookieAuth()
@@ -178,6 +181,34 @@ export class ScansController {
   ): Promise<ScanDto> {
     const place = { projectId, targetId };
     return this.scans.import(user, place, name, report?.buffer);
+  }
+
+  @Post('api-descriptions')
+  @Prepare()
+  @UseInterceptors(
+    FileInterceptor('file', {
+      limits: { fileSize: API_DESCRIPTION_BYTES },
+      defParamCharset: 'utf8',
+    }),
+  )
+  @ApiOperation({
+    summary: 'Keep the file that describes an API, for `apiImport`.',
+    description:
+      'Nothing is called. The file is erased after a day when no scan uses it.',
+  })
+  @ApiConsumes('multipart/form-data')
+  @ApiBody({ type: AddApiDescriptionDto })
+  @ApiEnvelope(ApiDescriptionDto, { status: 201 })
+  @ApiErrors({ ...WRITE, 413: 'PAYLOAD_TOO_LARGE' })
+  addApiDescription(
+    @CurrentUser() user: Principal,
+    @ProjectId() projectId: string,
+    @TargetId() targetId: string,
+    @Body() { format }: ForwardedBody,
+    @UploadedFile() file?: { buffer: Buffer; originalname: string },
+  ): Promise<ApiDescriptionDto> {
+    const place = { projectId, targetId };
+    return this.scans.addApiDescription(user, place, format, file);
   }
 
   @Get(':id')

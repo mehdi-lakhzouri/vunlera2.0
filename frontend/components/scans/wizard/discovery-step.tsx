@@ -8,6 +8,7 @@ import {
   SettingList,
   useScanChoices,
 } from "@/components/scans/setting-field"
+import { ApiCard } from "@/components/scans/wizard/api-card"
 import { PresetChoice, PresetNotice } from "@/components/scans/wizard/customise"
 import { Badge } from "@/components/ui/badge"
 import {
@@ -52,6 +53,7 @@ export function DiscoveryStep({ options }: { options: ScanOptions }) {
       {SPIDERS.map((spider) => (
         <SpiderCard key={spider.section} {...spider} options={options} />
       ))}
+      <ApiCard options={options} />
     </div>
   )
 }

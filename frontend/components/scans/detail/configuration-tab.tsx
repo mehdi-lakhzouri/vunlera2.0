@@ -35,11 +35,12 @@ export function ConfigurationTab({
   const nameOf = usePeople(project)
   const frozen = scan.effectiveConfiguration
   const shown = frozen ?? partsOf(settings, scan.type)
+  const api = frozen ? frozen.apiImport : scan.apiImport
 
   return (
     <div className="grid grid-cols-1 items-start gap-5 xl:grid-cols-2">
       <div className="flex flex-col gap-5">
-        <ExplorationPanel settings={shown} />
+        <ExplorationPanel settings={shown} api={api} />
         {shown.passiveScan ? <AnalysisPanel passiveScan={shown.passiveScan} /> : null}
         {shown.activeScan ? (
           <AttackPanel
@@ -77,6 +78,7 @@ export function ConfigurationTab({
         <SafeguardsPanel
           withBrowser={usesBrowser(shown)}
           withAttack={attacks(scan.type)}
+          api={api}
         />
       </div>
     </div>

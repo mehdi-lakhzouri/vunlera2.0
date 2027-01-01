@@ -87,6 +87,7 @@ async def test_a_report_becomes_a_finished_scan(api, data):
         "pendingAnalysis": None,
         "signIn": None,
         "attack": None,
+        "apiImport": None,
         "callbacks": None,
         "analysis": None,
         "retries": 0,

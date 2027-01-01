@@ -370,6 +370,7 @@ it("shows no empty figure when a scan failed before anything", async () => {
       alerts: null,
       pendingAnalysis: null,
       signIn: null,
+      apiImport: null,
       attack: null,
       callbacks: null,
       analysis: null,
@@ -381,6 +382,35 @@ it("shows no empty figure when a scan failed before anything", async () => {
   open()
   expect(await screen.findByText("ZAP refused or failed an operation")).toBeTruthy()
   expect(screen.queryByText("Different addresses kept")).toBeNull()
+})
+
+it("tells what was called of an API, and why it was not", async () => {
+  const apiImport = {
+    format: "OPENAPI",
+    address: null,
+    descriptionId: "f1",
+    allowWrites: false,
+  } as const
+  const counts = { operations: 12, leftOut: 3, requests: 15, problem: null }
+  scan = { ...completed, apiImport, summary: { ...summary, apiImport: counts } }
+  open()
+  expect(await screen.findByText(/^OpenAPI, from a file, reads only/)).toBeTruthy()
+  expect(
+    screen.getByText("12 operations given to ZAP, 3 left out, 15 requests"),
+  ).toBeTruthy()
+  cleanup()
+
+  const problem = "ZAP does not accept files."
+  scan = {
+    ...completed,
+    status: "FAILED",
+    error: "API_IMPORT_FAILED",
+    apiImport,
+    summary: { ...summary, apiImport: { ...counts, requests: 0, problem } },
+  }
+  open()
+  expect(await screen.findByText("ZAP could not call the API")).toBeTruthy()
+  expect(screen.getByText(/^ZAP does not accept files\. Correct this/)).toBeTruthy()
 })
 
 it("says how much was not analysed when a scan is stopped", async () => {

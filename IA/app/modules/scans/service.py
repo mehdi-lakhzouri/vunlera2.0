@@ -1,5 +1,6 @@
 """Prepares scans, and asks for their execution. Calls nobody: see checks.py."""
 
+import asyncio
 from dataclasses import dataclass
 from datetime import timedelta
 from typing import Any
@@ -18,9 +19,11 @@ from app.integrations.zap.policies.compatibility import configured_rules
 from app.integrations.zap.tables import ZapScanPolicy, ZapSettings
 from app.modules.auth_profiles.signing import IN_BROWSER
 from app.modules.auth_profiles.tables import AuthProfile
-from app.modules.scans import lifecycle
+from app.modules.scans import api_description, lifecycle
+from app.modules.scans.api_description import DescriptionError
 from app.modules.scans.availability import blocker_of
 from app.modules.scans.checks import (
+    IMPORTERS,
     Issues,
     available_engines,
     execution_issues,
@@ -33,6 +36,8 @@ from app.modules.scans.checks import (
 from app.modules.scans.configuration import (
     PRESETS,
     STAGES,
+    ApiFileReference,
+    ApiImport,
     EffectiveConfiguration,
     PolicyReference,
     ProfileReference,
@@ -41,9 +46,12 @@ from app.modules.scans.configuration import (
     limits,
     resolve,
 )
-from app.modules.scans.enums import ScanPreset, ScanStatus
+from app.modules.scans.enums import ApiFormat, ScanPreset, ScanStatus
 from app.modules.scans.schemas import (
     MOST_ANALYSED,
+    ApiImportChoice,
+    ApiOperationOut,
+    ApiOperationsOut,
     AutoAnalysis,
     ScanChoices,
     ScanEngineOut,
@@ -58,7 +66,7 @@ from app.modules.scans.schemas import (
     ScanTypeOut,
     StartIn,
 )
-from app.modules.scans.tables import Scan
+from app.modules.scans.tables import ApiDescription, Scan
 from app.modules.scans.tuning import effective_rules
 
 _ENGINES = (
@@ -67,7 +75,10 @@ _ENGINES = (
     ZapCapabilityName.AJAX_SPIDER,
     ZapCapabilityName.PASSIVE_SCAN,
     ZapCapabilityName.ACTIVE_SCAN,
+    *IMPORTERS.values(),
 )
+# Of a description, in a preview. Its totals always tell everything.
+_SHOWN_OPERATIONS = 200
 
 
 @dataclass(frozen=True, slots=True)
@@ -186,13 +197,14 @@ async def _page(
 
 
 def choices_of(scan: Scan) -> ScanChoices:
-    sent, analysis = scan.customization, scan.auto_analysis
+    sent, api, analysis = scan.customization, scan.api_import, scan.auto_analysis
     return ScanChoices(
         type=scan.type,
         preset=scan.preset,
         customization=None if sent is None else ScanSettings.model_validate(sent),
         policy_id=scan.policy_id,
         auth_profile_id=scan.auth_profile_id,
+        api_import=None if api is None else ApiImportChoice.model_validate(api),
         auto_analysis=None if analysis is None else AutoAnalysis.model_validate(analysis),
     )
 
@@ -203,12 +215,16 @@ async def write(session: AsyncSession, place: Place, scan: Scan, choices: ScanCh
     _check_analysis(choices)
     await _policy(session, choices)
     await _profile(session, place, choices)
+    await _description(session, place, choices.api_import)
     scan.type, scan.preset = choices.type, choices.preset
     # Only what was sent: the rest is read again from BALANCED.
     scan.customization = choices.customization and choices.customization.model_dump(
         mode="json", by_alias=True, exclude_unset=True
     )
     scan.policy_id, scan.auth_profile_id = choices.policy_id, choices.auth_profile_id
+    scan.api_import = choices.api_import and choices.api_import.model_dump(
+        mode="json", by_alias=True
+    )
     scan.auto_analysis = choices.auto_analysis and choices.auto_analysis.model_dump(mode="json")
 
 
@@ -258,7 +274,49 @@ async def _profile(session: AsyncSession, place: Place, choices: ScanChoices) ->
     return profile
 
 
+async def _description(
+    session: AsyncSession, place: Place, choice: ApiImportChoice | None
+) -> ApiDescription | None:
+    if choice is None or choice.description_id is None:
+        return None
+    row = await session.scalar(
+        select(ApiDescription).where(
+            ApiDescription.id == choice.description_id,
+            ApiDescription.project_id == place.project_id,
+            ApiDescription.target_id == place.target_id,
+        )
+    )
+    if row is None or row.format is not choice.format:
+        raise invalid("apiImport.descriptionId", f"is not an {choice.format} file of this target")
+    return row
+
+
 # Checking
+
+
+async def _operations(
+    row: ApiDescription, scope: ScanScope, *, allow_writes: bool
+) -> ApiOperationsOut:
+    """What a scan would call, with the same code as the scan."""
+
+    def read() -> ApiOperationsOut:
+        found = api_description.select(row.format, row.content, scope, allow_writes=allow_writes)
+        # Those kept first. Otherwise in the order of the file.
+        shown = sorted(found.operations, key=lambda operation: operation.left_out is not None)
+        return ApiOperationsOut(
+            title=api_description.title_of(row.format, row.content),
+            kept=found.kept,
+            total=len(found.operations),
+            operations=[
+                ApiOperationOut(method=o.method, name=o.name[:300], left_out=o.left_out)
+                for o in shown[:_SHOWN_OPERATIONS]
+            ],
+        )
+
+    try:
+        return await asyncio.to_thread(read)
+    except DescriptionError as error:
+        raise invalid("apiImport.descriptionId", str(error)) from None
 
 
 async def preview(
@@ -272,6 +330,8 @@ async def preview(
     _check_analysis(choices)
     policy = await _policy(session, choices)
     profile = await _profile(session, place, choices)
+    api = choices.api_import
+    file = await _description(session, place, api)
     zap = await session.get(ZapSettings, 1)
     stages = STAGES[choices.type]
     attack = chosen.active_scan if stages.active_scan else None
@@ -290,6 +350,14 @@ async def preview(
         traditional_spider=chosen.traditional_spider,
         client_spider=client,
         ajax_spider=ajax,
+        api_import=api
+        and ApiImport(
+            format=api.format,
+            address=api.address,
+            file=file
+            and ApiFileReference(id=file.id, name=file.file_name, content_hash=file.content_hash),
+            allow_writes=api.allow_writes,
+        ),
         passive_scan=chosen.passive_scan if stages.passive_scan else None,
         active_policy=policy
         and PolicyReference(
@@ -311,7 +379,17 @@ async def preview(
     )
     issues = await find_issues(session, configuration, (policy, profile), settings)
     notices = find_notices(chosen, configuration, rules, profile, experimental, ready_service(zap))
-    return ScanPreviewOut(configuration=configuration, issues=_told(issues), notices=_told(notices))
+    operations = None
+    if api and file:
+        operations = await _operations(file, scope, allow_writes=api.allow_writes)
+        if not operations.kept and (api.allow_writes or api.format is ApiFormat.OPENAPI):
+            issues.append(("apiImport", "The scan may call no operation of this file."))
+    return ScanPreviewOut(
+        configuration=configuration,
+        api=operations,
+        issues=_told(issues),
+        notices=_told(notices),
+    )
 
 
 def _told(found: Issues) -> list[ScanIssueOut]:

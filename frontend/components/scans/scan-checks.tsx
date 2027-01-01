@@ -240,6 +240,9 @@ const NOTICES: Record<string, string> = {
   clientSpider: "Client spider",
   ajaxSpider: "AJAX spider",
   authProfileId: "Sign-in",
+  "apiImport.allowWrites": "API",
+  "apiImport.format": "API",
+  "apiImport.address": "API",
   activeRules: "Rules of the attack",
 }
 

@@ -209,6 +209,33 @@ export const useImportScan = () =>
     { ...quietly, invalidates: [keys.scans, keys.findings] },
   );
 
+/** The file that describes an API, for the scans of this target. */
+export const useAddApiDescription = () =>
+  useApiMutation(
+    ({
+      place,
+      format,
+      file,
+    }: {
+      place: TargetPlace;
+      format: "OPENAPI" | "SOAP";
+      file: File;
+    }) =>
+      callData(() =>
+        http.POST(`${SCANS}/api-descriptions`, {
+          params: inTarget(place),
+          body: { format, file: "" },
+          bodySerializer: () => {
+            const form = new FormData();
+            form.append("format", format);
+            form.append("file", file);
+            return form;
+          },
+        }),
+      ),
+    { inlineError: true },
+  );
+
 export const useUpdateScan = () =>
   useApiMutation(
     ({

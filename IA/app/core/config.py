@@ -130,7 +130,7 @@ class Settings(_EnvironmentSettings):
     # Where the MCP servers approved in the code are. See `app/modules/mcp/addresses.py`.
     mcp_server_urls: Annotated[dict[str, str], NoDecode] = Field(default_factory=dict[str, str])
     request_max_body_bytes: int = Field(default=1_048_576, ge=1_024)
-    # Of an imported ZAP report. backend-next has the same limit.
+    # Of an imported ZAP report, and of the description of an API. backend-next has the same one.
     scan_report_max_bytes: int = Field(default=10_485_760, ge=1_024)
     request_timeout_seconds: float = Field(default=30, gt=0, le=600)
 

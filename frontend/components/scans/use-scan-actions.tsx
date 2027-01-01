@@ -23,6 +23,7 @@ type Actionable = Pick<
   | "status"
   | "archivedAt"
   | "importedAt"
+  | "apiImport"
 >
 
 /** The menu of a scan, in its row and on its page, with its dialogs. */

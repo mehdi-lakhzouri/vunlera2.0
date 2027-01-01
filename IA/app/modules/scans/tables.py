@@ -4,6 +4,7 @@ from uuid import UUID
 
 from sqlalchemy import (
     CheckConstraint,
+    Computed,
     DateTime,
     Enum,
     ForeignKey,
@@ -20,6 +21,7 @@ from sqlalchemy.orm import Mapped, mapped_column
 from app.core.database import Base
 from app.integrations.zap.enums import ZapRisk
 from app.modules.scans.enums import (
+    ApiFormat,
     ScanAlertConfidence,
     ScanError,
     ScanPreset,
@@ -47,6 +49,7 @@ class Scan(Base):
     __table_args__ = (
         Index("ix_scans_target_id_created_at", "target_id", "created_at"),
         Index("ix_scans_project_id", "project_id"),
+        Index("ix_scans_api_description_id", "api_description_id"),
         CheckConstraint("customization IS NULL OR preset = 'CUSTOM'", "customization"),
         CheckConstraint(
             f"({_NOT_VALIDATED}) = (effective_configuration IS NULL)"
@@ -86,6 +89,14 @@ class Scan(Base):
     # NULL: anonymous. A validated scan also keeps the reference in its configuration.
     auth_profile_id: Mapped[UUID | None] = mapped_column(
         ForeignKey("auth_profiles.id", ondelete="SET NULL")
+    )
+
+    # The API that ZAP calls too. See ApiImportChoice.
+    api_import: Mapped[dict[str, Any] | None] = mapped_column(JSONB(none_as_null=True))
+    # The file in it, so that it stays as long as the scan.
+    api_description_id: Mapped[UUID | None] = mapped_column(
+        ForeignKey("scan_api_descriptions.id"),
+        Computed("(api_import ->> 'descriptionId')::uuid", persisted=True),
     )
 
     # What follows the scan. It changes nothing for ZAP. See AutoAnalysis.
@@ -132,6 +143,25 @@ class Scan(Base):
         return round(((self.finished_at or datetime.now(UTC)) - self.started_at).total_seconds())
 
 
+class ApiDescription(Base):
+    """The file that describes an API, for the scans of a target. It never changes."""
+
+    __tablename__ = "scan_api_descriptions"
+    __table_args__ = (Index("ix_scan_api_descriptions_target_id", "target_id"),)
+
+    # Chosen by backend-next, which audits it first.
+    id: Mapped[UUID] = mapped_column(primary_key=True)
+    project_id: Mapped[UUID]
+    target_id: Mapped[UUID]
+    format: Mapped[ApiFormat] = mapped_column(Enum(ApiFormat, name="api_format"))
+    file_name: Mapped[str] = mapped_column(String(200))
+    # As api_description.py read it.
+    content: Mapped[str] = mapped_column(Text)
+    content_hash: Mapped[str] = mapped_column(String(64))
+    created_by: Mapped[UUID | None]
+    created_at: Mapped[datetime] = mapped_column(_TIMESTAMP, server_default=func.now())
+
+
 class ScanResource(Base):
     """An address of the application that a scan found, inside its scope."""
 
@@ -145,7 +175,7 @@ class ScanResource(Base):
     )
     # Without its secrets: see masking.py.
     url: Mapped[str] = mapped_column(String(600))
-    # NULL: ZAP does not tell them for a browser.
+    # NULL: ZAP does not tell them for a browser, nor for an API.
     method: Mapped[str | None] = mapped_column(String(20))
     status_code: Mapped[int | None]
 

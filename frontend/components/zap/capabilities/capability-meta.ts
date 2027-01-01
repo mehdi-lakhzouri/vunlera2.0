@@ -86,8 +86,6 @@ export interface CapabilityMeta {
   browser: boolean;
   /** Without it, ZAP counts as degraded. */
   essential: boolean;
-  /** ZAP can do it, and no scan of Vunlera asks for it yet. */
-  notInScans?: true;
   /** Those that the AI engine looks for, in `zap/capabilities.py`. */
   addOns: string[];
   documentationUrl: string;
@@ -132,13 +130,13 @@ export const CAPABILITIES: Record<ZapCapabilityName, CapabilityMeta> = {
     icon: FileCode2,
     stage: "IMPORT",
     description: "Learns a REST API from its description.",
-    how: "ZAP reads an OpenAPI (Swagger) definition, version 1.2, 2.0, 3.0 or 3.1, and calls each operation that it describes.",
+    how: "A scan gives ZAP an OpenAPI (Swagger) definition, version 2.0, 3.0 or 3.1, and ZAP calls the operations that are inside the scope.",
     bestFor: "REST APIs: no page links to their operations, so a spider misses them.",
-    limit: "It does not generate XML content.",
+    limit:
+      "It does not generate XML content. ZAP must accept files: an administrator turns on its file transfer.",
     traffic: "REQUESTS",
     browser: false,
     essential: false,
-    notInScans: true,
     addOns: ["openapi"],
     documentationUrl: `${DOCS}/addons/openapi-support/`,
   },
@@ -147,13 +145,12 @@ export const CAPABILITIES: Record<ZapCapabilityName, CapabilityMeta> = {
     icon: Braces,
     stage: "IMPORT",
     description: "Learns a GraphQL API from its schema.",
-    how: "ZAP reads the schema, generates queries from it and sends them.",
+    how: "A scan gives ZAP the address of the API. ZAP asks for its schema, generates queries from it and sends them.",
     bestFor: "GraphQL APIs, where a single address hides every operation.",
-    limit: "It needs the schema: from a file, or from an API that publishes it.",
+    limit: "The API must publish its schema. ZAP calls it as an anonymous visitor.",
     traffic: "REQUESTS",
     browser: false,
     essential: false,
-    notInScans: true,
     addOns: ["graphql"],
     documentationUrl: `${DOCS}/addons/graphql-support/`,
   },
@@ -162,13 +159,13 @@ export const CAPABILITIES: Record<ZapCapabilityName, CapabilityMeta> = {
     icon: Globe,
     stage: "IMPORT",
     description: "Learns a SOAP service from its WSDL.",
-    how: "ZAP reads a WSDL file and calls the SOAP operations that it contains.",
+    how: "A scan gives ZAP a WSDL file, and ZAP calls the SOAP operations that are inside the scope.",
     bestFor: "SOAP services, often found in older or internal systems.",
-    limit: "It only knows the operations that the WSDL file contains.",
+    limit:
+      "ZAP calls the service as an anonymous visitor, and must accept files: an administrator turns on its file transfer.",
     traffic: "REQUESTS",
     browser: false,
     essential: false,
-    notInScans: true,
     addOns: ["soap"],
     documentationUrl: `${DOCS}/addons/soap-support/`,
   },

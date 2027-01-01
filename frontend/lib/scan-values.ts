@@ -2,6 +2,7 @@ import { z } from "zod"
 
 import type { ScanBody } from "@/lib/api/scans"
 import type {
+  ApiFormat,
   Scan,
   ScanLimit,
   ScanOptions,
@@ -29,6 +30,15 @@ interface Place {
   hint?: string
 }
 
+/** A file that the API holds, for one target. */
+export interface ApiFile {
+  id: string
+  format: ApiFormat
+  targetId: string
+  /** Empty: only the API knows it. */
+  name: string
+}
+
 export interface ScanValues {
   /** Empty: `suggestedName`. */
   name: string
@@ -43,6 +53,13 @@ export interface ScanValues {
   preset: ScanPreset
   /** Of CUSTOM. The other presets have their own, which nobody changes. */
   settings: ScanSettings
+  /** The API that ZAP calls too. */
+  apiFormat: "OFF" | ApiFormat
+  apiSource: "FILE" | "ADDRESS"
+  apiAddress: string
+  apiFile: ApiFile | null
+  /** Whether ZAP may call what changes data. */
+  apiWrites: boolean
   /** What the agent analyses once the scan is over. Off, unless somebody asks for it. */
   autoAnalysis: "OFF" | "ALL" | "MAXIMUM"
   /** Of MAXIMUM, the most serious first. */
@@ -75,6 +92,11 @@ export const scanSchema = ({ limits }: Pick<ScanOptions, "limits">) =>
     }
     if (attacks(type) && !values.policyId) {
       refuse("policyId", "Choose a policy: it says what the attack tries.")
+    }
+    if (readsApiFile(values)) {
+      if (!toApiImport(values)?.descriptionId) refuse("apiFile", "Choose the file.")
+    } else if (values.apiFormat !== "OFF" && !isWebAddress(values.apiAddress)) {
+      refuse("apiAddress", "Enter an address that starts with http:// or https://.")
     }
     const bounds = analysisLimit(limits)
     if (reportsAlerts(type) && values.autoAnalysis === "MAXIMUM" && bounds) {
@@ -119,6 +141,51 @@ export const scanSchema = ({ limits }: Pick<ScanOptions, "limits">) =>
     }
   })
 
+const isWebAddress = (text: string) =>
+  /^https?:\/\/[^/]/i.test(text.trim()) && URL.canParse(text.trim())
+
+type ApiChoice = Pick<
+  ScanValues,
+  "target" | "apiFormat" | "apiSource" | "apiAddress" | "apiFile" | "apiWrites"
+>
+
+/** ZAP keeps nothing of a GraphQL API that a file describes: it has an address only. */
+export const readsApiFile = ({
+  apiFormat,
+  apiSource,
+}: Pick<ScanValues, "apiFormat" | "apiSource">) =>
+  apiSource === "FILE" && (apiFormat === "OPENAPI" || apiFormat === "SOAP")
+
+/** Null: only what the spiders find. */
+export function toApiImport(values: ApiChoice): Scan["apiImport"] {
+  const { target, apiFormat: format, apiAddress, apiFile, apiWrites } = values
+  if (format === "OFF") return null
+  const fromFile = readsApiFile(values)
+  // One of another target or format was chosen before the target or the format changed.
+  const usable = apiFile?.format === format && apiFile.targetId === target?.id
+  return {
+    format,
+    address: fromFile ? null : apiAddress.trim(),
+    descriptionId: fromFile && usable ? apiFile.id : null,
+    allowWrites: apiWrites,
+  }
+}
+
+/** What a draft, or a former scan of the same target, had chosen. */
+const apiValuesOf = (scan: Scan | undefined): Omit<ApiChoice, "target"> => {
+  const { format = "OFF", address, descriptionId, allowWrites } = scan?.apiImport ?? {}
+  return {
+    apiFormat: format,
+    apiSource: address ? "ADDRESS" : "FILE",
+    apiAddress: address ?? "",
+    apiFile:
+      scan && descriptionId && format !== "OFF"
+        ? { id: descriptionId, format, targetId: scan.targetId, name: "" }
+        : null,
+    apiWrites: allowWrites ?? false,
+  }
+}
+
 const settingsFor = ({ presets }: ScanOptions, preset: ScanPreset) => {
   const found = presets.find((option) => option.preset === preset)
   if (!found) throw new Error(`The API has no preset ${preset}.`)
@@ -160,6 +227,7 @@ export function toScanValues(
     policyId: scan?.policyId ?? null,
     preset: scan?.preset ?? "BALANCED",
     settings: scan?.customization ?? startingSettings(options),
+    ...apiValuesOf(scan),
     autoAnalysis: !scan?.autoAnalysis
       ? "OFF"
       : scan.autoAnalysis.maxFindings === null
@@ -199,6 +267,7 @@ export function toChoices(
       preset === "CUSTOM"
         ? customizationOf(settings, startingSettings(options), type)
         : null,
+    apiImport: toApiImport(values),
     autoAnalysis: toAutoAnalysis(values),
   }
 }

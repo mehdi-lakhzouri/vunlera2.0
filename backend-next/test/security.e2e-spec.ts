@@ -112,6 +112,7 @@ const NOT_VIEWER = [
   `POST ${SCANS}`,
   `POST ${SCANS}/preview`,
   `POST ${SCANS}/import`,
+  `POST ${SCANS}/api-descriptions`,
   `PATCH ${SCANS}/{id}`,
   `POST ${SCANS}/{id}/validate`,
   `POST ${SCANS}/{id}/archive`,

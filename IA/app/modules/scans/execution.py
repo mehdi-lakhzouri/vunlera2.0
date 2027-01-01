@@ -72,6 +72,12 @@ class Execution:
     traditional_scan: str | None = None
     # It has no number: ZAP keeps the results of the last one.
     ajax_started: bool = False
+    # What ZAP gets of the description of an API, once it was read.
+    api_parts: list[str] | None = None
+    # ZAP calls an API, and nothing can stop it.
+    importing: bool = False
+    # The addresses that it added.
+    imported: list[str] | None = None
     # The passive rule that finds the session runs for that alone: nobody asked for its alerts.
     only_finds_session: bool = False
     # The site tree when the browsers stopped: an attack adds its own addresses to it.

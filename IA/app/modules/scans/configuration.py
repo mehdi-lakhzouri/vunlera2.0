@@ -18,7 +18,7 @@ from app.core.responses import ApiModel
 from app.integrations.zap.enums import ZapAlertThreshold, ZapAttackStrength
 from app.modules.auth_profiles.enums import AuthMethod
 from app.modules.scans.active_settings import ActiveScan
-from app.modules.scans.enums import ScanBrowser, ScanPreset, ScanType
+from app.modules.scans.enums import ApiFormat, ScanBrowser, ScanPreset, ScanType
 
 _Minutes = Annotated[int, Field(ge=1, le=30)]
 _Depth = Annotated[int, Field(ge=1, le=10)]
@@ -189,6 +189,23 @@ class ProfileReference(ApiModel):
     )
 
 
+class ApiFileReference(ApiModel):
+    id: UUID
+    name: str
+    content_hash: str = Field(description="SHA-256 of what was read in the file.")
+
+
+class ApiImport(ApiModel):
+    """The API that ZAP calls too. One of its address and its file."""
+
+    format: ApiFormat
+    address: str | None
+    file: ApiFileReference | None
+    allow_writes: bool = Field(
+        description="Whether the operations that may change data are called."
+    )
+
+
 class EffectiveConfiguration(ApiModel):
     """Preset, then customization, then safeguards. All that a later execution needs."""
 
@@ -199,6 +216,7 @@ class EffectiveConfiguration(ApiModel):
     traditional_spider: TraditionalSpider
     client_spider: ClientSpider | None = Field(description="Null: an older active scan.")
     ajax_spider: AjaxSpider | None = Field(description="Null: an older active scan.")
+    api_import: ApiImport | None = Field(default=None, description="Null: no API is described.")
     passive_scan: PassiveScan | None = Field(description="Null: not for this type.")
     active_policy: PolicyReference | None
     active_scan: ActiveScan | None = Field(default=None, description="Null: not for this type.")

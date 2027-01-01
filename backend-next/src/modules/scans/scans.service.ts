@@ -30,6 +30,7 @@ import {
 import type { ListScansQueryDto, SearchScansQueryDto } from './dto/scan.query';
 import type { ScanSiteNodeDto } from './dto/scan.results';
 import type {
+  ApiDescriptionDto,
   ScanDto,
   ScanListItemDto,
   ScanOptionsDto,
@@ -39,7 +40,7 @@ import type {
 import { reportKey } from './report-file';
 
 const SCANS = '/scans';
-/** Thousands of alerts to check and to write. */
+/** Thousands of alerts, or of operations, to check and to write. */
 const IMPORT_TIMEOUT_MS = 15_000;
 
 const addressOf = ({ targetId }: Place, path = ''): string =>
@@ -59,6 +60,14 @@ const parsed = (report: Buffer): unknown => {
     return JSON.parse(report.toString());
   } catch {
     throw invalidField('report', 'must be the JSON report of ZAP');
+  }
+};
+
+const textOf = (file: Buffer): string => {
+  try {
+    return new TextDecoder('utf-8', { fatal: true }).decode(file);
+  } catch {
+    throw invalidField('file', 'must be a text file in UTF-8');
   }
 };
 
@@ -270,8 +279,14 @@ export class ScansService {
   async start(actor: Principal, place: Place, id: string): Promise<ScanDto> {
     await this.access.assertCanWrite(actor, place.projectId);
     // The audit trail tells what was launched. A validated scan no longer changes.
-    const { type, policyId, authProfileId, configurationHash, autoAnalysis } =
-      await this.get(actor, place, id);
+    const {
+      type,
+      policyId,
+      authProfileId,
+      apiImport,
+      configurationHash,
+      autoAnalysis,
+    } = await this.get(actor, place, id);
     // The analyses start in the name of this user.
     if (autoAnalysis && !hasPermission(actor.role, { aiAgent: ['execute'] })) {
       throw new AppError(
@@ -294,7 +309,14 @@ export class ScansService {
           authorizedUntil: project.engagementEndsAt,
         };
       },
-      { type, policyId, authProfileId, configurationHash, autoAnalysis },
+      {
+        type,
+        policyId,
+        authProfileId,
+        configurationHash,
+        autoAnalysis,
+        ...redacted({ apiImport }),
+      },
     );
   }
 
@@ -336,6 +358,44 @@ export class ScansService {
       await this.files.remove(reportFile).catch(() => undefined);
       throw err;
     }
+  }
+
+  /** The Python service reads it, and keeps it: a description may hold secrets. */
+  async addApiDescription(
+    actor: Principal,
+    place: Place,
+    format: unknown,
+    file?: { buffer: Buffer; originalname: string },
+  ): Promise<ApiDescriptionDto> {
+    const { projectId, targetId } = place;
+    await this.access.assertCanWrite(actor, projectId);
+    await findTarget(this.prisma, place);
+    if (!file) throw invalidField('file', 'is required');
+    const { buffer, originalname: fileName } = file;
+    const content = textOf(buffer);
+    const id = randomUUID();
+    const fileHash = createHash('sha256').update(buffer).digest('hex');
+    return this.calls.audited(
+      {
+        action: AuditAction.SCAN_API_DESCRIPTION_ADDED,
+        resourceType: 'scan_api_description',
+        resourceId: id,
+        projectId,
+        metadata: { targetId, ...redacted({ format, fileName }), fileHash },
+      },
+      async (tx) => {
+        await lockOpenTarget(tx, place);
+        return this.ai.call<ApiDescriptionDto>(
+          'POST',
+          addressOf(place, '/api-descriptions'),
+          {
+            projectId,
+            body: { id, format, fileName, content },
+            timeoutMs: IMPORT_TIMEOUT_MS,
+          },
+        );
+      },
+    );
   }
 
   /** Stopping needs no open target: it must stay possible when the rest is not. */

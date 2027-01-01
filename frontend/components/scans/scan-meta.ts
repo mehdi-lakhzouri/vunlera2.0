@@ -1,4 +1,5 @@
 import {
+  Braces,
   Bug,
   Gauge,
   Globe,
@@ -18,6 +19,8 @@ import {
 } from "lucide-react"
 
 import type {
+  ApiFormat,
+  ApiOperationLeftOut,
   Scan,
   ScanError,
   ScanItem,
@@ -27,6 +30,7 @@ import type {
   ScanStep,
   ScanType,
   ScanWarning,
+  ZapCapabilityName,
 } from "@/lib/api/models"
 
 /* What the words of the API mean, and what to do about them. */
@@ -114,6 +118,12 @@ export const STEPS: Record<ScanStep, StepMeaning> = {
     doing: "Clicking through the pages",
     hint: "The AJAX spider clicks on what each page shows, in a real browser of its own.",
   },
+  API_IMPORT: {
+    label: "Call the API",
+    icon: Braces,
+    doing: "Calling the API",
+    hint: "ZAP calls the operations of the API that are inside the scope.",
+  },
   TRADITIONAL_SPIDER: {
     label: "Follow links",
     icon: Link2,
@@ -157,6 +167,8 @@ export const stepsOf = (plan: {
   traditionalSpider: { enabled: boolean }
   clientSpider: { enabled: boolean } | null
   ajaxSpider: { enabled: boolean } | null
+  /** Whether an API is described, and which one. */
+  apiImport: unknown
   passiveScan: object | null
   activeScan: object | null
 }): ScanStep[] =>
@@ -165,6 +177,7 @@ export const stepsOf = (plan: {
     if (step === "TRADITIONAL_SPIDER") return plan.traditionalSpider.enabled
     if (step === "CLIENT_SPIDER") return !!plan.clientSpider?.enabled
     if (step === "AJAX_SPIDER") return !!plan.ajaxSpider?.enabled
+    if (step === "API_IMPORT") return !!plan.apiImport
     if (step === "PASSIVE_SCAN") return !!plan.passiveScan
     if (step === "ACTIVE_SCAN") return !!plan.activeScan
     return true
@@ -175,7 +188,38 @@ export const SOURCES: Record<ScanResourceSource, { label: string; icon: LucideIc
     TRADITIONAL_SPIDER: { label: "Links", icon: Link2 },
     CLIENT_SPIDER: { label: "Browser", icon: Globe },
     AJAX_SPIDER: { label: "Clicks", icon: MousePointerClick },
+    API_IMPORT: { label: "API", icon: Braces },
   }
+
+export const API_FORMATS: Record<
+  ApiFormat,
+  { label: string; engine: ZapCapabilityName; example: string }
+> = {
+  OPENAPI: {
+    label: "OpenAPI",
+    engine: "OPENAPI_IMPORT",
+    example: "https://shop.example.com/openapi.json",
+  },
+  GRAPHQL: {
+    label: "GraphQL",
+    engine: "GRAPHQL_IMPORT",
+    example: "https://shop.example.com/graphql",
+  },
+  SOAP: {
+    label: "SOAP",
+    engine: "SOAP_IMPORT",
+    example: "https://shop.example.com/orders?wsdl",
+  },
+}
+
+/** Why a scan does not call an operation of an API. */
+export const LEFT_OUT: Record<ApiOperationLeftOut, string> = {
+  OUT_OF_SCOPE: "Out of scope",
+  WRITES: "Changes data",
+  SIGNS_OUT: "Signs out",
+  UNREADABLE: "Cannot be read",
+  TOO_MANY: "Too many",
+}
 
 interface Explanation {
   title: string
@@ -239,10 +283,14 @@ export const ERRORS: Record<ScanError, Explanation> = {
     advice:
       "An administrator checks that Firefox is installed next to ZAP. The Fast preset needs no browser.",
   },
+  API_IMPORT_FAILED: {
+    title: "ZAP could not call the API",
+    advice: "Correct this, then prepare a new scan from this one.",
+  },
   OUT_OF_SCOPE: {
     title: "The scan was stopped at the edge of the scope",
     advice:
-      "A request was about to leave the approved scope. Check its addresses on the target.",
+      "A request left the approved scope, or was about to. Check its addresses on the target, and where the API redirects.",
   },
   ANALYSIS_UNFINISHED: {
     title: "The analysis did not finish in time",
@@ -282,6 +330,10 @@ export const WARNINGS: Record<ScanWarning, Explanation> = {
   AJAX_SPIDER_TIME_LIMIT: {
     title: "There was more to click",
     advice: "The AJAX spider reached its time limit.",
+  },
+  API_PARTLY_IMPORTED: {
+    title: "A part of the API was not called",
+    advice: "ZAP refused some of its operations.",
   },
   ACTIVE_SCAN_TIME_LIMIT: {
     title: "The attack had more to try",
@@ -370,6 +422,13 @@ export const skippedAdvice = (rules: Scan["attackRules"]): string | undefined =>
 }
 
 const sentence = (text: string) => text[0].toUpperCase() + text.slice(1)
+
+/** The API that a scan calls, in one line. */
+export const apiText = (api: Scan["apiImport"]): string => {
+  if (!api) return "None"
+  const source = api.address ? "at an address" : "from a file"
+  return `${API_FORMATS[api.format].label}, ${source}, ${api.allowWrites ? "writes included" : "reads only"}`
+}
 
 /** What the agent does once the scan is over. */
 export const analysisText = (asked: Scan["autoAnalysis"]): string => {

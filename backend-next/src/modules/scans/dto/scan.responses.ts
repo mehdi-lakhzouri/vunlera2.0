@@ -7,6 +7,8 @@ import {
   ZapCapabilityName,
 } from '../../zap/dto/zap.enums';
 import {
+  ApiFormat,
+  ApiOperationLeftOut,
   ScanBlocker,
   ScanError,
   ScanPreset,
@@ -14,7 +16,7 @@ import {
   ScanStep,
   ScanType,
 } from './scan.enums';
-import { AutoAnalysisDto } from './scan.requests';
+import { ApiImportDto, AutoAnalysisDto } from './scan.requests';
 import { ScanAttackRuleDto, ScanSummaryDto } from './scan.results';
 import {
   ActiveScanDto,
@@ -32,6 +34,7 @@ const NULLABLE_DATE = { type: Date, nullable: true } as const;
 const TYPE = { enum: ScanType, enumName: 'ScanType' } as const;
 const PRESET = { enum: ScanPreset, enumName: 'ScanPreset' } as const;
 const INTEGER = { type: 'integer' } as const;
+const API_FORMAT = { enum: ApiFormat, enumName: 'ApiFormat' } as const;
 const NOT_FOR_TYPE = 'Null: not for this type.';
 
 export class ScanScopeDto {
@@ -72,6 +75,25 @@ export class ScanProfileReferenceDto {
   scriptHash!: string | null;
 }
 
+export class ApiFileReferenceDto {
+  @ApiProperty(ID) id!: string;
+  @ApiProperty() name!: string;
+  @ApiProperty({ description: 'SHA-256 of what was read in the file.' })
+  contentHash!: string;
+}
+
+/** One of its address and its file. */
+export class EffectiveApiImportDto {
+  @ApiProperty(API_FORMAT) format!: ApiFormat;
+  @ApiProperty({ type: String, nullable: true }) address!: string | null;
+  @ApiProperty({ type: ApiFileReferenceDto, nullable: true })
+  file!: ApiFileReferenceDto | null;
+  @ApiProperty({
+    description: 'Whether the operations that may change data are called.',
+  })
+  allowWrites!: boolean;
+}
+
 /** Always applied: no request can change them. */
 export class ScanSafeguardsDto {
   @ApiProperty({ type: Boolean, enum: [true] }) onlyInScope!: true;
@@ -99,6 +121,12 @@ export class EffectiveScanConfigurationDto {
     description: 'Null: an older active scan.',
   })
   ajaxSpider!: AjaxSpiderDto | null;
+  @ApiProperty({
+    type: EffectiveApiImportDto,
+    nullable: true,
+    description: 'Null: no API is described.',
+  })
+  apiImport!: EffectiveApiImportDto | null;
   @ApiProperty({
     type: PassiveScanDto,
     nullable: true,
@@ -148,6 +176,12 @@ export class ScanListItemDto {
   status!: ScanStatus;
   @ApiProperty(NULLABLE_ID) policyId!: string | null;
   @ApiProperty(NULLABLE_ID) authProfileId!: string | null;
+  @ApiProperty({
+    type: ApiImportDto,
+    nullable: true,
+    description: 'Null: only what the spiders find.',
+  })
+  apiImport!: ApiImportDto | null;
   @ApiProperty({
     enum: ScanStep,
     enumName: 'ScanStep',
@@ -251,8 +285,48 @@ export class ScanIssueDto {
   @ApiProperty() message!: string;
 }
 
+export class ApiOperationDto {
+  @ApiProperty({ example: 'GET' }) method!: string;
+  @ApiProperty({ description: 'Its path, or its name for SOAP.' })
+  name!: string;
+  @ApiProperty({
+    enum: ApiOperationLeftOut,
+    enumName: 'ApiOperationLeftOut',
+    nullable: true,
+    description: 'Null: ZAP calls it.',
+  })
+  leftOut!: ApiOperationLeftOut | null;
+}
+
+/** What a file describes, and what the scan would call of it. */
+export class ApiOperationsDto {
+  @ApiProperty({ type: String, nullable: true }) title!: string | null;
+  @ApiProperty(INTEGER) kept!: number;
+  @ApiProperty(INTEGER) total!: number;
+  @ApiProperty({
+    type: [ApiOperationDto],
+    description: 'The first ones, those kept before.',
+  })
+  operations!: ApiOperationDto[];
+}
+
+export class ApiDescriptionDto {
+  @ApiProperty(ID) id!: string;
+  @ApiProperty(API_FORMAT) format!: ApiFormat;
+  @ApiProperty() fileName!: string;
+  @ApiProperty({ description: 'SHA-256 of what was read in the file.' })
+  contentHash!: string;
+  @ApiProperty({ type: Date }) createdAt!: string;
+}
+
 export class ScanPreviewDto {
   @ApiProperty() configuration!: EffectiveScanConfigurationDto;
+  @ApiProperty({
+    type: ApiOperationsDto,
+    nullable: true,
+    description: 'Null without a file: only the scan reads an address.',
+  })
+  api!: ApiOperationsDto | null;
   @ApiProperty({
     type: [ScanIssueDto],
     description: 'What prevents the validation. Empty: nothing.',

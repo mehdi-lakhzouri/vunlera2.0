@@ -59,6 +59,7 @@ class ScanStep(StrEnum):
     TRADITIONAL_SPIDER = "TRADITIONAL_SPIDER"
     CLIENT_SPIDER = "CLIENT_SPIDER"
     AJAX_SPIDER = "AJAX_SPIDER"
+    API_IMPORT = "API_IMPORT"
     PASSIVE_SCAN = "PASSIVE_SCAN"
     ACTIVE_SCAN = "ACTIVE_SCAN"
     COLLECTING = "COLLECTING"
@@ -97,6 +98,8 @@ class ScanError(StrEnum):
     SESSION_LOST = "SESSION_LOST"
     AUTHORIZATION_EXPIRED = "AUTHORIZATION_EXPIRED"
     BROWSER_UNAVAILABLE = "BROWSER_UNAVAILABLE"
+    # The summary tells why.
+    API_IMPORT_FAILED = "API_IMPORT_FAILED"
     OUT_OF_SCOPE = "OUT_OF_SCOPE"
     ANALYSIS_UNFINISHED = "ANALYSIS_UNFINISHED"
     STOP_NOT_CONFIRMED = "STOP_NOT_CONFIRMED"
@@ -111,6 +114,8 @@ class ScanWarning(StrEnum):
     TRADITIONAL_SPIDER_TIME_LIMIT = "TRADITIONAL_SPIDER_TIME_LIMIT"
     CLIENT_SPIDER_TIME_LIMIT = "CLIENT_SPIDER_TIME_LIMIT"
     AJAX_SPIDER_TIME_LIMIT = "AJAX_SPIDER_TIME_LIMIT"
+    # ZAP refused a part of the description.
+    API_PARTLY_IMPORTED = "API_PARTLY_IMPORTED"
     ACTIVE_SCAN_TIME_LIMIT = "ACTIVE_SCAN_TIME_LIMIT"
     # They took too long, or do not apply to the application.
     ACTIVE_RULES_SKIPPED = "ACTIVE_RULES_SKIPPED"
@@ -128,11 +133,32 @@ class ScanWarning(StrEnum):
 
 
 class ScanResourceSource(StrEnum):
-    """The spider that found it first."""
+    """What found it first."""
 
     TRADITIONAL_SPIDER = "TRADITIONAL_SPIDER"
     CLIENT_SPIDER = "CLIENT_SPIDER"
     AJAX_SPIDER = "AJAX_SPIDER"
+    API_IMPORT = "API_IMPORT"
+
+
+class ApiFormat(StrEnum):
+    """Of the description of an API."""
+
+    OPENAPI = "OPENAPI"
+    GRAPHQL = "GRAPHQL"
+    SOAP = "SOAP"
+
+
+class ApiOperationLeftOut(StrEnum):
+    """Why a scan does not call an operation of a description."""
+
+    OUT_OF_SCOPE = "OUT_OF_SCOPE"
+    # It may change data, and nobody allowed that.
+    WRITES = "WRITES"
+    SIGNS_OUT = "SIGNS_OUT"
+    # Its address, or a definition that it refers to.
+    UNREADABLE = "UNREADABLE"
+    TOO_MANY = "TOO_MANY"
 
 
 class ScanAlertConfidence(StrEnum):

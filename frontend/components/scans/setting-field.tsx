@@ -164,9 +164,9 @@ export const SettingList = ({
 /** What the form holds now, for the parts that show it. */
 export function useScanChoices() {
   const { control } = useFormContext<ScanValues>()
-  const [type, access, preset, settings] = useWatch({
+  const [type, access, preset, settings, apiFormat] = useWatch({
     control,
-    name: ["type", "access", "preset", "settings"],
+    name: ["type", "access", "preset", "settings", "apiFormat"],
   })
-  return { type, access, preset, settings }
+  return { type, access, preset, settings, apiFormat }
 }

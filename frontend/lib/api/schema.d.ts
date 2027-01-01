@@ -2009,6 +2009,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/projects/{projectId}/targets/{targetId}/scans/api-descriptions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Keep the file that describes an API, for `apiImport`.
+         * @description Nothing is called. The file is erased after a day when no scan uses it.
+         */
+        post: operations["ScansController_addApiDescription_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/projects/{projectId}/targets/{targetId}/scans/{id}": {
         parameters: {
             query?: never;
@@ -4208,11 +4228,11 @@ export interface components {
             pagination?: components["schemas"]["PaginationMeta"];
         };
         /** @enum {string} */
-        AuditAction: "LOGIN_SUCCESS" | "LOGIN_FAILED" | "ACCOUNT_LOCKED" | "LOGOUT" | "SESSION_REVOKED" | "SESSION_TERMINATED" | "REAUTHENTICATED" | "REAUTHENTICATION_FAILED" | "ACCESS_DENIED" | "MFA_ENABLED" | "MFA_DISABLED" | "MFA_FAILED" | "MFA_RESET" | "MFA_BACKUP_CODES_REGENERATED" | "PASSKEY_ADDED" | "PASSKEY_REMOVED" | "EMAIL_VERIFIED" | "EMAIL_CHANGE_REQUESTED" | "EMAIL_CHANGED" | "PASSWORD_CHANGED" | "PASSWORD_RESET_REQUESTED" | "PASSWORD_RESET" | "ACCOUNT_CREATED" | "ACCOUNT_UPDATED" | "ACCOUNT_SUSPENDED" | "ACCOUNT_REACTIVATED" | "ACCOUNT_DELETED" | "ACCOUNT_RESTORED" | "ACCOUNT_PERMANENTLY_DELETED" | "ROLE_CHANGED" | "SECURITY_POLICY_UPDATED" | "INVITATION_CREATED" | "INVITATION_RESENT" | "INVITATION_REVOKED" | "INVITATION_ACCEPTED" | "INVITATION_REFUSED" | "INVITATION_DELIVERY_FAILED" | "PROJECT_CREATED" | "PROJECT_UPDATED" | "PROJECT_OWNER_CHANGED" | "PROJECT_ARCHIVED" | "PROJECT_UNARCHIVED" | "PROJECT_DELETED" | "PROJECT_RESTORED" | "PROJECT_PERMANENTLY_DELETED" | "PROJECT_MEMBER_ADDED" | "PROJECT_MEMBER_ROLE_CHANGED" | "PROJECT_MEMBER_REMOVED" | "TARGET_CREATED" | "TARGET_UPDATED" | "TARGET_SCOPE_APPROVED" | "TARGET_ARCHIVED" | "TARGET_UNARCHIVED" | "TARGET_DELETED" | "TARGET_RESTORED" | "TARGET_PERMANENTLY_DELETED" | "AI_PROVIDER_CREATED" | "AI_PROVIDER_UPDATED" | "AI_PROVIDER_TESTED" | "AI_MODEL_CREATED" | "AI_MODEL_UPDATED" | "AI_PROFILE_UPDATED" | "AI_POLICY_UPDATED" | "KNOWLEDGE_UPDATE_STARTED" | "ZAP_SETTINGS_UPDATED" | "ZAP_API_KEY_REPLACED" | "ZAP_ENABLED" | "ZAP_DISABLED" | "ZAP_CONNECTION_TESTED" | "ZAP_ADD_ONS_INSTALLED" | "ZAP_CALLBACKS_UPDATED" | "ZAP_RULES_SYNCED" | "ZAP_POLICIES_SYNCED" | "AUTH_PROFILE_CREATED" | "AUTH_PROFILE_DUPLICATED" | "AUTH_PROFILE_UPDATED" | "AUTH_PROFILE_CREDENTIALS_REPLACED" | "AUTH_PROFILE_ENABLED" | "AUTH_PROFILE_DISABLED" | "AUTH_PROFILE_ARCHIVED" | "AUTH_PROFILE_UNARCHIVED" | "AUTH_PROFILE_DELETED" | "AUTH_PROFILE_RESTORED" | "AUTH_SCRIPT_APPROVED" | "AUTH_SCRIPT_REMOVED" | "AUTH_TEST_STARTED" | "AUTH_TEST_CANCELLED" | "SCAN_CREATED" | "SCAN_UPDATED" | "SCAN_VALIDATED" | "SCAN_ARCHIVED" | "SCAN_STARTED" | "SCAN_CANCELLED" | "SCAN_IMPORTED" | "FINDING_ANALYSIS_STARTED" | "FINDING_ANALYSIS_CANCELLED" | "FINDING_REVIEWED";
+        AuditAction: "LOGIN_SUCCESS" | "LOGIN_FAILED" | "ACCOUNT_LOCKED" | "LOGOUT" | "SESSION_REVOKED" | "SESSION_TERMINATED" | "REAUTHENTICATED" | "REAUTHENTICATION_FAILED" | "ACCESS_DENIED" | "MFA_ENABLED" | "MFA_DISABLED" | "MFA_FAILED" | "MFA_RESET" | "MFA_BACKUP_CODES_REGENERATED" | "PASSKEY_ADDED" | "PASSKEY_REMOVED" | "EMAIL_VERIFIED" | "EMAIL_CHANGE_REQUESTED" | "EMAIL_CHANGED" | "PASSWORD_CHANGED" | "PASSWORD_RESET_REQUESTED" | "PASSWORD_RESET" | "ACCOUNT_CREATED" | "ACCOUNT_UPDATED" | "ACCOUNT_SUSPENDED" | "ACCOUNT_REACTIVATED" | "ACCOUNT_DELETED" | "ACCOUNT_RESTORED" | "ACCOUNT_PERMANENTLY_DELETED" | "ROLE_CHANGED" | "SECURITY_POLICY_UPDATED" | "INVITATION_CREATED" | "INVITATION_RESENT" | "INVITATION_REVOKED" | "INVITATION_ACCEPTED" | "INVITATION_REFUSED" | "INVITATION_DELIVERY_FAILED" | "PROJECT_CREATED" | "PROJECT_UPDATED" | "PROJECT_OWNER_CHANGED" | "PROJECT_ARCHIVED" | "PROJECT_UNARCHIVED" | "PROJECT_DELETED" | "PROJECT_RESTORED" | "PROJECT_PERMANENTLY_DELETED" | "PROJECT_MEMBER_ADDED" | "PROJECT_MEMBER_ROLE_CHANGED" | "PROJECT_MEMBER_REMOVED" | "TARGET_CREATED" | "TARGET_UPDATED" | "TARGET_SCOPE_APPROVED" | "TARGET_ARCHIVED" | "TARGET_UNARCHIVED" | "TARGET_DELETED" | "TARGET_RESTORED" | "TARGET_PERMANENTLY_DELETED" | "AI_PROVIDER_CREATED" | "AI_PROVIDER_UPDATED" | "AI_PROVIDER_TESTED" | "AI_MODEL_CREATED" | "AI_MODEL_UPDATED" | "AI_PROFILE_UPDATED" | "AI_POLICY_UPDATED" | "KNOWLEDGE_UPDATE_STARTED" | "ZAP_SETTINGS_UPDATED" | "ZAP_API_KEY_REPLACED" | "ZAP_ENABLED" | "ZAP_DISABLED" | "ZAP_CONNECTION_TESTED" | "ZAP_ADD_ONS_INSTALLED" | "ZAP_CALLBACKS_UPDATED" | "ZAP_RULES_SYNCED" | "ZAP_POLICIES_SYNCED" | "AUTH_PROFILE_CREATED" | "AUTH_PROFILE_DUPLICATED" | "AUTH_PROFILE_UPDATED" | "AUTH_PROFILE_CREDENTIALS_REPLACED" | "AUTH_PROFILE_ENABLED" | "AUTH_PROFILE_DISABLED" | "AUTH_PROFILE_ARCHIVED" | "AUTH_PROFILE_UNARCHIVED" | "AUTH_PROFILE_DELETED" | "AUTH_PROFILE_RESTORED" | "AUTH_SCRIPT_APPROVED" | "AUTH_SCRIPT_REMOVED" | "AUTH_TEST_STARTED" | "AUTH_TEST_CANCELLED" | "SCAN_CREATED" | "SCAN_UPDATED" | "SCAN_VALIDATED" | "SCAN_ARCHIVED" | "SCAN_STARTED" | "SCAN_CANCELLED" | "SCAN_IMPORTED" | "SCAN_API_DESCRIPTION_ADDED" | "FINDING_ANALYSIS_STARTED" | "FINDING_ANALYSIS_CANCELLED" | "FINDING_REVIEWED";
         /** @enum {string} */
         AuditOutcome: "SUCCESS" | "FAILURE" | "DENIED";
         /** @enum {string} */
-        AuditResource: "auth" | "session" | "user" | "route" | "invitation" | "project" | "target" | "security_policy" | "ai_provider" | "ai_model" | "ai_profile" | "ai_policy" | "knowledge" | "zap_settings" | "zap_rules" | "zap_policies" | "auth_profile" | "scan" | "finding";
+        AuditResource: "auth" | "session" | "user" | "route" | "invitation" | "project" | "target" | "security_policy" | "ai_provider" | "ai_model" | "ai_profile" | "ai_policy" | "knowledge" | "zap_settings" | "zap_rules" | "zap_policies" | "auth_profile" | "scan" | "scan_api_description" | "finding";
         /** @enum {string} */
         GlobalRole: "ADMIN" | "PENTESTER" | "VIEWER";
         AuditLogDto: {
@@ -6341,16 +6361,33 @@ export interface components {
          * @enum {string}
          */
         ScanStatus: "DRAFT" | "READY" | "QUEUED" | "RUNNING" | "CANCEL_REQUESTED" | "COMPLETED" | "FAILED" | "CANCELLED" | "TIMEOUT";
+        /** @enum {string} */
+        ApiFormat: "OPENAPI" | "GRAPHQL" | "SOAP";
+        ApiImportDto: {
+            format: components["schemas"]["ApiFormat"];
+            /** @description Of the description, or of the API itself for GRAPHQL. Inside the scope. Either this or a file. */
+            address: string | null;
+            /**
+             * Format: uuid
+             * @description A file sent to `api-descriptions`. Not for GRAPHQL.
+             */
+            descriptionId: string | null;
+            /**
+             * @description Also call what may change data. GRAPHQL and SOAP need it: they do not tell a read from a write.
+             * @default false
+             */
+            allowWrites: boolean;
+        };
         /**
          * @description Null when the scan does not run.
          * @enum {string}
          */
-        ScanStep: "PREPARING" | "SIGNING_IN" | "TRADITIONAL_SPIDER" | "CLIENT_SPIDER" | "AJAX_SPIDER" | "PASSIVE_SCAN" | "ACTIVE_SCAN" | "COLLECTING" | "CLEANING";
+        ScanStep: "PREPARING" | "SIGNING_IN" | "TRADITIONAL_SPIDER" | "CLIENT_SPIDER" | "AJAX_SPIDER" | "API_IMPORT" | "PASSIVE_SCAN" | "ACTIVE_SCAN" | "COLLECTING" | "CLEANING";
         /**
          * @description Why it failed, or did not end in time.
          * @enum {string}
          */
-        ScanError: "CONFIGURATION_ALTERED" | "NOT_ALLOWED" | "ZAP_BUSY" | "ZAP_IN_USE" | "ZAP_NOT_CLEAN" | "TARGET_UNREACHABLE" | "POLICY_CHANGED" | "POLICY_NOT_WRITTEN" | "SIGN_IN_FAILED" | "SESSION_LOST" | "AUTHORIZATION_EXPIRED" | "BROWSER_UNAVAILABLE" | "OUT_OF_SCOPE" | "ANALYSIS_UNFINISHED" | "STOP_NOT_CONFIRMED" | "ZAP_ERROR" | "WORKER_LOST" | "INTERNAL_ERROR";
+        ScanError: "CONFIGURATION_ALTERED" | "NOT_ALLOWED" | "ZAP_BUSY" | "ZAP_IN_USE" | "ZAP_NOT_CLEAN" | "TARGET_UNREACHABLE" | "POLICY_CHANGED" | "POLICY_NOT_WRITTEN" | "SIGN_IN_FAILED" | "SESSION_LOST" | "AUTHORIZATION_EXPIRED" | "BROWSER_UNAVAILABLE" | "API_IMPORT_FAILED" | "OUT_OF_SCOPE" | "ANALYSIS_UNFINISHED" | "STOP_NOT_CONFIRMED" | "ZAP_ERROR" | "WORKER_LOST" | "INTERNAL_ERROR";
         ScanAlertCountsDto: {
             high: number;
             medium: number;
@@ -6368,6 +6405,16 @@ export interface components {
             checkedAt: string;
             /** @description More than one: it had ended. */
             signIns: number;
+        };
+        ScanApiImportDto: {
+            /** @description Given to ZAP. Null: it finds them by itself. */
+            operations: number | null;
+            /** @description Of the description, and not called. Null: unknown. */
+            leftOut: number | null;
+            /** @description Made during the import, the redirections included. */
+            requests: number;
+            /** @description Why nothing was imported. */
+            problem: string | null;
         };
         ScanAttackDto: {
             /** @description Sent by the active scanner. */
@@ -6398,7 +6445,7 @@ export interface components {
             blocker: components["schemas"]["AnalysisBlocker"] | null;
         };
         /** @enum {string} */
-        ScanWarning: "TRADITIONAL_SPIDER_TIME_LIMIT" | "CLIENT_SPIDER_TIME_LIMIT" | "AJAX_SPIDER_TIME_LIMIT" | "ACTIVE_SCAN_TIME_LIMIT" | "ACTIVE_RULES_SKIPPED" | "NOTHING_ATTACKED" | "SIGNED_IN_AGAIN" | "OUT_OF_SCOPE_IGNORED" | "EXCLUDED_PATH_REACHED" | "RESULTS_TRUNCATED" | "RESULTS_NOT_COLLECTED" | "ZAP_NOT_CLEANED";
+        ScanWarning: "TRADITIONAL_SPIDER_TIME_LIMIT" | "CLIENT_SPIDER_TIME_LIMIT" | "AJAX_SPIDER_TIME_LIMIT" | "API_PARTLY_IMPORTED" | "ACTIVE_SCAN_TIME_LIMIT" | "ACTIVE_RULES_SKIPPED" | "NOTHING_ATTACKED" | "SIGNED_IN_AGAIN" | "OUT_OF_SCOPE_IGNORED" | "EXCLUDED_PATH_REACHED" | "RESULTS_TRUNCATED" | "RESULTS_NOT_COLLECTED" | "ZAP_NOT_CLEANED";
         ScanSummaryDto: {
             /** @description Different addresses kept. Null until the end. */
             resources: number | null;
@@ -6410,6 +6457,8 @@ export interface components {
             pendingAnalysis: number | null;
             /** @description Null: anonymous, or not signed in yet. */
             signIn: components["schemas"]["ScanSignInDto"] | null;
+            /** @description Null: no API to call. */
+            apiImport: components["schemas"]["ScanApiImportDto"] | null;
             /** @description Null: nothing was attacked. */
             attack: components["schemas"]["ScanAttackDto"] | null;
             /** @description Null: no service was ready, or nothing was attacked. */
@@ -6438,6 +6487,8 @@ export interface components {
             policyId: string | null;
             /** Format: uuid */
             authProfileId: string | null;
+            /** @description Null: only what the spiders find. */
+            apiImport: components["schemas"]["ApiImportDto"] | null;
             /** @description Null when the scan does not run. */
             step: components["schemas"]["ScanStep"] | null;
             /** @description Of the step, in percent, as ZAP estimates it. Null: unknown. 100 does not mean that everything was found. */
@@ -6492,6 +6543,8 @@ export interface components {
             policyId: string | null;
             /** Format: uuid */
             authProfileId: string | null;
+            /** @description Null: only what the spiders find. */
+            apiImport: components["schemas"]["ApiImportDto"] | null;
             /** @description Null when the scan does not run. */
             step: components["schemas"]["ScanStep"] | null;
             /** @description Of the step, in percent, as ZAP estimates it. Null: unknown. 100 does not mean that everything was found. */
@@ -6554,6 +6607,20 @@ export interface components {
             includePaths: string[];
             excludePaths: string[];
         };
+        ApiFileReferenceDto: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            /** @description SHA-256 of what was read in the file. */
+            contentHash: string;
+        };
+        EffectiveApiImportDto: {
+            format: components["schemas"]["ApiFormat"];
+            address: string | null;
+            file: components["schemas"]["ApiFileReferenceDto"] | null;
+            /** @description Whether the operations that may change data are called. */
+            allowWrites: boolean;
+        };
         ScanPolicyReferenceDto: {
             /** Format: uuid */
             id: string;
@@ -6598,6 +6665,8 @@ export interface components {
             clientSpider: components["schemas"]["ClientSpiderDto"] | null;
             /** @description Null: an older active scan. */
             ajaxSpider: components["schemas"]["AjaxSpiderDto"] | null;
+            /** @description Null: no API is described. */
+            apiImport: components["schemas"]["EffectiveApiImportDto"] | null;
             /** @description Null: not for this type. */
             passiveScan: components["schemas"]["PassiveScanDto"] | null;
             activePolicy: components["schemas"]["ScanPolicyReferenceDto"] | null;
@@ -6627,6 +6696,8 @@ export interface components {
             policyId: string | null;
             /** Format: uuid */
             authProfileId: string | null;
+            /** @description Null: only what the spiders find. */
+            apiImport: components["schemas"]["ApiImportDto"] | null;
             /** @description Null when the scan does not run. */
             step: components["schemas"]["ScanStep"] | null;
             /** @description Of the step, in percent, as ZAP estimates it. Null: unknown. 100 does not mean that everything was found. */
@@ -6766,6 +6837,21 @@ export interface components {
             passiveScan?: components["schemas"]["PassiveScanInput"];
             activeScan?: components["schemas"]["ActiveScanInput"];
         };
+        ApiImportInput: {
+            format: components["schemas"]["ApiFormat"];
+            /** @description Of the description, or of the API itself for GRAPHQL. Inside the scope. Either this or a file. */
+            address?: string | null;
+            /**
+             * Format: uuid
+             * @description A file sent to `api-descriptions`. Not for GRAPHQL.
+             */
+            descriptionId?: string | null;
+            /**
+             * @description Also call what may change data. GRAPHQL and SOAP need it: they do not tell a read from a write.
+             * @default false
+             */
+            allowWrites: boolean;
+        };
         CreateScanDto: {
             /** @example Weekly check */
             name: string;
@@ -6785,8 +6871,30 @@ export interface components {
              * @description Of the same target, for a scan of any type that runs signed in. Null: anonymous.
              */
             authProfileId?: string | null;
+            /** @description An API that ZAP calls before it analyses or attacks. Null: only what the spiders find. */
+            apiImport?: components["schemas"]["ApiImportInput"] | null;
             /** @description What the Validation Agent analyses once the scan is COMPLETED, for the person who started it. Not for DISCOVERY. Null: nothing. */
             autoAnalysis?: components["schemas"]["AutoAnalysisDto"] | null;
+        };
+        /**
+         * @description Null: ZAP calls it.
+         * @enum {string}
+         */
+        ApiOperationLeftOut: "OUT_OF_SCOPE" | "WRITES" | "SIGNS_OUT" | "UNREADABLE" | "TOO_MANY";
+        ApiOperationDto: {
+            /** @example GET */
+            method: string;
+            /** @description Its path, or its name for SOAP. */
+            name: string;
+            /** @description Null: ZAP calls it. */
+            leftOut: components["schemas"]["ApiOperationLeftOut"] | null;
+        };
+        ApiOperationsDto: {
+            title: string | null;
+            kept: number;
+            total: number;
+            /** @description The first ones, those kept before. */
+            operations: components["schemas"]["ApiOperationDto"][];
         };
         ScanIssueDto: {
             field: string;
@@ -6794,6 +6902,8 @@ export interface components {
         };
         ScanPreviewDto: {
             configuration: components["schemas"]["EffectiveScanConfigurationDto"];
+            /** @description Null without a file: only the scan reads an address. */
+            api: components["schemas"]["ApiOperationsDto"] | null;
             /** @description What prevents the validation. Empty: nothing. */
             issues: components["schemas"]["ScanIssueDto"][];
             /** @description What the user did not ask for. It prevents nothing. */
@@ -6816,6 +6926,8 @@ export interface components {
              * @description Of the same target, for a scan of any type that runs signed in. Null: anonymous.
              */
             authProfileId?: string | null;
+            /** @description An API that ZAP calls before it analyses or attacks. Null: only what the spiders find. */
+            apiImport?: components["schemas"]["ApiImportInput"] | null;
             /** @description What the Validation Agent analyses once the scan is COMPLETED, for the person who started it. Not for DISCOVERY. Null: nothing. */
             autoAnalysis?: components["schemas"]["AutoAnalysisDto"] | null;
         };
@@ -6827,6 +6939,28 @@ export interface components {
              * @description The report "Traditional JSON" of ZAP. At most 10 MB.
              */
             report: string;
+        };
+        ApiDescriptionDto: {
+            /** Format: uuid */
+            id: string;
+            format: components["schemas"]["ApiFormat"];
+            fileName: string;
+            /** @description SHA-256 of what was read in the file. */
+            contentHash: string;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        AddApiDescriptionDto: {
+            /**
+             * @description GRAPHQL has no file: it needs the address of the API.
+             * @enum {string}
+             */
+            format: "OPENAPI" | "SOAP";
+            /**
+             * Format: binary
+             * @description JSON or YAML, or a WSDL for SOAP. At most 5 MB.
+             */
+            file: string;
         };
         UpdateScanDto: {
             /** @example Weekly check */
@@ -6847,22 +6981,24 @@ export interface components {
              * @description Of the same target, for a scan of any type that runs signed in. Null: anonymous.
              */
             authProfileId?: string | null;
+            /** @description An API that ZAP calls before it analyses or attacks. Null: only what the spiders find. */
+            apiImport?: components["schemas"]["ApiImportInput"] | null;
             /** @description What the Validation Agent analyses once the scan is COMPLETED, for the person who started it. Not for DISCOVERY. Null: nothing. */
             autoAnalysis?: components["schemas"]["AutoAnalysisDto"] | null;
         };
         /**
-         * @description The spider that found it first.
+         * @description What found it first.
          * @enum {string}
          */
-        ScanResourceSource: "TRADITIONAL_SPIDER" | "CLIENT_SPIDER" | "AJAX_SPIDER";
+        ScanResourceSource: "TRADITIONAL_SPIDER" | "CLIENT_SPIDER" | "AJAX_SPIDER" | "API_IMPORT";
         ScanResourceDto: {
             /** Format: uuid */
             id: string;
-            /** @description The spider that found it first. */
+            /** @description What found it first. */
             source: components["schemas"]["ScanResourceSource"];
             /** @description Its secrets are masked. */
             url: string;
-            /** @description Null: found by a browser. */
+            /** @description Null: found by a browser or an import. */
             method: string | null;
             statusCode: number | null;
         };
@@ -16428,6 +16564,121 @@ export interface operations {
                 };
             };
             /** @description TARGET_SCOPE_NOT_APPROVED, CONFLICT, TARGET_ARCHIVED, PROJECT_ARCHIVED */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+            /** @description PAYLOAD_TOO_LARGE */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+            /** @description AI_SERVICE_UNAVAILABLE */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+        };
+    };
+    ScansController_addApiDescription_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+                targetId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["AddApiDescriptionDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["ApiDescriptionDto"];
+                        meta: components["schemas"]["ResponseMeta"];
+                        /** @example null */
+                        error: Record<string, never> | null;
+                    };
+                };
+            };
+            /** @description VALIDATION_ERROR */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+            /** @description FORBIDDEN, PROJECT_ACCESS_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+            /** @description NOT_FOUND, TARGET_NOT_FOUND, PROJECT_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+            /** @description CONFLICT, TARGET_ARCHIVED, PROJECT_ARCHIVED */
             409: {
                 headers: {
                     [name: string]: unknown;
