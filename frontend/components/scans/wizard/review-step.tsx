@@ -82,7 +82,7 @@ export function ReviewStep({
               changes={changesOf(configuration, startingSettings(options))}
             />
           ) : null}
-          <ExplorationPanel settings={configuration} />
+          <ExplorationPanel settings={configuration} api={configuration.apiImport} />
           {configuration.passiveScan ? (
             <AnalysisPanel passiveScan={configuration.passiveScan} />
           ) : null}

@@ -58,7 +58,13 @@ export function Outcome({ scan, canEdit }: { scan: Scan; canEdit: boolean }) {
         <Alert variant="destructive" className="border-red-500/40 bg-red-500/10">
           <CircleX />
           <AlertTitle>{ERRORS[error].title}</AlertTitle>
-          <AlertDescription>{ERRORS[error].advice}</AlertDescription>
+          <AlertDescription>
+            {/* In the words of the service: only it knows what was wrong. */}
+            {error === "API_IMPORT_FAILED" && summary?.apiImport?.problem
+              ? `${summary.apiImport.problem} `
+              : null}
+            {ERRORS[error].advice}
+          </AlertDescription>
         </Alert>
       ) : null}
       {status === "CANCELLED" ? (

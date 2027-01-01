@@ -42,7 +42,6 @@ export const CapabilityBadges = ({ capability }: { capability: Capability }) => 
     <AvailabilityBadge value={capability.available ? "AVAILABLE" : "UNAVAILABLE"} />
     <Badge variant="outline">{stageOf(capability.name).label}</Badge>
     {capability.essential ? <Badge variant="secondary">Essential</Badge> : null}
-    {capability.notInScans ? <Badge variant="outline">Not in scans yet</Badge> : null}
   </>
 )
 

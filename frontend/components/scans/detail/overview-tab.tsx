@@ -16,13 +16,26 @@ import { AttackProgress, CallbackCounts } from "@/components/scans/detail/attack
 import { AutoAnalysis } from "@/components/scans/detail/auto-analysis"
 import { SignInState } from "@/components/scans/detail/sign-in-state"
 import { usePeople } from "@/components/scans/detail/use-people"
-import { analysisText, formatDuration, PRESETS, TYPES } from "@/components/scans/scan-meta"
+import {
+  analysisText,
+  apiText,
+  formatDuration,
+  PRESETS,
+  TYPES,
+} from "@/components/scans/scan-meta"
 import { ScanPlan } from "@/components/scans/scan-plan"
 import { DetailField, DetailSection } from "@/components/shared/detail-sheet"
 import { Kpi, KpiRow } from "@/components/shared/kpi"
 import { Panel } from "@/components/shared/panel"
 import { profilesHref, targetHref } from "@/components/targets/use-target-actions"
-import type { Project, Scan, ScanSettings, Target, ZapRisk } from "@/lib/api/models"
+import type {
+  Project,
+  Scan,
+  ScanSettings,
+  ScanSummary,
+  Target,
+  ZapRisk,
+} from "@/lib/api/models"
 import { isActive } from "@/lib/api/scans"
 import { attacks, partsOf, reportsAlerts } from "@/lib/scan-settings"
 import { formatDateTime } from "@/lib/utils"
@@ -39,6 +52,20 @@ const ALERT_KPIS = [
   { risk: "LOW", key: "low", title: "Low", icon: TriangleAlert },
   { risk: "INFORMATIONAL", key: "informational", title: "Informational", icon: Info },
 ] as const
+
+/** What ZAP called. Only the scan of a description tells how many operations it has. */
+const apiCounts = ({
+  operations,
+  leftOut,
+  requests,
+}: NonNullable<ScanSummary["apiImport"]>): string =>
+  [
+    operations === null ? null : `${operations.toLocaleString("en-GB")} operations given to ZAP`,
+    leftOut ? `${leftOut.toLocaleString("en-GB")} left out` : null,
+    `${requests.toLocaleString("en-GB")} requests`,
+  ]
+    .filter(Boolean)
+    .join(", ")
 
 export function OverviewTab({
   scan,
@@ -131,6 +158,7 @@ export function OverviewTab({
                   frozen ?? {
                     ...partsOf(settings, scan.type),
                     authentication: scan.authProfileId,
+                    apiImport: scan.apiImport,
                   }
                 }
               />
@@ -190,6 +218,16 @@ export function OverviewTab({
                   "Anonymously"
                 )}
               </DetailField>
+              {scan.apiImport ? (
+                <DetailField label="API">
+                  {apiText(scan.apiImport)}
+                  {summary?.apiImport ? (
+                    <span className="block text-xs font-normal text-muted-foreground">
+                      {apiCounts(summary.apiImport)}
+                    </span>
+                  ) : null}
+                </DetailField>
+              ) : null}
               {alerting ? (
                 <DetailField label="AI analysis after it">
                   {analysisText(scan.autoAnalysis)}

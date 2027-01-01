@@ -26,7 +26,8 @@ export function FileDrop({
   className,
   ...input
 }: {
-  file: File | null
+  /** One that the API already holds has a name only. */
+  file: Pick<File, "name"> | null
   onFile: (file: File | null) => void
   /** What to drop, such as "the report". */
   title: string

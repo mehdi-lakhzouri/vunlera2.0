@@ -215,6 +215,9 @@ export const options = {
     { engine: "TRADITIONAL_SPIDER", available: true },
     { engine: "CLIENT_SPIDER", available: true },
     { engine: "AJAX_SPIDER", available: true },
+    { engine: "OPENAPI_IMPORT", available: true },
+    { engine: "GRAPHQL_IMPORT", available: false },
+    { engine: "SOAP_IMPORT", available: true },
   ],
 } as unknown as ScanOptions
 
@@ -226,6 +229,7 @@ export const configuration = {
   traditionalSpider: balanced.traditionalSpider,
   clientSpider: balanced.clientSpider,
   ajaxSpider: balanced.ajaxSpider,
+  apiImport: null,
   passiveScan: balanced.passiveScan,
   activePolicy: null,
   activeScan: null,
@@ -260,6 +264,7 @@ export const scan: Scan = {
   updatedAt: NOW,
   attackRules: null,
   customization: null,
+  apiImport: null,
   autoAnalysis: null,
   effectiveConfiguration: configuration,
   configurationHash: "a".repeat(64),
@@ -275,6 +280,7 @@ export const summary = {
   alerts: { high: 1, medium: 2, low: 3, informational: 4 },
   pendingAnalysis: 0,
   signIn: null,
+  apiImport: null,
   attack: null,
   callbacks: null,
   analysis: null,

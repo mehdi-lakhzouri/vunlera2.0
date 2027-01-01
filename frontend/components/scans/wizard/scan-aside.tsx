@@ -36,6 +36,7 @@ export function ScanAside({
   const plan = {
     ...parts,
     authentication: choices.access === "SIGNED_IN",
+    apiImport: choices.apiFormat !== "OFF",
     // ZAP cannot sign in its browser with every profile: only the API knows it.
     clientSpider:
       configuration?.clientSpider?.enabled === false

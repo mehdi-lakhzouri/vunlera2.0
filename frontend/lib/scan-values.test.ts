@@ -1,6 +1,7 @@
 import { expect, it } from "vitest"
 
 import { completed, options, withBlocker } from "@/components/scans/scan-fixtures"
+import type { Scan } from "@/lib/api/models"
 import {
   scanSchema,
   toScanBody,
@@ -76,6 +77,60 @@ it("asks what to attack with, and who signs in", () => {
     "settings.activeScan.threadCount: From 1 attack to 20 attacks.",
   ])
   expect(mistakes({ ...attack, type: "BASELINE" })).toHaveLength(1)
+})
+
+const apiFile = { id: "f1", format: "OPENAPI", targetId: "x", name: "shop.json" } as const
+
+it("asks for the description of an API, from a file or an address", () => {
+  const openApi = { ...start, apiFormat: "OPENAPI" } as const
+  expect(mistakes(openApi)).toEqual(["apiFile: Choose the file."])
+  expect(mistakes({ ...openApi, apiFile })).toEqual([])
+  // A file of another target, or of another format, is not the one.
+  for (const wrong of [{ targetId: "y" }, { format: "SOAP" as const }]) {
+    expect(mistakes({ ...openApi, apiFile: { ...apiFile, ...wrong } })).toHaveLength(1)
+  }
+  const byAddress = { ...openApi, apiSource: "ADDRESS", apiAddress: "shop" } as const
+  const message = "apiAddress: Enter an address that starts with http:// or https://."
+  expect(mistakes(byAddress)).toEqual([message])
+  // A GraphQL API has no file.
+  expect(mistakes({ ...start, apiFormat: "GRAPHQL", apiFile })).toEqual([message])
+})
+
+it("sends one source of an API, and finds it again in a draft", () => {
+  const sent = (values: Partial<ScanValues>) =>
+    toScanBody({ ...start, ...values }, options).apiImport
+  const address = "https://shop.example.com/graphql"
+  expect(sent({ apiFile, apiAddress: address })).toBeNull()
+  const fromFile = { apiFormat: "OPENAPI", apiFile, apiAddress: address } as const
+  expect(sent(fromFile)).toEqual({
+    format: "OPENAPI",
+    address: null,
+    descriptionId: "f1",
+    allowWrites: false,
+  })
+  const graphql = {
+    apiFormat: "GRAPHQL",
+    apiFile,
+    apiAddress: ` ${address} `,
+    apiWrites: true,
+  } as const
+  const expected = {
+    format: "GRAPHQL",
+    address,
+    descriptionId: null,
+    allowWrites: true,
+  } as const
+  expect(sent(graphql)).toEqual(expected)
+
+  const target = { id: "t1", label: "Shop" }
+  const again = (apiImport: Scan["apiImport"]) =>
+    toScanBody(
+      toScanValues(options, { target, scan: { ...completed, apiImport } }),
+      options,
+    ).apiImport
+  expect(again(expected)).toEqual(expected)
+  const file = { ...expected, format: "SOAP", address: null, descriptionId: "f1" } as const
+  expect(again(file)).toEqual(file)
 })
 
 it("sends a policy and a profile only when they serve", () => {

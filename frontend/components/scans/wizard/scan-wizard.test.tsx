@@ -18,7 +18,13 @@ import { answer, completeDom, refusal, show } from "@/components/scans/scan-test
 import { EditScanPage, NewScanPage } from "@/components/scans/wizard/scan-form-page"
 import { ScanWizard } from "@/components/scans/wizard/scan-wizard"
 import { http } from "@/lib/api/http"
-import type { Project, Scan, ScanIssue, Target } from "@/lib/api/models"
+import type {
+  ApiOperations,
+  Project,
+  Scan,
+  ScanIssue,
+  Target,
+} from "@/lib/api/models"
 import { toScanValues } from "@/lib/scan-values"
 
 const router = vi.hoisted(() => ({ push: vi.fn() }))
@@ -37,12 +43,13 @@ let issues: ScanIssue[]
 let notices: ScanIssue[]
 let effective = configuration
 let refused: Record<string, never>
+let api: ApiOperations | null
 
 /** The calls that change something, by the end of their path. */
 const calls = (spy: typeof post | typeof patch = post) =>
   (spy.mock.calls as unknown as [string, { body?: unknown }][])
     .map(([path, init]) => ({ path: path.split("/scans").at(-1), body: init.body }))
-    .filter(({ path }) => path !== "/preview")
+    .filter(({ path }) => path !== "/preview" && path !== "/api-descriptions")
 
 beforeAll(completeDom)
 beforeEach(() => {
@@ -51,6 +58,7 @@ beforeEach(() => {
   notices = []
   effective = configuration
   refused = {}
+  api = null
   router.push.mockClear()
   post.mockReset()
   patch.mockReset()
@@ -66,7 +74,11 @@ beforeEach(() => {
   post.mockImplementation((async (path: string) => {
     const end = path.split("/").at(-1)!
     if (refused[end]) return refused[end]
-    return answer(end === "preview" ? { configuration: effective, issues, notices } : scan)
+    if (end === "preview") {
+      return answer({ configuration: effective, api, issues, notices })
+    }
+    if (end === "api-descriptions") return answer({ id: "f1", fileName: "shop.json" })
+    return answer(scan)
   }) as never)
   patch.mockResolvedValue(answer(scan))
 })
@@ -234,6 +246,7 @@ it("saves, validates and starts, in that order, once it is confirmed", async () 
         customization: null,
         policyId: null,
         authProfileId: null,
+        apiImport: null,
         // Never without being asked for.
         autoAnalysis: null,
       },
@@ -328,6 +341,91 @@ it("runs the AJAX spider once it is turned on", async () => {
   fireEvent.click(toggle)
   expect(await screen.findByRole("spinbutton", { name: /^Different pages/ })).toBeTruthy()
   expect(screen.getByText("Click through")).toBeTruthy()
+})
+
+const describeApi = async (kind: RegExp) => {
+  press(/^Next/)
+  await heading("How should ZAP find the pages?")
+  fireEvent.click(screen.getByRole("radio", { name: kind }))
+}
+const chooseFile = (size = 10) => {
+  const file = new File(["{}"], "shop.json")
+  Object.defineProperty(file, "size", { value: size })
+  fireEvent.change(screen.getByLabelText(/^File/), { target: { files: [file] } })
+}
+
+it("shows what a scan would call of an API, and what it would not", async () => {
+  api = {
+    title: "Shop",
+    kept: 1,
+    total: 2,
+    operations: [
+      { method: "GET", name: "/items", leftOut: null },
+      { method: "POST", name: "/orders", leftOut: "WRITES" },
+    ],
+  }
+  open()
+  expect(screen.queryByText("Call the API")).toBeNull()
+  await describeApi(/^OpenAPI/)
+  expect(screen.getByText("Call the API")).toBeTruthy()
+  chooseFile()
+  expect(await screen.findByText("Shop: 1 of 2 operations called")).toBeTruthy()
+  expect(screen.getByText("Changes data")).toBeTruthy()
+  // Even when the rest of the form is not ready, this part alone is asked for.
+  expect(post).toHaveBeenCalledWith(
+    expect.stringContaining("/preview"),
+    expect.objectContaining({
+      body: {
+        type: "DISCOVERY",
+        preset: "FAST",
+        apiImport: {
+          format: "OPENAPI",
+          address: null,
+          descriptionId: "f1",
+          allowWrites: false,
+        },
+      },
+    }),
+  )
+  fireEvent.click(screen.getByRole("button", { name: "Remove shop.json" }))
+  await waitFor(() => expect(screen.queryByText("Changes data")).toBeNull())
+  press(/^Next/)
+  expect(await screen.findByText("Choose the file.")).toBeTruthy()
+})
+
+it("says why a description was refused, next to it", async () => {
+  open()
+  await describeApi(/^OpenAPI/)
+  chooseFile(5 * 1024 * 1024 + 1)
+  expect(await screen.findByText("Choose a file of at most 5 MB.")).toBeTruthy()
+  expect(post).not.toHaveBeenCalledWith(
+    expect.stringContaining("/api-descriptions"),
+    expect.anything(),
+  )
+  refused["api-descriptions"] = refusal(400, "VALIDATION_ERROR", "Invalid.", [
+    { field: "content", messages: ["is not JSON or YAML"] },
+  ])
+  chooseFile()
+  expect(await screen.findByText("This file is not JSON or YAML.")).toBeTruthy()
+})
+
+it("asks again before a scan that may change data", async () => {
+  open()
+  await describeApi(/^GraphQL/)
+  expect(screen.getByText("Missing in ZAP")).toBeTruthy()
+  expect(screen.queryByRole("radio", { name: /^A file/ })).toBeNull()
+  const address = "https://shop.example.com/graphql"
+  fireEvent.change(screen.getByLabelText(/^Address of the API/), {
+    target: { value: address },
+  })
+  fireEvent.click(screen.getByRole("checkbox", { name: /^Also call the operations/ }))
+  await review()
+  fireEvent.click(screen.getByRole("checkbox", { name: /I am allowed to test/ }))
+  const start = await screen.findByRole<HTMLButtonElement>("button", { name: /^Start/ })
+  await waitFor(() => expect(start.disabled).toBe(false))
+  fireEvent.click(start)
+  expect(await screen.findByText(/^Call the whole API with/)).toBeTruthy()
+  expect(calls()).toEqual([])
 })
 
 it("asks for the analysis of the findings, up to a maximum or not", async () => {

@@ -65,6 +65,16 @@ it("lists the steps that a configuration goes through", () => {
   ])
 })
 
+it("calls the API after the browsers, as ZAP does", () => {
+  const plan = { ...configuration, ajaxSpider: { enabled: true }, apiImport: {} }
+  expect(stepsOf(plan).slice(1, 5)).toEqual([
+    "CLIENT_SPIDER",
+    "AJAX_SPIDER",
+    "API_IMPORT",
+    "TRADITIONAL_SPIDER",
+  ])
+})
+
 it("writes durations and addresses", () => {
   expect([42, 185, 4320].map(formatDuration)).toEqual([
     "42 s",
