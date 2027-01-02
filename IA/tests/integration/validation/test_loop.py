@@ -143,7 +143,7 @@ async def test_an_unsupported_finding_asks_no_model(seen, plays, validate, analy
         ("I think that it is fine.", "the expected format"),
         (conclude("TRUE_POSITIVE", "E7"), "a reference that does not exist"),
         (conclude("TRUE_POSITIVE", "E1", knowledge=["K1"]), "a reference that does not exist"),
-        (conclude("TRUE_POSITIVE"), "holds no evidence that shows"),
+        (conclude("TRUE_POSITIVE"), "holds no evidence that can be used"),
         # The scanner cannot quote what is absent, and no answer is stored.
         (conclude("TRUE_POSITIVE", "E1"), "only an exchange whose headers are whole"),
         (conclude("FALSE_POSITIVE", "E1"), "a false positive needs an exchange"),
@@ -218,6 +218,23 @@ async def test_the_last_decision_is_announced(seen, plays, validate, bounded, st
     assert "last one" not in situation(stub.requests[0])
     assert "This is the last one" in situation(stub.requests[1])
     assert run["result"]["termination"] == "CONCLUDED"
+
+
+async def test_a_reason_without_its_question_is_not_lost_at_the_end(
+    seen, plays, validate, analyses, bounded, stub
+):
+    bounded(max_iterations=3)
+    plays(
+        read("EVIDENCE"),
+        conclude("INCONCLUSIVE", assessment="No answer is stored.", open_questions=["None"]),
+    )
+    finding = await seen(plugin_id=NO_SNIFF)
+    run = await validate(finding)
+    assert "say in `open_questions` what is not known" in situation(stub.requests[2])
+    assert run["result"]["termination"] == "CONCLUDED"
+    [analysis] = await analyses(finding)
+    assert analysis["justification"] == "No answer is stored."
+    assert (analysis["proposedVerdict"], analysis["reviewStatus"]) == ("INCONCLUSIVE", "PENDING")
 
 
 async def test_the_limit_of_calls_counts_the_retries(

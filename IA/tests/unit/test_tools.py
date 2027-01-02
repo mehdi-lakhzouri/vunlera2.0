@@ -34,7 +34,7 @@ CONTRACTS = {
     "finding.occurrences": (1, "9ea5d007410c"),
     "finding.rule": (1, "c6328355d9c9"),
     "evidence.alerts": (1, "a1adddd730c4"),
-    "evidence.exchange": (2, "47b3ed8e8ba4"),
+    "evidence.exchange": (3, "2f09465e6c21"),
     "memory.search": (1, "ced5bc38f57c"),
     "knowledge.search": (1, "811789c02cac"),
 }

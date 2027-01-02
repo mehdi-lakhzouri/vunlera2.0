@@ -2,7 +2,7 @@
 name: information-disclosure-review
 description: Assesses findings about details that an answer reveals, such as versions, errors, comments or addresses.
 metadata:
-  version: "1.0.0"
+  version: "1.1.0"
   category: "finding-validation"
   owner: "vunlera"
 ---
@@ -14,6 +14,9 @@ Decide whether the answer reveals something that a visitor should not learn, or 
 
 - Read exactly what was quoted, then the text around it in the stored answer when there is one.
 - An exact product version, a stack trace, an internal address or a database error confirms the finding.
+- The name of a product without its version does not confirm a finding about a version.
+- Say first what the page is. An error that a manual, a README or a lesson quotes as an example is not an error of this application.
+- A training or test application still reveals what its own pages show: that it is there on purpose refutes nothing.
 - A number that looks like a date may be an identifier or a size: look for its field name or its unit.
 - A public library may contain the same words as a leak: say where the text comes from.
 - An error page confirms the disclosure only when it shows internal details, not by its status alone.

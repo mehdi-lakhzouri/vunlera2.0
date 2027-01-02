@@ -27,9 +27,9 @@ from app.modules.tools.catalog import (
 from app.modules.tools.contracts import ToolModel, ToolResult
 from app.modules.tools.errors import ToolError, ToolErrorCode
 from app.modules.tools.gateway import ToolGateway
+from app.modules.validation.checks import checked
 from app.modules.validation.enums import Category, ReferenceKind, Source
-from app.modules.validation.grounding import is_a_status
-from app.modules.validation.rules import is_absent
+from app.modules.validation.grounding import is_a_status, is_hidden
 from app.modules.validation.schemas import Consultation, Reference, ValidationState
 
 # Close to the weakness of the finding. More would hide the evidence.
@@ -45,7 +45,7 @@ _PRIORITIES = {
 }
 # Their rules only read the headers: a page would take the room of the evidence, for nothing.
 _HEADERS_ONLY = frozenset({Category.SECURITY_HEADERS, Category.COOKIES})
-_BODIES = {"request_body", "response_body", "response_body_whole"}
+_BODIES = {"request_body", "response_body", "response_body_whole", "attack_encoded"}
 # The run goes on without it, and the model is told. The other failures end the run.
 _UNAVAILABLE = frozenset(
     {
@@ -213,6 +213,7 @@ async def _evidence(
             id=str(item.alert_id),
             # A status alone is not a quote: it does not tell what failed.
             quoted=item.evidence is not None and not is_a_status(item.evidence),
+            hidden=item.evidence is not None and is_hidden(item.evidence),
             has_exchange=item.has_exchange,
         )
     return _Read(tuple(blocks), known, len(blocks), alerts.data.total)
@@ -228,25 +229,25 @@ async def _exchange(
     evidence = state.references[name]
     about: dict[str, object] = {"findingId": state.finding_id, "alertId": evidence.id}
     kept = await tools.call(EVIDENCE_EXCHANGE, about)
-    # Of the answer that raised the alert.
-    whole = [
-        one.response_head
-        for one in kept.data.items
-        if one.kind is ExchangeKind.OBSERVED
-        and one.intact
-        and one.response_head is not None
-        and one.response_head_whole
-    ]
+    # What was changed since it was collected is neither shown nor used. Without the answer that
+    # raised the alert, the one before the attack says nothing.
+    altered = any(one.kind is ExchangeKind.OBSERVED and not one.intact for one in kept.data.items)
+    sound = [one for one in kept.data.items if one.intact and not altered]
+    data = kept.data.model_copy(update={"items": sound})
+    observed = next((one for one in sound if one.kind is ExchangeKind.OBSERVED), None)
     read = evidence.model_copy(
         update={
             "exchange_read": True,
-            "headers_whole": bool(whole),
-            "absent": is_absent(finding.alert_ref, finding.param, whole[0]) if whole else None,
-            "quote_found": any(one.quote_in_response for one in kept.data.items),
+            "altered": altered,
+            "headers_whole": observed is not None
+            and observed.response_head is not None
+            and observed.response_head_whole,
+            "quote_found": observed is not None and observed.quote_in_response,
+            "check": checked(finding.alert_ref, finding.param, data),
         }
     )
     unused = _BODIES if state.category in _HEADERS_ONLY else set[str]()
-    told = _told(kept.data, exclude={"alert_id": True, "items": {"__all__": unused}})
+    told = _told(data, exclude={"alert_id": True, "items": {"__all__": unused}})
     block = _block(kept, {"reference": name} | told, priority)
     return _Read((block,), {name: read}, len(kept.data.items), len(kept.data.items))
 

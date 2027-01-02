@@ -28,7 +28,7 @@ from app.modules.memory import retrieval
 from app.modules.memory.schemas import MemoryList, MemoryQuery
 from app.modules.scans.enums import ScanAlertConfidence, ScanPreset, ScanStatus, ScanType
 from app.modules.scans.exchanges import whole
-from app.modules.scans.extracts import differences, extract, positions
+from app.modules.scans.extracts import differences, encoded, extract, positions
 from app.modules.scans.tables import Scan
 from app.modules.tools.contracts import DataClassification, Tool, ToolModel, ToolPermission
 from app.modules.tools.registry import ToolsRegistry
@@ -284,11 +284,17 @@ class ExchangeExcerpt(ToolModel):
     quote_in_response: bool = Field(
         description="It holds what the scanner quoted. False proves nothing: it may be cut."
     )
+    attack_encoded: bool = Field(
+        description="What was sent comes back as text only: each of its tags is encoded. False"
+        " proves nothing."
+    )
     intact: bool = Field(description="False: what is stored is not what was collected.")
 
 
 class ExchangeExcerpts(ToolModel):
     alert_id: UUID
+    url: str
+    attack: str | None = Field(description="What was sent. Null for a passive rule.")
     quote: str | None = Field(description="Of the scanner. Null: nothing.")
     items: Annotated[list[ExchangeExcerpt], Field(min_length=1, max_length=len(ExchangeKind))]
 
@@ -303,6 +309,8 @@ async def _exchange(
     alert = page.items[0]
     return ExchangeExcerpts(
         alert_id=alert_id,
+        url=alert.url,
+        attack=alert.attack,
         quote=alert.evidence,
         items=[
             ExchangeExcerpt(
@@ -319,6 +327,8 @@ async def _exchange(
                     alert.evidence and part and alert.evidence in part
                     for part in (one.response_head, one.response_body)
                 ),
+                attack_encoded=not one.truncated
+                and encoded(one.response_body or "", alert.attack) is not None,
                 intact=one.intact,
             )
             for one in alert.exchanges
@@ -331,7 +341,8 @@ def _part(alert: EvidenceOut, body: str | None, other: str | None) -> str | None
     """`other`: of the other exchange of the alert."""
     if not body:
         return body
-    points = [*positions(body, (alert.evidence, alert.attack)), *differences(body, other)]
+    shown = (alert.evidence, alert.attack, encoded(body, alert.attack))
+    points = [*positions(body, shown), *differences(body, other)]
     return extract(body, points, _BODY)
 
 
@@ -415,7 +426,7 @@ EVIDENCE_ALERTS = Tool(
 )
 EVIDENCE_EXCHANGE = Tool(
     name="evidence.exchange",
-    version=2,
+    version=3,
     description="Reads extracts of the stored request and answer of one alert of a finding.",
     input=AlertRef,
     output=ExchangeExcerpts,

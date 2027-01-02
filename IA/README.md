@@ -1602,19 +1602,50 @@ code: it follows the decision, refuses it with a reason, or ends the run.
   ends as `UNSUPPORTED_CATEGORY`, and no model is asked.
 - **What can be answered.** The format of each answer only offers the sources that were not read and the
   references that exist. It offers a verdict when the evidence read so far can prove one, and then all
-  three: a model that cannot write the verdict it thinks of writes the opposite. Everything is checked
-  again after it, because a provider may not enforce a format.
-- **What a verdict needs.** The evidence was asked for, and one exchange when some are stored. The
-  verdict cites an evidence that was read and that had room in the request. That something is *absent*,
-  or a `FALSE_POSITIVE`, needs a stored answer whose headers are whole and intact. **Missing evidence
-  never makes a false positive.**
+  three: a model that cannot write the verdict it thinks of writes the opposite. One that was refused, and
+  that the code knows to be wrong, is not offered again. Everything is checked again after it, because a
+  provider may not enforce a format. The questions have a limit: without one, a small model repeats itself
+  until its provider stops it.
+- **What a verdict needs.** The evidence was asked for, and one exchange when some are stored. The verdict
+  cites an evidence that was read and that had room in the request. That something is *absent*, or a
+  `FALSE_POSITIVE`, needs a stored answer whose headers are whole. An attack needs the answer to it, for
+  both verdicts: the quote of ZAP is only what ZAP says. **Missing evidence never makes a false positive**,
+  nor does a question that stays open, nor a value that was hidden when it was stored. Once nothing that was
+  read can prove a verdict, only `INCONCLUSIVE` is offered, until another exchange is read.
+- **What is left out.** An answer that is not what was collected any more. It is not shown to the model,
+  it supports nothing, and a person has to look.
+- **What is read before a `FALSE_POSITIVE`.** Every stored exchange of the alerts that the agent has, 5 at
+  most: one page that shows the weakness is enough. When the model did not ask for all of them, the code
+  reads the others, and the model decides again with them. This is not counted as a refusal.
 - **When to stop.** 8 decisions, 3 refused ones, 12 calls, 60,000 tokens or 240 seconds. The proposal is
-  then `INCONCLUSIVE`, with the reason. It is not a failure of the run.
-- **When a person is needed.** Always for `FALSE_POSITIVE`, for `INCONCLUSIVE` and for an attack, and
-  when an evidence contradicts the verdict. `ESCALATE` makes the run wait for that person.
-- **What the reader has to know.** `limitations` tells that no exchange is stored, that the finding has
-  more alerts, that the context was too small, that a `FALSE_POSITIVE` is proposed although the answer
-  holds what ZAP quoted, that ZAP quoted nothing, or that the text names something that was not read.
+  then `INCONCLUSIVE`, with the reason. It is not a failure of the run. When the last decision only
+  lacks its question, or only names something that was not read, it is kept: its reader is told.
+- **When a person is needed.** Always for `FALSE_POSITIVE`, for `INCONCLUSIVE` and for an attack, for a
+  disclosure that the code did not see by itself, and when an evidence contradicts the verdict.
+  `ESCALATE` makes the run wait for that person.
+- **What the reader has to know.** `limitations` tells that no exchange is stored, that one was altered,
+  that the finding has more alerts, that the context was too small, that a `FALSE_POSITIVE` is proposed
+  although the answer holds what ZAP quoted, that ZAP quoted nothing, or that the text names something
+  that was not read.
+
+### What the code sees by itself
+
+`checks.py` reads the stored answer without any model, for the weaknesses where it can tell:
+
+| Finding                         | It shows the weakness                          | It shows that it is not there            |
+| ------------------------------- | ---------------------------------------------- | ---------------------------------------- |
+| A header, or an attribute of a cookie, reported as absent | It is absent from whole headers | It is there                      |
+| 10037, 10039, 10061, 10098      | The header is there, or allows any origin      |                                          |
+| 10036-2, a version in `Server`  | The header has a number                        | It has none                              |
+| 40012, 40014, scripting         | The tags that were sent come back as tags, in HTML | 40012: each copy of them is encoded  |
+| 20019, redirection              | `Location` leads to the site that was sent     | 20019-1: it stays on the same site       |
+| 6, 40046 and SQL injection, effect of an attack | What ZAP quoted is in the answer, and was neither sent nor there before. A page may hold the same words by itself: a `TRUE_POSITIVE` needs it, and is not proven by it. A `FALSE_POSITIVE` is refused | |
+
+The model is told what was seen. A verdict that denies it is refused, with what was seen as the reason:
+whatever the page says of itself, such as a comment that calls the alert a false positive. It is also added
+to the text of the proposal, and above all when there is no verdict: the person who decides needs it. When
+nothing can be told, the model decides, under the rules below. To support another rule, add what it means
+there, with the cases that it must leave alone in `tests/unit/test_checks.py`.
 
 ### Does the text match the evidence?
 
@@ -1624,27 +1655,30 @@ result stays in the state.
 | Check                                            | When it fails                                      |
 | ------------------------------------------------ | -------------------------------------------------- |
 | A verdict comes with `excerpts`, copied from the evidence that it cites. What is absent cannot be copied: a `TRUE_POSITIVE` about it needs none | The decision is refused |
-| Each excerpt is there, word for word             | The decision is refused. For an absence that the code saw by itself in the headers, the excerpt is only left out |
-| For an attack, one of them comes from the *answer* of the application, or from the quote of ZAP when no answer is kept. What ZAP sent or concluded shows nothing, and neither does a status line | The decision is refused |
-| The whole headers of a cited answer do not say the opposite of the verdict: a header or an attribute that is reported as absent, and is there | Refused, or listed under `contradicting` when another alert agrees with the verdict |
-| The text names no other verdict than its own     | The decision is refused                            |
+| Each excerpt is there, word for word             | It is left out. Without any other, the decision is refused, unless the code saw the verdict by itself |
+| For an attack, one of them comes from the *answer* of the application. What ZAP sent or concluded shows nothing, and neither does a status line, nor a page that repeats what was sent, except for scripting. For scripting, the answer has to hold what ZAP quoted: a script that only the browser built is left to a person | The decision is refused |
+| For an attack or a `TRUE_POSITIVE`, it is close to what ZAP quoted, or to what was sent, when the answer holds it | The decision is refused |
+| For a `FALSE_POSITIVE` about an attack, it says more than what ZAP quoted: a form without a token does not show that there is one | The decision is refused, unless the code saw the verdict by itself |
+| No answer that was read shows the opposite: see above | `FALSE_POSITIVE` is refused, since one weak page is enough. `TRUE_POSITIVE` is refused when every answer that it cites says so. Otherwise the other one is listed under `contradicting` |
+| The text names no other verdict than its own     | The decision is refused. When the code saw the verdict by itself, only its reason is kept |
 | The headers, versions, statuses and quoted values of the text exist in what was read | Refused once, then told in `limitations` |
 
-A small model corrects the markup that it copies. It may write `E1` for the whole quote of E1, and a copy
-with the same letters and digits is replaced by the quote: a person always reads the evidence, never the
-version of the model. When it copies words and forgets to cite the evidence that holds them, that evidence
-is cited for it.
+A small model corrects the markup that it copies. It may write `E1` for the whole quote of E1, or before
+what it copies from it, and a copy with the same letters and digits is replaced by the quote: a person
+always reads the evidence, never the version of the model. When it forgets to cite the evidence that holds
+its words, or the only one that it read, that evidence is cited for it. For a `FALSE_POSITIVE`, one written
+under `contradicting` supports it.
 
 It cannot tell whether the model *understood* what it copied: a person still has to read it. There is no
 confidence score, since none would be calibrated.
 
 ### Missing or contradictory evidence
 
-- No exchange stored: a verdict may rely on what ZAP quoted, but not on an absence, and `FALSE_POSITIVE`
-  is refused. The model may only write `INCONCLUSIVE` with a question, or ask a person.
+- No exchange stored: a verdict may rely on what ZAP quoted, but not about an absence or an attack, and
+  `FALSE_POSITIVE` is refused. The model may only write `INCONCLUSIVE` with a question, or ask a person.
 - Two alerts that disagree: the one against the verdict is listed, whether the model cited it or not, and
-  a person has to look. When every cited answer whose headers can be read says the opposite, the decision
-  is refused: citing other alerts next to them does not hide it.
+  a person has to look. One that shows the weakness refuses a `FALSE_POSITIVE`. Citing other alerts next
+  to it does not hide it.
 - A model that changes its verdict after a refusal may only be giving in: a person has to look.
 - An evidence that disappears during the run, or between a crash and its recovery, no longer counts. The
   proposal is not kept when it cites an alert that is gone.
@@ -1671,9 +1705,8 @@ a person is applied once. What was read is read again, never taken from the stat
 | Server-side request forgery   | 40046, of the beta add-on, with the service that its callbacks need |
 
 The agent does not attack again. An injection found by comparing pages or by measuring a time is quoted
-nowhere: `FALSE_POSITIVE` is refused, `TRUE_POSITIVE` too when no exchange is stored, and `NOTHING_QUOTED`
-warns the person. Broken access control is about what these rules see: ZAP does not know who *should*
-open a page.
+nowhere: both verdicts are refused, and `NOTHING_QUOTED` warns the person. Broken access control is about
+what these rules see: ZAP does not know who *should* open a page.
 
 ### What is kept
 

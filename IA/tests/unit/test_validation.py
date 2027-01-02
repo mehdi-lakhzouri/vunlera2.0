@@ -13,13 +13,14 @@ from app.modules.validation.agent import FINDING_VALIDATION
 from app.modules.validation.definition import AGENT
 from app.modules.validation.enums import (
     Category,
+    Check,
     Problem,
     ReferenceKind,
     Source,
     Termination,
     Verdict,
 )
-from app.modules.validation.prompts import _WHY, STOPPED, answer_for, task
+from app.modules.validation.prompts import _SEEN, _WHY, STOPPED, answer_for, task
 from app.modules.validation.rules import category_of, problem_of, unread
 from app.modules.validation.schemas import (
     Consultation,
@@ -188,7 +189,31 @@ async def test_the_instructions_are_short_and_hold_no_data():
 
 def test_every_code_has_its_words():
     assert {*_WHY} == {*Problem}
+    assert {*_SEEN} == {*Check}
     assert {*STOPPED} == {*Termination} - {Termination.CONCLUDED, Termination.ESCALATED}
+
+
+def test_a_refusal_names_what_the_model_can_use():
+    seen = state(**WHOLE, check=Check.MARKUP_RETURNED)
+    seen.references["E2"] = EVIDENCE.model_copy(update={"id": "2", "has_exchange": True})
+    seen.refused_verdicts = [Verdict.FALSE_POSITIVE]
+    saw = "Checked by the code in the answer of E1: the tags that were sent come back unchanged"
+    for refused, told in (
+        (Problem.EXCHANGE_NOT_READ, "cite one that you read: E1."),
+        (Problem.NO_EVIDENCE, "You read the exchange of: E1."),
+        (Problem.CONTRADICTED, f"shows the opposite. {saw}"),
+    ):
+        seen.refused = refused
+        assert told in task(seen)
+    # Before any refusal: the model knows it when it decides.
+    seen.refused = None
+    assert saw in task(seen)
+
+
+def test_an_altered_evidence_is_told():
+    told = task(state(**WHOLE, altered=True))
+    assert "Changed since it was collected, and left out: E1. It supports nothing." in told
+    assert offers(state(**WHOLE, altered=True))["verdict"] == ["INCONCLUSIVE"]
 
 
 def offers(seen: ValidationState) -> dict[str, list[str]]:
@@ -204,6 +229,24 @@ def offers(seen: ValidationState) -> dict[str, list[str]]:
     assert [*fields] == [*Decision.model_fields]
     assert all("description" in fields[name] for name in ("source", "supporting", "knowledge"))
     return {name: found for name, schema in fields.items() if (found := choices(schema))}
+
+
+def test_a_quote_that_was_refused_is_not_the_only_choice_left():
+    """A page that leads to the address that was sent: the address alone does not show it."""
+    seen = state(**WHOLE, quoted=True)
+    seen.refused = Problem.EXCERPT_NOT_FOUND
+    assert offers(seen)["excerpts"] == ["E1"]
+    seen.refused = Problem.NOT_THE_ANSWER
+    assert offers(seen)["excerpts"] == ["E1"]
+    seen.grounds = Grounds(given=True, in_answer=True, in_quote=True, echo=True)
+    assert "excerpts" not in offers(seen)
+
+
+@pytest.mark.parametrize("known", [{}, WHOLE])
+def test_the_questions_have_an_end(known):
+    """A small model repeats itself until its provider gives up, and the run fails."""
+    schema = answer_for(state(**known)).model_json_schema()["properties"]["open_questions"]
+    assert (schema["maxItems"], schema["items"]["maxLength"]) == (5, 200)
 
 
 def test_the_format_only_offers_what_exists():
@@ -245,20 +288,94 @@ def test_the_format_only_offers_what_exists():
 )
 def test_the_format_offers_a_verdict_when_the_evidence_can_prove_one(seen, offered):
     assert offers(seen)["verdict"] == offered
-    for seen.refused in (
-        Problem.FALSE_POSITIVE_UNPROVEN,
-        Problem.NO_ROOM,
-        Problem.ATTACK_UNPROVEN,
-        # It said that it does not know: only the question is asked for.
-        Problem.NO_OPEN_QUESTION,
-    ):
-        assert offers(seen)["verdict"] == ["INCONCLUSIVE"]
+    # It said that it does not know: only the question is asked for.
+    seen.refused = Problem.NO_OPEN_QUESTION
+    assert offers(seen)["verdict"] == ["INCONCLUSIVE"]
 
 
-def test_a_wrong_choice_of_words_can_be_corrected():
-    seen = state(**WHOLE)
-    seen.refused = Problem.NOT_THE_ANSWER
+@pytest.mark.parametrize(
+    ("check", "denied"),
+    [
+        (Check.ABSENT, "FALSE_POSITIVE"),
+        (Check.PRESENT, "TRUE_POSITIVE"),
+        # A page may hold these words by itself. That they are there is certain all the same.
+        (Check.QUOTE_RETURNED, "FALSE_POSITIVE"),
+    ],
+)
+def test_a_verdict_that_the_code_denies_is_offered_until_the_model_is_told(check, denied):
+    seen = state(**WHOLE, check=check)
     assert offers(seen)["verdict"] == [*Verdict]
+    seen.refused_verdicts = [*Verdict]
+    assert offers(seen)["verdict"] == [one for one in Verdict if one != denied]
+
+
+def test_another_page_leaves_the_weakness_possible():
+    seen = state(**WHOLE, check=Check.PRESENT)
+    seen.references["E2"] = EVIDENCE.model_copy(update=WHOLE)
+    seen.refused_verdicts = [*Verdict]
+    assert offers(seen)["verdict"] == [*Verdict]
+
+
+NOTHING_LEFT = "No exchange proves a verdict here, and no other one is left."
+
+
+def test_nothing_else_is_read_when_no_verdict_can_come_of_it():
+    """Each reading is a call to the model."""
+    seen = state(**WHOLE)
+    assert NOTHING_LEFT not in task(seen)
+    seen.unproven = True
+    assert NOTHING_LEFT in task(seen)
+    assert NOTHING_LEFT in task(state(absence=True))
+    # Another exchange may prove it.
+    seen.references["E2"] = EVIDENCE.model_copy(update={"has_exchange": True})
+    assert NOTHING_LEFT not in task(seen)
+    seen.references.clear()
+    seen.consulted.clear()
+    assert NOTHING_LEFT not in task(seen)
+
+
+@pytest.mark.parametrize(
+    "refused",
+    [
+        Problem.NOT_THE_ANSWER,
+        Problem.BESIDE_THE_POINT,
+        Problem.NO_EVIDENCE,
+        Problem.CONTRADICTED,
+        Problem.QUESTION_LEFT,
+    ],
+)
+def test_a_decision_that_can_be_corrected_leaves_every_verdict(refused):
+    seen = state(**WHOLE)
+    seen.refused = refused
+    assert offers(seen)["verdict"] == [*Verdict]
+
+
+def test_a_verdict_that_nothing_proves_is_not_offered_again_after_another_reading():
+    """It read the rule in between. Otherwise the same refusal ends the run."""
+    seen = state(**WHOLE)
+    seen.unproven = True
+    assert seen.refused is None
+    assert offers(seen)["verdict"] == ["INCONCLUSIVE"]
+
+
+@pytest.mark.parametrize(
+    ("category", "known", "offered"),
+    [
+        (Category.INFORMATION_DISCLOSURE, {}, ["E1"]),
+        (Category.SQL_INJECTION, {"quote_found": True}, ["E1"]),
+        # The name would only give the words of the scanner.
+        (Category.SQL_INJECTION, {"quote_found": False}, None),
+        (Category.INFORMATION_DISCLOSURE, {"quoted": False}, None),
+        (Category.INFORMATION_DISCLOSURE, {"altered": True}, None),
+    ],
+)
+def test_a_model_that_cannot_copy_is_offered_the_quote(category, known, offered):
+    seen = state(**WHOLE | known)
+    seen.category = category
+    assert "excerpts" not in offers(seen)
+    for refused in (Problem.EXCERPT_NOT_FOUND, Problem.NO_EXCERPT, Problem.BESIDE_THE_POINT):
+        seen.refused = refused
+        assert offers(seen).get("excerpts") == offered
 
 
 def test_an_excerpt_that_is_missing_is_asked_for():
