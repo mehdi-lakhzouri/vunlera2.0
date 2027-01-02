@@ -51,8 +51,8 @@ AGENT = AgentDefinition(
         "Assesses one finding from what is already stored, and proposes a verdict with its"
         " evidence. It sends nothing to the application."
     ),
-    workflow_version=3,
-    prompt_version=1,
+    workflow_version=4,
+    prompt_version=2,
     profile=ProfileName.REASONING,
     skills={
         Category.SECURITY_HEADERS: "security-headers-review",

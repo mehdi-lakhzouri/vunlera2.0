@@ -12,6 +12,7 @@ from app.modules.skills.schemas import SkillRef
 from app.modules.validation.enums import (
     Blocker,
     Category,
+    Check,
     Limitation,
     NextStep,
     Problem,
@@ -89,8 +90,12 @@ class Reference(_Strict):
     headers_whole: bool = False
     # The stored answer holds what the scanner quoted.
     quote_found: bool = False
-    # What the rule reports as absent is absent of the stored headers. None: they do not tell.
-    absent: bool | None = None
+    # The stored answer is not what was collected. Nothing of this evidence is used.
+    altered: bool = False
+    # What the scanner quoted was hidden before it was stored.
+    hidden: bool = False
+    # None: the code cannot tell.
+    check: Check | None = None
 
 
 class Grounds(_Strict):
@@ -102,8 +107,14 @@ class Grounds(_Strict):
     # One is what the application answered, or what the scanner quoted from it.
     in_answer: bool = False
     in_quote: bool = False
+    # One is in the request: what was sent, or an address that the application wrote.
+    in_request: bool = False
     # Those of the answer only repeat what was sent, in a page that is the same without it.
     echo: bool = False
+    # Those of the answer are far from what was quoted, and from what was sent.
+    beside: bool = False
+    # Those of the answer are only what the scanner quoted.
+    reported: bool = False
     # The assessment names something that nothing that was read holds.
     unseen: bool = False
 
@@ -182,6 +193,8 @@ class ValidationState(_Strict):
     skill: SkillRef | None = None
     # The rule reports that something is absent.
     absence: bool = False
+    # The rule quotes what its attack changed, if the answer shows it.
+    effect: bool = False
 
     # What was read
     references: dict[str, Reference] = {}
@@ -194,13 +207,15 @@ class ValidationState(_Strict):
     iteration: int = 0
     answer: Decision | None = None
     grounds: Grounds = Grounds()
-    wanted: Consultation | None = None
+    wanted: list[Consultation] = []
     refused: Problem | None = None
     refusals: int = 0
     # Once is enough: the text of a right verdict may stay clumsy, and its reader is told.
     unseen_told: bool = False
     # Its earlier verdicts, that were refused. To change one's mind asks for another look.
     refused_verdicts: list[Verdict] = []
+    # What was read proves no verdict. Only another exchange may change that.
+    unproven: bool = False
     open_questions: list[str] = []
 
     # The end

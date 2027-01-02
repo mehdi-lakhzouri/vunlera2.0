@@ -7421,7 +7421,7 @@ export interface components {
             failed: boolean;
         };
         /** @enum {string} */
-        AnalysisLimitation: "NO_STORED_EXCHANGE" | "MORE_ALERTS" | "SOURCE_UNAVAILABLE" | "CONTEXT_TOO_SMALL" | "QUOTE_IN_ANSWER" | "NOTHING_QUOTED" | "UNSEEN_DETAIL";
+        AnalysisLimitation: "NO_STORED_EXCHANGE" | "MORE_ALERTS" | "SOURCE_UNAVAILABLE" | "ALTERED_EVIDENCE" | "CONTEXT_TOO_SMALL" | "QUOTE_IN_ANSWER" | "NOTHING_QUOTED" | "UNSEEN_DETAIL";
         AnalysisSkillDto: {
             name: string;
             version: string;

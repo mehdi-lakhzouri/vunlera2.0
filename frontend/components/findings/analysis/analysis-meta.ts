@@ -44,6 +44,8 @@ export const LIMITATIONS: Record<AnalysisLimitation, string> = {
   NO_STORED_EXCHANGE: "No request and no answer were kept for this finding.",
   MORE_ALERTS: "This finding has more alerts than the agent reads.",
   SOURCE_UNAVAILABLE: "Something could not be read.",
+  ALTERED_EVIDENCE:
+    "A stored answer is not the one that was collected. The agent did not use it.",
   CONTEXT_TOO_SMALL:
     "The model decided without a part of what was read: its context is too small.",
   QUOTE_IN_ANSWER:

@@ -1,9 +1,11 @@
 """What the code decides instead of the model: what is supported, and what a verdict needs."""
 
 import re
+from collections.abc import Iterable
 
 from app.modules.validation.enums import (
     Category,
+    Check,
     NextStep,
     Problem,
     ReferenceKind,
@@ -47,23 +49,38 @@ ATTACKS = frozenset(
 )
 # They report that a header or an attribute is absent: what the scanner quotes cannot show it.
 _ABSENCES = frozenset({10010, 10011, 10015, 10019, 10020, 10021, 10035, 10038, 10054, 10063, 90004})
+# They quote what their attack changed in the answer. When they quote nothing, they compared pages,
+# measured a time or were called back: no answer shows it.
+EFFECTS = (
+    _CATEGORIES[Category.SQL_INJECTION] | _CATEGORIES[Category.SERVER_SIDE_REQUEST_FORGERY] | {6}
+)
 
-# The header that a rule did not see, by its alert. The other alerts are about its value.
-_HEADERS = {
-    "10019-1": "content-type",
-    "10020-1": "x-frame-options",
-    "10021": "x-content-type-options",
-    "10035-1": "strict-transport-security",
-    "10038-1": "content-security-policy",
-    "10063-1": "permissions-policy",
+# The verdict that the code sees in a stored answer. Not for `QUOTE_RETURNED`: a page may hold the
+# same words by itself.
+_PROVES = {
+    Check.ABSENT: Verdict.TRUE_POSITIVE,
+    Check.SENT: Verdict.TRUE_POSITIVE,
+    Check.MARKUP_RETURNED: Verdict.TRUE_POSITIVE,
+    Check.LEADS_OUT: Verdict.TRUE_POSITIVE,
+    Check.PRESENT: Verdict.FALSE_POSITIVE,
+    Check.NO_VERSION: Verdict.FALSE_POSITIVE,
+    Check.MARKUP_ENCODED: Verdict.FALSE_POSITIVE,
+    Check.STAYS_IN: Verdict.FALSE_POSITIVE,
 }
-# The policy protects a page from framing without `X-Frame-Options`.
-_FRAMING = re.compile(r"^content-security-policy:.*frame-ancestors", re.IGNORECASE | re.MULTILINE)
-# These directives of a policy are not covered by its `default-src`. The scanner also reports one
-# that allows everything: to find them all does not refute it.
-_NO_FALLBACK = ("10055-13", {"frame-ancestors", "form-action", "base-uri"})
-# The attribute of a cookie, the same way.
-_ATTRIBUTES = {"10010": "httponly", "10011": "secure", "10054-1": "samesite"}
+
+# What was read does not prove the verdict, and no other words would.
+UNPROVEN = frozenset(
+    {
+        Problem.FALSE_POSITIVE_UNPROVEN,
+        Problem.ATTACK_UNPROVEN,
+        Problem.ABSENCE_UNPROVEN,
+        Problem.NO_ROOM,
+    }
+)
+
+# The rest of the decision holds: when nothing else can be asked, it is worth more than no result.
+# Its reader is told.
+FORMAL = frozenset({Problem.NO_OPEN_QUESTION, Problem.UNSEEN_DETAIL})
 
 # In words. A model that has nothing to say writes the name of its decision.
 _SHORTEST_ASSESSMENT = 3
@@ -75,38 +92,6 @@ def category_of(plugin_id: int) -> Category | None:
 
 def reports_an_absence(plugin_id: int) -> bool:
     return plugin_id in _ABSENCES
-
-
-def is_absent(alert_ref: str, param: str | None, response_head: str) -> bool | None:
-    """Do the whole headers of an answer lack what the rule reports as absent?
-
-    None: they do not tell, or this rule is about something else. The model may only see what it
-    expects: this does not depend on it.
-    """
-    # Some rules have a single alert, which ZAP numbers with or without a suffix.
-    known = (alert_ref, alert_ref.partition("-")[0])
-    lines = [line.partition(":") for line in response_head.splitlines()[1:]]
-    values = [(name.strip().casefold(), value.strip().casefold()) for name, _, value in lines]
-    if attribute := next((_ATTRIBUTES[ref] for ref in known if ref in _ATTRIBUTES), None):
-        cookies = [
-            {part.partition("=")[0].strip() for part in value.split(";")}
-            for name, value in values
-            if name == "set-cookie" and param and value.startswith(f"{param.casefold()}=")
-        ]
-        return any(attribute not in cookie for cookie in cookies) if cookies else None
-    if alert_ref == _NO_FALLBACK[0]:
-        policies = [value for name, value in values if name == "content-security-policy"]
-        given = {part.split()[0] for part in re.split("[;,]", ";".join(policies)) if part.strip()}
-        return True if policies and _NO_FALLBACK[1] - given else None
-    header = next((_HEADERS[ref] for ref in known if ref in _HEADERS), None)
-    if header is None:
-        return None
-    found = [value for name, value in values if name == header]
-    if header == "x-frame-options" and _FRAMING.search(response_head):
-        return None
-    if header == "x-content-type-options":
-        return "nosniff" not in found
-    return not found
 
 
 def readable(state: ValidationState) -> list[Consultation]:
@@ -139,6 +124,10 @@ def wanted_by(answer: Decision, state: ValidationState) -> Consultation | None:
     return next((one for one in unread(state) if one.label == answer.source), None)
 
 
+def other_exchanges(state: ValidationState) -> list[Consultation]:
+    return [one for one in unread(state) if one.source is Source.EXCHANGE]
+
+
 def may_prove(state: ValidationState) -> bool:
     """Is an evidence that was read, and that has room, able to prove something? Whatever it says.
 
@@ -152,11 +141,34 @@ def may_prove(state: ValidationState) -> bool:
 
 
 def against(verdict: Verdict | None, state: ValidationState) -> list[str]:
-    """The evidence whose stored headers say the opposite of the verdict, cited or not."""
+    """The evidence where the code saw the opposite of the verdict, cited or not."""
     if verdict is None or verdict is Verdict.INCONCLUSIVE:
         return []
-    opposite = verdict is Verdict.FALSE_POSITIVE
-    return [name for name, known in state.references.items() if known.absent is opposite]
+    return [name for name, known in state.references.items() if _denies(known.check, verdict)]
+
+
+def proven(verdict: Verdict | None, names: Iterable[str], state: ValidationState) -> list[str]:
+    """Of these, the evidence where the code saw the verdict by itself."""
+    return [name for name in names if _shown_by_the_code(verdict, state.references[name])]
+
+
+def ruled_out(state: ValidationState) -> set[Verdict]:
+    """Of the verdicts that were refused once, those that the code denies whatever they cite."""
+    read = {name for name, known in state.references.items() if known.exchange_read}
+    denied = {Verdict.FALSE_POSITIVE} if against(Verdict.FALSE_POSITIVE, state) else set[Verdict]()
+    if read and read <= {*against(Verdict.TRUE_POSITIVE, state)}:
+        denied.add(Verdict.TRUE_POSITIVE)
+    return denied & {*state.refused_verdicts}
+
+
+def _shown_by_the_code(verdict: Verdict | None, known: Reference) -> bool:
+    return verdict is not None and known.check is not None and _PROVES.get(known.check) is verdict
+
+
+def _denies(check: Check | None, verdict: Verdict) -> bool:
+    if check is Check.QUOTE_RETURNED:
+        return verdict is Verdict.FALSE_POSITIVE
+    return check is not None and _PROVES[check] is not verdict
 
 
 def problem_of(answer: Decision | None, state: ValidationState) -> Problem | None:
@@ -171,6 +183,8 @@ def problem_of(answer: Decision | None, state: ValidationState) -> Problem | Non
         _of_the_conclusion(answer)
         or _of_the_references(answer, state)
         or _of_the_verdict(answer, state)
+        or _of_the_question(answer)
+        or _of_the_others(answer, state)
         or _of_the_words(answer, state)
     )
 
@@ -185,18 +199,18 @@ def _of_the_reading(answer: Decision, state: ValidationState) -> Problem | None:
 def _of_the_conclusion(answer: Decision) -> Problem | None:
     if len(answer.assessment.split()) < _SHORTEST_ASSESSMENT:
         return Problem.NO_ASSESSMENT
-    asks = any(question.strip() for question in answer.open_questions)
     if answer.decision is NextStep.ESCALATE:
-        return None if asks or answer.contradicting else Problem.NO_OPEN_QUESTION
-    if answer.verdict is Verdict.INCONCLUSIVE and not asks:
-        return Problem.NO_OPEN_QUESTION
-    if answer.verdict is Verdict.FALSE_POSITIVE and asks:
-        # What is missing never makes a false positive.
-        return Problem.FALSE_POSITIVE_UNPROVEN
+        return None
     if answer.verdict is None:
         return Problem.NO_VERDICT
-    others = {*Verdict} - {answer.verdict}
-    return Problem.OTHER_VERDICT if any(one in answer.assessment for one in others) else None
+    return None
+
+
+def names_another(answer: Decision) -> bool:
+    """Its text and its verdict do not say the same thing."""
+    return answer.decision is NextStep.COMPLETE and any(
+        one in answer.assessment for one in Verdict if one is not answer.verdict
+    )
 
 
 _EVIDENCE = re.compile(r"\bE\d+\b")
@@ -219,49 +233,95 @@ def _of_the_verdict(answer: Decision, state: ValidationState) -> Problem | None:
         return None
     if problem := _unproven(answer.verdict, answer.supporting, state):
         return problem
-    # Another page may differ: it does not refuse the verdict, and its reader is told. Those whose
-    # headers do not tell are on no side.
-    telling = {name for name in answer.supporting if state.references[name].absent is not None}
     opposite = {*against(answer.verdict, state)}
+    if answer.verdict is Verdict.FALSE_POSITIVE:
+        # The weakness of one page is enough, whatever the others show.
+        if opposite:
+            return Problem.CONTRADICTED
+        # What is missing never makes a false positive.
+        sure = proven(answer.verdict, answer.supporting, state)
+        return Problem.QUESTION_LEFT if answer.open_questions and not sure else None
+    # Another page may differ: it does not refuse the verdict, and its reader is told. Those where
+    # the code sees nothing are on no side.
+    telling = {name for name in answer.supporting if state.references[name].check}
     return Problem.CONTRADICTED if telling and telling <= opposite else None
+
+
+def _of_the_question(answer: Decision) -> Problem | None:
+    """To have no verdict is a result when it says what is missing."""
+    if answer.decision is NextStep.ESCALATE:
+        told = bool(answer.open_questions or answer.contradicting)
+    else:
+        told = bool(answer.open_questions) or answer.verdict is not Verdict.INCONCLUSIVE
+    return None if told else Problem.NO_OPEN_QUESTION
 
 
 def _of_the_words(answer: Decision, state: ValidationState) -> Problem | None:
     """Does the text come from the evidence? See `grounding.py`."""
+    # When the code saw it by itself, a wrong copy or a wrong text is only left out.
+    sure = proven(answer.verdict, answer.supporting, state)
+    if not sure and names_another(answer):
+        return Problem.OTHER_VERDICT
+    if (
+        answer.decision is NextStep.COMPLETE
+        and answer.verdict is not Verdict.INCONCLUSIVE
+        and not sure
+        and (problem := _of_the_excerpts(answer, state))
+    ):
+        return problem
+    return Problem.UNSEEN_DETAIL if state.grounds.unseen and not state.unseen_told else None
+
+
+def _of_the_others(answer: Decision, state: ValidationState) -> Problem | None:
+    """A false positive is about every alert: one page that shows the weakness is enough."""
+    denies = answer.decision is NextStep.COMPLETE and answer.verdict is Verdict.FALSE_POSITIVE
+    return Problem.OTHERS_UNREAD if denies and other_exchanges(state) else None
+
+
+def _of_the_excerpts(answer: Decision, state: ValidationState) -> Problem | None:
     grounds = state.grounds
-    if answer.decision is NextStep.COMPLETE and answer.verdict is not Verdict.INCONCLUSIVE:
-        cited = [state.references[name] for name in answer.supporting]
-        # Nothing can be copied from what is absent.
-        absent = answer.verdict is Verdict.TRUE_POSITIVE and state.absence
-        if not (grounds.given or absent):
-            return Problem.NO_EXCERPT
-        # When the code saw by itself that it is absent, a wrong copy is only left out.
-        if grounds.missing and not (absent and any(one.absent for one in cited)):
-            return Problem.EXCERPT_NOT_FOUND
-        if state.category in ATTACKS and not _shows_an_attack(cited, state):
-            quoted = any(one.quoted for one in cited)
-            return Problem.NOT_THE_ANSWER if quoted else Problem.ATTACK_UNPROVEN
-    return Problem.UNSEEN_DETAIL if grounds.unseen and not state.unseen_told else None
+    # Nothing can be copied from what is absent.
+    absent = answer.verdict is Verdict.TRUE_POSITIVE and state.absence
+    if not grounds.given:
+        return None if absent else Problem.NO_EXCERPT
+    if grounds.missing:
+        return Problem.EXCERPT_NOT_FOUND
+    if absent:
+        return None
+    if not _is_of_the_application(state):
+        quoted = any(state.references[name].quoted for name in answer.supporting)
+        attack = state.category in ATTACKS
+        return Problem.ATTACK_UNPROVEN if attack and not quoted else Problem.NOT_THE_ANSWER
+    # A false positive of another family may be explained by anything in the page, such as a title
+    # that says what the page is. A person reads it.
+    close = state.category in ATTACKS or answer.verdict is Verdict.TRUE_POSITIVE
+    if grounds.beside and close:
+        return Problem.BESIDE_THE_POINT
+    # The form without a token does not show that there is one.
+    refuted = answer.verdict is Verdict.FALSE_POSITIVE and state.category in ATTACKS
+    return Problem.ONLY_REPORTED if refuted and grounds.reported else None
 
 
-def _shows_an_attack(cited: list[Reference], state: ValidationState) -> bool:
-    """The words come from the application: from its stored answer, or else from the quote.
+def _is_of_the_application(state: ValidationState) -> bool:
+    """The words come from its stored answer, or from what the scanner quoted of it.
 
-    What the scanner says that it did, and what it sent, do not show that it worked. Nor does a
-    page that repeats what was sent, unless this is the weakness.
+    What the scanner says that it found shows nothing. For an attack, only the answer does: not
+    what was sent, nor a page that repeats it, unless this is the weakness.
     """
     grounds = state.grounds
-    if grounds.echo and state.category is not Category.CROSS_SITE_SCRIPTING:
-        return False
-    kept = any(one.exchange_read for one in cited)
-    return grounds.in_answer or (grounds.in_quote and not kept)
+    if state.category not in ATTACKS:
+        # The weakness may be in an address, such as an e-mail in its query.
+        return grounds.in_answer or grounds.in_quote or grounds.in_request
+    echo = grounds.echo and state.category is not Category.CROSS_SITE_SCRIPTING
+    return grounds.in_answer and not echo
 
 
 def _unproven(
     verdict: Verdict | None, supporting: list[str], state: ValidationState
 ) -> Problem | None:
     """Is this evidence of the kind that proves this verdict? What it says is for the model."""
-    cited = [state.references[name] for name in supporting]
+    sound = [name for name in supporting if not state.references[name].altered]
+    cited = [state.references[name] for name in sound]
     if not cited:
         return Problem.NO_EVIDENCE
     stored = any(reference.has_exchange for reference in state.references.values())
@@ -269,23 +329,41 @@ def _unproven(
         return Problem.EXCHANGE_NOT_READ
     if problem := _unshown(verdict, cited, state):
         return problem
-    in_view = [_in_view(name, state) for name in supporting]
+    in_view = [_in_view(name, state) for name in sound]
     return Problem.NO_ROOM if _unshown(verdict, in_view, state) else None
 
 
 def _unshown(
     verdict: Verdict | None, cited: list[Reference], state: ValidationState
 ) -> Problem | None:
+    if any(reference.check in _PROVES for reference in cited):
+        # The code saw it, or the opposite: this is then a contradiction, and not a lack of proof.
+        return None
+    read = any(reference.exchange_read for reference in cited)
     whole = any(reference.exchange_read and reference.headers_whole for reference in cited)
     if verdict is Verdict.FALSE_POSITIVE:
-        # Without a quote, the scanner compared pages or measured a time: one answer does not show
-        # that it was wrong.
-        explained = state.category not in ATTACKS or any(reference.quoted for reference in cited)
+        # Without its quote in the answer, the scanner compared pages, measured a time, or saw
+        # something that was not kept: this answer does not show that it was wrong.
+        # What is hidden is not explained either: it was taken for a secret.
+        explained = not any(one.hidden for one in cited) and (
+            state.category not in ATTACKS or any(one.quote_found for one in cited)
+        )
         return None if whole and explained else Problem.FALSE_POSITIVE_UNPROVEN
     if state.absence:
         return None if whole else Problem.ABSENCE_UNPROVEN
-    seen = any(reference.exchange_read or reference.quoted for reference in cited)
-    return None if seen else Problem.NO_EVIDENCE
+    if state.category in ATTACKS:
+        return None if any(_may_show(one, state) for one in cited) else Problem.ATTACK_UNPROVEN
+    return None if read or any(one.quoted for one in cited) else Problem.NO_EVIDENCE
+
+
+def _may_show(known: Reference, state: ValidationState) -> bool:
+    """Is the attack in this answer? What the scanner quotes is only what it says."""
+    if state.effect:
+        return known.check is Check.QUOTE_RETURNED
+    if state.category is Category.CROSS_SITE_SCRIPTING:
+        # Not when the browser built it, or when it came back in another page.
+        return known.quote_found
+    return known.exchange_read
 
 
 def _in_view(name: str, state: ValidationState) -> Reference:
@@ -295,6 +373,7 @@ def _in_view(name: str, state: ValidationState) -> Reference:
     return known.model_copy(
         update={
             "exchange_read": known.exchange_read and exchange not in state.left_out,
+            "check": None if exchange in state.left_out else known.check,
             "quoted": known.quoted and quote not in state.left_out,
         }
     )

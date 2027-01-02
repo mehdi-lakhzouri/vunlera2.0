@@ -52,6 +52,25 @@ class ReferenceKind(StrEnum):
     MEMORY = "MEMORY"
 
 
+class Check(StrEnum):
+    """What the code saw by itself in a stored answer: see `checks.py`."""
+
+    # What the rule reports as absent: a header, or the attribute of a cookie.
+    ABSENT = "ABSENT"
+    PRESENT = "PRESENT"
+    # The header that is the weakness.
+    SENT = "SENT"
+    NO_VERSION = "NO_VERSION"
+    # The tags that were sent.
+    MARKUP_RETURNED = "MARKUP_RETURNED"
+    MARKUP_ENCODED = "MARKUP_ENCODED"
+    # Where the answer sends the browser.
+    LEADS_OUT = "LEADS_OUT"
+    STAYS_IN = "STAYS_IN"
+    # What the scanner quoted as the effect of its attack is there.
+    QUOTE_RETURNED = "QUOTE_RETURNED"
+
+
 class Problem(StrEnum):
     """Why the code refuses a decision. The model is told, and decides again."""
 
@@ -72,14 +91,22 @@ class Problem(StrEnum):
     NO_ROOM = "NO_ROOM"
     ABSENCE_UNPROVEN = "ABSENCE_UNPROVEN"
     FALSE_POSITIVE_UNPROVEN = "FALSE_POSITIVE_UNPROVEN"
+    # A false positive, and something that it does not know.
+    QUESTION_LEFT = "QUESTION_LEFT"
+    # A false positive, before the exchange of each alert was read. The code then reads the others.
+    OTHERS_UNREAD = "OTHERS_UNREAD"
     # What it writes does not come from what it read: see `grounding.py`.
     NO_EXCERPT = "NO_EXCERPT"
     EXCERPT_NOT_FOUND = "EXCERPT_NOT_FOUND"
     # The words of the application can be copied, and it copied others.
     NOT_THE_ANSWER = "NOT_THE_ANSWER"
-    # There are none.
+    # They are of the application, and far from what the finding is about.
+    BESIDE_THE_POINT = "BESIDE_THE_POINT"
+    # They only repeat what the scanner reports, and the verdict denies it.
+    ONLY_REPORTED = "ONLY_REPORTED"
+    # There are none, or no answer is stored.
     ATTACK_UNPROVEN = "ATTACK_UNPROVEN"
-    # The stored headers say the opposite of the verdict.
+    # The code saw the opposite of the verdict.
     CONTRADICTED = "CONTRADICTED"
     OTHER_VERDICT = "OTHER_VERDICT"
     UNSEEN_DETAIL = "UNSEEN_DETAIL"
@@ -108,6 +135,8 @@ class Limitation(StrEnum):
     # The finding has more alerts than the agent reads.
     MORE_ALERTS = "MORE_ALERTS"
     SOURCE_UNAVAILABLE = "SOURCE_UNAVAILABLE"
+    # A stored answer was changed since it was collected. It supports nothing.
+    ALTERED_EVIDENCE = "ALTERED_EVIDENCE"
     # The model decided without a part of what was read: its context is too small.
     CONTEXT_TOO_SMALL = "CONTEXT_TOO_SMALL"
     # A FALSE_POSITIVE is proposed, and the stored answer holds what the scanner quoted.

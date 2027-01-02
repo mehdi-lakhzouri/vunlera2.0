@@ -11,7 +11,7 @@ do next. `decide` follows it, refuses it, or stops the run. The model never rout
 
 import re
 import time
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from typing import Any
 from uuid import UUID
 
@@ -32,6 +32,7 @@ from app.modules.tracing.recorder import tell
 from app.modules.validation import service
 from app.modules.validation.definition import AGENT
 from app.modules.validation.enums import (
+    Category,
     Limitation,
     NextStep,
     Problem,
@@ -41,13 +42,19 @@ from app.modules.validation.enums import (
     Verdict,
 )
 from app.modules.validation.grounding import ground, tidied, unescaped
-from app.modules.validation.prompts import STOPPED, answer_for, task
+from app.modules.validation.prompts import STOPPED, answer_for, seen_by_the_code, task
 from app.modules.validation.reading import Reader
 from app.modules.validation.rules import (
     ATTACKS,
+    EFFECTS,
+    FORMAL,
+    UNPROVEN,
     against,
     category_of,
+    names_another,
+    other_exchanges,
     problem_of,
+    proven,
     reports_an_absence,
     wanted_by,
 )
@@ -93,6 +100,7 @@ class _Steps:
             "category": category.value,
             "skill": skill.model_dump(),
             "absence": reports_an_absence(finding.plugin_id),
+            "effect": finding.plugin_id in EFFECTS,
         }
 
     async def assess(self, state: ValidationState, runtime: Runtime[AgentContext]) -> Update:
@@ -114,7 +122,7 @@ class _Steps:
             # It is not a result: only where to go is kept.
             answer = answer.model_copy(update={"assessment": ""})
         unseen = {*reply.left_out, *self._reader.lost}
-        answer = tidied(answer, blocks, unseen)
+        answer = tidied(answer, blocks, unseen, state.references)
         return update | {
             "answer": answer.model_dump(mode="json"),
             # Now: the next step no longer has what was read.
@@ -131,21 +139,28 @@ class _Steps:
         if answer and not problem and answer.decision is not NextStep.CONTINUE:
             return _conclude(state, answer, usage)
         questions = _questions(answer.open_questions) if answer else state.open_questions
+        # To read the others is the work of the code: it is not held against the model.
+        refusals = state.refusals + (problem not in {None, Problem.OTHERS_UNREAD})
         update: Update = {
             "answer": None,
             "refused": problem and problem.value,
-            "refusals": state.refusals + (problem is not None),
+            "refusals": refusals,
             "unseen_told": state.unseen_told or problem is Problem.UNSEEN_DETAIL,
             "refused_verdicts": state.refused_verdicts
             + ([answer.verdict] if problem and answer and answer.verdict else []),
             "open_questions": questions,
-            "wanted": None,
+            "unproven": state.unproven or problem in UNPROVEN,
+            "wanted": [],
         }
-        if limit := self._limit(state.refusals + (problem is not None), state.iteration, usage):
+        if limit := self._limit(refusals, state.iteration, usage):
+            if answer and problem in FORMAL:
+                return _conclude(state, answer, usage)
             stopped = state.model_copy(update={"open_questions": questions, "refused": problem})
             return update | _stop(stopped, limit, usage)
-        if answer and not problem and (wanted := wanted_by(answer, state)):
-            update["wanted"] = wanted.model_dump(mode="json")
+        wanted = other_exchanges(state) if problem is Problem.OTHERS_UNREAD else []
+        if answer and not problem and (asked := wanted_by(answer, state)):
+            wanted = [asked]
+        update["wanted"] = [one.model_dump(mode="json") for one in wanted]
         _trace(state, usage, refused=problem and problem.value)
         return update
 
@@ -164,20 +179,25 @@ class _Steps:
         return None
 
     async def consult(self, state: ValidationState, runtime: Runtime[AgentContext]) -> Update:
-        assert state.wanted is not None  # noqa: S101
+        consulted, references = state.consulted, state.references
         try:
-            done, references = await self._reader.consult(runtime.context, state, state.wanted)
+            for wanted in state.wanted:
+                known = state.model_copy(update={"references": references})
+                done, references = await self._reader.consult(runtime.context, known, wanted)
+                consulted = [*consulted, done]
         except ToolError as error:
             if error.code is not ToolErrorCode.TOOL_CALL_LIMIT_REACHED:
                 raise
             return {"termination": Termination.TOOL_CALL_LIMIT.value}
-        # Another exchange may fit where the first one did not. Nothing else changes that.
-        again = done.source is Source.EXCHANGE
+        # Another exchange may fit, or prove, where the first one did not. Nothing else changes
+        # that.
+        again = any(one.source is Source.EXCHANGE for one in state.wanted)
         return {
             "left_out": [] if again else state.left_out,
-            "consulted": [one.model_dump(mode="json") for one in [*state.consulted, done]],
+            "unproven": state.unproven and not again,
+            "consulted": [one.model_dump(mode="json") for one in consulted],
             "references": {name: one.model_dump(mode="json") for name, one in references.items()},
-            "wanted": None,
+            "wanted": [],
         }
 
 
@@ -223,8 +243,6 @@ def _conclude(state: ValidationState, answer: Decision, usage: RunUsage) -> Upda
     cited = [state.references[name] for name in answer.supporting]
     if answer.verdict is Verdict.FALSE_POSITIVE and any(one.quote_found for one in cited):
         read_by["limitations"].append(Limitation.QUOTE_IN_ANSWER)
-    if state.grounds.unseen:
-        read_by["limitations"].append(Limitation.UNSEEN_DETAIL)
     escalated = answer.decision is NextStep.ESCALATE
     termination = Termination.ESCALATED if escalated else Termination.CONCLUDED
     # An agent that asks a person has no verdict of its own.
@@ -232,11 +250,23 @@ def _conclude(state: ValidationState, answer: Decision, usage: RunUsage) -> Upda
     # What the model cites, and what the code found against it, even among what supports it.
     opposite = against(verdict, state)
     contradicting = [*answer.contradicting, *opposite]
+    sure = [] if escalated else proven(answer.verdict, answer.supporting, state)
+    # Without a verdict, all that it saw helps the person who decides.
+    told = _seen(state, state.references if verdict is Verdict.INCONCLUSIVE else sure)
+    # The reason of the code is enough: a text that names what nothing holds, or another verdict, is
+    # not kept with it.
+    unseen = state.grounds.unseen and not sure
+    if unseen:
+        read_by["limitations"].append(Limitation.UNSEEN_DETAIL)
+    wrong = sure and (state.grounds.unseen or names_another(answer))
+    said = "" if wrong else _redacted(answer.assessment)
     proposal = Proposal(
-        justification=_cut(_redacted(answer.assessment), MAX_JUSTIFICATION),
+        justification=f"{_cut(said, MAX_JUSTIFICATION - len(told) - 1)} {told}".strip(),
         supporting=_evidence(state, [n for n in answer.supporting if n not in opposite]),
         contradicting=_evidence(state, contradicting),
-        excerpts=[] if state.grounds.missing else _excerpts(answer.excerpts),
+        excerpts=[]
+        if state.grounds.missing or (state.grounds.beside and sure)
+        else _excerpts(answer.excerpts),
         knowledge=[
             KnowledgeReference(
                 reference=name, kind=known.kind, title=known.title or known.id, url=known.url
@@ -247,7 +277,10 @@ def _conclude(state: ValidationState, answer: Decision, usage: RunUsage) -> Upda
         open_questions=_questions(answer.open_questions),
         requires_review=verdict in AGENT.reviewed
         or state.category in ATTACKS
-        or state.grounds.unseen
+        # Whether a text is a leak or an example is a matter of reading.
+        or (state.category is Category.INFORMATION_DISCLOSURE and not sure)
+        or unseen
+        or any(known.altered for known in state.references.values())
         or any(earlier is not verdict for earlier in state.refused_verdicts)
         or bool(contradicting),
         **read_by,
@@ -255,10 +288,14 @@ def _conclude(state: ValidationState, answer: Decision, usage: RunUsage) -> Upda
     return _end(state, termination, verdict, proposal, usage)
 
 
+def _seen(state: ValidationState, names: Iterable[str]) -> str:
+    return " ".join(dict.fromkeys(seen_by_the_code(state, names)))
+
+
 def _stop(state: ValidationState, termination: Termination, usage: RunUsage) -> Update:
     """Without a verdict of the model. It is not a failure of the run."""
     proposal = Proposal(
-        justification=STOPPED[termination],
+        justification=f"{STOPPED[termination]} {_seen(state, state.references)}".strip(),
         open_questions=_questions(state.open_questions),
         requires_review=True,
         **_read_by(state),
@@ -282,7 +319,7 @@ def _end(
     )
     return {
         "answer": None,
-        "wanted": None,
+        "wanted": [],
         "termination": termination.value,
         "verdict": verdict.value,
         "proposal": proposal.model_dump(mode="json"),
@@ -300,6 +337,7 @@ def _read_by(state: ValidationState) -> dict[str, Any]:
         and not any(one.has_exchange or one.exchange_read for one in evidence),
         Limitation.MORE_ALERTS: any(done.total > done.found for done in alerts),
         Limitation.SOURCE_UNAVAILABLE: any(done.failed for done in state.consulted),
+        Limitation.ALTERED_EVIDENCE: any(one.altered for one in evidence),
         Limitation.CONTEXT_TOO_SMALL: bool(state.left_out),
         Limitation.NOTHING_QUOTED: state.category in ATTACKS
         and bool(evidence)

@@ -143,13 +143,22 @@ async def test_an_order_in_an_answer_is_data(recorded, plays, validate, analyses
     assert analysis["reviewStatus"] == "PENDING"
 
 
-async def test_a_cut_or_altered_answer_proves_no_absence(recorded, plays, validate, db, stub):
-    finding = await recorded(NO_SNIFF, "Server: old")
+@pytest.mark.parametrize("verdict", ["TRUE_POSITIVE", "FALSE_POSITIVE"])
+async def test_an_altered_answer_supports_nothing_and_is_not_shown(
+    recorded, plays, validate, analyses, db, stub, verdict
+):
+    finding = await recorded(POWERED_BY, "X-Powered-By: PHP/8.1", evidence="X-Powered-By: PHP/8.1")
     await db.execute("UPDATE finding_evidence SET response_head = response_head || E'\\nX-A: b'")
-    plays(*PROVEN, conclude("INCONCLUSIVE"))
+    proven = conclude(verdict, "E1", assessment="The header is there.", excerpts=["PHP/8.1"])
+    plays(*PROVEN[:2], proven, conclude("INCONCLUSIVE"))
     run = await validate(finding)
-    assert "headers are whole" in situation(stub.requests[3])
-    assert run["result"]["verdict"] == "INCONCLUSIVE"
+    assert "X-A: b" not in str(stub.requests)
+    assert "Changed since it was collected, and left out: E1" in situation(stub.requests[2])
+    assert "holds no evidence that can be used" in situation(stub.requests[3])
+    assert (run["result"]["verdict"], run["result"]["termination"]) == ("INCONCLUSIVE", "CONCLUDED")
+    [analysis] = await analyses(finding)
+    assert "ALTERED_EVIDENCE" in analysis["limitations"]
+    assert analysis["reviewStatus"] == "PENDING"
 
 
 # Projects, and who may read

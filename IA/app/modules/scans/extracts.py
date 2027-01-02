@@ -3,11 +3,16 @@
 The same for what a scan stores and for what an agent reads, so that both look at the same place.
 """
 
+import re
 from bisect import bisect_right
 from collections.abc import Callable, Collection, Iterable
 
 # Two parts this close are one: to say that something is missing would take as much room.
 _NEAR = 50
+
+# As an HTML page writes them when they are text.
+_ENTITIES = {"<": "lt", ">": "gt", '"': "quot", "'": "apos"}
+_OPENED = re.compile(r"<[^/<>][^<>]*")
 
 type Part = tuple[int, int]
 
@@ -15,6 +20,29 @@ type Part = tuple[int, int]
 def positions(text: str, shown: Iterable[str | None]) -> list[int]:
     """Where each of them is first."""
     return [text.index(one) for one in shown if one and one in text]
+
+
+def encoded(text: str, sent: str | None) -> str | None:
+    """How `text` writes the markup that was sent, when each copy of it is only text.
+
+    Nothing when one of its tags is there as it was sent, or when one of its characters is not
+    encoded: it may be enough to leave the attribute that holds it.
+    """
+    opened = _OPENED.findall(sent or "")
+    if not sent or not opened or any(tag in text for tag in opened):
+        return None
+    if sent.casefold() in text.casefold():
+        return None
+    found = re.search("".join(_written(character) for character in sent), text, re.IGNORECASE)
+    return found and found[0]
+
+
+def _written(character: str) -> str:
+    if character == "&":
+        return "&(?:amp;)?"
+    if (name := _ENTITIES.get(character)) is None:
+        return re.escape(character)
+    return f"&(?:{name}|#0*{ord(character)}|#x0*{ord(character):x});"
 
 
 def differences(text: str, other: str | None) -> list[int]:
