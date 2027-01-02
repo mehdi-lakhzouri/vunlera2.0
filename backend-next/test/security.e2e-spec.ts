@@ -130,6 +130,7 @@ const ADMIN_ONLY = [
   'GET /api/v1/ai/models',
   'POST /api/v1/ai/models',
   'PATCH /api/v1/ai/models/{id}',
+  'DELETE /api/v1/ai/models/{id}',
   'GET /api/v1/ai/profiles',
   'PUT /api/v1/ai/profiles/{name}',
   'GET /api/v1/ai/policy',

@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import {
   Body,
   Controller,
+  Delete,
   Get,
   HttpCode,
   Param,
@@ -205,6 +206,22 @@ export class AiSettingsController {
   ): Promise<AiModelDto> {
     return this.settings.change('PATCH', `/models/${id}`, body, {
       action: 'AI_MODEL_UPDATED',
+      resourceType: 'ai_model',
+      resourceId: id,
+    });
+  }
+
+  @Delete('models/:id')
+  @ApiOperation({
+    summary: 'Delete a model.',
+    description:
+      'CONFLICT: a profile uses it. What it consumed stays in the usage.',
+  })
+  @ApiEnvelope(AiModelDto)
+  @ApiErrors(CHANGE)
+  deleteModel(@Param('id', ParseUUIDPipe) id: string): Promise<AiModelDto> {
+    return this.settings.change('DELETE', `/models/${id}`, undefined, {
+      action: 'AI_MODEL_DELETED',
       resourceType: 'ai_model',
       resourceId: id,
     });

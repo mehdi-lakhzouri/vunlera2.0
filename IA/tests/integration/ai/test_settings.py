@@ -175,6 +175,40 @@ async def test_a_profile_change_needs_the_version_that_was_read(call, add_provid
     assert second.json()["data"]["version"] == 2
 
 
+async def test_a_deleted_model_keeps_what_it_consumed(call, add_provider, add_model):
+    provider = await add_provider()
+    model = await add_model(provider, "gpt-4.1")
+    path = f"models/{model['id']}"
+    tested = await call("POST", f"providers/{provider['id']}/test", {"modelId": model["id"]})
+    assert tested.json()["data"]["connected"] is True
+    before = (await call("GET", "usage")).json()["data"]
+
+    assert (await call("DELETE", path)).status_code == 200
+    assert (await call("GET", "models")).json()["data"] == []
+    assert (await call("GET", "usage")).json()["data"] == before
+    assert before["byModel"][0]["modelId"] == model["id"]
+    for method, body in (("DELETE", None), ("PATCH", {"enabled": True})):
+        assert (await call(method, path, body)).status_code == 404
+    profile = {"version": 0, "primaryModelId": model["id"], "maxOutputTokens": 100}
+    assert (await call("PUT", "profiles/FAST", profile)).status_code == 404
+
+    again = await add_model(provider, "gpt-4.1")
+    assert [m["id"] for m in (await call("GET", "models")).json()["data"]] == [again["id"]]
+
+
+async def test_a_model_that_a_profile_uses_is_not_deleted(call, add_provider, add_model):
+    provider = await add_provider()
+    models = [await add_model(provider, name) for name in ("gpt-4.1", "gpt-4o")]
+    body = {"version": 0, "maxOutputTokens": 100}
+    body |= {"primaryModelId": models[0]["id"], "fallbackModelId": models[1]["id"]}
+    assert (await call("PUT", "profiles/FAST", body)).status_code == 200
+    for model in models:
+        refused = await call("DELETE", f"models/{model['id']}")
+        assert refused.status_code == 409
+        assert "FAST" in refused.json()["error"]["message"]
+    assert len((await call("GET", "models")).json()["data"]) == 2
+
+
 async def test_the_policy(call):
     assert (await call("GET", "policy")).json()["data"]["dailyBudgetUsd"] == 5
     policy = (await call("PATCH", "policy", {"dailyBudgetUsd": 1.5})).json()["data"]

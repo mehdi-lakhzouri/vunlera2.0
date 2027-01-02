@@ -1,7 +1,8 @@
 "use client"
 
 import * as React from "react"
-import { Boxes, Pencil, Plus } from "lucide-react"
+import { toast } from "sonner"
+import { Boxes, Pencil, Plus, Trash2 } from "lucide-react"
 
 import { AiLoadError } from "@/components/ai/ai-load-error"
 import {
@@ -13,6 +14,7 @@ import {
   formatTokens,
 } from "@/components/ai/ai-meta"
 import { ModelDialog, TypeBadge } from "@/components/ai/model-dialog"
+import { useConfirm } from "@/components/shared/confirm-dialog"
 import { EmptyState } from "@/components/shared/empty-state"
 import { Button } from "@/components/ui/button"
 import {
@@ -38,6 +40,7 @@ import {
   useAiModels,
   useAiProfiles,
   useAiProviders,
+  useDeleteAiModel,
   useSetAiModelEnabled,
 } from "@/lib/api/ai"
 import type { AiModel, AiProvider } from "@/lib/api/models"
@@ -49,7 +52,9 @@ export function ModelsPanel() {
   const models = useAiModels()
   const profiles = useAiProfiles()
   const setEnabled = useSetAiModelEnabled()
+  const remove = useDeleteAiModel()
   const [dialog, setDialog] = React.useState<Dialog>()
+  const [confirmation, confirm] = useConfirm()
 
   const error = providers.error ?? models.error
   if (error && !(providers.data && models.data)) {
@@ -86,6 +91,25 @@ export function ModelsPanel() {
       )
       .map(({ name }) => PROFILES[name].label)
 
+  const askToDelete = (model: AiModel) => {
+    const profiles = usedBy(model)
+    if (profiles.length > 0) {
+      toast.error(
+        `${model.displayName} is used by: ${profiles.join(", ")}. Choose another model in Profiles first.`,
+      )
+      return
+    }
+    confirm({
+      icon: Trash2,
+      title: `Delete ${model.displayName}?`,
+      description:
+        "It can no longer be chosen or tested. What it already cost stays in the budget, and you can add it again later.",
+      confirmLabel: "Delete model",
+      destructive: true,
+      onConfirm: () => remove.mutate(model.id),
+    })
+  }
+
   return (
     <>
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -109,6 +133,7 @@ export function ModelsPanel() {
           onToggle={(model) =>
             setEnabled.mutate({ id: model.id, enabled: !model.enabled })
           }
+          onDelete={askToDelete}
         />
       ))}
 
@@ -120,6 +145,7 @@ export function ModelsPanel() {
           onClose={() => setDialog(undefined)}
         />
       ) : null}
+      {confirmation}
     </>
   )
 }
@@ -131,6 +157,7 @@ function ProviderModels({
   onAdd,
   onEdit,
   onToggle,
+  onDelete,
 }: {
   provider: AiProvider
   models: AiModel[]
@@ -138,6 +165,7 @@ function ProviderModels({
   onAdd: () => void
   onEdit: (model: AiModel) => void
   onToggle: (model: AiModel) => void
+  onDelete: (model: AiModel) => void
 }) {
   return (
     <Card>
@@ -192,6 +220,14 @@ function ProviderModels({
                       onClick={() => onEdit(model)}
                     >
                       <Pencil />
+                    </Button>
+                    <Button
+                      size="icon-sm"
+                      variant="ghost"
+                      aria-label={`Delete ${model.displayName}`}
+                      onClick={() => onDelete(model)}
+                    >
+                      <Trash2 />
                     </Button>
                     <Switch
                       checked={model.enabled}

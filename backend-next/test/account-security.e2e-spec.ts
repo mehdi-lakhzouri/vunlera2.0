@@ -374,13 +374,12 @@ describe('Account security (e2e)', () => {
       expect(await app.auditActions(user.id)).toContain('ACCOUNT_LOCKED');
     });
 
-    it('does not accept a password in place of a passkey', async () => {
+    it('accepts the password of an account that only has passkeys', async () => {
       const user = await app.createUser('VIEWER');
       const browser = await app.signedInBrowser(user);
-      const device = new SoftAuthenticator();
-      await addPasskey(browser, device);
-      const res = await confirm(browser, { password: PASSWORD }).expect(409);
-      expect(codeOf(res.body)).toBe('PASSKEY_REQUIRED');
+      await addPasskey(browser, new SoftAuthenticator());
+      await confirm(browser, { password: 'Wrong-Password-123' }).expect(403);
+      await confirm(browser, { password: PASSWORD }).expect(200);
     });
 
     it('leaves no uncounted way to guess a code', async () => {

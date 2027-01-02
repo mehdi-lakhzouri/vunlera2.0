@@ -16,7 +16,6 @@ from sqlalchemy import (
     Numeric,
     String,
     Text,
-    UniqueConstraint,
     func,
     text,
 )
@@ -79,7 +78,14 @@ class AiProvider(_MutableEntity, Base):
 class AiModel(_MutableEntity, Base):
     __tablename__ = "ai_models"
     __table_args__ = (
-        UniqueConstraint("provider_id", "model_identifier"),
+        # A deleted model can be registered again.
+        Index(
+            "uq_ai_models_registered",
+            "provider_id",
+            "model_identifier",
+            unique=True,
+            postgresql_where=text("deleted_at IS NULL"),
+        ),
         CheckConstraint("context_window > 0", "context_window"),
         CheckConstraint("max_output_tokens > 0", "max_output_tokens"),
         CheckConstraint("input_cost_per_million >= 0 AND output_cost_per_million >= 0", "costs"),
@@ -97,6 +103,8 @@ class AiModel(_MutableEntity, Base):
     input_cost_per_million: Mapped[Decimal] = mapped_column(_PRICE)
     output_cost_per_million: Mapped[Decimal] = mapped_column(_PRICE)
     enabled: Mapped[bool] = mapped_column(server_default=text("true"))
+    # The row stays: what the model consumed still counts in the budget.
+    deleted_at: Mapped[datetime | None] = mapped_column(_TIMESTAMP)
 
     provider: Mapped[AiProvider] = relationship(lazy="joined", innerjoin=True)
 

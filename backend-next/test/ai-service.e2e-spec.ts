@@ -169,6 +169,20 @@ describe('AI service (e2e)', () => {
       expect(JSON.stringify(trace)).not.toContain(KEY);
     });
 
+    it('deletes a model and audits it, unless a profile uses it', async () => {
+      const [used, free] = [randomUUID(), randomUUID()];
+      stub.reply = ({ path }) =>
+        path.endsWith(used)
+          ? { status: 409, error: { code: 'CONFLICT', message: 'Used.' } }
+          : { status: 200, data: { id: free } };
+      await admin.delete(`/api/v1/ai/models/${used}`).expect(409);
+      expect(await entries(used)).toEqual([]);
+      await admin.delete(`/api/v1/ai/models/${free}`).expect(200);
+      expect(await entries(free)).toMatchObject([
+        { action: 'AI_MODEL_DELETED', outcome: 'SUCCESS' },
+      ]);
+    });
+
     it('audits the result of a connection test', async () => {
       const id = randomUUID();
       stub.reply = () => ({

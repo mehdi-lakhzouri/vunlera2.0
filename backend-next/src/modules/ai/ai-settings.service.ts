@@ -72,9 +72,9 @@ export class AiSettingsService {
   }
 
   change<T>(
-    method: 'POST' | 'PUT' | 'PATCH',
+    method: 'POST' | 'PUT' | 'PATCH' | 'DELETE',
     path: string,
-    body: ForwardedBody,
+    body: ForwardedBody | undefined,
     change: Change,
   ): Promise<T> {
     return this.calls.change(method, `/ai${path}`, body, change);

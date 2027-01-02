@@ -189,6 +189,15 @@ export const useSetAiModelEnabled = () =>
     { invalidates: [ai.models], success: "Model updated." },
   );
 
+export const useDeleteAiModel = () =>
+  useApiMutation(
+    (id: string) =>
+      callData(() =>
+        http.DELETE("/api/v1/ai/models/{id}", { params: { path: { id } } }),
+      ),
+    { invalidates: [ai.models], success: "Model deleted." },
+  );
+
 export const usePutAiProfile = () =>
   useApiMutation(
     ({ name, body }: { name: AiProfileName; body: PutAiProfile }) =>

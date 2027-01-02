@@ -454,7 +454,7 @@ export interface paths {
         put?: never;
         /**
          * Confirm one’s identity, after SESSION_NOT_FRESH.
-         * @description Takes the password or, when the account has an authenticator app, a code of that app. With passkeys only, sign in with the passkey instead.
+         * @description Takes the password or, when the account has an authenticator app, a code of that app. Signing in with a passkey also confirms it.
          */
         post: operations["AccountSecurityController_reauthenticate_v1"];
         delete?: never;
@@ -942,7 +942,11 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        delete?: never;
+        /**
+         * Delete a model.
+         * @description CONFLICT: a profile uses it. What it consumed stays in the usage.
+         */
+        delete: operations["AiSettingsController_deleteModel_v1"];
         options?: never;
         head?: never;
         /** Change its specifications, enable or disable it. */
@@ -4228,7 +4232,7 @@ export interface components {
             pagination?: components["schemas"]["PaginationMeta"];
         };
         /** @enum {string} */
-        AuditAction: "LOGIN_SUCCESS" | "LOGIN_FAILED" | "ACCOUNT_LOCKED" | "LOGOUT" | "SESSION_REVOKED" | "SESSION_TERMINATED" | "REAUTHENTICATED" | "REAUTHENTICATION_FAILED" | "ACCESS_DENIED" | "MFA_ENABLED" | "MFA_DISABLED" | "MFA_FAILED" | "MFA_RESET" | "MFA_BACKUP_CODES_REGENERATED" | "PASSKEY_ADDED" | "PASSKEY_REMOVED" | "EMAIL_VERIFIED" | "EMAIL_CHANGE_REQUESTED" | "EMAIL_CHANGED" | "PASSWORD_CHANGED" | "PASSWORD_RESET_REQUESTED" | "PASSWORD_RESET" | "ACCOUNT_CREATED" | "ACCOUNT_UPDATED" | "ACCOUNT_SUSPENDED" | "ACCOUNT_REACTIVATED" | "ACCOUNT_DELETED" | "ACCOUNT_RESTORED" | "ACCOUNT_PERMANENTLY_DELETED" | "ROLE_CHANGED" | "SECURITY_POLICY_UPDATED" | "INVITATION_CREATED" | "INVITATION_RESENT" | "INVITATION_REVOKED" | "INVITATION_ACCEPTED" | "INVITATION_REFUSED" | "INVITATION_DELIVERY_FAILED" | "PROJECT_CREATED" | "PROJECT_UPDATED" | "PROJECT_OWNER_CHANGED" | "PROJECT_ARCHIVED" | "PROJECT_UNARCHIVED" | "PROJECT_DELETED" | "PROJECT_RESTORED" | "PROJECT_PERMANENTLY_DELETED" | "PROJECT_MEMBER_ADDED" | "PROJECT_MEMBER_ROLE_CHANGED" | "PROJECT_MEMBER_REMOVED" | "TARGET_CREATED" | "TARGET_UPDATED" | "TARGET_SCOPE_APPROVED" | "TARGET_ARCHIVED" | "TARGET_UNARCHIVED" | "TARGET_DELETED" | "TARGET_RESTORED" | "TARGET_PERMANENTLY_DELETED" | "AI_PROVIDER_CREATED" | "AI_PROVIDER_UPDATED" | "AI_PROVIDER_TESTED" | "AI_MODEL_CREATED" | "AI_MODEL_UPDATED" | "AI_PROFILE_UPDATED" | "AI_POLICY_UPDATED" | "KNOWLEDGE_UPDATE_STARTED" | "ZAP_SETTINGS_UPDATED" | "ZAP_API_KEY_REPLACED" | "ZAP_ENABLED" | "ZAP_DISABLED" | "ZAP_CONNECTION_TESTED" | "ZAP_ADD_ONS_INSTALLED" | "ZAP_CALLBACKS_UPDATED" | "ZAP_RULES_SYNCED" | "ZAP_POLICIES_SYNCED" | "AUTH_PROFILE_CREATED" | "AUTH_PROFILE_DUPLICATED" | "AUTH_PROFILE_UPDATED" | "AUTH_PROFILE_CREDENTIALS_REPLACED" | "AUTH_PROFILE_ENABLED" | "AUTH_PROFILE_DISABLED" | "AUTH_PROFILE_ARCHIVED" | "AUTH_PROFILE_UNARCHIVED" | "AUTH_PROFILE_DELETED" | "AUTH_PROFILE_RESTORED" | "AUTH_SCRIPT_APPROVED" | "AUTH_SCRIPT_REMOVED" | "AUTH_TEST_STARTED" | "AUTH_TEST_CANCELLED" | "SCAN_CREATED" | "SCAN_UPDATED" | "SCAN_VALIDATED" | "SCAN_ARCHIVED" | "SCAN_STARTED" | "SCAN_CANCELLED" | "SCAN_IMPORTED" | "SCAN_API_DESCRIPTION_ADDED" | "FINDING_ANALYSIS_STARTED" | "FINDING_ANALYSIS_CANCELLED" | "FINDING_REVIEWED";
+        AuditAction: "LOGIN_SUCCESS" | "LOGIN_FAILED" | "ACCOUNT_LOCKED" | "LOGOUT" | "SESSION_REVOKED" | "SESSION_TERMINATED" | "REAUTHENTICATED" | "REAUTHENTICATION_FAILED" | "ACCESS_DENIED" | "MFA_ENABLED" | "MFA_DISABLED" | "MFA_FAILED" | "MFA_RESET" | "MFA_BACKUP_CODES_REGENERATED" | "PASSKEY_ADDED" | "PASSKEY_REMOVED" | "EMAIL_VERIFIED" | "EMAIL_CHANGE_REQUESTED" | "EMAIL_CHANGED" | "PASSWORD_CHANGED" | "PASSWORD_RESET_REQUESTED" | "PASSWORD_RESET" | "ACCOUNT_CREATED" | "ACCOUNT_UPDATED" | "ACCOUNT_SUSPENDED" | "ACCOUNT_REACTIVATED" | "ACCOUNT_DELETED" | "ACCOUNT_RESTORED" | "ACCOUNT_PERMANENTLY_DELETED" | "ROLE_CHANGED" | "SECURITY_POLICY_UPDATED" | "INVITATION_CREATED" | "INVITATION_RESENT" | "INVITATION_REVOKED" | "INVITATION_ACCEPTED" | "INVITATION_REFUSED" | "INVITATION_DELIVERY_FAILED" | "PROJECT_CREATED" | "PROJECT_UPDATED" | "PROJECT_OWNER_CHANGED" | "PROJECT_ARCHIVED" | "PROJECT_UNARCHIVED" | "PROJECT_DELETED" | "PROJECT_RESTORED" | "PROJECT_PERMANENTLY_DELETED" | "PROJECT_MEMBER_ADDED" | "PROJECT_MEMBER_ROLE_CHANGED" | "PROJECT_MEMBER_REMOVED" | "TARGET_CREATED" | "TARGET_UPDATED" | "TARGET_SCOPE_APPROVED" | "TARGET_ARCHIVED" | "TARGET_UNARCHIVED" | "TARGET_DELETED" | "TARGET_RESTORED" | "TARGET_PERMANENTLY_DELETED" | "AI_PROVIDER_CREATED" | "AI_PROVIDER_UPDATED" | "AI_PROVIDER_TESTED" | "AI_MODEL_CREATED" | "AI_MODEL_UPDATED" | "AI_MODEL_DELETED" | "AI_PROFILE_UPDATED" | "AI_POLICY_UPDATED" | "KNOWLEDGE_UPDATE_STARTED" | "ZAP_SETTINGS_UPDATED" | "ZAP_API_KEY_REPLACED" | "ZAP_ENABLED" | "ZAP_DISABLED" | "ZAP_CONNECTION_TESTED" | "ZAP_ADD_ONS_INSTALLED" | "ZAP_CALLBACKS_UPDATED" | "ZAP_RULES_SYNCED" | "ZAP_POLICIES_SYNCED" | "AUTH_PROFILE_CREATED" | "AUTH_PROFILE_DUPLICATED" | "AUTH_PROFILE_UPDATED" | "AUTH_PROFILE_CREDENTIALS_REPLACED" | "AUTH_PROFILE_ENABLED" | "AUTH_PROFILE_DISABLED" | "AUTH_PROFILE_ARCHIVED" | "AUTH_PROFILE_UNARCHIVED" | "AUTH_PROFILE_DELETED" | "AUTH_PROFILE_RESTORED" | "AUTH_SCRIPT_APPROVED" | "AUTH_SCRIPT_REMOVED" | "AUTH_TEST_STARTED" | "AUTH_TEST_CANCELLED" | "SCAN_CREATED" | "SCAN_UPDATED" | "SCAN_VALIDATED" | "SCAN_ARCHIVED" | "SCAN_STARTED" | "SCAN_CANCELLED" | "SCAN_IMPORTED" | "SCAN_API_DESCRIPTION_ADDED" | "FINDING_ANALYSIS_STARTED" | "FINDING_ANALYSIS_CANCELLED" | "FINDING_REVIEWED";
         /** @enum {string} */
         AuditOutcome: "SUCCESS" | "FAILURE" | "DENIED";
         /** @enum {string} */
@@ -8935,20 +8939,6 @@ export interface operations {
                     };
                 };
             };
-            /** @description PASSKEY_REQUIRED */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        /** @example null */
-                        data: Record<string, never> | null;
-                        meta: components["schemas"]["ResponseMeta"];
-                        error: components["schemas"]["ApiErrorBody"];
-                    };
-                };
-            };
             /** @description ACCOUNT_TEMPORARILY_LOCKED, RATE_LIMIT_EXCEEDED */
             429: {
                 headers: {
@@ -11179,6 +11169,88 @@ export interface operations {
         };
         responses: {
             201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["AiModelDto"];
+                        meta: components["schemas"]["ResponseMeta"];
+                        /** @example null */
+                        error: Record<string, never> | null;
+                    };
+                };
+            };
+            /** @description VALIDATION_ERROR */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+            /** @description NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+            /** @description CONFLICT */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+            /** @description AI_SERVICE_UNAVAILABLE */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example null */
+                        data: Record<string, never> | null;
+                        meta: components["schemas"]["ResponseMeta"];
+                        error: components["schemas"]["ApiErrorBody"];
+                    };
+                };
+            };
+        };
+    };
+    AiSettingsController_deleteModel_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };

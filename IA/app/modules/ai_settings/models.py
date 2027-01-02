@@ -1,6 +1,6 @@
 """Catalog of the models an administrator approved."""
 
-from datetime import datetime
+from datetime import UTC, datetime
 from decimal import Decimal
 from typing import Annotated, Any, ClassVar
 from uuid import UUID
@@ -8,14 +8,14 @@ from uuid import UUID
 from fastapi import APIRouter
 from pydantic import Field, StringConstraints
 from pydantic.alias_generators import to_camel
-from sqlalchemy import select
+from sqlalchemy import or_, select
 
 from app.ai.enums import ModelType, ProviderType
 from app.ai.providers import client
 from app.ai.schemas.llm import Capabilities
-from app.ai.tables import AiModel, AiProvider
+from app.ai.tables import AiModel, AiModelProfile, AiProvider
 from app.core.database import SessionDep, save
-from app.core.exceptions import invalid
+from app.core.exceptions import conflict, invalid
 from app.core.responses import ApiModel, ApiResponse, Patch, Record, success
 from app.modules.ai_settings.common import Identifier, Tokens, find_model, find_provider
 from app.modules.ai_settings.ollama import find_local_model
@@ -113,7 +113,11 @@ async def _specify(body: ModelCreate, provider: AiProvider) -> dict[str, Any]:
 
 @router.get("", summary="Every registered model.")
 async def list_models(session: SessionDep) -> ApiResponse[list[ModelOut]]:
-    rows = await session.scalars(select(AiModel).order_by(AiModel.display_name, AiModel.id))
+    rows = await session.scalars(
+        select(AiModel)
+        .where(AiModel.deleted_at.is_(None))
+        .order_by(AiModel.display_name, AiModel.id)
+    )
     return success([ModelOut.model_validate(row) for row in rows])
 
 
@@ -148,5 +152,26 @@ async def update_model(
     body.apply_to(model, skip=frozenset({"capabilities"}))
     if body.capabilities is not None:
         model.capabilities = body.capabilities.model_dump()
+    await session.flush()
+    return success(ModelOut.model_validate(model))
+
+
+@router.delete("/{model_id}", summary="Delete a model that no profile uses.")
+async def delete_model(model_id: UUID, session: SessionDep) -> ApiResponse[ModelOut]:
+    model = await find_model(session, model_id)
+    profiles = await session.scalars(
+        select(AiModelProfile.name)
+        .where(
+            or_(
+                AiModelProfile.primary_model_id == model.id,
+                AiModelProfile.fallback_model_id == model.id,
+            )
+        )
+        .order_by(AiModelProfile.name)
+    )
+    if names := ", ".join(profiles):
+        raise conflict(f"Used by these profiles: {names}. Choose another model there first.")
+    model.enabled = False
+    model.deleted_at = datetime.now(UTC)
     await session.flush()
     return success(ModelOut.model_validate(model))

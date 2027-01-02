@@ -66,7 +66,7 @@ export function ReauthenticationDialog({
             <ShieldCheck className="size-4 text-primary" aria-hidden="true" />
             <DialogTitle>Confirm it&apos;s you</DialogTitle>
             <InfoTip label="Why confirm?">
-              Permanent deletions, roles and sign-in methods are protected, in
+              Permanent deletions, roles, AI providers and sign-in methods are protected, in
               case someone else finds your session open. One confirmation is
               enough for 15 minutes.
             </InfoTip>
@@ -95,8 +95,6 @@ function ReauthenticationForm({
   const method = useWatch({ control, name: "method" });
   const hasPasskey = !!security?.passkeys.length;
   const hasApp = !!security?.totpEnabled;
-  // Without an authenticator app, the passkey is the only complete proof.
-  const passwordAllowed = !hasPasskey || hasApp;
 
   const attempt = async (proof: () => Promise<unknown>) => {
     clearErrors();
@@ -139,7 +137,7 @@ function ReauthenticationForm({
         <FormAlert key={formState.submitCount}>
           {formState.errors.root?.message}
         </FormAlert>
-        {!passwordAllowed ? null : method === "password" ? (
+        {method === "password" ? (
           <PasswordField
             control={control}
             name="password"
@@ -185,7 +183,7 @@ function ReauthenticationForm({
         {hasPasskey ? (
           <Button
             type="button"
-            variant={passwordAllowed ? "outline" : "default"}
+            variant="outline"
             className="h-10"
             onClick={() => void attempt(signIn.passkey)}
           >
@@ -197,9 +195,7 @@ function ReauthenticationForm({
         <Button type="button" variant="outline" onClick={() => onClose(false)}>
           Cancel
         </Button>
-        {passwordAllowed ? (
-          <SubmitButton pending={formState.isSubmitting}>Confirm</SubmitButton>
-        ) : null}
+        <SubmitButton pending={formState.isSubmitting}>Confirm</SubmitButton>
       </DialogFooter>
     </form>
   );

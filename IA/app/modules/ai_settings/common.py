@@ -21,7 +21,8 @@ async def find_provider(session: AsyncSession, provider_id: UUID) -> AiProvider:
 
 
 async def find_model(session: AsyncSession, model_id: UUID) -> AiModel:
-    model = await session.get(AiModel, model_id)
-    if model is None:
+    """Locked, so that no profile takes a model while it is being deleted."""
+    model = await session.get(AiModel, model_id, with_for_update=True)
+    if model is None or model.deleted_at is not None:
         raise not_found("Model")
     return model

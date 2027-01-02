@@ -81,16 +81,8 @@ export class AccountSecurityService {
           where: { providerId: 'credential' },
           select: { password: true },
         },
-        _count: { select: { passkeys: true } },
       },
     });
-    if (!user.twoFactorEnabled && user._count.passkeys > 0) {
-      throw new AppError(
-        ErrorCode.PASSKEY_REQUIRED,
-        'Sign in again with your passkey.',
-        HttpStatus.CONFLICT,
-      );
-    }
 
     const attempt = await this.lockout.begin(email);
     if (!attempt) {

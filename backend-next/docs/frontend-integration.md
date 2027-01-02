@@ -144,7 +144,6 @@ ago. Otherwise they answer `403 SESSION_NOT_FRESH`:
 | Code                         | Status | What to do                                   |
 | ---------------------------- | ------ | -------------------------------------------- |
 | `REAUTHENTICATION_FAILED`    | 403    | Wrong password or code, or code already used |
-| `PASSKEY_REQUIRED`           | 409    | Only passkeys: sign in again with one        |
 | `ACCOUNT_TEMPORARILY_LOCKED` | 429    | Failures count towards the sign-in lockout   |
 
 ## Pages that e-mails open

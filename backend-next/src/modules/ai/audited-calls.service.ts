@@ -39,14 +39,14 @@ export class AuditedCallsService {
   ) {}
 
   change<T>(
-    method: 'POST' | 'PUT' | 'PATCH',
+    method: 'POST' | 'PUT' | 'PATCH' | 'DELETE',
     path: string,
-    body: ForwardedBody,
+    body: ForwardedBody | undefined,
     change: Change,
   ): Promise<T> {
     const event = {
       ...change,
-      metadata: { changes: redacted(body) },
+      ...(body && { metadata: { changes: redacted(body) } }),
     };
     return this.audited(event, () =>
       this.ai.call<T>(method, path, { body, timeoutMs: CHANGE_TIMEOUT_MS }),

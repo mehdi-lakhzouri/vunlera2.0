@@ -90,6 +90,7 @@ export const AUDIT_ACTIONS = valuesOf<AuditAction>({
   AI_PROVIDER_TESTED: true,
   AI_MODEL_CREATED: true,
   AI_MODEL_UPDATED: true,
+  AI_MODEL_DELETED: true,
   AI_PROFILE_UPDATED: true,
   AI_POLICY_UPDATED: true,
   KNOWLEDGE_UPDATE_STARTED: true,
